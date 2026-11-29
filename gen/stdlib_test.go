@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/gen"
-	"github.com/malivvan/binco/gen/test"
+	"github.com/malivvan/binco/gen/testdata"
 )
 
 func TestStdlibDefinedTypes(t *testing.T) {

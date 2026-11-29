@@ -2,8 +2,8 @@ package gen
 
 import (
 	"errors"
-	"github.com/malivvan/binco/gen/test"
-	other "github.com/malivvan/binco/gen/test/other"
+	"github.com/malivvan/binco/gen/testdata"
+	other "github.com/malivvan/binco/gen/testdata/other"
 	"reflect"
 	"testing"
 	"text/template"
@@ -408,7 +408,7 @@ func TestFillCrossgen(t *testing.T) {
 		t.Fatal("the external type was not marked as cross-generated")
 	}
 
-	same := newGen(t, "github.com/malivvan/binco/gen/test")
+	same := newGen(t, "github.com/malivvan/binco/gen/testdata")
 	same.markForeign(reflect.TypeFor[testdata.SimpleStruct](), "testdata.SimpleStruct")
 	if len(same.foreignTypes) != 0 {
 		t.Fatalf("a local type was marked as cross-generated: %v", same.foreignTypes)

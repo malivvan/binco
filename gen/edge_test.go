@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/gen"
-	"github.com/malivvan/binco/gen/test"
-	"github.com/malivvan/binco/gen/test/other"
+	"github.com/malivvan/binco/gen/testdata"
+	"github.com/malivvan/binco/gen/testdata/other"
 )
 
 // TestAllFieldsIgnored covers a struct whose every field is left out: the

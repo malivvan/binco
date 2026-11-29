@@ -2,7 +2,7 @@ package gen_test
 
 import (
 	"github.com/malivvan/binco/gen"
-	"github.com/malivvan/binco/gen/test"
+	"github.com/malivvan/binco/gen/testdata"
 	"reflect"
 	"strings"
 	"testing"

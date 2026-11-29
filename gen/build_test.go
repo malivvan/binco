@@ -3,14 +3,14 @@ package gen_test
 import (
 	"errors"
 	"github.com/malivvan/binco/gen"
-	"github.com/malivvan/binco/gen/test"
+	"github.com/malivvan/binco/gen/testdata"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 )
 
-const pkgPath = "github.com/malivvan/binco/gen/test"
+const pkgPath = "github.com/malivvan/binco/gen/testdata"
 
 func typenameFullName(s string) gen.FullName { return gen.FullName(s) }
 

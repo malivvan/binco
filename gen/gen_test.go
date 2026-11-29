@@ -7,11 +7,11 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/gen"
-	"github.com/malivvan/binco/gen/test"
-	other "github.com/malivvan/binco/gen/test/other"
+	"github.com/malivvan/binco/gen/testdata"
+	other "github.com/malivvan/binco/gen/testdata/other"
 )
 
-const modelPkgPath = "github.com/malivvan/binco/gen/test"
+const modelPkgPath = "github.com/malivvan/binco/gen/testdata"
 
 func newGenerator(t *testing.T, cfg gen.GeneratorConfig) *gen.Generator {
 	t.Helper()
@@ -227,11 +227,11 @@ func TestGenerateReportsInvalidGeneratedSource(t *testing.T) {
 // TestGeneratedImportsUseTheConfiguredAlias checks the aliased-import branch of
 // the import block builder.
 func TestGeneratedImportsUseTheConfiguredAlias(t *testing.T) {
-	g := newGenerator(t, gen.GeneratorConfig{Imports: []gen.Import{{Path: "github.com/malivvan/binco/gen/test/other", Alias: "oth"}}})
+	g := newGenerator(t, gen.GeneratorConfig{Imports: []gen.Import{{Path: "github.com/malivvan/binco/gen/testdata/other", Alias: "oth"}}})
 	if err := g.AddStruct(reflect.TypeFor[other.SameName](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	mustContain(t, generate(t, g), `oth "github.com/malivvan/binco/gen/test/other"`)
+	mustContain(t, generate(t, g), `oth "github.com/malivvan/binco/gen/testdata/other"`)
 }
 
 // TestRegisterVersionedErrors covers the two ways registering versions fails
@@ -245,7 +245,7 @@ func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
 // TestNewGeneratorRejectsConflictingAliases checks the conversion error when an
 // import alias shadows the generated package's own name.
 func TestNewGeneratorRejectsConflictingAliases(t *testing.T) {
-	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Package: "testdata", Imports: []gen.Import{gen.Import{Path: "github.com/malivvan/binco/gen/test/other", Alias: "testdata"}}})
+	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Package: "testdata", Imports: []gen.Import{gen.Import{Path: "github.com/malivvan/binco/gen/testdata/other", Alias: "testdata"}}})
 	if err == nil {
 		t.Fatal("NewGenerator accepted an alias that shadows the package name")
 	}

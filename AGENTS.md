@@ -57,11 +57,11 @@ tests and generated files with any change.
    `binco.ErrBufferTooSmall`; documented constructors may panic on invalid
    programming-time configuration. Malformed input must return an error.
 7. **Tests are deterministic.** No sleeps, no wall-clock assumptions, no network,
-   no ordering that depends on map iteration. The generated-code test runs the
-   real `go` tool in a temporary module and is skipped by `go test -short`.
-8. **No generated files are committed.** `TestGeneratedCodeCompilesAndRuns`
-   writes the generator's output into a temporary module and compiles it; the
-   README guides are the reference. Never add generated code by hand.
+   no ordering that depends on map iteration. The generator tests render source
+   in memory; they do not run the generated program.
+8. **No generated files are committed.** The generator tests assert the emitted
+   fragments; the README guides are the reference. Never add generated code by
+   hand.
 
 ## 2. Commands
 
@@ -171,7 +171,7 @@ Four invariants hold for every codec, including generated ones:
 ### 4.2 Layering
 
 ```
-user code ──► gen ──► res/*.tmpl ──► generated source
+user code ──► gen ──► assets/*.tmpl ──► generated source
                  │
                  ├─► scanner, classifier, type names
                  ├─► builder (reflect type → Specification)
@@ -255,9 +255,9 @@ and only what two packages share is exported.
 | fixed-width bulk decision (`binco.FixedWidthOf`) | `numbers.go` | `values`, `pkg/stream/values` |
 | import pruning (`processImports`) and path validation (`checkModulePath`, `checkImportPath`) | `gen/imports.go`, `gen/path.go` | `gen` |
 
-`gen/test` holds the fixture types the generator tests reflect over; it is a
-normal (importable) package, so the generated-code test can name its types from
-the temporary module it builds.
+`gen/testdata` holds the fixture types the generator tests reflect over. Go's
+wildcard patterns skip `testdata` directories, so the generator tests import it
+explicitly; it is not part of a `./...` run on its own.
 
 ### 4.7 The rpc package
 
@@ -363,7 +363,7 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 | `names.go` | naming (`FooBinco`, schema constant), type→codec mapping (`SerializerOf`), name-collision detection |
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
-| `res/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `types`, `anon_serializers` for the parts of the file itself |
+| `assets/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `types`, `anon_serializers` for the parts of the file itself |
 | `config.go` | the six config groups and the types they set (`GeneratorConfig`, `TypeConfig`, ...) |
 | `spec.go` | the specifications the templates render |
 | `build.go` | reflect type → specification, registration errors, validators, anonymous collections, keyword encoding |
@@ -375,7 +375,7 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 
 ### Import handling
 
-The import block has two sources: the fixed superset in `res/imports.tmpl`
+The import block has two sources: the fixed superset in `assets/imports.tmpl`
 (the codec packages, `fmt`, `reflect`) and the packages the converter resolved
 while building types (`TypeNameConverter.Imports`). `processImports` then removes
 unused entries, deduplicates by path (keeping an explicit alias) and formats the
@@ -392,8 +392,8 @@ no type to derive it from and must be listed in
 2. Carry it through the specification and the builder; validate expressions with
    `ValidateExpr`/`ValidateIdent` wherever user text is pasted into source.
 3. Teach the relevant template(s), both the `Stream` and non-`Stream` branches.
-4. Add a generator test that asserts the emitted fragment and, where the change is
-   substantial, that the output compiles (`TestGeneratedCodeCompilesAndRuns`).
+4. Add a generator test that asserts the emitted fragment and the options it
+   carries.
 
 ### Adding a type kind
 
@@ -471,7 +471,7 @@ round-trips with an exact `Size`. The container targets and the zero-copy
 `values` targets run under a memory limit, so an allocation regression fails
 instead of killing the runner. The fuzzer writes a crasher to
 `<package>/testdata/fuzz/<target>`; commit it as a seed. The sample crasher kept in
-`pkg/varint/test/fuzz` predates that layout, so its bytes are also a seed in
+`pkg/varint/testdata/fuzz` predates that layout, so its bytes are also a seed in
 `FuzzUnmarshal` - Go only loads the corpus from `testdata/fuzz`.
 
 ### Cross-compilation

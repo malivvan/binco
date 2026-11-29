@@ -3,7 +3,7 @@ package gen
 import (
 	"bytes"
 	"errors"
-	"github.com/malivvan/binco/gen/test"
+	"github.com/malivvan/binco/gen/testdata"
 	"reflect"
 	"strings"
 	"sync"
@@ -17,11 +17,11 @@ import (
 func conflictingAliasConfig(t *testing.T) GeneratorConfig {
 	t.Helper()
 	return GeneratorConfig{
-		PkgPath: "github.com/malivvan/binco/gen/test",
+		PkgPath: "github.com/malivvan/binco/gen/testdata",
 		Package: "test",
 		importAliases: map[ImportPath]Alias{
-			"github.com/malivvan/binco/gen/test":       "dup",
-			"github.com/malivvan/binco/gen/test/other": "dup",
+			"github.com/malivvan/binco/gen/testdata":       "dup",
+			"github.com/malivvan/binco/gen/testdata/other": "dup",
 		},
 	}
 }
@@ -56,7 +56,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			g, err := NewGenerator(&GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
+			g, err := NewGenerator(&GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/testdata"})
 			if err != nil {
 				t.Fatalf("NewGenerator: %v", err)
 			}

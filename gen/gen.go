@@ -263,7 +263,7 @@ type queuedTemplate struct {
 
 // templatesFS holds the template files compiled into the binary.
 //
-//go:embed res/*.tmpl
+//go:embed assets/*.tmpl
 var templatesFS embed.FS
 
 // registerFns installs the template helper functions.
@@ -291,7 +291,7 @@ func registerFns(builder Builder, converter TypeNameConverter,
 
 // registerTemplates parses the embedded templates.
 func registerTemplates(tmpl *template.Template) (err error) {
-	subFS, _ := fs.Sub(templatesFS, "res")
+	subFS, _ := fs.Sub(templatesFS, "assets")
 	_, err = tmpl.ParseFS(subFS, "*.tmpl")
 	return
 }
