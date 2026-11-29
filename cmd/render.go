@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/malivvan/binco/emitter"
+	"github.com/malivvan/binco/gen"
 )
 
 // genImport is one foreign import of the temporary generator program.
@@ -42,18 +42,18 @@ import (
 	"os"
 	"reflect"
 
-	"github.com/malivvan/binco/emitter"
+	"github.com/malivvan/binco/gen"
 {{if .NeedPkg}}
 	pkg {{printf "%q" .PkgPath}}
 {{end}}{{range .ForeignImports}}	{{.Alias}} {{printf "%q" .Path}}
 {{end}})
 
 func main() {
-	opts := []emitter.GeneratorOption{
-		emitter.WithPath({{printf "%q" .PkgPath}}),
+	opts := []gen.GeneratorOption{
+		gen.WithPath({{printf "%q" .PkgPath}}),
 {{range .GenOptLines}}		{{.}},
 {{end}}	}
-	g, err := emitter.NewGenerator(opts...)
+	g, err := gen.NewGenerator(opts...)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -189,22 +189,22 @@ func (r *renderer) build() ([]byte, error) {
 func (r *renderer) genOptLines() []string {
 	var out []string
 	if r.pkg.Gen.Package != "" {
-		out = append(out, fmt.Sprintf("emitter.WithPackage(%s)", quote(r.pkg.Gen.Package)))
+		out = append(out, fmt.Sprintf("gen.WithPackage(%s)", quote(r.pkg.Gen.Package)))
 	}
 	switch {
 	case r.pkg.Gen.Wire:
-		out = append(out, "emitter.WithWire()")
+		out = append(out, "gen.WithWire()")
 	case r.pkg.Gen.Mode == ModeUnsafe:
-		out = append(out, "emitter.WithUnsafe()")
+		out = append(out, "gen.WithUnsafe()")
 	case r.pkg.Gen.Mode == ModeNotUnsafe:
-		out = append(out, "emitter.WithNotUnsafe()")
+		out = append(out, "gen.WithNotUnsafe()")
 	}
 	for _, imp := range r.pkg.Gen.Imports {
 		if imp.Alias != "" {
-			out = append(out, fmt.Sprintf("emitter.WithImportAlias(%s, %s)", quote(imp.Path), quote(imp.Alias)))
+			out = append(out, fmt.Sprintf("gen.WithImportAlias(%s, %s)", quote(imp.Path), quote(imp.Alias)))
 			continue
 		}
-		out = append(out, fmt.Sprintf("emitter.WithImport(%s)", quote(imp.Path)))
+		out = append(out, fmt.Sprintf("gen.WithImport(%s)", quote(imp.Path)))
 	}
 	for _, ty := range r.pkg.Types {
 		if len(ty.Instances) > 0 {
@@ -214,7 +214,7 @@ func (r *renderer) genOptLines() []string {
 					name = ty.Serializer
 				}
 				if name != "" {
-					out = append(out, fmt.Sprintf("emitter.WithSerializer(reflect.TypeFor[%s](), %s)",
+					out = append(out, fmt.Sprintf("gen.WithSerializer(reflect.TypeFor[%s](), %s)",
 						r.typeExpr(inst.Ref), quote(name)))
 				}
 			}
@@ -223,14 +223,14 @@ func (r *renderer) genOptLines() []string {
 		if ty.Serializer == "" {
 			continue
 		}
-		out = append(out, fmt.Sprintf("emitter.WithSerializer(reflect.TypeFor[%s](), %s)",
+		out = append(out, fmt.Sprintf("gen.WithSerializer(reflect.TypeFor[%s](), %s)",
 			r.typeExpr(ty.Ref), quote(ty.Serializer)))
 	}
 	for _, ty := range r.pkg.Types {
 		if len(ty.Instances) > 0 || ty.Type <= 0 {
 			continue
 		}
-		out = append(out, fmt.Sprintf("emitter.WithType(reflect.TypeFor[%s](), %d)",
+		out = append(out, fmt.Sprintf("gen.WithType(reflect.TypeFor[%s](), %d)",
 			r.typeExpr(ty.Ref), ty.Type))
 	}
 	return out
@@ -242,10 +242,10 @@ func (r *renderer) calls() []string {
 	if len(r.pkg.Gen.Any) > 0 || len(r.pkg.Gen.AnyDefined) > 0 {
 		opts := make([]string, 0, len(r.pkg.Gen.Any)+len(r.pkg.Gen.AnyDefined))
 		for _, ref := range r.pkg.Gen.Any {
-			opts = append(opts, fmt.Sprintf("emitter.WithStructImpl(reflect.TypeFor[%s]())", r.typeExpr(ref)))
+			opts = append(opts, fmt.Sprintf("gen.WithStructImpl(reflect.TypeFor[%s]())", r.typeExpr(ref)))
 		}
 		for _, ref := range r.pkg.Gen.AnyDefined {
-			opts = append(opts, fmt.Sprintf("emitter.WithDefinedTypeImpl(reflect.TypeFor[%s]())", r.typeExpr(ref)))
+			opts = append(opts, fmt.Sprintf("gen.WithDefinedTypeImpl(reflect.TypeFor[%s]())", r.typeExpr(ref)))
 		}
 		out = append(out, r.call("RegisterInterface", "any", opts))
 	}
@@ -288,7 +288,7 @@ func (r *renderer) structCall(ty *Type, expr string) string {
 	base := mergeOptions(r.pkg.Gen.TypeOpts, ty.TypeOpts)
 	var opts []string
 	if base.Validator != "" {
-		opts = append(opts, "emitter.WithStructValidator("+quote(base.Validator)+")")
+		opts = append(opts, "gen.WithStructValidator("+quote(base.Validator)+")")
 	}
 	fieldDefaults := base
 	fieldDefaults.Validator = ""
@@ -296,12 +296,12 @@ func (r *renderer) structCall(ty *Type, expr string) string {
 		fieldOpts := mergeOptions(fieldDefaults, f.TypeOpts)
 		switch {
 		case f.Ignore:
-			opts = append(opts, "emitter.WithField(emitter.WithFieldIgnore())")
+			opts = append(opts, "gen.WithField(gen.WithFieldIgnore())")
 		case fieldOpts != (TypeOptions{}):
-			opts = append(opts, "emitter.WithField(emitter.WithFieldType("+
+			opts = append(opts, "gen.WithField(gen.WithFieldType("+
 				strings.Join(r.typeOptionCalls(fieldOpts), ", ")+"))")
 		default:
-			opts = append(opts, "emitter.WithField()")
+			opts = append(opts, "gen.WithField()")
 		}
 	}
 	if ty.UnderlyingTime {
@@ -310,10 +310,10 @@ func (r *renderer) structCall(ty *Type, expr string) string {
 			unit = base.TimeUnit
 		}
 		if unit != nil {
-			opts = append(opts, "emitter.WithUnderlyingTime(emitter.WithUnderlyingTimeUnit(emitter."+
+			opts = append(opts, "gen.WithUnderlyingTime(gen.WithUnderlyingTimeUnit(gen."+
 				timeUnitName(*unit)+"))")
 		} else {
-			opts = append(opts, "emitter.WithUnderlyingTime()")
+			opts = append(opts, "gen.WithUnderlyingTime()")
 		}
 	}
 	return r.call("AddStruct", expr, opts)
@@ -330,21 +330,21 @@ func (r *renderer) interfaceCall(ty *Type, expr string) string {
 	var opts []string
 	if ty.Register {
 		for _, ref := range ty.Impls {
-			opts = append(opts, fmt.Sprintf("emitter.WithStructImpl(reflect.TypeFor[%s]())", r.typeExpr(ref)))
+			opts = append(opts, fmt.Sprintf("gen.WithStructImpl(reflect.TypeFor[%s]())", r.typeExpr(ref)))
 		}
 		for _, ref := range ty.DefinedImpls {
-			opts = append(opts, fmt.Sprintf("emitter.WithDefinedTypeImpl(reflect.TypeFor[%s]())", r.typeExpr(ref)))
+			opts = append(opts, fmt.Sprintf("gen.WithDefinedTypeImpl(reflect.TypeFor[%s]())", r.typeExpr(ref)))
 		}
 		if ty.Marshaller {
-			opts = append(opts, "emitter.WithRegisterMarshaller()")
+			opts = append(opts, "gen.WithRegisterMarshaller()")
 		}
 		return r.call("RegisterInterface", expr, opts)
 	}
 	for _, ref := range ty.Impls {
-		opts = append(opts, fmt.Sprintf("emitter.WithInterfaceImpl(reflect.TypeFor[%s]())", r.typeExpr(ref)))
+		opts = append(opts, fmt.Sprintf("gen.WithInterfaceImpl(reflect.TypeFor[%s]())", r.typeExpr(ref)))
 	}
 	if ty.Marshaller {
-		opts = append(opts, "emitter.WithMarshaller()")
+		opts = append(opts, "gen.WithMarshaller()")
 	}
 	return r.call("AddInterface", expr, opts)
 }
@@ -358,10 +358,10 @@ func (r *renderer) versionedCall(ty *Type, expr string) string {
 	for _, v := range ty.Versions {
 		ref := fmt.Sprintf("reflect.TypeFor[%s]()", r.typeExpr(v.Type))
 		if v.Migration == "" {
-			opts = append(opts, "emitter.WithCurrentVersion("+ref+")")
+			opts = append(opts, "gen.WithCurrentVersion("+ref+")")
 			continue
 		}
-		opts = append(opts, fmt.Sprintf("emitter.WithVersion(%s, %s)", ref, quote(v.Migration)))
+		opts = append(opts, fmt.Sprintf("gen.WithVersion(%s, %s)", ref, quote(v.Migration)))
 	}
 	return r.call("RegisterVersioned", expr, opts)
 }
@@ -373,25 +373,25 @@ func (r *renderer) typeOptionCalls(o TypeOptions) []string {
 	}
 	var out []string
 	if o.NumEncoding != nil {
-		out = append(out, "emitter.WithNumEncoding(emitter."+numEncodingName(*o.NumEncoding)+")")
+		out = append(out, "gen.WithNumEncoding(gen."+numEncodingName(*o.NumEncoding)+")")
 	}
 	if o.TimeUnit != nil {
-		out = append(out, "emitter.WithTimeUnit(emitter."+timeUnitName(*o.TimeUnit)+")")
+		out = append(out, "gen.WithTimeUnit(gen."+timeUnitName(*o.TimeUnit)+")")
 	}
 	if o.Validator != "" {
-		out = append(out, "emitter.WithTypeValidator("+quote(o.Validator)+")")
+		out = append(out, "gen.WithTypeValidator("+quote(o.Validator)+")")
 	}
 	if o.LenEnc != nil {
-		out = append(out, "emitter.WithLenEncoding(emitter."+numEncodingName(*o.LenEnc)+")")
+		out = append(out, "gen.WithLenEncoding(gen."+numEncodingName(*o.LenEnc)+")")
 	}
 	if o.LenValidator != "" {
-		out = append(out, "emitter.WithLenValidator("+quote(o.LenValidator)+")")
+		out = append(out, "gen.WithLenValidator("+quote(o.LenValidator)+")")
 	}
 	if o.ElemValidator != "" {
-		out = append(out, "emitter.WithElemValidator("+quote(o.ElemValidator)+")")
+		out = append(out, "gen.WithElemValidator("+quote(o.ElemValidator)+")")
 	}
 	if o.KeyValidator != "" {
-		out = append(out, "emitter.WithKeyValidator("+quote(o.KeyValidator)+")")
+		out = append(out, "gen.WithKeyValidator("+quote(o.KeyValidator)+")")
 	}
 	return out
 }
@@ -456,38 +456,38 @@ func (r *renderer) typeExpr(ref TypeRef) string {
 	return b.String()
 }
 
-// numEncodingName names the emitter constant of an encoding.
-func numEncodingName(e emitter.NumEncoding) string {
+// numEncodingName names the gen constant of an encoding.
+func numEncodingName(e gen.NumEncoding) string {
 	switch e {
-	case emitter.NumEncodingVarint:
+	case gen.NumEncodingVarint:
 		return "NumEncodingVarint"
-	case emitter.NumEncodingVarintPositive:
+	case gen.NumEncodingVarintPositive:
 		return "NumEncodingVarintPositive"
-	case emitter.NumEncodingRaw:
+	case gen.NumEncodingRaw:
 		return "NumEncodingRaw"
 	default:
 		return "NumEncodingUndefined"
 	}
 }
 
-// timeUnitName names the emitter constant of a time unit.
-func timeUnitName(u emitter.TimeUnit) string {
+// timeUnitName names the gen constant of a time unit.
+func timeUnitName(u gen.TimeUnit) string {
 	switch u {
-	case emitter.TimeUnitSec:
+	case gen.TimeUnitSec:
 		return "TimeUnitSec"
-	case emitter.TimeUnitMilli:
+	case gen.TimeUnitMilli:
 		return "TimeUnitMilli"
-	case emitter.TimeUnitMicro:
+	case gen.TimeUnitMicro:
 		return "TimeUnitMicro"
-	case emitter.TimeUnitNano:
+	case gen.TimeUnitNano:
 		return "TimeUnitNano"
-	case emitter.TimeUnitSecUTC:
+	case gen.TimeUnitSecUTC:
 		return "TimeUnitSecUTC"
-	case emitter.TimeUnitMilliUTC:
+	case gen.TimeUnitMilliUTC:
 		return "TimeUnitMilliUTC"
-	case emitter.TimeUnitMicroUTC:
+	case gen.TimeUnitMicroUTC:
 		return "TimeUnitMicroUTC"
-	case emitter.TimeUnitNanoUTC:
+	case gen.TimeUnitNanoUTC:
 		return "TimeUnitNanoUTC"
 	default:
 		return "TimeUnitUndefined"

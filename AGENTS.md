@@ -71,7 +71,7 @@ make bench
 
 go test -short ./...                   # skips the generated-code compile test
 go test -tags=fuzz -run='^$' ./...     # type-check the fuzz targets
-go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./values
+go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./value
 ```
 
 `make fmt` only lists files that need formatting; it does not rewrite them. `make
@@ -85,9 +85,9 @@ exclude the nested `cmd/` module - use the `cli-*` targets.
 .
 ├── binco.go, codec.go, errors.go, length.go, numbers.go
 ├── budget.go, schema.go, pointer.go
-├── varint/, scalar/, values/
+├── varint/, fixed/, value/
 ├── wire/              wire counterparts and wire helpers
-├── emitter/             generator API, options, scanner, specs, builder, templates
+├── gen/                 generator API, options, scanner, specs, builder, templates
 ├── internal/            shared implementation and test fixtures
 ├── cmd/                 CLI in a nested Go module
 ├── binco.go             build-ignored docs/example tooling
@@ -102,12 +102,12 @@ from a checkout with `make cli-build` or `cd cmd && go install .`.
 ### The two trees
 
 Every codec package has a wire twin that emits and accepts identical bytes:
-`binco` ↔ `wire`, and `varint`, `scalar` and `values` ↔ the same name under
+`binco` ↔ `wire`, and `varint`, `fixed` and `value` ↔ the same name under
 `wire/`. The wire tree is a separate implementation, not a wrapper: a
 buffer codec knows the whole input, a wire codec must cope with what has
-arrived. The one deliberate exception is the zero-copy half of `values`: a wire
-cannot hand out a view of bytes it has not read yet, so `values.StringView` and
-`values.ByteSliceView` have no wire twin - `wire/values` copies. `wire/golden_test.go` guards that duplication - it encodes
+arrived. The one deliberate exception is the zero-copy half of `value`: a wire
+cannot hand out a view of bytes it has not read yet, so `value.StringView` and
+`value.ByteSliceView` have no wire twin - `wire/value` copies. `wire/golden_test.go` guards that duplication - it encodes
 with one side and decodes with the other, both ways, and compares the bytes. Add a
 value to that table when you change a codec family.
 
@@ -153,27 +153,27 @@ Four invariants hold for every codec, including generated ones:
 ### 4.2 Layering
 
 ```
-user code ──► emitter ──► templates ──► internal
+user code ──► gen ──► templates ──► internal
                  │
                  ├─► scanner, classifier, typename
                  ├─► builder (reflect type → Specification)
                  └─► converter (complete ⇄ full ⇄ relative name)
-user code ──► values ──► varint, scalar ──► binco
+user code ──► value ──► varint, fixed ──► binco
 ```
 
-`emitter` is one package: the stages the generator runs are files in it, not
+`gen` is one package: the stages the generator runs are files in it, not
 imports, because each stage reads the same option types the public API takes.
 
 The options of a container (`SliceOptions`, `MapOptions`, `BytesOptions`,
-`StringOptions`, `ArrayOptions`) live in `values` next to the codecs that read
+`StringOptions`, `ArrayOptions`) live in `value` next to the codecs that read
 them.
 
 `binco` knows nothing about the codec packages: it defines the contract, the error
-values and the safety helpers. `varint`/`scalar`/`values` depend only on `binco`
+values and the safety helpers. `varint`/`fixed`/`value` depend only on `binco`
 and each other where a container needs an element codec. `internal` sits below
-all of them and must never import `values`.
-Pointer identity is a codec inside `values` that combines other codecs and adds
-no wire type of its own. `wire/*` mirrors the same layering, and `emitter` consumes the library and never
+all of them and must never import `value`.
+Pointer identity is a codec inside `value` that combines other codecs and adds
+no wire type of its own. `wire/*` mirrors the same layering, and `gen` consumes the library and never
 the reverse.
 
 ### 4.3 Codec families
@@ -181,10 +181,10 @@ the reverse.
 | Package | Role | Notes |
 |---------|------|-------|
 | `varint` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
-| `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
-| `values` | bools, length-prefixed containers, pointers and arrays | per-element dispatch; `StringView`/`ByteSliceView` alias the buffer, the plain codecs copy; `PointerSerializer` keeps pointer identity |
+| `fixed` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
+| `value` | bools, length-prefixed containers, pointers and arrays | per-element dispatch; `StringView`/`ByteSliceView` alias the buffer, the plain codecs copy; `PointerSerializer` keeps pointer identity |
 
-Siblings must agree byte for byte: `varint`/`scalar` on numbers, `values` on
+Siblings must agree byte for byte: `varint`/`fixed` on numbers, `value` on
 strings and blobs, buffer and wire everywhere.
 
 An `any` (empty interface) field has no runtime codec. The generator emits a
@@ -195,16 +195,16 @@ the union before it can render a type that holds `any`.
 
 ### 4.4 Options
 
-`values` holds the option structs of its container codecs - `SliceOptions`,
+`value` holds the option structs of its container codecs - `SliceOptions`,
 `ArrayOptions`, `BytesOptions`, `MapOptions` and `StringOptions` - one `With…`
 function per field and one `Apply…Options` helper each. The plain `New*`
 constructors honour every validator, so there is no second constructor family:
 validators are options. Constructors return `binco.Serializer[T]` (wire:
 `wire.Serializer[T]`), which is all a caller needs.
 
-Generated code spells them `values.WithSliceLenValidator` and so on; it never
+Generated code spells them `value.WithSliceLenValidator` and so on; it never
 names an option package of its own. Hand-written code aliases the wire libraries
-`wvalues`, `wscalar`, ... Keep those spellings.
+`wvalue`, `wfixed`, ... Keep those spellings.
 
 ### 4.5 Limits and safety
 
@@ -213,7 +213,7 @@ names an option package of its own. Hand-written code aliases the wire libraries
 | `binco.CheckLength` / `CheckLengthElem` | every length-prefixed codec | compares against the remaining bytes without adding, so a hostile length is `ErrTruncated`, not a panic |
 | `binco.AllocHint` | slice/map/blob decoding | caps the initial allocation by the input, so five bytes cannot ask for gigabytes |
 | `binco.MaxZeroSizeElements` | containers of zero-byte elements | `ErrTooLargeLength` above the cap |
-| `binco.Depth` / `MaxDepth` | `values.PointerSerializer` | nesting per decoded value |
+| `binco.Depth` / `MaxDepth` | `value.PointerSerializer` | nesting per decoded value |
 | `binco.Budget` / `DecodeBudget` | nested containers and generated structs | opt-in byte/element budget, `ErrBudgetExceeded` |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
 | canonical varints | `varint` | `ErrNonCanonical` for a non-shortest encoding |
@@ -229,8 +229,8 @@ import it.
 
 | Package | Responsibility | Shared by |
 |---------|----------------|-----------|
-| `internal` | little-endian byte and wire coding, the bulk-copy decision, bounded wire reads, generated-import pruning and module-path validation | the codecs and `emitter` |
-| `internal/test` | fixture types used by the generator and codec tests | `emitter` tests |
+| `internal` | little-endian byte and wire coding, the bulk-copy decision, bounded wire reads, generated-import pruning and module-path validation | the codecs and `gen` |
+| `internal/test` | fixture types used by the generator and codec tests | `gen` tests |
 
 ## 5. Errors and panics
 
@@ -250,8 +250,8 @@ import it.
 | `binco.ErrTrailingBytes` | `DecodeExact` found data after the value |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` got mismatched type parameters (panic) |
 | `binco.ErrDuplicateType` | the generator assigned one id twice |
-| `emitter.ErrCodeGenFailed`, `emitter.ErrNameCollision` | generator failures; `Generate` wraps the cause with `%w` |
-| `emitter.ErrNoAnySerializer` | a struct or defined type holds `any` before `RegisterInterface(reflect.TypeFor[any](), ...)` registered its implementations |
+| `gen.ErrCodeGenFailed`, `gen.ErrNameCollision` | generator failures; `Generate` wraps the cause with `%w` |
+| `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before `RegisterInterface(reflect.TypeFor[any](), ...)` registered its implementations |
 
 `NewSchemaSerializer` raises `binco.ErrSchemaMismatch` when the 64-byte fingerprint
 prefix differs. `ErrNilInterface`, `ErrUnsupportedArch` and `ErrUnsupportedIntSize`
@@ -288,15 +288,15 @@ The format is specified in README §13. Repository-side rules:
   format.
 * **Maps are unordered** unless `NewSortedMapSerializer` is used; do not make a
   test depend on map order.
-* **Pointer ids start at zero per value** and are reset by `values.WrapPointer`.
-* **Type identifiers must be pinned** (`emitter.WithType`) for anything that
+* **Pointer ids start at zero per value** and are reset by `value.WrapPointer`.
+* **Type identifiers must be pinned** (`gen.WithType`) for anything that
   outlives a build; `Generator.TypeRegistry` returns the mapping for a golden file.
 * **Every generated struct carries a `SchemaFingerprint`** constant (SHA-256 of
   field names and types in declaration order). Changing field order changes it -
   the early warning the README promises.
 * **An interface payload writes the concrete type's identifier then its payload**,
   and nil is the reserved identifier `0`. The identifier is read through
-  `values.OptionalTypeID`, which accepts zero; `values.TypeID` keeps
+  `value.OptionalTypeID`, which accepts zero; `value.TypeID` keeps
   rejecting it. `any` adds no bytes of its own and no new wire type.
 
 ## 7. The code generator
@@ -335,7 +335,7 @@ file.
 
 So a package that appears **only inside a validator or migration expression** has
 no type to derive it from and must be named with
-`emitter.WithImport`/`WithImportAlias`. The generator does not guess import paths.
+`gen.WithImport`/`WithImportAlias`. The generator does not guess import paths.
 
 ### Adding a generator feature
 
@@ -356,7 +356,7 @@ for every mode (safe, unsafe, wire) and for the foreign and local cases.
 `KindAny` is the exception that proves the rule: it has no anonymous
 serializer and no runtime codec. `SerializerFns.Of` returns the generated union
 (`anyBinco`) for it, and `AddStruct`/`AddDefinedType` require that union to exist
-first (`emitter.ErrNoAnySerializer`).
+first (`gen.ErrNoAnySerializer`).
 
 ## 8. Adding to the library
 
@@ -376,9 +376,9 @@ first (`emitter.ErrNoAnySerializer`).
 
 ### A new validator or option
 
-Generator options live in `emitter`, one group per thing they configure
+Generator options live in `gen`, one group per thing they configure
 (`GeneratorOptions`, `TypeOptions`, `FieldOptions`, `StructOptions`,
-`InterfaceOptions`, `VersionOptions`); runtime options live in `values`. An option
+`InterfaceOptions`, `VersionOptions`); runtime options live in `value`. An option
 is a field on the group's option struct plus a `With…` function; the constructor
 reads it in one place and the wire twin does the same. Never silently ignore an
 option: honour it or reject it.
@@ -408,19 +408,19 @@ The suite is table-driven and lives next to the code. It covers:
 
 | Package | Targets |
 |---------|---------|
-| `values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzType`, `FuzzTyped`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
-| `scalar` | `FuzzFixedWidth`, `FuzzTime` |
+| `value` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzType`, `FuzzTyped`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
+| `fixed` | `FuzzFixedWidth`, `FuzzTime` |
 | `varint` | `FuzzUnmarshal` |
 | `wire` | `FuzzWireDecode` (one value per wire family: no panic, no over-read, `Skip` agreement) |
 | `wire/varint` | `FuzzUnmarshal`, `FuzzSkip` |
-| `wire/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzType`, `FuzzTyped`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
-| `wire/scalar` | `FuzzFixedWidth`, `FuzzTime` |
-| `emitter` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
+| `wire/value` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzType`, `FuzzTyped`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
+| `wire/fixed` | `FuzzFixedWidth`, `FuzzTime` |
+| `gen` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the consumed
 count stays inside the input, `Skip` matches `Unmarshal`, and a decoded value
 round-trips with an exact `Size`. The container targets and the zero-copy
-`values` targets run under a memory limit, so an allocation regression fails
+`value` targets run under a memory limit, so an allocation regression fails
 instead of killing the runner. Crashers land in `<package>/testdata/fuzz/<target>` - commit
 them as seeds (one is already committed under `varint/testdata/fuzz`).
 
@@ -506,8 +506,8 @@ drift.
   `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per
   run).
 * **Aliases** in imports: `w…` for the wire packages in hand-written code
-  (`wvalues`, `wscalar`, `wvarint`). The generator needs no alias: every option it
-  takes is a name in `emitter`.
+  (`wvalue`, `wfixed`, `wvarint`). The generator needs no alias: every option it
+  takes is a name in `gen`.
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named
   after it that carries the package doc.
@@ -559,13 +559,13 @@ drift.
 * Register the `any` union before adding a struct or defined type that contains
   `any`; `map[any]T` is rejected because decoded interface keys may not be
   comparable. Pin type identifiers for data that must survive builds.
-* Struct field options are positional: `emitter.WithField` has one entry for every
+* Struct field options are positional: `gen.WithField` has one entry for every
   field, including ignored fields. CLI field directives belong on the field line;
   package and type directives must immediately precede declarations.
 * CLI `-dry-run` and `-scan` are read-only, including with `-debug`. Preserve this
   when changing the generator pipeline.
 * Import paths use slash-separated `path` operations, not `filepath`, which
   produces Windows separators. A package used only by an expression must be
-  declared with `emitter.WithImport` or `emitter.WithImportAlias`.
+  declared with `gen.WithImport` or `gen.WithImportAlias`.
 * Commit fuzz crashers as seeds. Do not commit generated output or test/coverage
   artifacts.

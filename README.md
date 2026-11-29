@@ -96,8 +96,8 @@ conventions and commands if you are changing the library itself.
 * [Package guide](#8-package-guide)
   * [binco](#81-binco)
   * [varint](#82-varint)
-  * [scalar](#83-scalar)
-  * [values](#84-values)
+  * [fixed](#83-fixed)
+  * [value](#84-value)
   * [type identifiers](#85-type-identifiers)
   * [config](#86-config)
   * [wire](#87-wire)
@@ -137,7 +137,7 @@ them is metadata.
 
 Every encoding decision is static: which codec, which width, which length
 prefix. The generator inlines the structure of a type, and the zero-copy codecs
-(`values.StringView`, `values.ByteSliceView`) avoid copies for strings and byte
+(`value.StringView`, `value.ByteSliceView`) avoid copies for strings and byte
 slices while keeping scalar work branch-free. Nothing on the hot path uses
 reflection, unasked-for interfaces or map lookups.
 
@@ -174,7 +174,7 @@ processes using different codec families still interoperate.
   ([Wire protocols](#611-wire-protocols)).
 * **No reflection at run time.** Reflection exists only in the code generator.
 * **No canonical map order by default.** A Go map iterates in a random order, so
-  encoding one is not deterministic. `values.NewSortedMapSerializer` writes the
+  encoding one is not deterministic. `value.NewSortedMapSerializer` writes the
   entries sorted by their encoded key bytes when the bytes must be reproducible
   ([Collections](#65-collections)).
 
@@ -202,11 +202,11 @@ Add the import you need:
 
 ```go
 import (
-	"github.com/malivvan/binco"         // core: interfaces, helpers, errors, type identifiers
-	"github.com/malivvan/binco/varint"  // variable-length numbers
-	"github.com/malivvan/binco/scalar"  // fixed-width numbers and time
-	"github.com/malivvan/binco/values"  // bool, string, []byte, pointers, containers, arrays
-	"github.com/malivvan/binco/wire"  // wire API
+	"github.com/malivvan/binco"        // core: interfaces, helpers, errors, type identifiers
+	"github.com/malivvan/binco/varint" // variable-length numbers
+	"github.com/malivvan/binco/fixed"  // fixed-width numbers and time
+	"github.com/malivvan/binco/value"  // bool, string, []byte, pointers, containers, arrays
+	"github.com/malivvan/binco/wire"   // wire API
 )
 ```
 
@@ -248,10 +248,10 @@ func main() {
 ### 3.2 A string
 
 ```go
-import "github.com/malivvan/binco/values"
+import "github.com/malivvan/binco/value"
 
-bs := binco.Encode(values.String, "hello world")   // [11 104 101 ... 100]
-text, err := binco.Decode(values.String, bs)        // "hello world"
+bs := binco.Encode(value.String, "hello world")   // [11 104 101 ... 100]
+text, err := binco.Decode(value.String, bs)        // "hello world"
 ```
 
 `binco.Encode` allocates the exact buffer and returns it; `binco.Decode` returns
@@ -274,16 +274,16 @@ type Person struct {
 the core of the codec is:
 
 ```go
-var tagsSerializer = values.NewSliceSerializer(values.String)
+var tagsSerializer = value.NewSliceSerializer(value.String)
 
 func (PersonCodec) Marshal(v Person, bs []byte) (n int) {
-	n = values.String.Marshal(v.Name, bs)
+	n = value.String.Marshal(v.Name, bs)
 	n += varint.Int.Marshal(v.Age, bs[n:])
 	return n + tagsSerializer.Marshal(v.Tags, bs[n:])
 }
 
 func (PersonCodec) Unmarshal(bs []byte) (v Person, n int, err error) {
-	v.Name, n, err = values.String.Unmarshal(bs)
+	v.Name, n, err = value.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -318,7 +318,7 @@ and a small generator program:
 
 ```go
 // gen/main.go
-g, err := emitter.NewGenerator(emitter.WithPath("example.com/app"))
+g, err := gen.NewGenerator(gen.WithPath("example.com/app"))
 if err != nil {
 	log.Fatal(err)
 }
@@ -345,16 +345,16 @@ generator, generated file and the code that uses it - is in
 ```go
 import (
 	"github.com/malivvan/binco/wire"
-	wvalues "github.com/malivvan/binco/wire/values"
+	wvalue "github.com/malivvan/binco/wire/value"
 )
 
 // Writing.
-if _, err := wire.Encode(wvalues.String, conn, "hello"); err != nil {
+if _, err := wire.Encode(wvalue.String, conn, "hello"); err != nil {
 	return err
 }
 
 // Reading.
-msg, n, err := wire.Decode(wvalues.String, conn)
+msg, n, err := wire.Decode(wvalue.String, conn)
 ```
 
 `wire.Encode` and `wire.Decode` accept any `io.Writer`/`io.Reader`.
@@ -398,16 +398,16 @@ type Serializer[T any] interface {
 * `Skip` advances over a value without building it.
 
 Codecs are values, not functions with hidden state. The exported ones are
-package-level variables (`varint.Int`, `values.String`, `scalar.Uint64`,
-`scalar.Int32`, ...) and constructors (`values.NewSliceSerializer`, `values.PointerSerializer`,
-`values.NewTypedSerializer`, ...). Because the interface is generic, codecs combine: a slice
+package-level variables (`varint.Int`, `value.String`, `fixed.Uint64`,
+`fixed.Int32`, ...) and constructors (`value.NewSliceSerializer`, `value.PointerSerializer`,
+`value.NewTypedSerializer`, ...). Because the interface is generic, codecs combine: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
 
 ```go
-ints := values.NewSliceSerializer(varint.Int)                               // []int
-rows := values.NewSliceSerializer(values.NewSliceSerializer(varint.Int)) // [][]int
-byName := values.NewMapSerializer(values.String, varint.Int)             // map[string]int
+ints := value.NewSliceSerializer(varint.Int)                               // []int
+rows := value.NewSliceSerializer(value.NewSliceSerializer(varint.Int)) // [][]int
+byName := value.NewMapSerializer(value.String, varint.Int)             // map[string]int
 ```
 
 ### 4.2 Buffers and wires
@@ -436,7 +436,7 @@ consequences:
    wire format. Add new versions instead (see
    [Versioning and migration](#610-versioning-and-migration)).
 2. **Both sides must agree on every field's codec.** A `varint.Int` field read
-   by a `scalar.Int` parser produces garbage, not an error.
+   by a `fixed.Int` parser produces garbage, not an error.
 3. **You can drop data by not reading it.** Unknown trailing fields are not an
    error; a reader that knows fewer fields simply stops early.
 
@@ -460,7 +460,7 @@ A value that exceeds `binco.MaxDepth` levels of nesting reports
 `binco.ErrTooDeep` instead of exhausting the stack.
 
 ```go
-name, err := binco.Decode(values.String, bs)
+name, err := binco.Decode(value.String, bs)
 switch {
 case errors.Is(err, binco.ErrTruncated):
 	// the payload ended inside the value
@@ -498,40 +498,40 @@ a family:
 | Package | Encoding | Best for |
 |---------|----------|----------|
 | `varint` | LEB128, ZigZag for signed | small and medium numbers, ids, counters |
-| `scalar` | fixed width, little-endian | large numbers, random-access data, speed |
+| `fixed` | fixed width, little-endian | large numbers, random-access data, speed |
 
-`values` encodes everything that is not a number: bools, strings, byte slices,
+`value` encodes everything that is not a number: bools, strings, byte slices,
 pointers, containers and arrays. It also holds the zero-copy pair
-(`values.StringView`, `values.ByteSliceView`), which emits the same bytes as
-`values.String` and `values.ByteSlice`, so switching between them never changes
+(`value.StringView`, `value.ByteSliceView`), which emits the same bytes as
+`value.String` and `value.ByteSlice`, so switching between them never changes
 the format, only the code.
 
 **Points to weigh**
 
 * Space: varint wins below the thresholds in [Fixed width](#134-fixed-width).
-* Speed: `scalar` wins, because it avoids branches and bit assembly.
-* Variance: `scalar` has constant size, which simplifies fixed-size records and
+* Speed: `fixed` wins, because it avoids branches and bit assembly.
+* Variance: `fixed` has constant size, which simplifies fixed-size records and
   random access into a wire of records.
 
 **Length codecs** default to `varint.PositiveInt`. Replacing them with a
-fixed-width codec (`scalar.Int`) makes every length cost eight bytes instead of one
+fixed-width codec (`fixed.Int`) makes every length cost eight bytes instead of one
 to five, but decoding is a single load. Use it only when you need that.
 
-**Time units** are chosen by the codec: `scalar.TimeUnix` (seconds) for coarse
-timestamps, `scalar.TimeUnixNano` for precision. The `UTC` variants cost nothing
+**Time units** are chosen by the codec: `fixed.TimeUnix` (seconds) for coarse
+timestamps, `fixed.TimeUnixNano` for precision. The `UTC` variants cost nothing
 extra and remove the local-time surprise.
 
 **Generator modes** apply the same choice per type:
 
 | Go type | safe (default) | `WithUnsafe` | `WithNotUnsafe` |
 |---------|----------------|--------------|-----------------|
-| `int`, `int64`, `int32`, `int16`, `uint`, ... | `varint` | `scalar` | `scalar` |
-| `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `scalar` | `scalar` |
-| `bool` | `values.Bool` | `values.Bool` | `values.Bool` |
-| `string` | `values.String` | `values.StringView` | `values.String` |
-| `[]byte` | `values.ByteSlice` | `values.ByteSliceView` | `values.ByteSliceView` |
-| `complex64`, `complex128` | `scalar` | `scalar` | `scalar` |
-| `time.Time` | `scalar.TimeUnixUTC` | `scalar.TimeUnixUTC` | `scalar.TimeUnixUTC` |
+| `int`, `int64`, `int32`, `int16`, `uint`, ... | `varint` | `fixed` | `fixed` |
+| `int8`, `uint8`, `byte`, `float32`, `float64` | `fixed` | `fixed` | `fixed` |
+| `bool` | `value.Bool` | `value.Bool` | `value.Bool` |
+| `string` | `value.String` | `value.StringView` | `value.String` |
+| `[]byte` | `value.ByteSlice` | `value.ByteSliceView` | `value.ByteSliceView` |
+| `complex64`, `complex128` | `fixed` | `fixed` | `fixed` |
+| `time.Time` | `fixed.TimeUnixUTC` | `fixed.TimeUnixUTC` | `fixed.TimeUnixUTC` |
 
 ## 6. Use cases
 
@@ -582,11 +582,11 @@ var ErrUnknownLevel = errors.New("unknown level")
 type levelCodec struct{}
 
 func (levelCodec) Marshal(v Level, bs []byte) (n int) {
-	return scalar.Byte.Marshal(byte(v), bs)
+	return fixed.Byte.Marshal(byte(v), bs)
 }
 
 func (levelCodec) Unmarshal(bs []byte) (v Level, n int, err error) {
-	b, n, err := scalar.Byte.Unmarshal(bs)
+	b, n, err := fixed.Byte.Unmarshal(bs)
 	if err != nil {
 		return 0, n, err
 	}
@@ -597,7 +597,7 @@ func (levelCodec) Unmarshal(bs []byte) (v Level, n int, err error) {
 }
 
 func (levelCodec) Size(v Level) (size int) { return 1 }
-func (levelCodec) Skip(bs []byte) (n int, err error) { return scalar.Byte.Skip(bs) }
+func (levelCodec) Skip(bs []byte) (n int, err error) { return fixed.Byte.Skip(bs) }
 ```
 
 Unknown enum values are a fact of life in evolving systems; rejecting them is a
@@ -625,10 +625,10 @@ func (millisCodec) Skip(bs []byte) (n int, err error) { return varint.Int64.Skip
 
 ```go
 name := "hello world"
-bs := binco.Encode(values.String, name)     // [11 104 101 ... 100]
+bs := binco.Encode(value.String, name)     // [11 104 101 ... 100]
 
 blob := []byte{1, 2, 3}
-bs = binco.Encode(values.ByteSlice, blob)   // [3 1 2 3]
+bs = binco.Encode(value.ByteSlice, blob)   // [3 1 2 3]
 ```
 
 Strings are UTF-8 by convention, byte slices are fixed. Both are length-prefixed,
@@ -638,8 +638,8 @@ so `nil` and `""`/`[]byte{}` encode identically and decode to an empty value.
 after a validator accepted it.
 
 ```go
-boundedText := values.NewStringSerializer(
-	values.WithStringLenValidator(binco.ValidatorFn[int](func(n int) error {
+boundedText := value.NewStringSerializer(
+	value.WithStringLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<16 {
 			return errors.New("string too long")
 		}
@@ -647,8 +647,8 @@ boundedText := values.NewStringSerializer(
 	})),
 )
 
-boundedBlob := values.NewByteSliceSerializer(
-	values.WithBytesLenValidator(binco.ValidatorFn[int](func(n int) error {
+boundedBlob := value.NewByteSliceSerializer(
+	value.WithBytesLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<20 {
 			return errors.New("blob too large")
 		}
@@ -657,11 +657,11 @@ boundedBlob := values.NewByteSliceSerializer(
 )
 ```
 
-**Zero-copy variants.** If the buffer outlives the value, `values.StringView` and
-`values.ByteSliceView` avoid the copy:
+**Zero-copy variants.** If the buffer outlives the value, `value.StringView` and
+`value.ByteSliceView` avoid the copy:
 
 ```go
-s, n, err := values.StringView.Unmarshal(bs)   // s aliases bs
+s, n, err := value.StringView.Unmarshal(bs)   // s aliases bs
 ```
 
 Read [Zero-copy hot paths](#614-zero-copy-hot-paths) before using it.
@@ -695,27 +695,27 @@ type Foo struct {
 package main
 
 import (
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
 var (
 	FooSerializer  = fooSerializer{}
-	intsSerializer = values.NewSliceSerializer(varint.Int)
+	intsSerializer = value.NewSliceSerializer(varint.Int)
 )
 
 type fooSerializer struct{}
 
 func (s fooSerializer) Marshal(v Foo, bs []byte) (n int) {
 
-	n = values.String.Marshal(v.Str, bs)
+	n = value.String.Marshal(v.Str, bs)
 
 	return n + intsSerializer.Marshal(v.Sl, bs[n:])
 }
 
 func (s fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
 
-	v.Str, n, err = values.String.Unmarshal(bs)
+	v.Str, n, err = value.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -728,11 +728,11 @@ func (s fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
 }
 
 func (s fooSerializer) Size(v Foo) (size int) {
-	return values.String.Size(v.Str) + intsSerializer.Size(v.Sl)
+	return value.String.Size(v.Str) + intsSerializer.Size(v.Sl)
 }
 
 func (s fooSerializer) Skip(bs []byte) (n int, err error) {
-	n, err = values.String.Skip(bs)
+	n, err = value.String.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -861,14 +861,14 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
 func main() {
 	var (
 		value      = [3]int{1, 2, 3}
-		serializer = values.NewArraySerializer[[3]int, int](varint.Int)
+		serializer = value.NewArraySerializer[[3]int, int](varint.Int)
 	)
 
 	size := serializer.Size(value)
@@ -891,7 +891,7 @@ func main() {
 	}
 	fmt.Printf("skipped: %d bytes\n", n)
 
-	shorter := binco.Encode(values.NewSliceSerializer(varint.Int), []int{1, 2})
+	shorter := binco.Encode(value.NewSliceSerializer(varint.Int), []int{1, 2})
 	if _, _, err = serializer.Unmarshal(shorter); err != nil {
 		fmt.Printf("shorter payload: %v\n", err)
 	}
@@ -919,22 +919,22 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/scalar"
+	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
 func main() {
 	var (
-		value = []int{1, 2, 3}
+		items = []int{1, 2, 3}
 
-		serializer = values.NewSliceSerializer(varint.Int)
+		serializer = value.NewSliceSerializer(varint.Int)
 
-		rawLenSerializer = values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](scalar.Int))
+		rawLenSerializer = value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](fixed.Int))
 	)
 
-	bs := binco.Encode(serializer, value)
-	fmt.Printf("value:     %v\n", value)
+	bs := binco.Encode(serializer, items)
+	fmt.Printf("items:     %v\n", items)
 	fmt.Printf("encoded:   %v (%d bytes)\n", bs, len(bs))
 
 	back, n, err := serializer.Unmarshal(bs)
@@ -943,7 +943,7 @@ func main() {
 	}
 	fmt.Printf("decoded:   %v (%d bytes)\n", back, n)
 
-	bs = binco.Encode(rawLenSerializer, value)
+	bs = binco.Encode(rawLenSerializer, items)
 	fmt.Printf("raw len:   %v (%d bytes)\n", bs, len(bs))
 
 	for _, v := range [][]int{nil, {}} {
@@ -965,7 +965,7 @@ func main() {
 Output:
 
 ```text
-value:     [1 2 3]
+items:     [1 2 3]
 encoded:   [3 2 4 6] (4 bytes)
 decoded:   [1 2 3] (4 bytes)
 raw len:   [3 0 0 0 0 0 0 0 2 4 6] (11 bytes)
@@ -986,20 +986,20 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
 func main() {
 	var (
-		value = map[int]string{1: "one", 2: "two", 3: "three"}
+		counts = map[int]string{1: "one", 2: "two", 3: "three"}
 
-		serializer = values.NewMapSerializer(varint.Int, values.String)
+		serializer = value.NewMapSerializer(varint.Int, value.String)
 	)
 
-	bs := make([]byte, serializer.Size(value))
-	n := serializer.Marshal(value, bs)
-	fmt.Printf("value:    %v\n", sorted(value))
+	bs := make([]byte, serializer.Size(counts))
+	n := serializer.Marshal(counts, bs)
+	fmt.Printf("counts:   %v\n", sorted(counts))
 	fmt.Printf("size:     %d bytes\n", len(bs))
 	fmt.Printf("encoded:  %v (wrote %d)\n", bs, n)
 
@@ -1040,7 +1040,7 @@ func sorted(m map[int]string) string {
 Output:
 
 ```text
-value:    {1:"one", 2:"two", 3:"three"}
+counts:   {1:"one", 2:"two", 3:"three"}
 size:     18 bytes
 encoded:  [3 2 3 111 110 101 4 3 116 119 111 6 5 116 104 114 101 101] (wrote 18)
 decoded:  {1:"one", 2:"two", 3:"three"} (read 18)
@@ -1052,14 +1052,14 @@ empty:    len=0, nil=false
 fixed-size record matters:
 
 ```go
-seekable := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](scalar.Int))
+seekable := value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](fixed.Int))
 ```
 
 **Canonical maps.** Use the sorted map codec when the bytes must be reproducible
 (signatures, content addressing, golden files):
 
 ```go
-canonical := values.NewSortedMapSerializer(values.String, varint.Int)
+canonical := value.NewSortedMapSerializer(value.String, varint.Int)
 ```
 
 **Sets.** A set is a map with an empty value, or a sorted slice of keys.
@@ -1077,15 +1077,15 @@ type Profile struct {
 	Bio      string    // always present
 }
 
-var profileSerializer = values.NewPtrSerializer(values.String) // use for Nickname
+var profileSerializer = value.NewPtrSerializer(value.String) // use for Nickname
 ```
 
-A nil pointer costs one byte, a non-nil pointer costs one byte plus the values.
+A nil pointer costs one byte, a non-nil pointer costs one byte plus the value.
 
-**Sentinel values.** When the domain has a spare value (empty string, zero id),
+**Sentinel value.** When the domain has a spare value (empty string, zero id),
 use it and document it. No extra byte on the wire.
 
-**Presence flag plus values.** When you need "set to empty" distinct from
+**Presence flag plus value.** When you need "set to empty" distinct from
 "unset", encode a bool:
 
 ```go
@@ -1101,7 +1101,7 @@ Decode with a validator to keep the pair consistent.
 
 A plain pointer codec writes every pointer by value: two fields pointing at
 the same value store it twice, and a cycle cannot be encoded at all. Pointer
-mapping (`values.PointerSerializer`) assigns an id to each pointer and writes the
+mapping (`value.PointerSerializer`) assigns an id to each pointer and writes the
 pointed-to data only the first time; later occurrences are the mapping flag plus
 the id.
 
@@ -1137,28 +1137,28 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 )
 
 func MakeTwoPtrsSerializer() binco.Serializer[TwoPtrs] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return values.WrapPointer(ptrMap, revPointerMap, newTwoPtrsSerializer(ptrMap, revPointerMap))
+	return value.WrapPointer(ptrMap, revPointerMap, newTwoPtrsSerializer(ptrMap, revPointerMap))
 }
 
 func MakeEmbeddedPtrsSerializer() binco.Serializer[EmbeddedPtrs] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return values.WrapPointer(ptrMap, revPointerMap, newEmbeddedPtrsSerializer(ptrMap, revPointerMap))
+	return value.WrapPointer(ptrMap, revPointerMap, newEmbeddedPtrsSerializer(ptrMap, revPointerMap))
 }
 
 func newTwoPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) twoPtrsSerializer {
-	return twoPtrsSerializer{strPtrSerializer: values.PointerSerializer(ptrMap, revPointerMap, values.String)}
+	return twoPtrsSerializer{strPtrSerializer: value.PointerSerializer(ptrMap, revPointerMap, value.String)}
 }
 
 func newEmbeddedPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) embeddedPtrsSerializer {
 	return embeddedPtrsSerializer{
 
 		twoSerializer:  newTwoPtrsSerializer(ptrMap, revPointerMap),
-		ptr3Serializer: values.PointerSerializer(ptrMap, revPointerMap, values.String),
+		ptr3Serializer: value.PointerSerializer(ptrMap, revPointerMap, value.String),
 	}
 }
 
@@ -1324,7 +1324,7 @@ The wiring rules:
 
 1. Every pointer codec of one value shares the same `PointerMap` and
    `ReversePointerMap`, or the ids will not match.
-2. Wrap the outermost codec with `values.WrapPointer`, which clears both maps
+2. Wrap the outermost codec with `value.WrapPointer`, which clears both maps
    around every operation (including `Size`, which assigns ids). A wrapped codec
    is stateful: give each goroutine its own maps.
 3. Ids start at zero in encounter order and remember the type they were defined
@@ -1333,13 +1333,13 @@ The wiring rules:
    pointer.
 
 **When not to use it.** For a tree without shared references, the plain
-`values.NewPtrSerializer` is smaller and faster: no ids, no maps, no
+`value.NewPtrSerializer` is smaller and faster: no ids, no maps, no
 bookkeeping per pointer.
 
 ### 6.8 Cycles linked lists trees graphs
 
 A cycle is a pointer graph where following pointers returns to a node. The
-plain pointer codec cannot represent it; `values.PointerSerializer` can, because
+plain pointer codec cannot represent it; `value.PointerSerializer` can, because
 the second visit is written as an id. Each element is written once, and the back references become
 ids.
 
@@ -1453,13 +1453,13 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
 func MakeLinkedListSerializer[T any](valSerializer binco.Serializer[T]) binco.Serializer[LinkedList[T]] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return values.WrapPointer(ptrMap, revPointerMap, newLinkedListSerializer(ptrMap, revPointerMap, valSerializer))
+	return value.WrapPointer(ptrMap, revPointerMap, newLinkedListSerializer(ptrMap, revPointerMap, valSerializer))
 }
 
 func newLinkedListSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
@@ -1471,7 +1471,7 @@ func newLinkedListSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *bin
 	)
 
 	elem = elemSerializer[T]{valSerializer: valSerializer, elemPtrSerializer: &elemPtrSerializer}
-	elemPtrSerializer = values.PointerSerializer(ptrMap, revPointerMap, elem)
+	elemPtrSerializer = value.PointerSerializer(ptrMap, revPointerMap, elem)
 
 	return linkedListSerializer[T]{elemPtrSerializer: elemPtrSerializer}
 }
@@ -1752,7 +1752,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -1760,7 +1760,7 @@ func MakeGraphSerializer[T comparable, V any](keySerializer binco.Serializer[T],
 	valSerializer binco.Serializer[V],
 ) binco.Serializer[Graph[T, V]] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return values.WrapPointer(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap, keySerializer, valSerializer))
+	return value.WrapPointer(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap, keySerializer, valSerializer))
 }
 
 func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
@@ -1776,11 +1776,11 @@ func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
 		edge   = edgeSerializer[T, V]{vertexPtrSerializer: &vertexPtrSerializer}
 		vertex = vertexSerializer[T, V]{valSerializer: valSerializer, edgesSerializer: &edgesSerializer}
 	)
-	edgePtrSerializer = values.PointerSerializer(ptrMap, revPointerMap, edge)
-	vertexPtrSerializer = values.PointerSerializer(ptrMap, revPointerMap, vertex)
+	edgePtrSerializer = value.PointerSerializer(ptrMap, revPointerMap, edge)
+	vertexPtrSerializer = value.PointerSerializer(ptrMap, revPointerMap, vertex)
 
-	edgesSerializer = values.NewMapSerializer(keySerializer, edgePtrSerializer)
-	verticesSerializer = values.NewMapSerializer(keySerializer, vertexPtrSerializer)
+	edgesSerializer = value.NewMapSerializer(keySerializer, edgePtrSerializer)
+	verticesSerializer = value.NewMapSerializer(keySerializer, vertexPtrSerializer)
 
 	return graphSerializer[T, V]{verticesSerializer: verticesSerializer}
 }
@@ -1886,13 +1886,13 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
 func main() {
 	graph := CyclicGraph()
-	serializer := MakeGraphSerializer[int, string](varint.Int, values.String)
+	serializer := MakeGraphSerializer[int, string](varint.Int, value.String)
 
 	bs := make([]byte, serializer.Size(graph))
 	n := serializer.Marshal(graph, bs)
@@ -1956,10 +1956,10 @@ skipped: 45 bytes
 ```
 
 **Trees.** A tree with parent pointers has the same shape: use
-`values.PointerSerializer` for the parent and child pointers, and leave the root's
+`value.PointerSerializer` for the parent and child pointers, and leave the root's
 parent nil.
 
-**Depth.** `values.PointerSerializer` writes data the first time it meets a
+**Depth.** `value.PointerSerializer` writes data the first time it meets a
 pointer, so a value is
 written and read once. Recursion is bounded by `binco.MaxDepth`; a
 pathologically deep graph reports `binco.ErrTooDeep` instead of exhausting the
@@ -2004,7 +2004,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -2019,8 +2019,8 @@ var (
 )
 
 var (
-	FooTypedSerializer = values.NewTypedSerializer[Foo](FooType, FooSerializer)
-	BarTypedSerializer = values.NewTypedSerializer[Bar](BarType, BarSerializer)
+	FooTypedSerializer = value.NewTypedSerializer[Foo](FooType, FooSerializer)
+	BarTypedSerializer = value.NewTypedSerializer[Bar](BarType, BarSerializer)
 )
 
 type fooSerializer struct{}
@@ -2045,20 +2045,20 @@ func (fooSerializer) Skip(bs []byte) (n int, err error) {
 type barSerializer struct{}
 
 func (barSerializer) Marshal(v Bar, bs []byte) (n int) {
-	return values.String.Marshal(v.Str, bs)
+	return value.String.Marshal(v.Str, bs)
 }
 
 func (barSerializer) Unmarshal(bs []byte) (v Bar, n int, err error) {
-	v.Str, n, err = values.String.Unmarshal(bs)
+	v.Str, n, err = value.String.Unmarshal(bs)
 	return
 }
 
 func (barSerializer) Size(v Bar) (size int) {
-	return values.String.Size(v.Str)
+	return value.String.Size(v.Str)
 }
 
 func (barSerializer) Skip(bs []byte) (n int, err error) {
-	return values.String.Skip(bs)
+	return value.String.Skip(bs)
 }
 ```
 
@@ -2094,7 +2094,7 @@ func main() {
 			wrong.Expected(), wrong.Actual())
 	}
 
-	typ, n, err := values.TypeID.Unmarshal(fooBS)
+	typ, n, err := value.TypeID.Unmarshal(fooBS)
 	if err != nil {
 		panic(err)
 	}
@@ -2103,7 +2103,7 @@ func main() {
 
 func receive(bs []byte) (err error) {
 
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := value.TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2202,7 +2202,7 @@ import (
 	"reflect"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -2215,8 +2215,8 @@ var (
 	CopySerializer   = copySerializer{}
 	InsertSerializer = insertSerializer{}
 
-	CopyTypedSerializer   = values.NewTypedSerializer[Copy](CopyType, CopySerializer)
-	InsertTypedSerializer = values.NewTypedSerializer[Insert](InsertType, InsertSerializer)
+	CopyTypedSerializer   = value.NewTypedSerializer[Copy](CopyType, CopySerializer)
+	InsertTypedSerializer = value.NewTypedSerializer[Insert](InsertType, InsertSerializer)
 
 	InstructionSerializer = instructionSerializer{}
 )
@@ -2256,20 +2256,20 @@ func (copySerializer) Skip(bs []byte) (n int, err error) {
 type insertSerializer struct{}
 
 func (insertSerializer) Marshal(v Insert, bs []byte) (n int) {
-	return values.String.Marshal(v.Str, bs)
+	return value.String.Marshal(v.Str, bs)
 }
 
 func (insertSerializer) Unmarshal(bs []byte) (v Insert, n int, err error) {
-	v.Str, n, err = values.String.Unmarshal(bs)
+	v.Str, n, err = value.String.Unmarshal(bs)
 	return
 }
 
 func (insertSerializer) Size(v Insert) (size int) {
-	return values.String.Size(v.Str)
+	return value.String.Size(v.Str)
 }
 
 func (insertSerializer) Skip(bs []byte) (n int, err error) {
-	return values.String.Skip(bs)
+	return value.String.Skip(bs)
 }
 
 type instructionSerializer struct{}
@@ -2291,7 +2291,7 @@ func (instructionSerializer) Size(v Instruction) (size int) {
 }
 
 func (instructionSerializer) Unmarshal(bs []byte) (v Instruction, n int, err error) {
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := value.TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2309,7 +2309,7 @@ func (instructionSerializer) Unmarshal(bs []byte) (v Instruction, n int, err err
 }
 
 func (instructionSerializer) Skip(bs []byte) (n int, err error) {
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := value.TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2330,7 +2330,7 @@ func (instructionSerializer) Skip(bs []byte) (n int, err error) {
 **`typed/oneof/main.go`**
 
 ```go
-// Command oneof encodes a Go interface: a type identifier followed by the concrete values.
+// Command oneof encodes a Go interface: a type identifier followed by the concrete value.
 package main
 
 import (
@@ -2408,7 +2408,7 @@ migration function. Old payloads stay
 readable forever, and new payloads only ever contain the current version.
 
 The complete program below has `FooV1` and `FooV2`, writes the current version,
-decodes both, and shows `binco.Marshal`/`binco.MarshalTyped` on the same values.
+decodes both, and shows `binco.Marshal`/`binco.MarshalTyped` on the same value.
 
 **`typed/versioning/foo.go`**
 
@@ -2476,7 +2476,7 @@ import (
 	"strconv"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -2489,8 +2489,8 @@ var (
 	FooV1Serializer = fooV1Serializer{}
 	FooV2Serializer = fooV2Serializer{}
 
-	FooV1TypedSerializer = values.NewTypedSerializer[FooV1](FooV1Type, FooV1Serializer)
-	FooV2TypedSerializer = values.NewTypedSerializer[FooV2](FooV2Type, FooV2Serializer)
+	FooV1TypedSerializer = value.NewTypedSerializer[FooV1](FooV1Type, FooV1Serializer)
+	FooV2TypedSerializer = value.NewTypedSerializer[FooV2](FooV2Type, FooV2Serializer)
 
 	FooSerializer = fooSerializer{}
 )
@@ -2517,20 +2517,20 @@ func (fooV1Serializer) Skip(bs []byte) (n int, err error) {
 type fooV2Serializer struct{}
 
 func (fooV2Serializer) Marshal(v FooV2, bs []byte) (n int) {
-	return values.String.Marshal(v.Str, bs)
+	return value.String.Marshal(v.Str, bs)
 }
 
 func (fooV2Serializer) Unmarshal(bs []byte) (v FooV2, n int, err error) {
-	v.Str, n, err = values.String.Unmarshal(bs)
+	v.Str, n, err = value.String.Unmarshal(bs)
 	return
 }
 
 func (fooV2Serializer) Size(v FooV2) (size int) {
-	return values.String.Size(v.Str)
+	return value.String.Size(v.Str)
 }
 
 func (fooV2Serializer) Skip(bs []byte) (n int, err error) {
-	return values.String.Skip(bs)
+	return value.String.Skip(bs)
 }
 
 type fooSerializer struct{}
@@ -2544,7 +2544,7 @@ func (fooSerializer) Size(v Foo) (size int) {
 }
 
 func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := value.TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2569,7 +2569,7 @@ func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
 }
 
 func (fooSerializer) Skip(bs []byte) (n int, err error) {
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := value.TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2702,8 +2702,8 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	wvalues "github.com/malivvan/binco/wire/values"
-	wscalar "github.com/malivvan/binco/wire/scalar"
+	wvalue "github.com/malivvan/binco/wire/value"
+	wfixed "github.com/malivvan/binco/wire/fixed"
 )
 
 const (
@@ -2744,117 +2744,117 @@ func (m Upload) writeTo(w wire.Writer) (n int, err error) {
 }
 
 var (
-	LoginTyped  = wvalues.NewTypedSerializer(LoginType, loginSerializer{})
-	ChatTyped   = wvalues.NewTypedSerializer(ChatType, chatSerializer{})
-	UploadTyped = wvalues.NewTypedSerializer(UploadType, uploadSerializer{})
+	LoginTyped  = wvalue.NewTypedSerializer(LoginType, loginSerializer{})
+	ChatTyped   = wvalue.NewTypedSerializer(ChatType, chatSerializer{})
+	UploadTyped = wvalue.NewTypedSerializer(UploadType, uploadSerializer{})
 )
 
 type loginSerializer struct{}
 
 func (loginSerializer) Marshal(v Login, w wire.Writer) (n int, err error) {
-	return wvalues.String.Marshal(v.User, w)
+	return wvalue.String.Marshal(v.User, w)
 }
 
 func (loginSerializer) Unmarshal(r wire.Reader) (v Login, n int, err error) {
-	v.User, n, err = wvalues.String.Unmarshal(r)
+	v.User, n, err = wvalue.String.Unmarshal(r)
 	return
 }
 
 func (loginSerializer) Size(v Login) (size int) {
-	return wvalues.String.Size(v.User)
+	return wvalue.String.Size(v.User)
 }
 
 func (loginSerializer) Skip(r wire.Reader) (n int, err error) {
-	return wvalues.String.Skip(r)
+	return wvalue.String.Skip(r)
 }
 
 type chatSerializer struct{}
 
 func (chatSerializer) Marshal(v Chat, w wire.Writer) (n int, err error) {
-	n, err = wvalues.String.Marshal(v.From, w)
+	n, err = wvalue.String.Marshal(v.From, w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalues.String.Marshal(v.Text, w)
+	n1, err = wvalue.String.Marshal(v.Text, w)
 	n += n1
 	if err != nil {
 		return
 	}
-	n1, err = wscalar.TimeUnixUTC.Marshal(v.At, w)
+	n1, err = wfixed.TimeUnixUTC.Marshal(v.At, w)
 	return n + n1, err
 }
 
 func (chatSerializer) Unmarshal(r wire.Reader) (v Chat, n int, err error) {
-	v.From, n, err = wvalues.String.Unmarshal(r)
+	v.From, n, err = wvalue.String.Unmarshal(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	v.Text, n1, err = wvalues.String.Unmarshal(r)
+	v.Text, n1, err = wvalue.String.Unmarshal(r)
 	n += n1
 	if err != nil {
 		return
 	}
-	v.At, n1, err = wscalar.TimeUnixUTC.Unmarshal(r)
+	v.At, n1, err = wfixed.TimeUnixUTC.Unmarshal(r)
 	n += n1
 	return
 }
 
 func (chatSerializer) Size(v Chat) (size int) {
-	return wvalues.String.Size(v.From) + wvalues.String.Size(v.Text) +
-		wscalar.TimeUnixUTC.Size(v.At)
+	return wvalue.String.Size(v.From) + wvalue.String.Size(v.Text) +
+		wfixed.TimeUnixUTC.Size(v.At)
 }
 
 func (chatSerializer) Skip(r wire.Reader) (n int, err error) {
-	n, err = wvalues.String.Skip(r)
+	n, err = wvalue.String.Skip(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalues.String.Skip(r)
+	n1, err = wvalue.String.Skip(r)
 	n += n1
 	if err != nil {
 		return
 	}
-	n1, err = wscalar.TimeUnixUTC.Skip(r)
+	n1, err = wfixed.TimeUnixUTC.Skip(r)
 	return n + n1, err
 }
 
 type uploadSerializer struct{}
 
 func (uploadSerializer) Marshal(v Upload, w wire.Writer) (n int, err error) {
-	n, err = wvalues.String.Marshal(v.Name, w)
+	n, err = wvalue.String.Marshal(v.Name, w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalues.ByteSlice.Marshal(v.Data, w)
+	n1, err = wvalue.ByteSlice.Marshal(v.Data, w)
 	return n + n1, err
 }
 
 func (uploadSerializer) Unmarshal(r wire.Reader) (v Upload, n int, err error) {
-	v.Name, n, err = wvalues.String.Unmarshal(r)
+	v.Name, n, err = wvalue.String.Unmarshal(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	v.Data, n1, err = wvalues.ByteSlice.Unmarshal(r)
+	v.Data, n1, err = wvalue.ByteSlice.Unmarshal(r)
 	n += n1
 	return
 }
 
 func (uploadSerializer) Size(v Upload) (size int) {
-	return wvalues.String.Size(v.Name) + wvalues.ByteSlice.Size(v.Data)
+	return wvalue.String.Size(v.Name) + wvalue.ByteSlice.Size(v.Data)
 }
 
 func (uploadSerializer) Skip(r wire.Reader) (n int, err error) {
-	n, err = wvalues.String.Skip(r)
+	n, err = wvalue.String.Skip(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalues.ByteSlice.Skip(r)
+	n1, err = wvalue.ByteSlice.Skip(r)
 	return n + n1, err
 }
 ```
@@ -2935,7 +2935,7 @@ func receive(r wire.Reader) (stats, error) {
 	var st stats
 	for {
 
-		typ, n, err := wvalues.TypeID.Unmarshal(r)
+		typ, n, err := wvalue.TypeID.Unmarshal(r)
 		if errors.Is(err, io.EOF) {
 			return st, nil
 		}
@@ -2995,7 +2995,7 @@ type unknownMessage struct{}
 
 func (unknownMessage) writeTo(w wire.Writer) (n int, err error) {
 
-	if n, err = wvalues.TypeID.Marshal(binco.Type(99), w); err != nil {
+	if n, err = wvalue.TypeID.Marshal(binco.Type(99), w); err != nil {
 		return
 	}
 	var n1 int
@@ -3047,7 +3047,7 @@ validates, and `Skip` performs only structural checks, so it never calls a
 validator.
 
 The three programs below validate a string length, slice length and elements,
-and map length, keys and values.
+and map length, keys and value.
 
 **`validation/string/main.go`**
 
@@ -3061,7 +3061,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 )
 
 const maxLen = 10
@@ -3079,7 +3079,7 @@ func (l lengthLimit) Validate(n int) error {
 
 func main() {
 
-	serializer := values.NewStringSerializer(values.WithStringLenValidator(lengthLimit{max: maxLen}))
+	serializer := value.NewStringSerializer(value.WithStringLenValidator(lengthLimit{max: maxLen}))
 
 	for _, value := range []string{"hello", strings.Repeat("a", maxLen+1)} {
 		bs := binco.Encode(serializer, value)
@@ -3094,7 +3094,7 @@ func main() {
 	}
 
 	big := strings.Repeat("a", maxLen+1)
-	got, _, err := values.String.Unmarshal(binco.Encode(values.String, big))
+	got, _, err := value.String.Unmarshal(binco.Encode(value.String, big))
 	if err != nil {
 		panic(err)
 	}
@@ -3131,7 +3131,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 )
 
 var (
@@ -3156,10 +3156,10 @@ func main() {
 		return nil
 	})
 
-	serializer := values.NewSliceSerializer(
-		values.String,
-		values.WithSliceLenValidator[string](lenVl),
-		values.WithSliceElemValidator[string](elemVl),
+	serializer := value.NewSliceSerializer(
+		value.String,
+		value.WithSliceLenValidator[string](lenVl),
+		value.WithSliceElemValidator[string](elemVl),
 	)
 
 	values := [][]string{
@@ -3215,7 +3215,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -3249,12 +3249,12 @@ func main() {
 		return nil
 	})
 
-	serializer := values.NewMapSerializer(
+	serializer := value.NewMapSerializer(
 		varint.Int,
-		values.String,
-		values.WithMapLenValidator[int, string](lenVl),
-		values.WithMapKeyValidator[int, string](keyVl),
-		values.WithMapValueValidator[int, string](valueVl),
+		value.String,
+		value.WithMapLenValidator[int, string](lenVl),
+		value.WithMapKeyValidator[int, string](keyVl),
+		value.WithMapValueValidator[int, string](valueVl),
 	)
 
 	values := []map[int]string{
@@ -3331,15 +3331,15 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/scalar"
+	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
 var (
 	idSerializer    = varint.Int
-	nameSerializer  = values.String
-	scoreSerializer = scalar.Int32
+	nameSerializer  = value.String
+	scoreSerializer = fixed.Int32
 )
 
 func main() {
@@ -3426,7 +3426,7 @@ value in reverse order, buffer that value first and use the buffer API.
 
 ### 6.14 Zero-copy hot paths
 
-`values.StringView` and `values.ByteSliceView` decode strings and byte slices
+`value.StringView` and `value.ByteSliceView` decode strings and byte slices
 without copying: the returned value **aliases the input buffer**. That is the
 fastest option and the easiest to get wrong. The program below shows the payload
 equivalence with the copying codecs, the aliasing pitfall (a reused buffer changes
@@ -3443,15 +3443,15 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/scalar"
+	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/value"
 )
 
 func main() {
 
-	value := "hello"
-	fmt.Printf("values.StringView: %v\n", binco.Encode(values.StringView, value))
-	fmt.Printf("values.String:     %v\n\n", binco.Encode(values.String, value))
+	text := "hello"
+	fmt.Printf("value.StringView: %v\n", binco.Encode(value.StringView, text))
+	fmt.Printf("value.String:     %v\n\n", binco.Encode(value.String, text))
 
 	messages := []string{"first", "second"}
 	buf := make([]byte, 64)
@@ -3462,9 +3462,9 @@ func main() {
 	)
 	for _, msg := range messages {
 
-		n := copy(buf, binco.Encode(values.StringView, msg))
+		n := copy(buf, binco.Encode(value.StringView, msg))
 
-		str, _, err := values.StringView.Unmarshal(buf[:n])
+		str, _, err := value.StringView.Unmarshal(buf[:n])
 		if err != nil {
 			panic(err)
 		}
@@ -3478,8 +3478,8 @@ func main() {
 	fmt.Printf("\naliased strings after the loop: %q\n", aliased)
 	fmt.Printf("copied strings after the loop:  %q\n", copied)
 
-	payload := binco.Encode(values.ByteSliceView, []byte{1, 2, 3})
-	data, _, err := values.ByteSliceView.Unmarshal(payload)
+	payload := binco.Encode(value.ByteSliceView, []byte{1, 2, 3})
+	data, _, err := value.ByteSliceView.Unmarshal(payload)
 	if err != nil {
 		panic(err)
 	}
@@ -3487,27 +3487,27 @@ func main() {
 	payload[1] = 9
 	fmt.Printf("after modifying the payload: %v (the decoded slice changed)\n", data)
 
-	safe, _, err := values.ByteSlice.Unmarshal(payload)
+	safe, _, err := value.ByteSlice.Unmarshal(payload)
 	if err != nil {
 		panic(err)
 	}
 	payload[1] = 7
-	fmt.Printf("values.ByteSlice copied %v and is unaffected by the payload change to %v\n",
+	fmt.Printf("value.ByteSlice copied %v and is unaffected by the payload change to %v\n",
 		safe, payload)
 
 	parts := make([]string, 0, 4)
 	for _, v := range []uint64{0, 40, 1 << 40, ^uint64(0)} {
-		bs := binco.Encode(scalar.Uint64, v)
-		got, _, err := scalar.Uint64.Unmarshal(bs)
+		bs := binco.Encode(fixed.Uint64, v)
+		got, _, err := fixed.Uint64.Unmarshal(bs)
 		if err != nil {
 			panic(err)
 		}
 		parts = append(parts, fmt.Sprintf("%d (%d bytes)", got, len(bs)))
 	}
-	fmt.Printf("scalar.Uint64 round trips: %s\n", strings.Join(parts, ", "))
+	fmt.Printf("fixed.Uint64 round trips: %s\n", strings.Join(parts, ", "))
 
 	arr := [3]int32{7, 8, 9}
-	arrSerializer := values.NewArraySerializer[[3]int32, int32](scalar.Int32)
+	arrSerializer := value.NewArraySerializer[[3]int32, int32](fixed.Int32)
 	arrBS := binco.Encode(arrSerializer, arr)
 	gotArr, _, err := arrSerializer.Unmarshal(arrBS)
 	if err != nil {
@@ -3520,8 +3520,8 @@ func main() {
 Output:
 
 ```text
-values.StringView: [5 104 101 108 108 111]
-values.String:     [5 104 101 108 108 111]
+value.StringView: [5 104 101 108 108 111]
+value.String:     [5 104 101 108 108 111]
 
 processing "first"
 processing "second"
@@ -3531,8 +3531,8 @@ copied strings after the loop:  ["first" "second"]
 
 decoded bytes: [1 2 3]
 after modifying the payload: [9 2 3] (the decoded slice changed)
-values.ByteSlice copied [9 2 3] and is unaffected by the payload change to [3 7 2 3]
-scalar.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
+value.ByteSlice copied [9 2 3] and is unaffected by the payload change to [3 7 2 3]
+fixed.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
 array: [7 8 9] → [7 8 9] (13 bytes)
 ```
 
@@ -3542,7 +3542,7 @@ The rules:
    string changes under you.
 2. **Never write through the returned slice.** It is the payload.
 3. **Copy when it must outlive the buffer**: `strings.Clone(s)`,
-   `bytes.Clone(b)`, or use `values.String`/`values.ByteSlice`, which copy
+   `bytes.Clone(b)`, or use `value.String`/`value.ByteSlice`, which copy
    while decoding.
 
 Scalars are converted through `encoding/binary` with an explicit little-endian
@@ -3696,7 +3696,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -3706,7 +3706,7 @@ var (
 	FooSerializer = fooSerializer{}
 	BarSerializer = barSerializer{}
 
-	FooTypedSerializer = values.NewTypedSerializer[Foo](FooType, FooSerializer)
+	FooTypedSerializer = value.NewTypedSerializer[Foo](FooType, FooSerializer)
 )
 
 type fooSerializer struct{}
@@ -3731,20 +3731,20 @@ func (fooSerializer) Skip(bs []byte) (n int, err error) {
 type barSerializer struct{}
 
 func (barSerializer) Marshal(v Bar, bs []byte) (n int) {
-	return values.String.Marshal(v.Str, bs)
+	return value.String.Marshal(v.Str, bs)
 }
 
 func (barSerializer) Unmarshal(bs []byte) (v Bar, n int, err error) {
-	v.Str, n, err = values.String.Unmarshal(bs)
+	v.Str, n, err = value.String.Unmarshal(bs)
 	return
 }
 
 func (barSerializer) Size(v Bar) (size int) {
-	return values.String.Size(v.Str)
+	return value.String.Size(v.Str)
 }
 
 func (barSerializer) Skip(bs []byte) (n int, err error) {
-	return values.String.Skip(bs)
+	return value.String.Skip(bs)
 }
 ```
 
@@ -3830,7 +3830,7 @@ type treeCodec struct {
 }
 
 func (c treeCodec) childrenSerializer() binco.Serializer[[]Tree] {
-	return values.NewSliceSerializer(*c.self)
+	return value.NewSliceSerializer(*c.self)
 }
 
 func (c treeCodec) Marshal(v Tree, bs []byte) (n int) {
@@ -3965,35 +3965,35 @@ func writeOrder(w io.Writer, v Order) error {
 ```
 
 **Decoding allocations.** Slices, maps and strings allocate by construction.
-`values.StringView`/`values.ByteSliceView` are the only zero-allocation decoders,
+`value.StringView`/`value.ByteSliceView` are the only zero-allocation decoders,
 and `Skip` is the only way to decode nothing. For a fixed-size message, decode into
 reused fields (a slice's backing array can be reused by decoding into
-`v.Items[:0]` and appending, which is what `values` cannot do for you - it
+`v.Items[:0]` and appending, which is what `value` cannot do for you - it
 allocates a new slice each time).
 
 ### 6.18 Concurrency
 
 * **Buffer codecs are stateless** (except the pointer-mapping codec), so they are
   safe to share across goroutines. A single `varint.Int` in a global is fine.
-* **The plain pointer codec counts nesting in an atomic.** `values.NewPtrSerializer`
+* **The plain pointer codec counts nesting in an atomic.** `value.NewPtrSerializer`
   keeps one atomic counter per serializer to bound recursion; it stays free of
   data races, and only extremely deep *concurrent* nesting (tens of thousands of
-  levels at once) could reach the limit. `values.PointerSerializer` counts per
+  levels at once) could reach the limit. `value.PointerSerializer` counts per
   decoded value instead.
-* **`values.PointerSerializer` is stateful.** The maps are per-value state, so
+* **`value.PointerSerializer` is stateful.** The maps are per-value state, so
   each goroutine needs its own maps and its own wrapper:
 
   ```go
   func perRequest() binco.Serializer[Graph] {
       ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-      return values.WrapPointer(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap))
+      return value.WrapPointer(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap))
   }
   ```
 
 * **Buffers are not shared.** One buffer per goroutine, or a `sync.Pool`.
 * **Writers are not safe for concurrent use.** Serialize writes (or give each
   goroutine its own buffer and a channel to the writer).
-* **A `emitter.Generator` is not safe for concurrent use.** It records the types
+* **A `gen.Generator` is not safe for concurrent use.** It records the types
   it renders, the packages it has seen and the names it has handed out; create one
   per generation run.
 
@@ -4110,14 +4110,14 @@ Any implementation that follows them interoperates.
 
 ## 7. Code generation
 
-`binco/emitter` writes the serializer code you would otherwise write by hand. It
+`binco/gen` writes the serializer code you would otherwise write by hand. It
 inspects types through reflection **once**, at generation time; the generated
 code contains no reflection.
 
 ### 7.1 Getting started
 
 The generator inspects types through `reflect` and writes the serializers you
-would write by hand, for the buffer API or (with `emitter.WithWire`) for the
+would write by hand, for the buffer API or (with `gen.WithWire`) for the
 wire API. The complete program below is a real generator setup: the types,
 the generator program, the `//go:generate` directive, the generated file and the
 code that uses it.
@@ -4160,13 +4160,13 @@ import (
 
 	"example.com/app/pkg"
 
-	"github.com/malivvan/binco/emitter"
+	"github.com/malivvan/binco/gen"
 )
 
 func main() {
 
-	g, err := emitter.NewGenerator(
-		emitter.WithPath("example.com/app/pkg"),
+	g, err := gen.NewGenerator(
+		gen.WithPath("example.com/app/pkg"),
 	)
 	if err != nil {
 		log.Fatal(err)
@@ -4197,12 +4197,12 @@ func main() {
 **`pkg/binco.gen.go (generated)`**
 
 ```go
-// Code generated by binco/emitter. DO NOT EDIT.
+// Code generated by binco/gen. DO NOT EDIT.
 
 package pkg
 
 import (
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -4242,12 +4242,12 @@ var FooBinco = fooBinco{}
 type fooBinco struct{}
 
 func (s fooBinco) Marshal(v Foo[Int], bs []byte) (n int) {
-	n = values.String.Marshal(v.S, bs)
+	n = value.String.Marshal(v.S, bs)
 	return n + IntBinco.Marshal(v.T, bs[n:])
 }
 
 func (s fooBinco) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
-	v.S, n, err = values.String.Unmarshal(bs)
+	v.S, n, err = value.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -4258,12 +4258,12 @@ func (s fooBinco) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
 }
 
 func (s fooBinco) Size(v Foo[Int]) (size int) {
-	size = values.String.Size(v.S)
+	size = value.String.Size(v.S)
 	return size + IntBinco.Size(v.T)
 }
 
 func (s fooBinco) Skip(bs []byte) (n int, err error) {
-	n, err = values.String.Skip(bs)
+	n, err = value.String.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -4327,28 +4327,28 @@ through binco.Serializer[int]: size=2
 ```
 
 `go generate` runs the directive at the top of `main.go`
-(`//go:generate go run ./gen`). `emitter.WithPath` is the only required option:
+(`//go:generate go run ./gen`). `gen.WithPath` is the only required option:
 it is the import path of the package the generated file belongs to.
 
 Naming: the serializer variable is `<Type>Binco`, the identifier constant is
 `<Type>Type`, and a typed serializer is `<Type>TypedBinco`. Use
-`emitter.WithSerializer` to change it
+`gen.WithSerializer` to change it
 (see [Serialization options](#75-serialization-options)).
 
 ### 7.2 Generator configuration
 
 ```go
-g, err := emitter.NewGenerator(
-	emitter.WithPath("github.com/user/project/pkg"), // required
-	emitter.WithPackage("pkg"),                      // package name
-	emitter.WithImport("time"),                      // extra import
-	emitter.WithImportAlias("github.com/x/y", "y"),  // extra import + alias
-	emitter.WithSerializer(reflect.TypeFor[other.Type](), "other.CustomSerializer"),
-	emitter.WithType(reflect.TypeFor[event.Login](), 7), // pin a wire id
-	emitter.WithLogger(logger),                          // destination of warnings
-	emitter.WithWire(), // generate for io.Writer/io.Reader
-	emitter.WithUnsafe(), // use the zero-copy codecs
-	// emitter.WithNotUnsafe(), // zero-copy except for strings
+g, err := gen.NewGenerator(
+	gen.WithPath("github.com/user/project/pkg"), // required
+	gen.WithPackage("pkg"),                      // package name
+	gen.WithImport("time"),                      // extra import
+	gen.WithImportAlias("github.com/x/y", "y"),  // extra import + alias
+	gen.WithSerializer(reflect.TypeFor[other.Type](), "other.CustomSerializer"),
+	gen.WithType(reflect.TypeFor[event.Login](), 7), // pin a wire id
+	gen.WithLogger(logger),                          // destination of warnings
+	gen.WithWire(), // generate for io.Writer/io.Reader
+	gen.WithUnsafe(), // use the zero-copy codecs
+	// gen.WithNotUnsafe(), // zero-copy except for strings
 )
 ```
 
@@ -4367,15 +4367,15 @@ g, err := emitter.NewGenerator(
 
 **Modes**
 
-* *Portable* (default): `varint`, `scalar`, `values`. No `unsafe` package at all.
-* *Unsafe*: fixed-width `scalar` codecs for numbers and time, `values.StringView`
-  and `values.ByteSliceView` for strings and byte slices. A wire has no view
-  codec, so generated wire code stays with `wire/values`.
-* *Not unsafe*: like unsafe, but strings use the copying `values` codec, which
+* *Portable* (default): `varint`, `fixed`, `value`. No `unsafe` package at all.
+* *Unsafe*: fixed-width `fixed` codecs for numbers and time, `value.StringView`
+  and `value.ByteSliceView` for strings and byte slices. A wire has no view
+  codec, so generated wire code stays with `wire/value`.
+* *Not unsafe*: like unsafe, but strings use the copying `value` codec, which
   removes the zero-copy side effects.
 
 `Generate` wraps `ErrCodeGenFailed` around the real cause, so
-`errors.Is(err, emitter.ErrCodeGenFailed)` matches and the message names the
+`errors.Is(err, gen.ErrCodeGenFailed)` matches and the message names the
 template, the invalid expression or the name collision that failed. The returned
 bytes are still useful to see what went wrong. Bad validator and migration
 expressions, an unexported field of a foreign struct and two types that would be
@@ -4385,13 +4385,13 @@ compile error inside the output.
 ### 7.3 Generator methods
 
 ```go
-g.AddDefinedType(t reflect.Type, opts ...emitter.TypeOption) error
-g.AddStruct(t reflect.Type, opts ...emitter.StructOption) error
-g.AddTyped(t reflect.Type, opts ...emitter.TypeOption) error
-g.AddInterface(t reflect.Type, opts ...emitter.InterfaceOption) error
-g.RegisterInterface(t reflect.Type, opts ...emitter.InterfaceRegisterOption) error
-g.AddVersioned(t reflect.Type, opts ...emitter.VersionOption) error
-g.RegisterVersioned(t reflect.Type, opts ...emitter.VersionOption) error
+g.AddDefinedType(t reflect.Type, opts ...gen.TypeOption) error
+g.AddStruct(t reflect.Type, opts ...gen.StructOption) error
+g.AddTyped(t reflect.Type, opts ...gen.TypeOption) error
+g.AddInterface(t reflect.Type, opts ...gen.InterfaceOption) error
+g.RegisterInterface(t reflect.Type, opts ...gen.InterfaceRegisterOption) error
+g.AddVersioned(t reflect.Type, opts ...gen.VersionOption) error
+g.RegisterVersioned(t reflect.Type, opts ...gen.VersionOption) error
 g.Generate() ([]byte, error)
 g.TypeRegistry() (map[string]binco.Type, error)   // type name -> wire id, for a golden file
 ```
@@ -4406,8 +4406,8 @@ type Lookup map[string]int
 type UintPtr *uint
 
 g.AddDefinedType(reflect.TypeFor[Int](),
-	emitter.WithNumEncoding(emitter.NumEncodingRaw), // scalar.Int for the underlying int
-	emitter.WithTypeValidator("ValidateInt"),           // called after decoding
+	gen.WithNumEncoding(gen.NumEncodingRaw), // fixed.Int for the underlying int
+	gen.WithTypeValidator("ValidateInt"),           // called after decoding
 )
 ```
 
@@ -4415,17 +4415,17 @@ g.AddDefinedType(reflect.TypeFor[Int](),
 
 ```go
 g.AddStruct(reflect.TypeFor[Order](),
-	emitter.WithStructValidator("ValidateOrder"),
+	gen.WithStructValidator("ValidateOrder"),
 	// One option set per field, in declaration order:
-	emitter.WithField(),
-	emitter.WithField(emitter.WithFieldIgnore()),
-	emitter.WithField(emitter.WithFieldType(
-		emitter.WithLenValidator("ValidateNoteLength"),
+	gen.WithField(),
+	gen.WithField(gen.WithFieldIgnore()),
+	gen.WithField(gen.WithFieldType(
+		gen.WithLenValidator("ValidateNoteLength"),
 	)),
 )
 ```
 
-Passing any `emitter.WithField` means passing exactly one per field; the
+Passing any `gen.WithField` means passing exactly one per field; the
 generator rejects a mismatch.
 
 A `time.Time` wrapper is declared with `WithUnderlyingTime`:
@@ -4434,8 +4434,8 @@ A `time.Time` wrapper is declared with `WithUnderlyingTime`:
 type Timestamp time.Time
 
 g.AddStruct(reflect.TypeFor[Timestamp](),
-	emitter.WithUnderlyingTime(
-		emitter.WithUnderlyingTimeUnit(emitter.TimeUnitMilli),
+	gen.WithUnderlyingTime(
+		gen.WithUnderlyingTimeUnit(gen.TimeUnitMilli),
 	),
 )
 ```
@@ -4454,7 +4454,7 @@ already have typed serializers:
 g.AddStruct(reflect.TypeFor[Circle]())
 g.AddTyped(reflect.TypeFor[Circle]())
 g.AddInterface(reflect.TypeFor[Shape](),
-	emitter.WithInterfaceImpl(reflect.TypeFor[Circle]()),
+	gen.WithInterfaceImpl(reflect.TypeFor[Circle]()),
 )
 ```
 
@@ -4464,9 +4464,9 @@ interface codec:
 
 ```go
 g.RegisterInterface(reflect.TypeFor[Shape](),
-	emitter.WithStructImpl(reflect.TypeFor[Circle]()),
-	emitter.WithDefinedTypeImpl(reflect.TypeFor[Square]()),
-	// emitter.WithRegisterMarshaller(), // delegate to MarshalTypedBinco
+	gen.WithStructImpl(reflect.TypeFor[Circle]()),
+	gen.WithDefinedTypeImpl(reflect.TypeFor[Square]()),
+	// gen.WithRegisterMarshaller(), // delegate to MarshalTypedBinco
 )
 ```
 
@@ -4488,8 +4488,8 @@ type Foo FooV2
 func MigrateFooV1(v FooV1) Foo { return Foo(FooV2("migrated")) }
 
 g.RegisterVersioned(reflect.TypeFor[Foo](),
-	emitter.WithVersion(reflect.TypeFor[FooV1](), "MigrateFooV1"),
-	emitter.WithCurrentVersion(reflect.TypeFor[FooV2]()),
+	gen.WithVersion(reflect.TypeFor[FooV1](), "MigrateFooV1"),
+	gen.WithCurrentVersion(reflect.TypeFor[FooV2]()),
 )
 ```
 
@@ -4521,7 +4521,7 @@ func (s orderBinco) Skip(bs []byte) (n int, err error)               { ... }
 The file starts with
 
 ```go
-// Code generated by binco/emitter. DO NOT EDIT.
+// Code generated by binco/gen. DO NOT EDIT.
 ```
 
 so tooling treats it as generated. Anonymous codecs (the serializer of a
@@ -4530,24 +4530,24 @@ the top of the file.
 
 The empty interface's serializer is the unexported `anyBinco` of type
 `anyBincoImpl`, like an anonymous container codec. Rename and export it with
-`emitter.WithSerializer(reflect.TypeFor[any](), "Any")`, which declares
+`gen.WithSerializer(reflect.TypeFor[any](), "Any")`, which declares
 `AnyBinco`.
 
 ### 7.5 Serialization options
 
 Options are attached to a type, then to a field with
-`emitter.WithFieldType(...)`.
+`gen.WithFieldType(...)`.
 
 ```go
-emitter.WithNumEncoding(emitter.NumEncodingVarint)          // varint.Int
-emitter.WithNumEncoding(emitter.NumEncodingVarintPositive)  // varint.PositiveInt
-emitter.WithNumEncoding(emitter.NumEncodingRaw)             // scalar.Int
-emitter.WithTimeUnit(emitter.TimeUnitMilli)
-emitter.WithTypeValidator("Validate")
-emitter.WithLenEncoding(emitter.NumEncodingRaw)
-emitter.WithLenValidator("ValidateLength")
-emitter.WithElemValidator("ValidateElem")
-emitter.WithKeyValidator("ValidateKey")
+gen.WithNumEncoding(gen.NumEncodingVarint)          // varint.Int
+gen.WithNumEncoding(gen.NumEncodingVarintPositive)  // varint.PositiveInt
+gen.WithNumEncoding(gen.NumEncodingRaw)             // fixed.Int
+gen.WithTimeUnit(gen.TimeUnitMilli)
+gen.WithTypeValidator("Validate")
+gen.WithLenEncoding(gen.NumEncodingRaw)
+gen.WithLenValidator("ValidateLength")
+gen.WithElemValidator("ValidateElem")
+gen.WithKeyValidator("ValidateKey")
 ```
 
 | Type | Applicable options |
@@ -4619,14 +4619,14 @@ import (
 
 	"example.com/app/pkg"
 
-	"github.com/malivvan/binco/emitter"
+	"github.com/malivvan/binco/gen"
 )
 
 func main() {
-	g, err := emitter.NewGenerator(
-		emitter.WithPath("example.com/app/pkg"),
+	g, err := gen.NewGenerator(
+		gen.WithPath("example.com/app/pkg"),
 
-		emitter.WithSerializer(reflect.TypeFor[pkg.Foo](), "CustomFoo"),
+		gen.WithSerializer(reflect.TypeFor[pkg.Foo](), "CustomFoo"),
 	)
 	if err != nil {
 		log.Fatal(err)
@@ -4634,12 +4634,12 @@ func main() {
 
 	if err = g.AddStruct(reflect.TypeFor[pkg.Foo](),
 
-		emitter.WithField(
-			emitter.WithFieldType(emitter.WithNumEncoding(emitter.NumEncodingRaw)),
+		gen.WithField(
+			gen.WithFieldType(gen.WithNumEncoding(gen.NumEncodingRaw)),
 		),
 
-		emitter.WithField(
-			emitter.WithFieldType(emitter.WithLenValidator("ValidateLength")),
+		gen.WithField(
+			gen.WithFieldType(gen.WithLenValidator("ValidateLength")),
 		),
 	); err != nil {
 		log.Fatal(err)
@@ -4661,18 +4661,18 @@ func main() {
 **`pkg/binco.gen.go (generated)`**
 
 ```go
-// Code generated by binco/emitter. DO NOT EDIT.
+// Code generated by binco/gen. DO NOT EDIT.
 
 package pkg
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/scalar"
+	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/value"
 )
 
 var (
-	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(values.WithStringLenValidator(binco.ValidatorFn[int](ValidateLength)))
+	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = value.NewStringSerializer(value.WithStringLenValidator(binco.ValidatorFn[int](ValidateLength)))
 )
 
 // CustomFooSchemaFingerprint identifies the wire layout of Foo: a hash
@@ -4686,12 +4686,12 @@ var CustomFooBinco = customFooBinco{}
 type customFooBinco struct{}
 
 func (s customFooBinco) Marshal(v Foo, bs []byte) (n int) {
-	n = scalar.Int.Marshal(v.Num, bs)
+	n = fixed.Int.Marshal(v.Num, bs)
 	return n + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Marshal(v.Str, bs[n:])
 }
 
 func (s customFooBinco) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	v.Num, n, err = scalar.Int.Unmarshal(bs)
+	v.Num, n, err = fixed.Int.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -4702,12 +4702,12 @@ func (s customFooBinco) Unmarshal(bs []byte) (v Foo, n int, err error) {
 }
 
 func (s customFooBinco) Size(v Foo) (size int) {
-	size = scalar.Int.Size(v.Num)
+	size = fixed.Int.Size(v.Num)
 	return size + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Size(v.Str)
 }
 
 func (s customFooBinco) Skip(bs []byte) (n int, err error) {
-	n, err = scalar.Int.Skip(bs)
+	n, err = fixed.Int.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -4797,7 +4797,7 @@ func (s shapeBinco) Marshal(v Shape, bs []byte) (n int) {
 }
 ```
 
-With `emitter.WithMarshaller()` (or `WithRegisterMarshaller()` in the register
+With `gen.WithMarshaller()` (or `WithRegisterMarshaller()` in the register
 form) the switch is replaced by a delegation to `MarshalTypedBinco`, which lets
 you add implementations without regenerating the interface codec:
 
@@ -4834,15 +4834,15 @@ type Event struct {
 }
 
 g.RegisterInterface(reflect.TypeFor[any](),
-	emitter.WithStructImpl(reflect.TypeFor[Login]()),
-	emitter.WithDefinedTypeImpl(reflect.TypeFor[Count]()),
+	gen.WithStructImpl(reflect.TypeFor[Login]()),
+	gen.WithDefinedTypeImpl(reflect.TypeFor[Count]()),
 )
 g.AddStruct(reflect.TypeFor[Event]()) // every any field uses anyBinco
 ```
 
 * Register the union before adding the types that hold it. `AddStruct` and
   `AddDefinedType` reject a field of type `any` with
-  `emitter.ErrNoAnySerializer` until the serializer exists, because the generated
+  `gen.ErrNoAnySerializer` until the serializer exists, because the generated
   code refers to it.
 * Implementations are what `RegisterInterface` already accepts: defined structs
   and defined types. A bare `string`, `int`, `map[string]any` or `[]byte` value
@@ -4853,10 +4853,10 @@ g.AddStruct(reflect.TypeFor[Event]()) // every any field uses anyBinco
 * An empty interface cannot be a map key: a decoded key may hold a dynamic type
   that is not comparable, which would panic inside the map. Use a concrete key
   type, as in `map[string]any` above.
-* Pin the identifiers with `emitter.WithType` before payloads outlive a build;
+* Pin the identifiers with `gen.WithType` before payloads outlive a build;
   `WithType` refuses `any` itself, which has no identifier of its own.
 * The generated codec is the unexported `anyBinco` (`anyBincoImpl`).
-  `emitter.WithSerializer(reflect.TypeFor[any](), "Any")` declares `AnyBinco`
+  `gen.WithSerializer(reflect.TypeFor[any](), "Any")` declares `AnyBinco`
   instead.
 
 ### 7.7 Versioned types
@@ -4866,7 +4866,7 @@ The generated versioned codec is exactly the hand-written one from
 current version, `Unmarshal` accepts every version and migrates, `Skip` advances
 over every version.
 
-Pin the identifiers with `emitter.WithType` in anything that is stored or sent.
+Pin the identifiers with `gen.WithType` in anything that is stored or sent.
 Without it the generator numbers the types in registration order, which is stable
 within one run but renumbers the payloads as soon as a type is added or removed.
 Generated constants carry literal values, a duplicate id or a negative id fails
@@ -4880,10 +4880,10 @@ By default the generator assumes that `bar.Bar`'s serializer lives in package
 `bar` and is called `BarBinco`. If it lives elsewhere, say so:
 
 ```go
-g, _ := emitter.NewGenerator(
-	emitter.WithPath("example.com/foo"),
-	emitter.WithImportAlias("example.com/serializers", "serializers"),
-	emitter.WithSerializer(reflect.TypeFor[bar.Bar](), "serializers.CustomBar"),
+g, _ := gen.NewGenerator(
+	gen.WithPath("example.com/foo"),
+	gen.WithImportAlias("example.com/serializers", "serializers"),
+	gen.WithSerializer(reflect.TypeFor[bar.Bar](), "serializers.CustomBar"),
 )
 ```
 
@@ -4899,7 +4899,7 @@ pruned and the result is gofmt-formatted.
 
 ### 7.9 Wire mode
 
-`emitter.WithWire()` changes the signatures:
+`gen.WithWire()` changes the signatures:
 
 ```go
 func (s orderBinco) Marshal(v Order, w wire.Writer) (n int, err error)
@@ -4909,7 +4909,7 @@ func (s orderBinco) Skip(r wire.Reader) (n int, err error)
 ```
 
 and the imports become `binco/wire/...`. Byte slices are encoded with
-`binco/wire/values` (a wire cannot hand out a view of unread bytes); everything
+`binco/wire/value` (a wire cannot hand out a view of unread bytes); everything
 else mirrors the buffer codecs. A wire codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per
 package.
@@ -4929,12 +4929,12 @@ package.
 
 | Symptom | Cause and fix |
 |---------|---------------|
-| `code generation failed` and the source looks unfinished | a missing import; add `emitter.WithImport(...)` and inspect the returned bytes |
+| `code generation failed` and the source looks unfinished | a missing import; add `gen.WithImport(...)` and inspect the returned bytes |
 | `use the Generator.AddStruct method` | a struct was passed to `AddDefinedType` (or vice versa) |
 | `not enough structops.WithField() calls` | one `WithField` per field, always |
 | generated code refers to a package that does not exist | the target package path is wrong, or the field type needs `WithImportAlias` |
 | `cannot get a serializer for ...` error | a field type has no codec; add a defined type, a `WithSerializer`, or change the schema |
-| `generated name collision` | two types with the same bare name; give one `emitter.WithSerializer` |
+| `generated name collision` | two types with the same bare name; give one `gen.WithSerializer` |
 | `... is not a Go expression` | a validator or migration option contains a typo |
 | `... has the unexported field ...` | a struct from another package must export every field to be generated |
 
@@ -4942,7 +4942,7 @@ package.
 ### 7.11 The binco CLI
 
 `binco` is a command line front end for the generator: it reads `//binco:`
-comments out of your types, renders the usual `emitter.Generator` program,
+comments out of your types, renders the usual `gen.Generator` program,
 runs it, and writes `binco.gen.go` next to the package. The implementation is
 the main package `./cmd`, a nested module (`cmd/go.mod`, module
 `github.com/malivvan/binco/cmd`) so the library stays dependency-free. The
@@ -5009,14 +5009,14 @@ directive is a trailing comment on the field's own line.
 
 | Key | Generated code |
 |-----|----------------|
-| `wire` | `emitter.WithWire()` |
-| `unsafe` | `emitter.WithUnsafe()` |
-| `notunsafe` | `emitter.WithNotUnsafe()` |
-| `path=<import path>` | `emitter.WithPath(...)`, overriding the detected path |
-| `package=<name>` | `emitter.WithPackage(...)` |
-| `import=<path>` / `import=<path>:<alias>` | `emitter.WithImport(...)` / `emitter.WithImportAlias(...)` |
-| `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), emitter.WithStructImpl(...))` |
-| `anydefined=<TypeRef,...>` | the same, with `emitter.WithDefinedTypeImpl(...)` |
+| `wire` | `gen.WithWire()` |
+| `unsafe` | `gen.WithUnsafe()` |
+| `notunsafe` | `gen.WithNotUnsafe()` |
+| `path=<import path>` | `gen.WithPath(...)`, overriding the detected path |
+| `package=<name>` | `gen.WithPackage(...)` |
+| `import=<path>` / `import=<path>:<alias>` | `gen.WithImport(...)` / `gen.WithImportAlias(...)` |
+| `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), gen.WithStructImpl(...))` |
+| `anydefined=<TypeRef,...>` | the same, with `gen.WithDefinedTypeImpl(...)` |
 
 `wire`, `unsafe` and `notunsafe` are mutually exclusive and generator-wide: a
 mode flag on a type is hoisted to the package, and two different flags in one
@@ -5032,20 +5032,20 @@ the defaults of every directed type.
 | `interface` | a dispatcher for an interface declaration |
 | `versioned` | a versioned dispatcher |
 | `typed` | an additional `g.AddTyped(...)` |
-| `serializer=<name>` | `emitter.WithSerializer(...)` |
-| `type=<n>` | `emitter.WithType(...)` |
-| `validator=<name>` | `emitter.WithStructValidator(...)` or `emitter.WithTypeValidator(...)` |
-| `num=<enc>` | `emitter.WithNumEncoding(...)` |
-| `lenenc=<enc>` | `emitter.WithLenEncoding(...)` |
-| `lenvalidator=<name>` | `emitter.WithLenValidator(...)` |
-| `elemvalidator=<name>` | `emitter.WithElemValidator(...)` |
-| `keyvalidator=<name>` | `emitter.WithKeyValidator(...)` |
-| `time=<unit>` | `emitter.WithTimeUnit(...)` |
-| `underlyingtime` / `underlyingtime=<unit>` | `emitter.WithUnderlyingTime(...)` for a `time.Time` wrapper |
-| `impls=<TypeRef,...>` | `emitter.WithInterfaceImpl(...)` or `emitter.WithStructImpl(...)` |
+| `serializer=<name>` | `gen.WithSerializer(...)` |
+| `type=<n>` | `gen.WithType(...)` |
+| `validator=<name>` | `gen.WithStructValidator(...)` or `gen.WithTypeValidator(...)` |
+| `num=<enc>` | `gen.WithNumEncoding(...)` |
+| `lenenc=<enc>` | `gen.WithLenEncoding(...)` |
+| `lenvalidator=<name>` | `gen.WithLenValidator(...)` |
+| `elemvalidator=<name>` | `gen.WithElemValidator(...)` |
+| `keyvalidator=<name>` | `gen.WithKeyValidator(...)` |
+| `time=<unit>` | `gen.WithTimeUnit(...)` |
+| `underlyingtime` / `underlyingtime=<unit>` | `gen.WithUnderlyingTime(...)` for a `time.Time` wrapper |
+| `impls=<TypeRef,...>` | `gen.WithInterfaceImpl(...)` or `gen.WithStructImpl(...)` |
 | `register` | use `RegisterInterface` instead of `AddInterface` |
-| `marshaller` | `emitter.WithMarshaller()` or `emitter.WithRegisterMarshaller()` |
-| `versions=<TypeRef[:migration],...>` | `emitter.WithVersion(...)` and `emitter.WithCurrentVersion(...)` |
+| `marshaller` | `gen.WithMarshaller()` or `gen.WithRegisterMarshaller()` |
+| `versions=<TypeRef[:migration],...>` | `gen.WithVersion(...)` and `gen.WithCurrentVersion(...)` |
 
 The numeric encodings are `varint`, `varintpositive`, `raw` and `undefined`;
 the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
@@ -5056,14 +5056,14 @@ the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
 
 **Field keys**
 
-| Key | Generated code inside `emitter.WithField(...)` |
+| Key | Generated code inside `gen.WithField(...)` |
 |-----|-----------------------------------------------|
-| `ignore` | `emitter.WithFieldIgnore()` |
-| `validator=<name>` | `emitter.WithFieldType(emitter.WithTypeValidator(...))` |
-| `num=<enc>`, `lenenc=<enc>`, `time=<unit>` | `emitter.WithNumEncoding`, `emitter.WithLenEncoding`, `emitter.WithTimeUnit` |
-| `lenvalidator`, `elemvalidator`, `keyvalidator` | `emitter.WithLenValidator`, `emitter.WithElemValidator`, `emitter.WithKeyValidator` |
+| `ignore` | `gen.WithFieldIgnore()` |
+| `validator=<name>` | `gen.WithFieldType(gen.WithTypeValidator(...))` |
+| `num=<enc>`, `lenenc=<enc>`, `time=<unit>` | `gen.WithNumEncoding`, `gen.WithLenEncoding`, `gen.WithTimeUnit` |
+| `lenvalidator`, `elemvalidator`, `keyvalidator` | `gen.WithLenValidator`, `gen.WithElemValidator`, `gen.WithKeyValidator` |
 
-`emitter.WithField` is positional: the CLI emits exactly one call per struct
+`gen.WithField` is positional: the CLI emits exactly one call per struct
 field, in declaration order, including ignored fields. A multi-name field
 (`A, B string`) gets one call per name. Write a field directive after the
 field, as in `Born time.Time //binco:time=secutc`.
@@ -5148,7 +5148,7 @@ writes `pkg/people/binco.gen.go`, the file the generator program from
 [Getting started](#71-getting-started) would produce:
 
 ```go
-// Code generated by binco/emitter. DO NOT EDIT.
+// Code generated by binco/gen. DO NOT EDIT.
 
 package people
 
@@ -5157,7 +5157,7 @@ const (
 )
 
 var PersonBinco = personBinco{}
-var PersonTypedBinco = values.NewTypedSerializer(PersonType, PersonBinco)
+var PersonTypedBinco = value.NewTypedSerializer(PersonType, PersonBinco)
 var CountBinco = countBinco{}
 var KindBinco = kindBinco{}
 ```
@@ -5188,9 +5188,9 @@ public tag with no binaries.
 
 ## 8. Package guide
 
-The public codec packages are `varint`, `scalar` and `values`.
-`values` also owns the type identifiers and the option structs of its containers;
-`wire` mirrors each of them for readers and writers, and `emitter` is the code
+The public codec packages are `varint`, `fixed` and `value`.
+`value` also owns the type identifiers and the option structs of its containers;
+`wire` mirrors each of them for readers and writers, and `gen` is the code
 generator covered in [Code generation](#7-code-generation).
 
 ### 8.1 binco
@@ -5255,7 +5255,7 @@ limited := binco.ValidatorFn[int](func(n int) error {
 })
 ```
 
-**Pointer maps** (used by `values.PointerSerializer`)
+**Pointer maps** (used by `value.PointerSerializer`)
 
 ```go
 ptrMap := binco.NewPointerMap()           // Put(unsafe.Pointer, reflect.Type) int,
@@ -5315,45 +5315,45 @@ varint.DecodeZigZag[T Unsigned](t T) T
 * `Uint`/`Int` use a 64-bit wire width on every host; a value the host cannot
   hold is `binco.ErrOverflow`.
 
-### 8.3 scalar
+### 8.3 fixed
 
 Fixed-width numbers and timestamps, little-endian.
 
 ```go
-scalar.Byte
-scalar.Uint8, scalar.Uint16, scalar.Uint32, scalar.Uint64, scalar.Uint
-scalar.Int8,  scalar.Int16,  scalar.Int32,  scalar.Int64,  scalar.Int
-scalar.Float32, scalar.Float64
-scalar.Complex64, scalar.Complex128
+fixed.Byte
+fixed.Uint8, fixed.Uint16, fixed.Uint32, fixed.Uint64, fixed.Uint
+fixed.Int8,  fixed.Int16,  fixed.Int32,  fixed.Int64,  fixed.Int
+fixed.Float32, fixed.Float64
+fixed.Complex64, fixed.Complex128
 
-scalar.TimeUnix, scalar.TimeUnixMilli, scalar.TimeUnixMicro, scalar.TimeUnixNano
-scalar.TimeUnixUTC, scalar.TimeUnixMilliUTC, scalar.TimeUnixMicroUTC, scalar.TimeUnixNanoUTC
+fixed.TimeUnix, fixed.TimeUnixMilli, fixed.TimeUnixMicro, fixed.TimeUnixNano
+fixed.TimeUnixUTC, fixed.TimeUnixMilliUTC, fixed.TimeUnixMicroUTC, fixed.TimeUnixNanoUTC
 
-scalar.SkipInteger8, scalar.SkipInteger16, scalar.SkipInteger32, scalar.SkipInteger64
+fixed.SkipInteger8, fixed.SkipInteger16, fixed.SkipInteger32, fixed.SkipInteger64
 ```
 
-### 8.4 values
+### 8.4 value
 
-`values` holds the codecs for values that are not fixed-width scalars: bools,
+`value` holds the codecs for values that are not fixed-width scalars: bools,
 strings, byte slices, pointers, the container codecs (slices and maps) and
 arrays. It also holds the option structs those constructors take.
 
 ```go
-values.Bool
-values.String, values.StringView
-values.ByteSlice, values.ByteSliceView
+value.Bool
+value.String, value.StringView
+value.ByteSlice, value.ByteSliceView
 
-values.NewStringSerializer(opts ...values.StringSetOption)         // string
-values.NewStringViewSerializer(opts ...values.StringSetOption)     // string, aliasing
-values.NewByteSliceSerializer(opts ...values.BytesSetOption)      // []byte
-values.NewByteSliceViewSerializer(opts ...values.BytesSetOption)  // []byte, aliasing
-values.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
+value.NewStringSerializer(opts ...value.StringSetOption)         // string
+value.NewStringViewSerializer(opts ...value.StringSetOption)     // string, aliasing
+value.NewByteSliceSerializer(opts ...value.BytesSetOption)      // []byte
+value.NewByteSliceViewSerializer(opts ...value.BytesSetOption)  // []byte, aliasing
+value.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
 
-values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...values.SliceSetOption[T])
-values.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
-	valueSerializer binco.Serializer[V], opts ...values.MapSetOption[T, V])
-values.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
-	opts ...values.ArraySetOption[V])
+value.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...value.SliceSetOption[T])
+value.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
+	valueSerializer binco.Serializer[V], opts ...value.MapSetOption[T, V])
+value.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
+	opts ...value.ArraySetOption[V])
 ```
 
 Every constructor honours the validators it is given, so there is one way to
@@ -5368,20 +5368,20 @@ values; the generator rejects `map[any]T` for this reason.
 Building blocks for hand-written codecs:
 
 ```go
-values.MarshalString, values.SizeString, values.SkipString
-values.MarshalByteSlice, values.SizeByteSlice, values.SkipByteSlice
-values.MarshalSlice, values.UnmarshalSlice, values.SizeSlice, values.SkipSlice
-values.UnmarshalValidSlice
-values.SkipBool
+value.MarshalString, value.SizeString, value.SkipString
+value.MarshalByteSlice, value.SizeByteSlice, value.SkipByteSlice
+value.MarshalSlice, value.UnmarshalSlice, value.SizeSlice, value.SkipSlice
+value.UnmarshalValidSlice
+value.SkipBool
 ```
 
-**Zero-copy views.** `values.StringView` and `values.ByteSliceView` emit the
-same bytes as `values.String` and `values.ByteSlice`, but decoding returns a
+**Zero-copy views.** `value.StringView` and `value.ByteSliceView` emit the
+same bytes as `value.String` and `value.ByteSlice`, but decoding returns a
 value that **aliases the input buffer** instead of a copy:
 
 ```go
-s, n, err := values.StringView.Unmarshal(bs)   // s aliases bs
-b, n, err := values.ByteSliceView.Unmarshal(bs)
+s, n, err := value.StringView.Unmarshal(bs)   // s aliases bs
+b, n, err := value.ByteSliceView.Unmarshal(bs)
 ```
 
 Rules:
@@ -5393,13 +5393,13 @@ Rules:
 * Copy it when it must outlive the buffer: `strings.Clone`, `bytes.Clone`, or the
   copying codec.
 * The wire tree has no view codec: a wire cannot hand out bytes it has not read,
-  so `wire/values` always copies.
+  so `wire/value` always copies.
 
-**Arrays.** `values.NewArraySerializer` encodes an array as its length followed
+**Arrays.** `value.NewArraySerializer` encodes an array as its length followed
 by its elements, exactly like a slice:
 
 ```go
-files := values.NewArraySerializer[[3]int, int](varint.Int) // [3]int from int elements
+files := value.NewArraySerializer[[3]int, int](varint.Int) // [3]int from int elements
 ```
 
 The length is checked before any element is read, so a payload of another length
@@ -5408,21 +5408,21 @@ with reflection that its two type parameters really describe an array of the
 element type and panics with `binco.ErrWrongArrayType` if they do not; decoding
 then fills the array memory in place instead of going through a temporary slice.
 
-**Pointer identity.** `values.NewPtrSerializer` writes a pointer by value;
-`values.PointerSerializer` writes the pointed-to data once and refers to it by
+**Pointer identity.** `value.NewPtrSerializer` writes a pointer by value;
+`value.PointerSerializer` writes the pointed-to data once and refers to it by
 identifier afterwards, so shared references and cycles survive the round trip:
 
 ```go
 ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 
-ptrCodec := values.PointerSerializer(ptrMap, revPointerMap, baseCodec) // *Base
-wrapped := values.WrapPointer(ptrMap, revPointerMap, anyCodec) // resets the maps per call
+ptrCodec := value.PointerSerializer(ptrMap, revPointerMap, baseCodec) // *Base
+wrapped := value.WrapPointer(ptrMap, revPointerMap, anyCodec) // resets the maps per call
 ```
 
 Wiring rules:
 
 1. Every pointer codec of one value shares the same pair of maps.
-2. The outermost codec is wrapped with `values.WrapPointer`, which clears both
+2. The outermost codec is wrapped with `value.WrapPointer`, which clears both
    maps around every operation (including `Size`, which assigns ids). Calling
    `Size` or `Marshal` on an inner codec directly leaves ids behind and breaks
    the `Size`/`Marshal` invariant.
@@ -5442,16 +5442,16 @@ being cast with `unsafe.Pointer`. Recursive references stop at
 Type identifiers in front of payloads.
 
 ```go
-values.TypeID                                 // binco.Serializer[binco.Type]
-values.OptionalTypeID                         // the same, with 0 reserved for a nil interface
-values.NewTypedSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) values.TypedSerializer[T]
+value.TypeID                                 // binco.Serializer[binco.Type]
+value.OptionalTypeID                         // the same, with 0 reserved for a nil interface
+value.NewTypedSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) value.TypedSerializer[T]
 
 serializer.Type() binco.Type
 serializer.UnmarshalData(bs []byte) (T, int, error)  // data only
 serializer.SkipData(bs []byte) (int, error)
 ```
 
-`values.TypedSerializer[T]` itself implements `binco.Serializer[T]`, so it drops into any position
+`value.TypedSerializer[T]` itself implements `binco.Serializer[T]`, so it drops into any position
 where a codec is expected, including inside slices and maps.
 
 `TypeSerializer` rejects a zero identifier because an identifier on the wire is
@@ -5474,8 +5474,8 @@ own helpers can build option slices.
 | `binco/config/string` | `stropts` | `WithLenSerializer`, `WithLenValidator` |
 
 ```go
-bounded := values.NewStringSerializer(
-	values.WithStringLenValidator(binco.ValidatorFn[int](func(n int) error {
+bounded := value.NewStringSerializer(
+	value.WithStringLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 64 {
 			return errors.New("string too long")
 		}
@@ -5483,7 +5483,7 @@ bounded := values.NewStringSerializer(
 	})),
 )
 
-fixedLengths := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](scalar.Int))
+fixedLengths := value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](fixed.Int))
 ```
 
 The wire tree has the same options under `binco/wire/config/*`. In both
@@ -5518,14 +5518,14 @@ The adapters are correct but slow; prefer `bufio` at the call site. The helpers
 do the buffering for you:
 
 ```go
-n, err := wire.Encode(wvalues.String, w, "hello")
-v, n, err := wire.Decode(wvalues.String, r)
+n, err := wire.Encode(wvalue.String, w, "hello")
+v, n, err := wire.Decode(wvalue.String, r)
 
 // Reuse one buffer for a whole wire.
 enc := wire.NewEncoder(w)
 dec := wire.NewDecoder(r)
-n, err = wire.EncodeTo(enc, wvalues.String, "hello")
-v, n, err = wire.DecodeFrom(dec, wvalues.String)
+n, err = wire.EncodeTo(enc, wvalue.String, "hello")
+v, n, err = wire.DecodeFrom(dec, wvalue.String)
 ```
 
 `Decode` never buffers a reader it cannot read one byte from, because it cannot
@@ -5539,8 +5539,8 @@ byte of a value returns `io.EOF`. `wire.SliceWriter` adapts a `[]byte` to a
 `Writer`, which is useful for testing and for embedding a wire codec.
 
 Byte-slice building blocks and the scalar skip helpers mirror the buffer API:
-`wire/values.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
-`wire.Marshal`/`MarshalTyped`, and `wire/scalar.SkipInteger8/16/32/64`.
+`wire/value.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
+`wire.Marshal`/`MarshalTyped`, and `wire/fixed.SkipInteger8/16/32/64`.
 
 Marshalling and helper packages:
 
@@ -5556,8 +5556,8 @@ type MarshallerTyped interface {
 }
 ```
 
-Subpackages: `wire/varint`, `wire/scalar` and `wire/values`.
-`wire/values` has no view codec: a wire cannot hand out a view of bytes it has not
+Subpackages: `wire/varint`, `wire/fixed` and `wire/value`.
+`wire/value` has no view codec: a wire cannot hand out a view of bytes it has not
 read, so every string and byte slice is copied while decoding.
 
 
@@ -5575,38 +5575,38 @@ bs = make([]byte, serializer.Size(v))
 n := serializer.Marshal(v, bs)
 
 // Containers
-values.NewSliceSerializer(varint.Int)
-values.NewMapSerializer(values.String, varint.Int)
-values.NewPtrSerializer(values.String)
-values.NewArraySerializer[[3]int, int](varint.Int)
+value.NewSliceSerializer(varint.Int)
+value.NewMapSerializer(value.String, varint.Int)
+value.NewPtrSerializer(value.String)
+value.NewArraySerializer[[3]int, int](varint.Int)
 
 // Validation
-values.NewStringSerializer(values.WithStringLenValidator(vl))
-values.NewSliceSerializer(elem, values.WithSliceLenValidator[int](vl), values.WithSliceElemValidator[int](evl))
-values.NewMapSerializer(k, v, values.WithMapLenValidator[K, V](vl), values.WithMapKeyValidator[K, V](kvl))
+value.NewStringSerializer(value.WithStringLenValidator(vl))
+value.NewSliceSerializer(elem, value.WithSliceLenValidator[int](vl), value.WithSliceElemValidator[int](evl))
+value.NewMapSerializer(k, v, value.WithMapLenValidator[K, V](vl), value.WithMapKeyValidator[K, V](kvl))
 
 // Type identifiers
-values.NewTypedSerializer(MyType, myCodec)
-values.TypeID.Unmarshal(bs)
+value.NewTypedSerializer(MyType, myCodec)
+value.TypeID.Unmarshal(bs)
 serializer.UnmarshalData(bs) / serializer.SkipData(bs)
 
 // Pointer identity
 ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-values.PointerSerializer(ptrMap, revPointerMap, base) // base by identity
-values.WrapPointer(ptrMap, revPointerMap, outer)      // clears the maps per call
+value.PointerSerializer(ptrMap, revPointerMap, base) // base by identity
+value.WrapPointer(ptrMap, revPointerMap, outer)      // clears the maps per call
 
 // Zero copy
-values.StringView.Unmarshal(bs)     // aliases bs
-values.ByteSliceView.Unmarshal(bs)  // aliases bs
+value.StringView.Unmarshal(bs)     // aliases bs
+value.ByteSliceView.Unmarshal(bs)  // aliases bs
 strings.Clone(s) / bytes.Clone(b)   // make it independent
 
 // Wire
-wire.Encode(wvalues.String, w, "hi")
-wire.Decode(wvalues.String, r)
+wire.Encode(wvalue.String, w, "hi")
+wire.Decode(wvalue.String, r)
 wire.NewWriter(w) / wire.NewReader(r)
 
 // Generator
-g, err := emitter.NewGenerator(emitter.WithPath(path))
+g, err := gen.NewGenerator(gen.WithPath(path))
 g.AddStruct(reflect.TypeFor[T]())
 bs, err := g.Generate()
 ```
@@ -5632,16 +5632,16 @@ bs, err := g.Generate()
 | `binco.ErrWrongArrayType` | `NewArraySerializer` was built with mismatched type parameters |
 | `binco.ErrNilInterface` | reserved for custom codecs; generated codecs encode nil as identifier 0 |
 | `binco.ErrDuplicateType` | the generator assigned the same type identifier twice |
-| `emitter.ErrNameCollision` | two types would be generated under the same name |
-| `emitter.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
+| `gen.ErrNameCollision` | two types would be generated under the same name |
+| `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
 | `binco.ErrUnsupportedIntSize` | kept for compatibility; no code path raises it now that `int` has a fixed wire width |
 | `binco.ErrUnsupportedArch` | kept for compatibility; every codec supports every byte order, only the bulk fast path is gated by `HostLittleEndian` |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
 | `binco.UnexpectedTypeError` | a dispatcher read an unknown type identifier |
-| `binco.WrongTypeError` | `values.TypedSerializer` read a different identifier than its own |
+| `binco.WrongTypeError` | `value.TypedSerializer` read a different identifier than its own |
 | `io.EOF` (wires) | the wire ended cleanly between values |
 | `io.ErrUnexpectedEOF` (wires) | the wire ended inside a value |
-| `ErrCodeGenFailed` (`emitter`) | the generated source does not parse |
+| `ErrCodeGenFailed` (`gen`) | the generated source does not parse |
 
 All library errors are prefixed with `binco: ` and support `errors.Is`;
 the error types expose their details:
@@ -5661,10 +5661,10 @@ if errors.As(err, &wrong) {
 * `Size(v)` equals the bytes `Marshal(v, bs)` writes; `Unmarshal` consumes
   exactly that many; `Skip` advances exactly as far.
 * Encoding is deterministic except for maps (iteration order) and pointer ids
-  (assignment order). Everything else is a pure function of the values.
-* Buffer codecs and wire codecs emit identical bytes; `values.String` and
-  `values.StringView` agree on strings, `values.ByteSlice` and
-  `values.ByteSliceView` on byte slices.
+  (assignment order). Everything else is a pure function of the value.
+* Buffer codecs and wire codecs emit identical bytes; `value.String` and
+  `value.StringView` agree on strings, `value.ByteSlice` and
+  `value.ByteSliceView` on byte slices.
 * Decoding never reads past the value it returns and never panics on malformed
   input.
 * Lengths are checked without overflow: a decoded `MaxInt64` length returns
@@ -5689,8 +5689,8 @@ if errors.As(err, &wrong) {
 * Nested pointers stop at `binco.MaxDepth` / `binco.MaxPointerDepth` with
   `ErrTooDeep` instead of exhausting the stack. Containers whose elements consume
   no bytes are capped by `binco.MaxZeroSizeElements`.
-* `scalar` converts fixed-width values explicitly, so it is safe on any byte order
-  and at unaligned offsets. The `values` view codecs still alias the input buffer,
+* `fixed` converts fixed-width values explicitly, so it is safe on any byte order
+  and at unaligned offsets. The `value` view codecs still alias the input buffer,
   and the array codec reinterprets memory only after checking its type
   parameters.
 * The generator validates validator and migration expressions before it emits
@@ -5706,17 +5706,17 @@ reuse. The `Encoder` pattern in
 shape for hot paths.
 
 **Encode fixed-width slices in bulk.** A slice whose element codec reports a
-fixed width (`scalar`) is copied in one operation instead of
+fixed width (`fixed`) is copied in one operation instead of
 one interface call per element, provided the host is little-endian. The fast path
 is automatic; element validators keep the per-element path.
 
 **Pick the codec family per field.**
 
 * `varint` for small and medium integers, ids, counters, lengths.
-* `scalar` for values above the thresholds in
+* `fixed` for values above the thresholds in
   [Fixed width](#134-fixed-width), for constant-size records, and when CPU
   matters more than bytes.
-* `values.StringView`/`values.ByteSliceView` for strings and blobs on paths where
+* `value.StringView`/`value.ByteSliceView` for strings and blobs on paths where
   the aliasing rules are acceptable. They are correct on every byte order.
 
 **Skip what you do not need.** `Skip` costs a few branches and no allocation.
@@ -5731,7 +5731,7 @@ syscalls; buffer (bufio) and flush on message boundaries or when the buffer
 fills.
 
 **Avoid reflection.** The generated code is allocation-free and inlinable. If
-you must use reflection, do it once at startup to build codecs, not per values.
+you must use reflection, do it once at startup to build codecs, not per value.
 
 **Benchmark the real shape.** The cost of a payload is dominated by memory
 traffic; measure with your structs rather than synthetic scalars. `go test
@@ -5818,7 +5818,7 @@ bits), which keeps `0.0` and small denormals short and `1.5` at nine bytes.
 
 ### 13.4 Fixed width
 
-`package scalar` writes numbers in little-endian byte order using the width of
+`package fixed` writes numbers in little-endian byte order using the width of
 their Go type: eight bytes for 64-bit values, four for 32-bit, two for 16-bit,
 one for 8-bit. `int` and `uint` are always encoded as eight bytes, whatever the
 host word size is, so a payload written on amd64 reads back on a 32-bit build; a
@@ -5902,7 +5902,7 @@ A pointer starts with a one-byte flag:
 | `1` | `binco.PointerNil` | nil, nothing follows |
 | `2` | `binco.PointerMapping` | an identifier follows; data only the first time |
 
-The plain pointer codec (`values.NewPtrSerializer`) writes flags 0 and 1 and rejects flag 2:
+The plain pointer codec (`value.NewPtrSerializer`) writes flags 0 and 1 and rejects flag 2:
 
 ```
 nil *string        ->  [1]
@@ -5926,11 +5926,11 @@ list               ->  [3 2 0 20 2 0 2 1 40]
 ```
 
 Ids start at zero in encounter order and are shared by every pointer codec of one
-values. An id remembers the type it was decoded as, and a reference is only
+value. An id remembers the type it was decoded as, and a reference is only
 resolved when that type matches: a payload cannot make a `*string` out of an
 `*int`, and the mismatch is reported as `binco.ErrPointerTypeMismatch`.
 
-Both pointer codecs bound their recursion. `values.PointerSerializer` counts depth per decoded
+Both pointer codecs bound their recursion. `value.PointerSerializer` counts depth per decoded
 value and stops at `binco.MaxDepth` (1000); the plain pointer codec shares one
 atomic counter per serializer and stops at `binco.MaxPointerDepth` (10000). A
 payload of nested pointers therefore returns `binco.ErrTooDeep` instead of
@@ -5943,7 +5943,7 @@ exhausting the goroutine stack. See
 
 ```
 time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
-  with scalar.TimeUnixUTC  ->  [217 129 56 102 0 0 0 0]
+  with fixed.TimeUnixUTC  ->  [217 129 56 102 0 0 0 0]
 ```
 
 Four units are available: seconds, milliseconds, microseconds and nanoseconds.
@@ -5965,7 +5965,7 @@ It is written with `varint.PositiveInt`, so ids below 128 cost one byte. The
 receiver reads the id first and dispatches to the matching codec:
 
 ```go
-typ, n, err := values.TypeID.Unmarshal(bs)
+typ, n, err := value.TypeID.Unmarshal(bs)
 switch typ {
 case LoginType:
 	// decode the rest with the Login codec
@@ -5985,12 +5985,12 @@ identifier
 of the concrete type followed by that type's payload, and the reserved identifier
 `0` means nil. The bytes are identical to a named interface, and a reader that
 does not know the concrete type reports `binco.UnexpectedTypeError`. Interface
-codecs read and write the identifier through `values.OptionalTypeID`,
-which accepts the zero marker; `values.TypeID` keeps rejecting it.
+codecs read and write the identifier through `value.OptionalTypeID`,
+which accepts the zero marker; `value.TypeID` keeps rejecting it.
 
 Ids are positive: a zero or negative id would be written as a huge unsigned
-number, so `values.TypeID` rejects it with `binco.ErrOverflow`. In the
-generator, pin the id of every registered type with `emitter.WithType`; without it
+number, so `value.TypeID` rejects it with `binco.ErrOverflow`. In the
+generator, pin the id of every registered type with `gen.WithType`; without it
 the generator numbers the types in registration order, and adding or removing one
 renumbers the others. Generated constants carry literal values, duplicate ids are
 rejected, and `Generator.TypeRegistry` returns the mapping for a golden file.
@@ -6012,8 +6012,8 @@ Reading it back is a matter of knowing the schema:
 
 ```go
 id, n1, err := varint.Int.Unmarshal(bs)
-port, n2, err := scalar.Uint64.Unmarshal(bs[n1:])
-host, n3, err := values.String.Unmarshal(bs[n1+n2:])
+port, n2, err := fixed.Uint64.Unmarshal(bs[n1:])
+host, n3, err := value.String.Unmarshal(bs[n1+n2:])
 // id = 300, port = 15828, host = "localhost", n1+n2+n3 == len(bs)
 ```
 
@@ -6031,14 +6031,14 @@ sequence with the same codecs. In practice:
   know the format version some other way (an identifier, an envelope, or a version
   field
   at the front).
-* Changing a codec's *implementation* (`values.String` to `values.StringView`, a
+* Changing a codec's *implementation* (`value.String` to `value.StringView`, a
   generator mode switch) - the bytes are identical.
 * Adding a new type with a new Type.
 
 **Breaking changes**
 
 * Reordering or removing fields.
-* Changing a field's codec or unit (`varint` to `scalar`, seconds to milliseconds).
+* Changing a field's codec or unit (`varint` to `fixed`, seconds to milliseconds).
 * Changing a length codec.
 * Reusing a type identifier for different data.
 
@@ -6069,9 +6069,9 @@ versa (through a `bytes.Reader`/`bytes.Buffer`).
 [The wire format](#13-the-wire-format). `binco.DecodeExact` reports leftover
 bytes with `ErrTrailingBytes`.
 
-**Can I modify a decoded string or byte slice?** With `values.String` and
-`values.ByteSlice`, yes: they copy. With `values.StringView` and
-`values.ByteSliceView`, no: the value aliases the input buffer. Copy it with
+**Can I modify a decoded string or byte slice?** With `value.String` and
+`value.ByteSlice`, yes: they copy. With `value.StringView` and
+`value.ByteSliceView`, no: the value aliases the input buffer. Copy it with
 `strings.Clone`/`bytes.Clone`, or use the copying codecs.
 
 **Can I use binco for data that must be readable by a program in another
@@ -6105,10 +6105,10 @@ identical. You cannot hand a `[]byte` to a wire codec without a
 `bytes.Reader`/`bytes.Buffer` in between.
 
 **What happens if the payload has trailing bytes?** Nothing: `Unmarshal`
-consumes one values. Check the returned `n` if you require the payload to be
+consumes one value. Check the returned `n` if you require the payload to be
 fully consumed.
 
-**Does pointer identity work with the wire API?** Yes: `wire/values` has the same
+**Does pointer identity work with the wire API?** Yes: `wire/value` has the same
 `PointerSerializer` and `WrapPointer`, and the same rules apply.
 
 **Is the generated code stable across versions?** The format is; the generated

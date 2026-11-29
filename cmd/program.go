@@ -13,7 +13,7 @@ import (
 // runs it from the target package directory and returns the generated source.
 //
 // The program is compiled in the module context of pkg.Dir, so it can import
-// both the target package and github.com/malivvan/binco/emitter through the
+// both the target package and github.com/malivvan/binco/gen through the
 // user's go.mod. The scratch directory is removed unless debug is set and the
 // run is not dry: a dry run must not leave anything behind.
 func runProgram(ctx context.Context, pkg *Package, src []byte, debug, readOnly bool) ([]byte, error) {

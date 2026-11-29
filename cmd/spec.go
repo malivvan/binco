@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/malivvan/binco/emitter"
+	"github.com/malivvan/binco/gen"
 )
 
 // Mode is the generator-wide codec family selected by the mode flags.
@@ -100,7 +100,7 @@ type Type struct {
 	// UnderlyingTime marks a struct that wraps time.Time; the bool says whether
 	// the directive named a unit in UnderlyingTimeUnit.
 	UnderlyingTime     bool
-	UnderlyingTimeUnit *emitter.TimeUnit
+	UnderlyingTimeUnit *gen.TimeUnit
 
 	// Interface, Register, Impls, DefinedImpls and Marshaller describe an
 	// interface declaration.
@@ -129,10 +129,10 @@ type Instance struct {
 
 // TypeOptions is the subset of type options a directive can set.
 type TypeOptions struct {
-	NumEncoding   *emitter.NumEncoding
-	TimeUnit      *emitter.TimeUnit
+	NumEncoding   *gen.NumEncoding
+	TimeUnit      *gen.TimeUnit
 	Validator     string
-	LenEnc        *emitter.NumEncoding
+	LenEnc        *gen.NumEncoding
 	LenValidator  string
 	ElemValidator string
 	KeyValidator  string
@@ -182,7 +182,7 @@ func (r TypeRef) String() string {
 	return b.String()
 }
 
-// parseTypeRef parses a type reference as it appears in a directive values.
+// parseTypeRef parses a type reference as it appears in a directive value.
 //
 // A reference whose qualifier contains a slash or a dot is foreign: the text
 // before the last top-level dot is its import path.
@@ -324,41 +324,41 @@ func checkModeFlags(ps params) error {
 	return nil
 }
 
-// parseNumEncoding resolves a directive spelling to an emitter encoding.
-func parseNumEncoding(s string) (emitter.NumEncoding, error) {
+// parseNumEncoding resolves a directive spelling to a gen encoding.
+func parseNumEncoding(s string) (gen.NumEncoding, error) {
 	switch s {
 	case "varint":
-		return emitter.NumEncodingVarint, nil
+		return gen.NumEncodingVarint, nil
 	case "varintpositive":
-		return emitter.NumEncodingVarintPositive, nil
+		return gen.NumEncodingVarintPositive, nil
 	case "raw":
-		return emitter.NumEncodingRaw, nil
+		return gen.NumEncodingRaw, nil
 	case "undefined":
-		return emitter.NumEncodingUndefined, nil
+		return gen.NumEncodingUndefined, nil
 	default:
 		return 0, fmt.Errorf("unknown number encoding %q", s)
 	}
 }
 
-// parseTimeUnit resolves a directive spelling to an emitter time unit.
-func parseTimeUnit(s string) (emitter.TimeUnit, error) {
+// parseTimeUnit resolves a directive spelling to a gen time unit.
+func parseTimeUnit(s string) (gen.TimeUnit, error) {
 	switch s {
 	case "sec":
-		return emitter.TimeUnitSec, nil
+		return gen.TimeUnitSec, nil
 	case "milli":
-		return emitter.TimeUnitMilli, nil
+		return gen.TimeUnitMilli, nil
 	case "micro":
-		return emitter.TimeUnitMicro, nil
+		return gen.TimeUnitMicro, nil
 	case "nano":
-		return emitter.TimeUnitNano, nil
+		return gen.TimeUnitNano, nil
 	case "secutc":
-		return emitter.TimeUnitSecUTC, nil
+		return gen.TimeUnitSecUTC, nil
 	case "milliutc":
-		return emitter.TimeUnitMilliUTC, nil
+		return gen.TimeUnitMilliUTC, nil
 	case "microutc":
-		return emitter.TimeUnitMicroUTC, nil
+		return gen.TimeUnitMicroUTC, nil
 	case "nanoutc":
-		return emitter.TimeUnitNanoUTC, nil
+		return gen.TimeUnitNanoUTC, nil
 	default:
 		return 0, fmt.Errorf("unknown time unit %q", s)
 	}
@@ -430,18 +430,18 @@ func mergeOptions(base, over TypeOptions) TypeOptions {
 }
 
 // applyGenParams fills the package-scope configuration.
-func applyGenParams(gen *GenConfig, ps params) error {
+func applyGenParams(gc *GenConfig, ps params) error {
 	if err := checkModeFlags(ps); err != nil {
 		return err
 	}
 	if v, ok := ps.get("path"); ok {
-		gen.Path = v
+		gc.Path = v
 	}
 	if v, ok := ps.get("package"); ok {
 		if !token.IsIdentifier(v) {
 			return fmt.Errorf("package: %q is not an identifier", v)
 		}
-		gen.Package = v
+		gc.Package = v
 	}
 	for _, v := range ps.getAll("import") {
 		imp := Import{Path: v}
@@ -454,7 +454,7 @@ func applyGenParams(gen *GenConfig, ps params) error {
 		if imp.Path == "" {
 			return fmt.Errorf("import: empty import path")
 		}
-		gen.Imports = append(gen.Imports, imp)
+		gc.Imports = append(gc.Imports, imp)
 	}
 	for _, v := range ps.getAll("any") {
 		for _, item := range splitList(v) {
@@ -462,7 +462,7 @@ func applyGenParams(gen *GenConfig, ps params) error {
 			if err != nil {
 				return fmt.Errorf("any: %w", err)
 			}
-			gen.Any = append(gen.Any, ref)
+			gc.Any = append(gc.Any, ref)
 		}
 	}
 	for _, v := range ps.getAll("anydefined") {
@@ -471,10 +471,10 @@ func applyGenParams(gen *GenConfig, ps params) error {
 			if err != nil {
 				return fmt.Errorf("anydefined: %w", err)
 			}
-			gen.AnyDefined = append(gen.AnyDefined, ref)
+			gc.AnyDefined = append(gc.AnyDefined, ref)
 		}
 	}
-	return parseTypeOptions(ps, &gen.TypeOpts)
+	return parseTypeOptions(ps, &gc.TypeOpts)
 }
 
 // applyTypeParams fills one type declaration. The mode flags are returned so the

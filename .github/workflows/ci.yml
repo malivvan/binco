@@ -171,33 +171,33 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - package: ./values
+          - package: ./value
             target: FuzzString
-          - package: ./values
+          - package: ./value
             target: FuzzBytes
-          - package: ./values
+          - package: ./value
             target: FuzzSlice
-          - package: ./values
+          - package: ./value
             target: FuzzMap
-          - package: ./values
+          - package: ./value
             target: FuzzPtr
-          - package: ./values
+          - package: ./value
             target: FuzzStringView
-          - package: ./values
+          - package: ./value
             target: FuzzBytesView
-          - package: ./values
+          - package: ./value
             target: FuzzArray
-          - package: ./scalar
+          - package: ./fixed
             target: FuzzFixedWidth
-          - package: ./scalar
+          - package: ./fixed
             target: FuzzTime
-          - package: ./values
+          - package: ./value
             target: FuzzPointer
-          - package: ./values
+          - package: ./value
             target: FuzzPointerSlice
-          - package: ./values
+          - package: ./value
             target: FuzzType
-          - package: ./values
+          - package: ./value
             target: FuzzTyped
           - package: ./varint
             target: FuzzUnmarshal
@@ -207,35 +207,35 @@ jobs:
             target: FuzzUnmarshal
           - package: ./wire/varint
             target: FuzzSkip
-          - package: ./wire/scalar
+          - package: ./wire/fixed
             target: FuzzFixedWidth
-          - package: ./wire/scalar
+          - package: ./wire/fixed
             target: FuzzTime
-          - package: ./wire/values
+          - package: ./wire/value
             target: FuzzArray
-          - package: ./wire/values
+          - package: ./wire/value
             target: FuzzPointer
-          - package: ./wire/values
+          - package: ./wire/value
             target: FuzzPointerSlice
-          - package: ./wire/values
+          - package: ./wire/value
             target: FuzzType
-          - package: ./wire/values
+          - package: ./wire/value
             target: FuzzTyped
-          - package: ./wire/values
+          - package: ./wire/value
             target: FuzzString
-          - package: ./wire/values
+          - package: ./wire/value
             target: FuzzBytes
-          - package: ./wire/values
+          - package: ./wire/value
             target: FuzzSlice
-          - package: ./wire/values
+          - package: ./wire/value
             target: FuzzMap
-          - package: ./emitter
+          - package: ./gen
             target: FuzzParseDefinedType
-          - package: ./emitter
+          - package: ./gen
             target: FuzzParseContainerType
-          - package: ./emitter
+          - package: ./gen
             target: FuzzParsePrimitive
-          - package: ./emitter
+          - package: ./gen
             target: FuzzScan
     steps:
       - name: Check out the repository

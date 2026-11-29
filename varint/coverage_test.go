@@ -71,7 +71,7 @@ func TestSingleByteMarshalRejectsEmptyBuffer(t *testing.T) {
 }
 
 // TestPositiveIntRejectsOutOfRangeInput checks the range check each positive
-// codec applies before narrowing the decoded values.
+// codec applies before narrowing the decoded value.
 func TestPositiveIntRejectsOutOfRangeInput(t *testing.T) {
 	codecs := []struct {
 		name    string

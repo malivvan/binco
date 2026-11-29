@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	wscalar "github.com/malivvan/binco/wire/scalar"
-	wvalues "github.com/malivvan/binco/wire/values"
+	wfixed "github.com/malivvan/binco/wire/fixed"
+	wvalue "github.com/malivvan/binco/wire/value"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
 
@@ -65,40 +65,40 @@ func checkParity(t *testing.T, name string, got, want []byte) {
 }
 
 func TestParityWithBuffer(t *testing.T) {
-	checkParity(t, "bool", encode(t, wvalues.Bool, true), binco.Encode(values.Bool, true))
-	checkParity(t, "string", encode(t, wvalues.String, "hello"), binco.Encode(values.String, "hello"))
-	checkParity(t, "byte slice", encode(t, wvalues.ByteSlice, []byte{1, 2}),
-		binco.Encode(values.ByteSlice, []byte{1, 2}))
+	checkParity(t, "bool", encode(t, wvalue.Bool, true), binco.Encode(value.Bool, true))
+	checkParity(t, "string", encode(t, wvalue.String, "hello"), binco.Encode(value.String, "hello"))
+	checkParity(t, "byte slice", encode(t, wvalue.ByteSlice, []byte{1, 2}),
+		binco.Encode(value.ByteSlice, []byte{1, 2}))
 	checkParity(t, "varint int64", encode(t, wvarint.Int64, -300), binco.Encode(varint.Int64, -300))
 	checkParity(t, "varint uint64", encode(t, wvarint.Uint64, 1<<40), binco.Encode(varint.Uint64, uint64(1<<40)))
-	checkParity(t, "raw int64", encode(t, wscalar.Int64, -300), binco.Encode(scalar.Int64, -300))
-	checkParity(t, "raw float64", encode(t, wscalar.Float64, 1.5), binco.Encode(scalar.Float64, 1.5))
+	checkParity(t, "raw int64", encode(t, wfixed.Int64, -300), binco.Encode(fixed.Int64, -300))
+	checkParity(t, "raw float64", encode(t, wfixed.Float64, 1.5), binco.Encode(fixed.Float64, 1.5))
 
 	ts := time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
-	checkParity(t, "time", encode(t, wscalar.TimeUnixUTC, ts), binco.Encode(scalar.TimeUnixUTC, ts))
+	checkParity(t, "time", encode(t, wfixed.TimeUnixUTC, ts), binco.Encode(fixed.TimeUnixUTC, ts))
 
 	ptr := 7
-	checkParity(t, "ptr", encode(t, wvalues.NewPtrSerializer(wvarint.Int), &ptr),
-		binco.Encode(values.NewPtrSerializer(varint.Int), &ptr))
+	checkParity(t, "ptr", encode(t, wvalue.NewPtrSerializer(wvarint.Int), &ptr),
+		binco.Encode(value.NewPtrSerializer(varint.Int), &ptr))
 
-	checkParity(t, "slice", encode(t, wvalues.NewSliceSerializer(wvarint.Int), []int{1, -1, 300}),
-		binco.Encode(values.NewSliceSerializer(varint.Int), []int{1, -1, 300}))
+	checkParity(t, "slice", encode(t, wvalue.NewSliceSerializer(wvarint.Int), []int{1, -1, 300}),
+		binco.Encode(value.NewSliceSerializer(varint.Int), []int{1, -1, 300}))
 
-	checkParity(t, "map", encode(t, wvalues.NewMapSerializer(wvalues.String, wvarint.Int), map[string]int{"a": 1}),
-		binco.Encode(values.NewMapSerializer(values.String, varint.Int), map[string]int{"a": 1}))
+	checkParity(t, "map", encode(t, wvalue.NewMapSerializer(wvalue.String, wvarint.Int), map[string]int{"a": 1}),
+		binco.Encode(value.NewMapSerializer(value.String, varint.Int), map[string]int{"a": 1}))
 
-	checkParity(t, "typed", encode(t, wvalues.NewTypedSerializer(7, wvarint.Int), 300),
-		binco.Encode(values.NewTypedSerializer(7, varint.Int), 300))
+	checkParity(t, "typed", encode(t, wvalue.NewTypedSerializer(7, wvarint.Int), 300),
+		binco.Encode(value.NewTypedSerializer(7, varint.Int), 300))
 }
 
 func TestRoundTrip(t *testing.T) {
-	if got := roundTrip(t, wvalues.Bool, false); got != false {
+	if got := roundTrip(t, wvalue.Bool, false); got != false {
 		t.Fatalf("bool round trip returned %v", got)
 	}
-	if got := roundTrip(t, wvalues.String, "héllo"); got != "héllo" {
+	if got := roundTrip(t, wvalue.String, "héllo"); got != "héllo" {
 		t.Fatalf("string round trip returned %q", got)
 	}
-	if got := roundTrip(t, wvalues.ByteSlice, []byte{1, 2, 3}); !reflect.DeepEqual(got, []byte{1, 2, 3}) {
+	if got := roundTrip(t, wvalue.ByteSlice, []byte{1, 2, 3}); !reflect.DeepEqual(got, []byte{1, 2, 3}) {
 		t.Fatalf("byte slice round trip returned %v", got)
 	}
 	if got := roundTrip(t, wvarint.Int64, -1); got != -1 {
@@ -107,10 +107,10 @@ func TestRoundTrip(t *testing.T) {
 	if got := roundTrip(t, wvarint.Float32, 1.5); got != 1.5 {
 		t.Fatalf("float32 round trip returned %v", got)
 	}
-	if got := roundTrip(t, wvalues.NewSliceSerializer(wvarint.Int), []int{1, 2}); !reflect.DeepEqual(got, []int{1, 2}) {
+	if got := roundTrip(t, wvalue.NewSliceSerializer(wvarint.Int), []int{1, 2}); !reflect.DeepEqual(got, []int{1, 2}) {
 		t.Fatalf("slice round trip returned %v", got)
 	}
-	if got := roundTrip(t, wvalues.NewMapSerializer(wvalues.String, wvarint.Int), map[string]int{"a": 1}); !reflect.DeepEqual(got, map[string]int{"a": 1}) {
+	if got := roundTrip(t, wvalue.NewMapSerializer(wvalue.String, wvarint.Int), map[string]int{"a": 1}); !reflect.DeepEqual(got, map[string]int{"a": 1}) {
 		t.Fatalf("map round trip returned %v", got)
 	}
 }
@@ -126,7 +126,7 @@ func (r onlyReader) Read(p []byte) (int, error) { return r.r.Read(p) }
 func TestAdapters(t *testing.T) {
 	var buf bytes.Buffer
 	w := wire.NewWriter(onlyWriter{w: &buf})
-	s := wvalues.NewStringSerializer()
+	s := wvalue.NewStringSerializer()
 	if _, err := s.Marshal("abc", w); err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -151,7 +151,7 @@ func TestEncodeDecodeHelpers(t *testing.T) {
 		t.Fatalf("Encode wrote %v", buf.Bytes())
 	}
 
-	if _, err = wire.Encode(wvalues.String, &buf, "hi"); err != nil {
+	if _, err = wire.Encode(wvalue.String, &buf, "hi"); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
 
@@ -159,7 +159,7 @@ func TestEncodeDecodeHelpers(t *testing.T) {
 	if err != nil || got != 300 || n != 2 {
 		t.Fatalf("Decode = (%d, %d, %v)", got, n, err)
 	}
-	s, n, err := wire.Decode(wvalues.String, &buf)
+	s, n, err := wire.Decode(wvalue.String, &buf)
 	if err != nil || s != "hi" || n != 3 {
 		t.Fatalf("Decode = (%q, %d, %v)", s, n, err)
 	}
@@ -170,9 +170,9 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrSerializer = wvalues.PointerSerializer(ptrMap, revPointerMap, wvarint.Int)
+	var ptrSerializer = wvalue.PointerSerializer(ptrMap, revPointerMap, wvarint.Int)
 
-	var listSerializer = wvalues.WrapPointer(ptrMap, revPointerMap, wvalues.NewSliceSerializer(ptrSerializer))
+	var listSerializer = wvalue.WrapPointer(ptrMap, revPointerMap, wvalue.NewSliceSerializer(ptrSerializer))
 
 	a, b := 10, 20
 	bs := encode(t, listSerializer, []*int{&a, &a, &b})
@@ -194,7 +194,7 @@ func TestPointerMapping(t *testing.T) {
 }
 
 func TestTyped(t *testing.T) {
-	serializer := wvalues.NewTypedSerializer(7, wvarint.Int)
+	serializer := wvalue.NewTypedSerializer(7, wvarint.Int)
 	bs := encode(t, serializer, 300)
 	if len(bs) != 3 || bs[0] != 7 {
 		t.Fatalf("Marshal = %v", bs)
@@ -204,7 +204,7 @@ func TestTyped(t *testing.T) {
 		t.Fatalf("Unmarshal = (%d, %v)", got, err)
 	}
 
-	foreign := encode(t, wvalues.NewTypedSerializer(8, wvarint.Int), 1)
+	foreign := encode(t, wvalue.NewTypedSerializer(8, wvarint.Int), 1)
 	_, _, err = serializer.Unmarshal(wire.NewReader(bytes.NewReader(foreign)))
 	wrong, ok := errors.AsType[binco.WrongTypeError](err)
 	if !ok {
@@ -223,13 +223,13 @@ func (w failingWriter) WriteString(s string) (int, error) { return 0, w.err }
 
 func TestWriterErrors(t *testing.T) {
 	want := errors.New("boom")
-	if _, err := wscalar.Int64.Marshal(1, failingWriter{err: want}); !errors.Is(err, want) {
+	if _, err := wfixed.Int64.Marshal(1, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
-	if _, err := wvalues.Bool.Marshal(true, failingWriter{err: want}); !errors.Is(err, want) {
+	if _, err := wvalue.Bool.Marshal(true, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
-	if _, err := wvalues.String.Marshal("abc", failingWriter{err: want}); !errors.Is(err, want) {
+	if _, err := wvalue.String.Marshal("abc", failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
 	if _, err := wvarint.Uint64.Marshal(300, failingWriter{err: want}); !errors.Is(err, want) {
@@ -239,25 +239,25 @@ func TestWriterErrors(t *testing.T) {
 
 func TestReaderErrors(t *testing.T) {
 	empty := func() wire.Reader { return wire.NewReader(bytes.NewReader(nil)) }
-	if _, _, err := wscalar.Int64.Unmarshal(empty()); err == nil {
+	if _, _, err := wfixed.Int64.Unmarshal(empty()); err == nil {
 		t.Fatal("Unmarshal of an empty wire returned no error")
 	}
-	if _, err := wvalues.String.Skip(empty()); err == nil {
+	if _, err := wvalue.String.Skip(empty()); err == nil {
 		t.Fatal("Skip of an empty wire returned no error")
 	}
-	if _, _, err := wvalues.Bool.Unmarshal(empty()); err == nil {
+	if _, _, err := wvalue.Bool.Unmarshal(empty()); err == nil {
 		t.Fatal("Unmarshal of an empty wire returned no error")
 	}
 
-	if _, _, err := wvalues.Bool.Unmarshal(wire.NewReader(bytes.NewReader([]byte{2}))); err != binco.ErrWrongFormat {
+	if _, _, err := wvalue.Bool.Unmarshal(wire.NewReader(bytes.NewReader([]byte{2}))); err != binco.ErrWrongFormat {
 		t.Fatalf("Unmarshal(2) returned %v", err)
 	}
 
-	if _, _, err := wvalues.String.Unmarshal(wire.NewReader(bytes.NewReader([]byte{5, 'a'}))); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, _, err := wvalue.String.Unmarshal(wire.NewReader(bytes.NewReader([]byte{5, 'a'}))); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("Unmarshal of a truncated string returned %v", err)
 	}
 
-	if _, _, err := wvalues.NewStringSerializer(wvalues.WithStringLenSerializer(wireStringLenSerializer{})).Unmarshal(
+	if _, _, err := wvalue.NewStringSerializer(wvalue.WithStringLenSerializer(wireStringLenSerializer{})).Unmarshal(
 		wire.NewReader(bytes.NewReader([]byte{0}))); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
@@ -277,7 +277,7 @@ func (w onlyFailingWriter) Write(p []byte) (int, error) { return 0, w.err }
 func TestWriterAdapterWrite(t *testing.T) {
 
 	var buf bytes.Buffer
-	n, err := wscalar.Uint64.Marshal(1, wire.NewWriter(onlyWriter{w: &buf}))
+	n, err := wfixed.Uint64.Marshal(1, wire.NewWriter(onlyWriter{w: &buf}))
 	if err != nil || n != 8 {
 		t.Fatalf("Marshal = (%d, %v)", n, err)
 	}
@@ -296,9 +296,9 @@ func TestReaderAdapter(t *testing.T) {
 		t.Fatalf("Read returned (%d, %v), want (0, io.EOF)", n, err)
 	}
 
-	bs := encode(t, wvalues.String, "abc")
+	bs := encode(t, wvalue.String, "abc")
 	r = wire.NewReader(onlyReader{r: bytes.NewReader(append(append([]byte{}, bs...), 0xAA))})
-	got, n, err := wvalues.String.Unmarshal(r)
+	got, n, err := wvalue.String.Unmarshal(r)
 	if err != nil || n != len(bs) || got != "abc" {
 		t.Fatalf("Unmarshal = (%q, %d, %v)", got, n, err)
 	}
@@ -307,13 +307,13 @@ func TestReaderAdapter(t *testing.T) {
 func TestEncodePaths(t *testing.T) {
 
 	var plain bytes.Buffer
-	n, err := wire.Encode(wvalues.String, onlyWriter{w: &plain}, "hi")
+	n, err := wire.Encode(wvalue.String, onlyWriter{w: &plain}, "hi")
 	if err != nil || n != 3 || !bytes.Equal(plain.Bytes(), []byte{2, 'h', 'i'}) {
 		t.Fatalf("Encode = (%d, %v), buffer %v", n, err, plain.Bytes())
 	}
 
 	buffered := bufio.NewWriter(&plain)
-	if _, err = wire.Encode(wvalues.String, buffered, "ho"); err != nil {
+	if _, err = wire.Encode(wvalue.String, buffered, "ho"); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
 	if err = buffered.Flush(); err != nil {
@@ -321,29 +321,29 @@ func TestEncodePaths(t *testing.T) {
 	}
 
 	want := errors.New("boom")
-	if _, err = wire.Encode(wvalues.String, failingWriter{err: want}, "hi"); !errors.Is(err, want) {
+	if _, err = wire.Encode(wvalue.String, failingWriter{err: want}, "hi"); !errors.Is(err, want) {
 		t.Fatalf("Encode returned %v, want %v", err, want)
 	}
 
-	if _, err = wire.Encode(wvalues.String, onlyFailingWriter{err: want}, "hi"); !errors.Is(err, want) {
+	if _, err = wire.Encode(wvalue.String, onlyFailingWriter{err: want}, "hi"); !errors.Is(err, want) {
 		t.Fatalf("Encode returned %v, want %v", err, want)
 	}
 }
 
 func TestDecodePaths(t *testing.T) {
-	bs := encode(t, wvalues.String, "hi")
+	bs := encode(t, wvalue.String, "hi")
 
-	got, n, err := wire.Decode(wvalues.String, onlyReader{r: bytes.NewReader(bs)})
+	got, n, err := wire.Decode(wvalue.String, onlyReader{r: bytes.NewReader(bs)})
 	if err != nil || n != len(bs) || got != "hi" {
 		t.Fatalf("Decode = (%q, %d, %v)", got, n, err)
 	}
 
-	got, n, err = wire.Decode(wvalues.String, bytes.NewReader(bs))
+	got, n, err = wire.Decode(wvalue.String, bytes.NewReader(bs))
 	if err != nil || n != len(bs) || got != "hi" {
 		t.Fatalf("Decode = (%q, %d, %v)", got, n, err)
 	}
 
-	_, _, err = wire.Decode(wvalues.String, onlyReader{r: bytes.NewReader(nil)})
+	_, _, err = wire.Decode(wvalue.String, onlyReader{r: bytes.NewReader(nil)})
 	if !errors.Is(err, io.EOF) {
 		t.Fatalf("Decode returned %v, want io.EOF", err)
 	}

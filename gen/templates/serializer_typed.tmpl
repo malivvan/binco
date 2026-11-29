@@ -1,0 +1,7 @@
+{{/* spec.Type */}}
+{{- $typedSerializerVar := Serializer.TypedVar .FullName }}
+{{- $typeVar := Serializer.TypeVar .FullName }}
+{{- $serializerVar := Serializer.Var .FullName }}
+{{- $type := Serializer.RelName .FullName }}
+
+var {{ $typedSerializerVar }} = value.NewTypedSerializer({{ $typeVar }}, {{ $serializerVar }})

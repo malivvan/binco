@@ -110,7 +110,7 @@ func PutWord(bs []byte, v int) int {
 }
 
 // GetWord reads an int of the wire word width, reporting ErrOverflow when the
-// host int is narrower than the values.
+// host int is narrower than the value.
 func GetWord(bs []byte) (int, int, error) {
 	raw, n, err := Get64[int64](bs)
 	if err != nil {
@@ -135,7 +135,7 @@ func PutWordUnsigned(bs []byte, v uint) int {
 }
 
 // GetWordUnsigned reads a uint of the wire word width, reporting ErrOverflow
-// when the host uint is narrower than the values.
+// when the host uint is narrower than the value.
 func GetWordUnsigned(bs []byte) (uint, int, error) {
 	raw, n, err := Get64[uint64](bs)
 	if err != nil {
@@ -242,7 +242,7 @@ func WriteWord(w io.Writer, v int) (int, error) {
 }
 
 // ReadWord reads an int of the wire word width, reporting ErrOverflow when the
-// host int is narrower than the values.
+// host int is narrower than the value.
 func ReadWord(r io.Reader) (int, int, error) {
 	raw, n, err := Read64[int64](r)
 	if err != nil {
@@ -267,7 +267,7 @@ func WriteWordUnsigned(w io.Writer, v uint) (int, error) {
 }
 
 // ReadWordUnsigned reads a uint of the wire word width, reporting ErrOverflow
-// when the host uint is narrower than the values.
+// when the host uint is narrower than the value.
 func ReadWordUnsigned(r io.Reader) (uint, int, error) {
 	raw, n, err := Read64[uint64](r)
 	if err != nil {
@@ -388,7 +388,7 @@ func ReadFixed(r io.Reader, length int) (body []byte, n int, err error) {
 	n1, err := CopyN(&buf, r, int64(length))
 	if err != nil {
 		if err == io.EOF {
-			// The length was already read, so the wire ends inside the values.
+			// The length was already read, so the wire ends inside the value.
 			err = io.ErrUnexpectedEOF
 		}
 		return nil, int(n1), err

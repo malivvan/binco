@@ -9,7 +9,7 @@ import (
 	"github.com/malivvan/binco"
 	bincoVarnum "github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	wvalues "github.com/malivvan/binco/wire/values"
+	wvalue "github.com/malivvan/binco/wire/value"
 	"github.com/malivvan/binco/wire/varint"
 )
 
@@ -64,7 +64,7 @@ func TestSchemaSerializerMarshalWire(t *testing.T) {
 }
 
 func TestSchemaSerializerBudget(t *testing.T) {
-	s := wire.NewSchemaSerializer(fingerprint, wvalues.String)
+	s := wire.NewSchemaSerializer(fingerprint, wvalue.String)
 	var buf bytes.Buffer
 	if _, err := wire.Encode(s, &buf, "hello"); err != nil {
 		t.Fatalf("Encode: %v", err)

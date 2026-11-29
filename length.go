@@ -127,7 +127,7 @@ func (d *Depth) Reset() {
 //
 // It is shared by concurrent calls, so the limit is MaxPointerDepth rather
 // than MaxDepth: the counter measures active nesting across the process, not
-// the nesting of one values.
+// the nesting of one value.
 type DepthCounter struct {
 	n atomic.Int64
 }

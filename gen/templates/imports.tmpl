@@ -1,0 +1,22 @@
+{{/* gen.GeneratorOptions */}}
+import (
+	"fmt"
+	"reflect"
+	{{- if .Wire }}
+		"github.com/malivvan/binco"
+		"github.com/malivvan/binco/wire"
+		"github.com/malivvan/binco/wire/fixed"
+		"github.com/malivvan/binco/wire/value"
+		"github.com/malivvan/binco/wire/varint"
+	{{- else }}
+		"github.com/malivvan/binco"
+		"github.com/malivvan/binco/fixed"
+		"github.com/malivvan/binco/value"
+		"github.com/malivvan/binco/varint"
+	{{- end }}
+	{{- if .Imports }}
+		{{- range $i, $imp := .Imports }}
+			{{ $imp }}
+		{{- end }}
+	{{- end }}
+)

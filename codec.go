@@ -3,9 +3,8 @@
 // A codec turns a value into bytes and back. Serializers write into a buffer the
 // caller owns, so a steady-state program can reuse one buffer and allocate
 // nothing while encoding. The same format is available over byte wires in the
-// subpackage wire, is generated for user types by subpackage emitter, and supports
-// shared pointers, type identifiers and validation through the ptrmap, typeid
-// and value packages.
+// subpackage wire, is generated for user types by subpackage gen, and supports
+// shared pointers, type identifiers and validation through the value package.
 //
 // This package holds the pieces every codec shares: the Serializer and
 // Marshaller interfaces, the Encode and Decode helpers, the error values, the
@@ -30,7 +29,7 @@ import (
 	"slices"
 )
 
-// Serializer is the contract every codec in this module implements: encode into a caller-owned buffer, decode from one, report the encoded size, and skip a values.
+// Serializer is the contract every codec in this module implements: encode into a caller-owned buffer, decode from one, report the encoded size, and skip a value.
 //
 // Size and Marshal are separate calls, not one atomic operation: a value that is
 // mutated between them (by another goroutine, or by a map that is written while
@@ -90,7 +89,7 @@ func Decode[T any](s Serializer[T], bs []byte) (v T, err error) {
 	return
 }
 
-// DecodeExact is Decode, but refuses input that continues after the values.
+// DecodeExact is Decode, but refuses input that continues after the value.
 //
 // Unmarshal deliberately ignores trailing bytes, which lets a caller decode the
 // first field of a longer record. A protocol that carries exactly one value per

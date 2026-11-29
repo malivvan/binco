@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/malivvan/binco/emitter"
+	"github.com/malivvan/binco/gen"
 )
 
 func TestParseTypeRef(t *testing.T) {
@@ -77,11 +77,11 @@ func TestParseTypeRefErrors(t *testing.T) {
 
 func TestParseEnums(t *testing.T) {
 	t.Parallel()
-	nums := map[string]emitter.NumEncoding{
-		"varint":         emitter.NumEncodingVarint,
-		"varintpositive": emitter.NumEncodingVarintPositive,
-		"raw":            emitter.NumEncodingRaw,
-		"undefined":      emitter.NumEncodingUndefined,
+	nums := map[string]gen.NumEncoding{
+		"varint":         gen.NumEncodingVarint,
+		"varintpositive": gen.NumEncodingVarintPositive,
+		"raw":            gen.NumEncodingRaw,
+		"undefined":      gen.NumEncodingUndefined,
 	}
 	for in, want := range nums {
 		got, err := parseNumEncoding(in)
@@ -93,15 +93,15 @@ func TestParseEnums(t *testing.T) {
 		t.Error("parseNumEncoding(binary) = nil error")
 	}
 
-	times := map[string]emitter.TimeUnit{
-		"sec":      emitter.TimeUnitSec,
-		"milli":    emitter.TimeUnitMilli,
-		"micro":    emitter.TimeUnitMicro,
-		"nano":     emitter.TimeUnitNano,
-		"secutc":   emitter.TimeUnitSecUTC,
-		"milliutc": emitter.TimeUnitMilliUTC,
-		"microutc": emitter.TimeUnitMicroUTC,
-		"nanoutc":  emitter.TimeUnitNanoUTC,
+	times := map[string]gen.TimeUnit{
+		"sec":      gen.TimeUnitSec,
+		"milli":    gen.TimeUnitMilli,
+		"micro":    gen.TimeUnitMicro,
+		"nano":     gen.TimeUnitNano,
+		"secutc":   gen.TimeUnitSecUTC,
+		"milliutc": gen.TimeUnitMilliUTC,
+		"microutc": gen.TimeUnitMicroUTC,
+		"nanoutc":  gen.TimeUnitNanoUTC,
 	}
 	for in, want := range times {
 		got, err := parseTimeUnit(in)
@@ -178,7 +178,7 @@ func TestApplyTypeParamsVersioned(t *testing.T) {
 	if ty.Type != 3 || ty.Serializer != "PersonCodec" {
 		t.Errorf("typ/serializer = %d/%q", ty.Type, ty.Serializer)
 	}
-	if ty.TypeOpts.NumEncoding == nil || *ty.TypeOpts.NumEncoding != emitter.NumEncodingRaw {
+	if ty.TypeOpts.NumEncoding == nil || *ty.TypeOpts.NumEncoding != gen.NumEncodingRaw {
 		t.Errorf("num encoding = %v", ty.TypeOpts.NumEncoding)
 	}
 }
@@ -238,10 +238,10 @@ func TestApplyFieldParams(t *testing.T) {
 	if f.Ignore || f.TypeOpts.Validator != "validateBorn" {
 		t.Errorf("field = %#v", f)
 	}
-	if f.TypeOpts.TimeUnit == nil || *f.TypeOpts.TimeUnit != emitter.TimeUnitSecUTC {
+	if f.TypeOpts.TimeUnit == nil || *f.TypeOpts.TimeUnit != gen.TimeUnitSecUTC {
 		t.Errorf("time unit = %v", f.TypeOpts.TimeUnit)
 	}
-	if f.TypeOpts.LenEnc == nil || *f.TypeOpts.LenEnc != emitter.NumEncodingRaw {
+	if f.TypeOpts.LenEnc == nil || *f.TypeOpts.LenEnc != gen.NumEncodingRaw {
 		t.Errorf("len encoding = %v", f.TypeOpts.LenEnc)
 	}
 
@@ -256,8 +256,8 @@ func TestApplyFieldParams(t *testing.T) {
 
 func TestMergeOptions(t *testing.T) {
 	t.Parallel()
-	num := emitter.NumEncodingRaw
-	unit := emitter.TimeUnitMilli
+	num := gen.NumEncodingRaw
+	unit := gen.TimeUnitMilli
 	base := TypeOptions{NumEncoding: &num, Validator: "base"}
 	got := mergeOptions(base, TypeOptions{TimeUnit: &unit})
 	if got.NumEncoding == nil || *got.NumEncoding != num {

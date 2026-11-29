@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -65,7 +65,7 @@ func TestSchemaSerializerInvalidFingerprint(t *testing.T) {
 }
 
 func TestSchemaSerializerBudget(t *testing.T) {
-	s := binco.NewSchemaSerializer(fingerprint, values.String)
+	s := binco.NewSchemaSerializer(fingerprint, value.String)
 	bs := binco.Encode(s, "hello")
 
 	if _, err := binco.DecodeBudget(s, bs, binco.NewBudget(68, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
