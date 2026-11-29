@@ -612,3 +612,14 @@ func TestValidateBranches(t *testing.T) {
 		}
 	}
 }
+
+func TestOfUnsupportedAndRegisteredAny(t *testing.T) {
+	f := newTestSerializerFns(t)
+	if _, err := f.Of("struct{}", tpopts.Options{}, f.gopts); err == nil {
+		t.Fatal("Of accepted an unsupported type")
+	}
+	f.registered["any"] = struct{}{}
+	if err := f.Validate("any", tpopts.Options{}); err != nil {
+		t.Fatalf("Validate(any) = %v", err)
+	}
+}

@@ -955,3 +955,21 @@ func TestGeneratorErrorBranches(t *testing.T) {
 		t.Fatalf("TwoDurations: %v", err)
 	}
 }
+
+func TestGeneratorMoreErrorBranches(t *testing.T) {
+	g := newGenerator(t)
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), stopts.WithField()); err == nil {
+		t.Fatal("AddStruct accepted the wrong field count")
+	}
+	g = newGenerator(t)
+	if err := g.AddTyped(reflect.TypeFor[struct{}]()); err == nil {
+		t.Fatal("AddTyped accepted an unnamed struct")
+	}
+	g = newGenerator(t)
+	if err := g.AddVersioned(reflect.TypeFor[testdata.VerFoo]()); err == nil {
+		t.Fatal("AddVersioned accepted no versions")
+	}
+	if _, err := emitter.NewGenerator(genopts.WithImportAlias("bad path", "x")); err == nil {
+		t.Fatal("NewGenerator accepted an invalid import path")
+	}
+}
