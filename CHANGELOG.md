@@ -92,6 +92,9 @@ from it.
 
 ### Fixed
 
+- Release binaries report the release tag instead of `devel`: `CLI_VERSION`
+  feeds `-X main.version` into the stripped `-trimpath` build, and the release
+  job passes the tag. Local builds default to `git describe`.
 - The CLI module no longer carries a relative `replace` directive (Go rejects
   modules with one when they are installed by version). A committed `go.work`
   maps the library to the working tree for local builds, so

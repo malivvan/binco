@@ -95,7 +95,10 @@ portable-quick:
 # The CLI is a nested module (cmd/go.mod), so ./... from the root does not see
 # it. Release builds are reproducible and stripped: no local paths, no debug
 # info.
-CLI_LDFLAGS ?= -s -w
+# CLI_VERSION defaults to the nearest git tag for local builds; the release job
+# passes the tag explicitly so the binary reports it.
+CLI_VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo devel)
+CLI_LDFLAGS ?= -s -w -X main.version=$(CLI_VERSION)
 CLI_BUILD   ?= -trimpath -ldflags='$(CLI_LDFLAGS)'
 
 cli-build:

@@ -5175,9 +5175,10 @@ Because `stream` is set, the serializers take a `stream.Reader` and a
 [Streaming mode](#79-streaming-mode). The result is ordinary generated code:
 commit it and run the CLI in CI to fail when it drifts.
 
-Release binaries are built with `-trimpath -ldflags='-s -w'`: `make cli-build`
-and `make cli-release GOOS=… GOARCH=… OUT=…` always pass them, and the release
-job builds every target through `cli-release`.
+Release binaries are built with `-trimpath -ldflags='-s -w'` and report the
+release tag (`-X main.version=<tag>`): `make cli-build` and
+`make cli-release GOOS=… GOARCH=… OUT=… CLI_VERSION=…` always pass them, and the
+release job builds every target through `cli-release`.
 
 ## 8. Package guide
 

@@ -320,7 +320,8 @@ jobs:
             ext=""
             [ "$goos" = "windows" ] && ext=".exe"
             name="binco_${goos}_${goarch}${ext}"
-            make cli-release GOOS="$goos" GOARCH="$goarch" OUT="dist/${name}"
+            make cli-release GOOS="$goos" GOARCH="$goarch" OUT="dist/${name}" \
+              CLI_VERSION="$GITHUB_REF_NAME"
             if [ "$goos" = "windows" ]; then
               (cd dist && zip -q "${name%.exe}.zip" "$name" && rm -f "$name")
             else
