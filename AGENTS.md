@@ -80,7 +80,7 @@ make portable                    # builds every target Go supports (slow)
 make portable-quick              # the cross-section only, for iteration
 
 # Every Go command above has a Makefile entry:
-make build test race vet fmt lint cover doc-check portable portable-quick
+make build test race vet fmt lint cover doc-check examples portable portable-quick
 
 # The CLI is a nested module (cmd/go.mod), so the commands above do not see it.
 cd cmd && go vet ./... && go test ./...
@@ -88,6 +88,9 @@ cd cmd && go vet ./... && go test ./...
 make cli-build                    # build the binary as ./binco
 make cli-test cli-vet             # the same checks the test-cli CI job runs
 make cli-race cli-lint            # race detector and golangci-lint for the CLI
+
+# Benchmarks and the allocation guards for the documented fast paths.
+make bench
 
 # Faster iteration.
 go test ./value/ -run TestSorted -v

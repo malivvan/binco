@@ -2370,3 +2370,5 @@ steps in each task.
   `make examples` and the Docs job.
 - [x] REL-14 — `make offline`/`make deps-check`, CI job, and AGENTS/README
   documentation.
+- [x] REL-17 — benchmarks and allocation tests for the buffer, bulk-slice,
+  zero-copy and streaming paths; `make bench` documented.

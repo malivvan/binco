@@ -5691,7 +5691,9 @@ you must use reflection, do it once at startup to build codecs, not per value.
 
 **Benchmark the real shape.** The cost of a payload is dominated by memory
 traffic; measure with your structs rather than synthetic scalars. `go test
--bench` with `-benchmem` is enough to see whether a change allocates.
+-bench` with `-benchmem` is enough to see whether a change allocates. The
+repository ships benchmarks for the buffer, bulk-slice, zero-copy and streaming
+paths (`make bench`), plus allocation tests for the steady-state claims.
 
 
 ## 13. The wire format

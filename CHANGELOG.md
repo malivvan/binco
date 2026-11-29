@@ -9,6 +9,12 @@ from it.
 
 ### Added
 
+- Benchmarks (`make bench`) for the buffer, fixed-width bulk-slice, zero-copy
+  and streaming paths, with allocation tests for the steady-state zero-allocation
+  claims.
+
+### Added
+
 - `make offline` and `make deps-check`, plus a CI job, enforce the documented
   no-network/no-third-party-dependency guarantee for the library and the CLI.
 
