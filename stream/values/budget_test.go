@@ -135,3 +135,74 @@ func TestStreamBudgetCheckedBlob(t *testing.T) {
 		t.Fatalf("checked blob over = %v", err)
 	}
 }
+
+type zeroStreamCodec struct{}
+
+func (zeroStreamCodec) Marshal(int, stream.Writer) (int, error)   { return 0, nil }
+func (zeroStreamCodec) Unmarshal(stream.Reader) (int, int, error) { return 0, 0, nil }
+func (zeroStreamCodec) Size(int) int                              { return 0 }
+func (zeroStreamCodec) Skip(stream.Reader) (int, error)           { return 0, nil }
+
+type errStreamCodec struct{}
+
+func (errStreamCodec) Marshal(int, stream.Writer) (int, error)   { return 0, nil }
+func (errStreamCodec) Unmarshal(stream.Reader) (int, int, error) { return 0, 0, errors.New("elem") }
+func (errStreamCodec) Size(int) int                              { return 0 }
+func (errStreamCodec) Skip(stream.Reader) (int, error)           { return 0, errors.New("elem") }
+
+type negStreamCodec struct{}
+
+func (negStreamCodec) Marshal(int, stream.Writer) (int, error)   { return 1, nil }
+func (negStreamCodec) Unmarshal(stream.Reader) (int, int, error) { return -1, 1, nil }
+func (negStreamCodec) Size(int) int                              { return 1 }
+func (negStreamCodec) Skip(stream.Reader) (int, error)           { return 1, nil }
+
+func TestStreamBudgetZeroAndErrorBranches(t *testing.T) {
+	zero := values.NewSliceSerializer(zeroStreamCodec{})
+	var buf bytes.Buffer
+	if _, err := stream.Encode(zero, &buf, []int{1, 2, 3}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := stream.UnmarshalBudget(zero, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 3)); err != nil {
+		t.Fatalf("zero slice: %v", err)
+	}
+	if _, err := stream.SkipBudget(zero, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 3)); err != nil {
+		t.Fatalf("zero slice skip: %v", err)
+	}
+	errList := values.NewSliceSerializer(errStreamCodec{})
+	var ebuf bytes.Buffer
+	if _, err := stream.Encode(errList, &ebuf, []int{1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := stream.UnmarshalBudget(errList, stream.NewReader(bytes.NewReader(ebuf.Bytes())), binco.NewBudget(0, 1)); err == nil {
+		t.Fatal("element error not returned")
+	}
+	if _, err := stream.SkipBudget(errList, stream.NewReader(bytes.NewReader(ebuf.Bytes())), binco.NewBudget(0, 1)); err == nil {
+		t.Fatal("skip element error not returned")
+	}
+	negList := values.NewSliceSerializer(values.String, slopts.WithLenSerializer[string](negStreamCodec{}))
+	if _, _, err := stream.UnmarshalBudget(negList, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative slice = %v", err)
+	}
+	if _, err := stream.SkipBudget(negList, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative slice skip = %v", err)
+	}
+	noProgress := values.NewMapSerializer(zeroStreamCodec{}, zeroStreamCodec{})
+	var mbuf bytes.Buffer
+	if _, err := stream.Encode(noProgress, &mbuf, map[int]int{1: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := stream.UnmarshalBudget(noProgress, stream.NewReader(bytes.NewReader(mbuf.Bytes())), binco.NewBudget(0, 1)); err != nil {
+		t.Fatalf("zero map: %v", err)
+	}
+	if _, err := stream.SkipBudget(noProgress, stream.NewReader(bytes.NewReader(mbuf.Bytes())), binco.NewBudget(0, 1)); err != nil {
+		t.Fatalf("zero map skip: %v", err)
+	}
+	negMap := values.NewMapSerializer(values.String, values.String, mapopts.WithLenSerializer[string, string](negStreamCodec{}))
+	if _, _, err := stream.UnmarshalBudget(negMap, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative map = %v", err)
+	}
+	if _, err := stream.SkipBudget(negMap, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative map skip = %v", err)
+	}
+}

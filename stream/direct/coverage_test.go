@@ -150,3 +150,88 @@ func TestDirectStreamBudget(t *testing.T) {
 		t.Fatalf("array SkipBudget: %v", err)
 	}
 }
+
+type negLen struct{}
+
+func (negLen) Marshal(int, stream.Writer) (int, error) { return 1, nil }
+func (negLen) Unmarshal(stream.Reader) (int, int, error) {
+	return -1, 1, nil
+}
+func (negLen) Size(int) int                    { return 1 }
+func (negLen) Skip(stream.Reader) (int, error) { return 1, nil }
+
+type skipErr struct{}
+
+func (skipErr) Marshal(int, stream.Writer) (int, error) { return 0, nil }
+func (skipErr) Unmarshal(stream.Reader) (int, int, error) {
+	return 0, 0, nil
+}
+func (skipErr) Size(int) int { return 0 }
+func (skipErr) Skip(stream.Reader) (int, error) {
+	return 0, errors.New("skip")
+}
+
+func TestStreamDirectBudgetBranches(t *testing.T) {
+	bad := binco.ValidatorFn[int](func(int) error { return errors.New("bad") })
+	negText := direct.NewStringSerializer(stropts.WithLenSerializer(negLen{}))
+	if _, _, err := stream.UnmarshalBudget(negText, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative text = %v", err)
+	}
+	if _, err := stream.SkipBudget(negText, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative text skip = %v", err)
+	}
+	checked := direct.NewStringSerializer(stropts.WithLenValidator(bad))
+	var textBuf bytes.Buffer
+	if _, err := stream.Encode(direct.String, &textBuf, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := stream.UnmarshalBudget(checked, stream.NewReader(bytes.NewReader(textBuf.Bytes())), binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("checked text validator error not returned")
+	}
+	var emptyBuf bytes.Buffer
+	if _, err := stream.Encode(direct.String, &emptyBuf, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := stream.UnmarshalBudget(direct.String, stream.NewReader(bytes.NewReader(emptyBuf.Bytes())), binco.NewBudget(0, 0)); err != nil {
+		t.Fatalf("empty text: %v", err)
+	}
+
+	negArray := direct.NewArraySerializer[[2]int, int](varint.Int, arropts.WithLenSerializer[int](negLen{}))
+	if _, _, err := stream.UnmarshalBudget(negArray, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative array = %v", err)
+	}
+	if _, err := stream.SkipBudget(negArray, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative array skip = %v", err)
+	}
+	array := direct.NewArraySerializer[[2]int, int](varint.Int)
+	var wrongLen bytes.Buffer
+	if _, err := varint.PositiveInt.Marshal(1, &wrongLen); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := stream.UnmarshalBudget(array, stream.NewReader(bytes.NewReader(wrongLen.Bytes())), binco.NewBudget(0, 2)); !errors.Is(err, binco.ErrWrongLength) {
+		t.Fatalf("wrong length = %v", err)
+	}
+	if _, err := stream.SkipBudget(array, stream.NewReader(bytes.NewReader(wrongLen.Bytes())), binco.NewBudget(0, 2)); !errors.Is(err, binco.ErrWrongLength) {
+		t.Fatalf("wrong length skip = %v", err)
+	}
+	badElems := direct.NewArraySerializer[[2]int, int](varint.Int, arropts.WithElemValidator[int](binco.ValidatorFn[int](func(int) error { return errors.New("elem") })))
+	var arrBuf bytes.Buffer
+	if _, err := stream.Encode(array, &arrBuf, [2]int{1, 2}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := stream.UnmarshalBudget(badElems, stream.NewReader(bytes.NewReader(arrBuf.Bytes())), binco.NewBudget(0, 2)); err == nil {
+		t.Fatal("array elem validator error not returned")
+	}
+	empty := direct.NewArraySerializer[[0]int, int](varint.Int)
+	var emptyArr bytes.Buffer
+	if _, err := stream.Encode(empty, &emptyArr, [0]int{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := stream.UnmarshalBudget(empty, stream.NewReader(bytes.NewReader(emptyArr.Bytes())), binco.NewBudget(0, 0)); err != nil {
+		t.Fatalf("empty array: %v", err)
+	}
+	skipError := direct.NewArraySerializer[[2]int, int](skipErr{})
+	if _, err := stream.SkipBudget(skipError, stream.NewReader(bytes.NewReader([]byte{2, 0, 0})), binco.NewBudget(0, 2)); err == nil {
+		t.Fatal("array skip error not returned")
+	}
+}

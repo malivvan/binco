@@ -152,3 +152,64 @@ func TestBudgetCheckedBlobAndListErrors(t *testing.T) {
 		t.Fatalf("checked list skip over = %v", err)
 	}
 }
+
+type zeroCodec struct{}
+
+func (zeroCodec) Marshal(int, []byte) int            { return 0 }
+func (zeroCodec) Unmarshal([]byte) (int, int, error) { return 0, 0, nil }
+func (zeroCodec) Size(int) int                       { return 0 }
+func (zeroCodec) Skip([]byte) (int, error)           { return 0, nil }
+
+type errCodec struct{}
+
+func (errCodec) Marshal(int, []byte) int            { return 0 }
+func (errCodec) Unmarshal([]byte) (int, int, error) { return 0, 0, errors.New("elem") }
+func (errCodec) Size(int) int                       { return 0 }
+func (errCodec) Skip([]byte) (int, error)           { return 0, errors.New("elem") }
+
+type negLengthCodec struct{}
+
+func (negLengthCodec) Marshal(int, []byte) int            { return 1 }
+func (negLengthCodec) Unmarshal([]byte) (int, int, error) { return -1, 1, nil }
+func (negLengthCodec) Size(int) int                       { return 1 }
+func (negLengthCodec) Skip([]byte) (int, error)           { return 1, nil }
+
+func TestBudgetZeroSizeAndErrorBranches(t *testing.T) {
+	zero := values.NewSliceSerializer(zeroCodec{})
+	bs := binco.Encode(zero, []int{1, 2, 3})
+	if _, err := binco.DecodeBudget(zero, bs, binco.NewBudget(0, 3)); err != nil {
+		t.Fatalf("zero-size DecodeBudget: %v", err)
+	}
+	if _, err := binco.SkipBudget(zero, bs, binco.NewBudget(0, 3)); err != nil {
+		t.Fatalf("zero-size SkipBudget: %v", err)
+	}
+	errList := values.NewSliceSerializer(errCodec{})
+	if _, err := binco.DecodeBudget(errList, binco.Encode(errList, []int{1}), binco.NewBudget(0, 1)); err == nil {
+		t.Fatal("list element error not returned")
+	}
+	if _, err := binco.SkipBudget(errList, binco.Encode(errList, []int{1}), binco.NewBudget(0, 1)); err == nil {
+		t.Fatal("list skip element error not returned")
+	}
+	negList := values.NewSliceSerializer(values.String, slopts.WithLenSerializer[string](negLengthCodec{}))
+	if _, err := binco.DecodeBudget(negList, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative list = %v", err)
+	}
+	if _, err := binco.SkipBudget(negList, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative list skip = %v", err)
+	}
+	noProgress := values.NewMapSerializer(zeroCodec{}, zeroCodec{})
+	mbs := binco.Encode(noProgress, map[int]int{1: 2})
+	if _, err := binco.DecodeBudget(noProgress, mbs, binco.NewBudget(0, 1)); err != nil {
+		t.Fatalf("zero map DecodeBudget: %v", err)
+	}
+	if _, err := binco.SkipBudget(noProgress, mbs, binco.NewBudget(0, 1)); err != nil {
+		t.Fatalf("zero map SkipBudget: %v", err)
+	}
+	negMap := values.NewMapSerializer(values.String, values.String, mapopts.WithLenSerializer[string, string](negLengthCodec{}))
+	if _, err := binco.DecodeBudget(negMap, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative map = %v", err)
+	}
+	if _, err := binco.SkipBudget(negMap, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("negative map skip = %v", err)
+	}
+}
