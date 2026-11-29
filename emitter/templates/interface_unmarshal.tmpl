@@ -13,7 +13,7 @@ if err != nil {
 var n1 int
 switch typ {
 	case 0:
-		// The writer stored a nil interface values.
+		// The writer stored a nil interface value.
 		return nil, n, nil
 {{- range $e := .Impls }}
 	case {{ Serializer.TypeVar $e }}:

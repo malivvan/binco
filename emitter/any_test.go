@@ -40,7 +40,7 @@ func TestGenerateAnyInterface(t *testing.T) {
 		"func (s anyBincoImpl) Unmarshal(bs []byte) (v any, n int, err error)",
 		"return typeid.OptionalTypeSerializer.Marshal(0, bs)",
 		"typ, n, err := typeid.OptionalTypeSerializer.Unmarshal(bs)",
-		"case 0:\n\t\t// The writer stored a nil interface values.\n\t\treturn nil, n, nil",
+		"case 0:\n\t\t// The writer stored a nil interface value.\n\t\treturn nil, n, nil",
 		"case AnyRecordType:",
 		"case AnyNumberType:",
 		"var AnyRecordTypedBinco = typeid.NewSerializer(AnyRecordType, AnyRecordBinco)",

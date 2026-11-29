@@ -129,7 +129,7 @@ func (f TmplFns) PtrType(name typename.FullName) (ok bool) {
 }
 
 // NilInterfaceMarshal is the statement that writes the reserved zero type
-// identifier, which stands for a nil interface values.
+// identifier, which stands for a nil interface value.
 //
 // The write goes through OptionalTypeSerializer so that the writer and the
 // reader of the marker cannot drift, and so that a short buffer panics with
@@ -139,7 +139,7 @@ func (f TmplFns) NilInterfaceMarshal(opts genopts.Options) string {
 		f.MarshalLastParam(true, opts) + ")"
 }
 
-// NilInterfaceSize is the encoded size of a nil interface values.
+// NilInterfaceSize is the encoded size of a nil interface value.
 func (f TmplFns) NilInterfaceSize() string {
 	return "1"
 }

@@ -22,7 +22,7 @@ func TestNilInterfaceIsRepresentable(t *testing.T) {
 	mustContain(t, generate(t, g),
 		"if v == nil {\n\t\treturn typeid.OptionalTypeSerializer.Marshal(0, bs)\n\t}",
 		"typ, n, err := typeid.OptionalTypeSerializer.Unmarshal(bs)",
-		"case 0:\n\t\t// The writer stored a nil interface values.\n\t\treturn nil, n, nil",
+		"case 0:\n\t\t// The writer stored a nil interface value.\n\t\treturn nil, n, nil",
 		"if v == nil {\n\t\treturn 1\n\t}",
 		"case 0:\n\t\treturn n, nil",
 	)
