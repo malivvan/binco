@@ -545,7 +545,7 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 	if len(t.Impls) > 0 && !t.Interface {
 		return false, false, false, fmt.Errorf("impls requires interface")
 	}
-	if len(t.DefinedImpls) > 0 && !(t.Interface && t.Register) {
+	if len(t.DefinedImpls) > 0 && (!t.Interface || !t.Register) {
 		return false, false, false, fmt.Errorf("definedimpls requires interface and register")
 	}
 

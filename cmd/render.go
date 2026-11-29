@@ -429,8 +429,8 @@ func (r *renderer) call(fn, expr string, opts []string) string {
 // program.
 func (r *renderer) typeExpr(ref TypeRef) string {
 	var b strings.Builder
-	switch {
-	case ref.ImportPath == "" || ref.ImportPath == r.path:
+	switch ref.ImportPath {
+	case "", r.path:
 		b.WriteString("pkg.")
 		b.WriteString(ref.Name)
 		r.needPkg = true

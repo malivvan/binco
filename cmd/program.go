@@ -25,7 +25,7 @@ func runProgram(ctx context.Context, pkg *Package, src []byte, debug, dry bool) 
 	}
 	keep := debug && !dry
 	if !keep {
-		defer os.RemoveAll(dir)
+		defer func() { _ = os.RemoveAll(dir) }()
 	}
 	filename := filepath.Join(dir, "main.go")
 	if err = os.WriteFile(filename, src, 0o644); err != nil {

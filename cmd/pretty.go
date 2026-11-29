@@ -41,18 +41,18 @@ func (p *pretty) paint(code, s string) string {
 
 // title prints a bold report title.
 func (p *pretty) title(format string, args ...any) {
-	fmt.Fprintln(p.w, p.paint(ansiBold, fmt.Sprintf(format, args...)))
+	_, _ = fmt.Fprintln(p.w, p.paint(ansiBold, fmt.Sprintf(format, args...)))
 }
 
 // section prints a cyan section heading.
 func (p *pretty) section(format string, args ...any) {
-	fmt.Fprintln(p.w)
-	fmt.Fprintln(p.w, p.paint(ansiCyan+ansiBold, fmt.Sprintf(format, args...)))
+	_, _ = fmt.Fprintln(p.w)
+	_, _ = fmt.Fprintln(p.w, p.paint(ansiCyan+ansiBold, fmt.Sprintf(format, args...)))
 }
 
 // hint prints a dim explanatory line.
 func (p *pretty) hint(format string, args ...any) {
-	fmt.Fprintln(p.w, p.paint(ansiDim, fmt.Sprintf(format, args...)))
+	_, _ = fmt.Fprintln(p.w, p.paint(ansiDim, fmt.Sprintf(format, args...)))
 }
 
 // status paints a status word: ok is green, warn yellow, bad red.
@@ -106,7 +106,7 @@ func (p *pretty) table(header []string, rows [][]string) {
 		}
 		head[i] = p.paint(ansiBold, cell)
 	}
-	fmt.Fprintln(p.w, strings.Join(head, "  "))
+	_, _ = fmt.Fprintln(p.w, strings.Join(head, "  "))
 	for _, row := range rows {
 		cells := make([]string, len(row))
 		for i, cell := range row {
@@ -115,9 +115,9 @@ func (p *pretty) table(header []string, rows [][]string) {
 			}
 			cells[i] = cell
 		}
-		fmt.Fprintln(p.w, strings.Join(cells, "  "))
+		_, _ = fmt.Fprintln(p.w, strings.Join(cells, "  "))
 	}
 }
 
 // blank prints an empty line.
-func (p *pretty) blank() { fmt.Fprintln(p.w) }
+func (p *pretty) blank() { _, _ = fmt.Fprintln(p.w) }
