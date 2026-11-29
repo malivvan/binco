@@ -70,7 +70,7 @@ func toError(v any) error {
 }
 
 // TestWordWidthIsHostIndependent covers D6: int and uint are encoded as 64 bits
-// on every architecture, so a payload is portable.
+// on every architecture, so a payload means the same on every host.
 //
 // A 32-bit build cannot hold the value, so there the check is that the host
 // width is not silently truncated: decoding reports ErrOverflow instead.

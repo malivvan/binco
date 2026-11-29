@@ -109,7 +109,7 @@ jobs:
           cache-dependency-path: go.mod
 
       - name: Build and test-compile every target
-        run: make portable
+        run: make cross
 
   lint:
     name: Lint
@@ -290,8 +290,10 @@ jobs:
       - run: make deps-check
       - run: make offline
 
-  cli-portable:
-    name: CLI portability
+  # Builds exactly the CLI matrix in cmd/targets.txt, the same contract the
+  # publish job packages, so a target that stops building fails before a release.
+  cli-cross:
+    name: CLI cross-build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -301,7 +303,7 @@ jobs:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: go.mod
-      - run: make cli-portable
+      - run: make cli-cross
 
   # This job builds, vets and tests it through the Makefile; the
   # end-to-end test compiles a throwaway module against the working tree.
@@ -335,7 +337,7 @@ jobs:
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, test-386, build, lint, docs, offline, cli-portable, test-cli]
+    needs: [test, test-386, build, lint, docs, offline, cli-cross, test-cli]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -352,16 +354,24 @@ jobs:
           cache: true
           cache-dependency-path: go.mod
 
-      - name: Verify the CLI pins this release version
+      - name: Verify the tag matches the module
         shell: bash
         run: |
           set -euo pipefail
-          tag_version="$GITHUB_REF_NAME"
-          required_version="$(cd cmd && go list -m -f '{{.Version}}' github.com/malivvan/binco)"
-          if [ "$required_version" != "$tag_version" ]; then
-            echo "::error::go.mod requires binco v${required_version}, but this is tag ${GITHUB_REF_NAME}"
+          module="$(go list -m -f '{{.Path}}')"
+          if [ "$module" != "github.com/malivvan/binco" ]; then
+            echo "::error::go.mod declares module ${module}, not github.com/malivvan/binco"
             exit 1
           fi
+          case "$GITHUB_REF_NAME" in
+            v[0-9]*.[0-9]*.[0-9]*)
+              echo "releasing ${module} ${GITHUB_REF_NAME}"
+              ;;
+            *)
+              echo "::error::${GITHUB_REF_NAME} is not a vX.Y.Z release tag"
+              exit 1
+              ;;
+          esac
 
       - name: Run benchmarks and build the release section
         shell: bash
@@ -424,7 +434,7 @@ jobs:
   release-cli:
     name: Publish binco CLI
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, test-386, build, lint, docs, offline, cli-portable, test-cli, release]
+    needs: [test, test-386, build, lint, docs, offline, cli-cross, test-cli, release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -446,8 +456,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
+          built=0
           while read -r goos goarch; do
             [ -z "$goos" ] && continue
+            case "$goos" in '#'*) continue ;; esac
             ext=""
             [ "$goos" = "windows" ] && ext=".exe"
             name="binco_${goos}_${goarch}${ext}"
@@ -458,7 +470,13 @@ jobs:
             else
               (cd dist && tar czf "${name}.tar.gz" "$name" && rm -f "$name")
             fi
+            built=$((built + 1))
           done < cmd/targets.txt
+          if [ "$built" -eq 0 ]; then
+            echo "::error::cmd/targets.txt lists no CLI target"
+            exit 1
+          fi
+          echo "packaged ${built} CLI targets"
           (cd dist && find . -maxdepth 1 -type f ! -name 'checksums.txt' -print0 | sort -z | xargs -0 sha256sum > checksums.txt)
 
       - name: Upload binaries to the release

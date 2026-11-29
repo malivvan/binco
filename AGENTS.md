@@ -27,19 +27,19 @@ with it.
 ## 1. Ground rules
 
 1. **No third-party dependencies.** `go.mod` requires nothing: no `go.sum`, no
-   `vendor/`. The CLI is a nested, dependency-free module (`cmd/go.mod`). The
-   import pruning and path validation the generator once took from
-   `golang.org/x/{mod,tools}` live in `gen/imports.go` and `gen/path.go`.
-   `GOPROXY=off go build ./...` and `go test ./...` must pass.
+   `vendor/`. The CLI is the main package `./cmd` in that same module, so one
+   build covers both. The import pruning and path validation the generator once
+   took from `golang.org/x/{mod,tools}` live in `gen/imports.go` and
+   `gen/path.go`. `GOPROXY=off go build ./...` and `go test ./...` must pass.
 2. **One format, two implementations.** A codec family with a buffer and a stream
    flavour must emit and accept the same bytes; changing one means checking the
    other. A zero-copy buffer codec may have no stream twin when a stream cannot
    preserve its semantics.
 3. **Every Go target builds.** The stream format is little-endian on every host and
-   no codec may depend on the host's byte order or word size. `make portable`
+   no codec may depend on the host's byte order or word size. `make cross`
    builds every target in `go tool dist list` and test-compiles a cross-section
    with `go test -exec=/bin/true`: both byte orders (ppc64, s390x, mips, mips64),
-   32-bit hosts, Windows, the BSDs, both wasm environments. `make portable-quick`
+   32-bit hosts, Windows, the BSDs, both wasm environments. `make cross-quick`
    is the subset for a normal change. Android and iOS link main packages through
    cgo only, so there the script builds the library packages and says so.
 4. **Stream decoding is bounded by what arrives.** A length read from a stream
@@ -63,10 +63,10 @@ with it.
 ## 2. Commands
 
 ```bash
-make build test vet race fmt lint cover doc-check examples portable-quick
+make build test vet race fmt lint cover doc-check examples cross-quick
 GOARCH=386 go test ./...               # 32-bit range checks
-make portable                          # every target; before a release
-make cli-build cli-test cli-vet cli-race cli-lint cli-portable
+make cross                             # every target; before a release
+make cli-build cli-test cli-vet cli-race cli-lint cli-cross
 make deps-check offline                # dependency-free builds and tests
 make bench
 
@@ -78,7 +78,8 @@ go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./values
 `make fmt` only lists files that need formatting; it does not rewrite them. `make
 cover` writes the ignored `coverage.out`. `make lint` runs `golangci-lint` with
 the `fuzz` build tag. Root `go test ./...` and the other root-module commands
-exclude the nested `cmd/` module - use the `cli-*` targets.
+include `./cmd`; the `cli-*` targets scope one command to the CLI, and
+`make cli-cross` cross-builds the release matrix in `cmd/targets.txt`.
 
 ## 3. Repository map
 
@@ -89,15 +90,17 @@ exclude the nested `cmd/` module - use the `cli-*` targets.
 ├── varint/, scalar/, values/
 ├── stream/              stream counterparts and stream helpers
 ├── gen/                 generator API, options, pipeline stages, templates, fixtures
-├── cmd/                 CLI in a nested Go module
+├── cmd/                 CLI main package and the CLI release matrix
 ├── main.go              build-ignored docs/example tooling
 ├── Makefile             build, test and release entry points
 └── .github/workflows/   CI
 ```
 
-`cmd/` uses `replace github.com/malivvan/binco => ..` for in-repository builds;
-that directive is why `go install pkg@version` cannot build it. Install the CLI
-from a checkout with `make cli-build` or `cd cmd && go install .`.
+`cmd/` is a main package of this module: install it with
+`go install github.com/malivvan/binco/cmd@latest`, or build the working tree with
+`make cli-build`. `cmd/targets.txt` is the CLI release contract that
+`make cli-cross` and the publish job read; a target that is not listed is not
+shipped, and an empty file fails both.
 
 ### The two trees
 
@@ -443,7 +446,7 @@ instead of killing the runner. The fuzzer writes a crasher to
 `varint/test/fuzz` predates that layout, so its bytes are also a seed in
 `FuzzUnmarshal` - Go only loads the corpus from `testdata/fuzz`.
 
-### Portability
+### Cross-compilation
 
 * `codec_test.go` pins the byte order and the fast-path guard (see §6);
   `TestBigEndianHost` skips unless the host is big-endian, and
@@ -539,15 +542,15 @@ drift.
 |-----|--------------|
 | `Test` | gofmt check, `make vet`, `make test`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `make build`, Codecov upload on pushes |
 | `Test (GOARCH=386)` | `GOARCH=386 go test ./...` on 32-bit |
-| `Build` | `make portable`: build every Go target, test-compile the cross-section |
+| `Build` | `make cross`: build every Go target, test-compile the cross-section |
 | `Docs` | `make doc-check` and `make examples` |
 | `Offline` | `make deps-check` and `make offline`: no third-party module, no `go.sum`/`vendor/`, builds and tests with `GOPROXY=off`; gates releases |
 | `Lint` | `make lint` and `make cli-lint`: `golangci-lint` over the library and the CLI |
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
 | `Test CLI (cmd)` | `make cli-build cli-vet cli-test cli-race` |
-| `Publish release` | on a `v*` tag, after every test job and `CLI portability`: verifies the CLI pins that version, runs `go test -bench`, updates a styled benchmark table in the draft notes |
+| `Publish release` | on a `v*` tag, after every test job and `CLI cross-build`: verifies the tag names the module version, runs `go test -bench`, updates a styled benchmark table in the draft notes |
 | `Publish binco CLI` | on a `v*` tag: builds every target in `cmd/targets.txt`, writes `checksums.txt`, uploads archives and publishes the draft |
-| `CLI portability` | `make cli-portable`: builds exactly the `cmd/targets.txt` matrix |
+| `CLI cross-build` | `make cli-cross`: builds exactly the `cmd/targets.txt` matrix |
 
 ### Definition of done
 
@@ -555,7 +558,7 @@ drift.
 2. `go test ./...`, `go test -race ./...` and `GOARCH=386 go test ./...` pass.
 3. `make cli-vet cli-test` passes when the change touches the CLI.
 4. `make cover` runs, and the tests for the behaviour you changed are present.
-5. `make portable-quick` passes; before a release, run `make portable`.
+5. `make cross-quick` passes; before a release, run `make cross`.
 6. `golangci-lint run --build-tags=fuzz` reports no issues.
 7. `make doc-check` passes, and the README and this file describe the new
    behaviour.
@@ -564,10 +567,10 @@ drift.
 
 ### Release checklist
 
-1. Update the `require` version in `cmd/go.mod` and document user-visible changes
-   in the README and the release notes.
+1. Document user-visible changes in the README and the release notes, and check
+   that `cmd/targets.txt` still lists every CLI target the release ships.
 2. Run `make fmt vet test race doc-check lint cli-vet cli-test cli-race cli-lint`,
-   `GOARCH=386 go test ./...`, `make offline deps-check`, and `make portable`.
+   `GOARCH=386 go test ./...`, `make offline deps-check`, and `make cross`.
 3. Tag `vX.Y.Z` and push it. CI runs benchmarks, builds every target in
    `cmd/targets.txt`, uploads archives and checksums, and publishes the draft.
 4. Verify the release contains every archive and that

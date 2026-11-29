@@ -225,7 +225,7 @@ func (f SerializerFns) SerializerOf(fullName FullName, tops TypeConfig,
 
 	switch opts.Mode {
 	case ModeSafe:
-		rules = portableRules(tops)
+		rules = crossRules(tops)
 	case ModeHybrid:
 		rules = hybridRules(tops, opts)
 	case ModeUnsafe:
@@ -291,7 +291,7 @@ func (f SerializerFns) Validate(fullName FullName, tops TypeConfig) error {
 		}
 		return nil
 	}
-	if _, ok := portableRules(tops)[string(fullName)]; ok {
+	if _, ok := crossRules(tops)[string(fullName)]; ok {
 		return nil
 	}
 	if underlying, ok := stdlibDefinedTypes[string(fullName)]; ok {

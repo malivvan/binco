@@ -2,9 +2,10 @@
 //
 // The generator inspects types through reflect and emits the code a person would
 // write by hand: one method each for Marshal, Unmarshal, Size and Skip, with the
-// codecs of this module inlined. The output depends on the options given to
-// NewGenerator: the portable codecs by default, the zero-copy ones with
-// WithUnsafe or WithHybrid, and the stream signatures with WithStream.
+// codecs of this module inlined. The output depends on the gen.GeneratorConfig
+// given to NewGenerator: the codecs that work on every host by default, the
+// zero-copy ones with ModeUnsafe or ModeHybrid, and the stream signatures with
+// Stream.
 //
 // Add types with AddDefinedType, AddStruct, AddInterface, AddVersioned and their
 // companions, then call Generate and write the returned bytes to a file.

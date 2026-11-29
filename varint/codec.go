@@ -12,7 +12,8 @@
 // Encodings are canonical: a multi-byte value whose final byte is zero is
 // rejected with binco.ErrNonCanonical, so a value has exactly one byte
 // representation. Int and Uint use a 64-bit stream width on every architecture, so
-// payloads are portable; a value the host cannot hold is ErrOverflow.
+// payloads mean the same on every host; a value the host cannot hold is
+// ErrOverflow.
 
 package varint
 

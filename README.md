@@ -25,11 +25,16 @@ conventions and commands if you are changing the library itself.
 
 ## Install the CLI
 
-The `binco` CLI applies the code generator to your packages. Every release
-publishes an archive for each target together with a `checksums.txt`; from a
-checkout, build it with the repository's own Makefile, because `cmd/go.mod`
-replaces the library with the working tree and `go install ...@version` cannot
-build it:
+The `binco` CLI applies the code generator to your packages. It is the main
+package `./cmd` of this module, so the usual command installs it:
+
+```bash
+go install github.com/malivvan/binco/cmd@latest
+```
+
+Every release also publishes an archive for each target in
+[`cmd/targets.txt`](./cmd/targets.txt) next to a `checksums.txt`. From a
+checkout, build the working tree instead:
 
 ```bash
 make cli-build        # builds ./binco from the checkout
@@ -170,12 +175,12 @@ Numbers of every width, `bool`, `byte`, `complex64`/`complex128`, `string`,
 and several versions of one type - in memory and over streams, with validation,
 skipping, budgets, schema envelopes and optional zero-copy decoding. `uintptr`,
 `chan`, `func` and `unsafe.Pointer` are intentionally unsupported: they do not
-describe portable data.
+describe cross-platform data.
 
 ### Predictable on the stream
 
 The format is documented below byte by byte. Buffer and stream codecs emit
-identical bytes, the zero-copy codecs are byte-compatible with the portable
+identical bytes, the zero-copy codecs are byte-compatible with the non-unsafe
 ones, and generation is reproducible for the same inputs and version, so two
 processes using different codec families still interoperate.
 
@@ -208,8 +213,8 @@ notes are on [GitHub](https://github.com/malivvan/binco/releases).
 
 * Go 1.27.3 or newer.
 * **No third-party dependencies.** `go.mod` requires nothing: no `go.sum`, no
-  `vendor/`. `make offline deps-check` enforces that in CI. The CLI is a
-  separate dependency-free module (`cmd/go.mod`), and the generator's import
+  `vendor/`. `make offline deps-check` enforces that in CI, and the CLI (`./cmd`)
+  is part of the same module, so one build covers both. The generator's import
   fixing and path validation are local implementations in `gen` that
   replace `golang.org/x/tools` and `golang.org/x/mod`
   (see [`AGENTS.md`](./AGENTS.md)).
@@ -4373,7 +4378,8 @@ g, err := gen.NewGenerator(&cfg)
 
 **Modes**
 
-* *Portable* (default): `varint`, `scalar`, `values`. No `unsafe` package at all.
+* *Cross* (default): `varint`, `scalar`, `values`, which build on every host.
+  No `unsafe` package at all.
 * *Unsafe*: fixed-width `scalar` codecs for numbers and time, `values.StringView`
   and `values.ByteSliceView` for strings and byte slices. A stream has no view
   codec, so generated stream code stays with `stream/values`.
@@ -4923,12 +4929,11 @@ package.
 `binco` is a command line front end for the generator: it reads `//binco:`
 comments out of your types, renders the usual `gen.Generator` program,
 runs it, and writes `binco.gen.go` next to the package. The implementation is
-the main package `./cmd`, a nested module (`cmd/go.mod`, module
-`github.com/malivvan/binco/cmd`) so the library stays dependency-free. The
-module replaces the library with the working tree, so build it from a checkout
-or use a release binary.
+the main package `./cmd` of this module, so it links nothing but the library and
+the standard library, and `go install` builds it like any other command.
 
 ```bash
+go install github.com/malivvan/binco/cmd@latest
 make cli-build                  # or: cd cmd && go build -o ../binco .
 cd cmd && go run . ./...        # run from a checkout without installing
 binco ./...                     # every package in the module
@@ -5152,12 +5157,13 @@ release tag (`-X main.version=<tag>`): `make cli-build` and
 release job builds every target through `cli-release`. Local builds report the
 nearest git tag (via `git describe`), and a `-ldflags` value always wins.
 
-The CLI release matrix is the 14 OS/architecture pairs in `cmd/targets.txt`
-(Linux amd64/arm64/386/arm/loong64/riscv64/s390x, Darwin amd64/arm64, Windows
-amd64/arm64/386, FreeBSD amd64 and OpenBSD amd64). `make cli-portable` builds
-exactly that list, the CI `CLI portability` job runs it, and the release job
-reads the same file, so the published assets cannot drift from the declared
-contract. wasm, plan9, aix and mips are not shipped as CLI binaries.
+The CLI release matrix is the 9 OS/architecture pairs in `cmd/targets.txt`
+(Linux amd64/arm64/386/arm, Darwin amd64/arm64, Windows amd64/arm64/386).
+`make cli-cross` builds exactly that list, the CI `CLI cross-build` job runs
+it, and the release job packages the same file, so the published assets cannot
+drift from the declared contract. Every target also builds as a `go install`
+from source. wasm, plan9, aix, mips, loong64, riscv64, s390x and the BSDs are not
+shipped as CLI binaries.
 
 The release runs the repository benchmarks first and appends a styled
 benchmark table to the draft release body. Every archive is then built and
@@ -6080,7 +6086,7 @@ The architecture, repository layout, commands, testing strategy, conventions
 and the full list of runnable examples live in [`AGENTS.md`](./AGENTS.md),
 which is the entry point for contributors and coding agents. The everyday
 commands are `go test ./...`, `make cover`, `make doc-check` and
-`make portable`; AGENTS.md explains each one. The user-facing documentation
+`make cross`; AGENTS.md explains each one. The user-facing documentation
 is this file; the stream format in
 [The stream format](#13-the-stream-format) is the shared reference.
 

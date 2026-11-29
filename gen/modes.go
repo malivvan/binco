@@ -31,8 +31,9 @@ var stdlibDefinedTypes = map[string]string{
 	"fs.FileMode":   "uint32",
 }
 
-// portableRules maps a Go type to the package that encodes it in safe mode.
-func portableRules(tops TypeConfig) map[string]codecRef {
+// crossRules maps a Go type to the package that encodes it in safe mode, the
+// one that works on every host.
+func crossRules(tops TypeConfig) map[string]codecRef {
 	var (
 		m              = make(map[string]codecRef)
 		numPkg         = varintPkg
@@ -121,7 +122,7 @@ func nativeRules(tops TypeConfig, opts GeneratorConfig) map[string]codecRef {
 	return m
 }
 
-// hybridRules is nativeRules, except that strings keep the portable codec.
+// hybridRules is nativeRules, except that strings keep the copying codec.
 func hybridRules(tops TypeConfig, opts GeneratorConfig) map[string]codecRef {
 	m := nativeRules(tops, opts)
 	m["string"] = codecRef{pkg: valuesPkg}
