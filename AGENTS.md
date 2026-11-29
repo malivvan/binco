@@ -81,6 +81,11 @@ make portable-quick              # the cross-section only, for iteration
 # Every Go command above has a Makefile entry:
 make build test race vet fmt lint cover doc-check portable portable-quick
 
+# The CLI is a nested module, so the commands above do not see it.
+cd cmd && go build ./... && go vet ./... && go test ./...
+make cli-build                    # build the binary as ./binco
+make cli-test cli-vet             # the same checks the test-cli CI job runs
+
 # Faster iteration.
 go test ./composite/ -run TestSorted -v
 go test -short ./...             # skips the generated-code compilation test
@@ -121,12 +126,21 @@ it, and delete it if a stray copy is left behind.
 ├── config/             option types: array, byte_slice, map, slice, string
 ├── wirefmt/            the streaming mirror of everything above, package by package
 ├── codegen/            the generator: API, spec model, builder, templates, scanner
+├── cmd/                the binco CLI: a nested module (cmd/go.mod)
 ├── internal/           shared implementation details (see §4.6)
 ├── testdata/           fixture types used by the generator tests
 ├── scripts/            doccheck.py (docs), portable.sh (every target)
 ├── Makefile            build/test/cover/lint entry points
 └── .github/workflows/  CI
 ```
+
+`cmd/` is a separate module: it needs cobra and zerolog, and the library must
+keep its no-dependency rule. The root `./...` patterns skip a nested module
+without an error, so `make test`, `go vet ./...` and `make portable` keep
+covering the library only; `make cli-test`/`cli-vet` and the `test-cli` CI job
+cover the CLI. The module consumes the library through
+`replace github.com/malivvan/binco => ../`, so in-repo builds use the working
+tree.
 
 ### The two trees
 
@@ -560,7 +574,9 @@ README does not exist, so it cannot drift.
 | `Docs` | `python3 scripts/doccheck.py`: links, documented symbols, numbering, retired names |
 | `Lint` | `golangci-lint run --build-tags=fuzz` |
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
+| `Test CLI (cmd)` | `go build`, `go vet` and `go test` in the nested `cmd` module |
 | `Publish release` | on a `v*` tag: creates the GitHub release |
+| `Publish binco CLI` | on a `v*` tag: cross-builds the CLI for every supported target and uploads the archives |
 
 ### Definition of done
 
@@ -568,11 +584,13 @@ A change is ready when all of these hold:
 
 1. `gofmt -l .` prints nothing and `go vet ./...` passes.
 2. `go test ./...`, `go test -race ./...` and `GOARCH=386 go test ./...` pass.
-3. `make cover` runs, and the tests for the behaviour you changed are present.
-4. `make portable-quick` passes; before a release, run `make portable`.
-5. `golangci-lint run --build-tags=fuzz` reports no issues.
-6. `make doc-check` passes, and README and this file describe the new behaviour.
-7. `CHANGELOG.md` has an entry for the change.
+3. `cd cmd && go vet ./... && go test ./...` passes when the change touches the
+   CLI.
+4. `make cover` runs, and the tests for the behaviour you changed are present.
+5. `make portable-quick` passes; before a release, run `make portable`.
+6. `golangci-lint run --build-tags=fuzz` reports no issues.
+7. `make doc-check` passes, and README and this file describe the new behaviour.
+8. `CHANGELOG.md` has an entry for the change.
 
 Release checklist:
 
@@ -618,5 +636,16 @@ Release checklist:
   are ignored and must not be committed. Nothing generated belongs in git.
 * **Documentation drift.** README and this file are part of the contract:
   changing a command, an error, a default or a limit means updating both.
+* **Nested CLI module.** `go build ./...` and `go test ./...` from the root do
+  not include `cmd/`; that is the module boundary, not a missing package. Use
+  the `cli-*` Makefile entries or run the commands inside `cmd/`.
+* **`cmd/go.mod` replace.** The CLI requires `github.com/malivvan/binco
+  v1.0.0` and replaces it with `../`; bump the `require` line with every tag.
+  `go install github.com/malivvan/binco/cmd@vX.Y.Z` ignores the replace and
+  builds against the released library.
+* **Directive field options are positional.** The CLI emits one
+  `stopts.WithField` per struct field, in declaration order, including ignored
+  fields; a blank line between a `//binco:` comment and its declaration means
+  the directive does not attach.
 * **`/tmp` size.** Some sandboxes have a small `/tmp`; if `go test -race` fails
   with a disk-quota error, set `GOTMPDIR` to a directory on a larger disk.

@@ -92,6 +92,7 @@ architecture, conventions and commands.
   * [Multi-package and cross-package generation](#78-multi-package-and-cross-package-generation)
   * [Streaming mode](#79-streaming-mode)
   * [Workflow and troubleshooting](#710-workflow-and-troubleshooting)
+  * [The binco CLI](#711-the-binco-cli)
 
 **Reference**
 
@@ -4940,6 +4941,170 @@ package.
 | `... is not a Go expression` | a validator or migration option contains a typo |
 | `... has the unexported field ...` | a struct from another package must export every field to be generated |
 
+
+### 7.11 The binco CLI
+
+`cmd/binco` is a command line front end for the generator: it reads `//binco:`
+comments out of your types, renders the usual `codegen.Generator` program,
+runs it, and writes `binco.gen.go` next to the package. The CLI lives in its own
+module (`cmd/go.mod`) so the library keeps its no-dependency rule.
+
+```bash
+go install github.com/malivvan/binco/cmd@latest
+binco ./...                     # every package in the module
+binco ./pkg/people              # one package
+binco .                         # the current directory (the default)
+```
+
+The selector has the same meaning as the argument of `go test`: `.`, `./...`,
+an import path, a wildcard or `all`. `--output` (`-o`) changes the file name
+(default `binco.gen.go`), and `--debug` turns on verbose logs and keeps the
+temporary generator program on disk so you can inspect it. A package without
+directives is skipped; a failing package stops the run at the first error, and
+`--debug` lets the run continue across packages for triage.
+
+**Directive syntax**
+
+A directive is a line comment whose text begins with `binco:`; both
+`//binco:...` and `// binco:...` are accepted. The payload is a `;`-separated
+list of bare flags and `key=value` settings. Values may not contain whitespace,
+a trailing `;` is ignored, and several consecutive `//binco:` lines in one
+comment group are concatenated. A directive applies to the declaration
+immediately below it, with no blank line in between.
+
+| Scope | Attached to |
+|-------|-------------|
+| package | the `package` clause |
+| type | a `type` declaration |
+| field | a struct field |
+
+**Package keys**
+
+| Key | Generated code |
+|-----|----------------|
+| `stream` | `genopts.WithStream()` |
+| `unsafe` | `genopts.WithUnsafe()` |
+| `notunsafe` | `genopts.WithNotUnsafe()` |
+| `path=<import path>` | `genopts.WithPath(...)`, overriding the detected path |
+| `package=<name>` | `genopts.WithPackage(...)` |
+| `import=<path>` / `import=<path>:<alias>` | `genopts.WithImport(...)` / `genopts.WithImportAlias(...)` |
+| `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), intropts.WithStructImpl(...))` |
+| `anydefined=<TypeRef,...>` | the same, with `intropts.WithDefinedTypeImpl(...)` |
+
+`stream`, `unsafe` and `notunsafe` are mutually exclusive and generator-wide: a
+mode flag on a type is hoisted to the package, and two different flags in one
+package are an error. `import`, `any` and `anydefined` may be repeated. The
+type-option keys below are also accepted at package scope, where they become
+the defaults of every directed type.
+
+**Type keys**
+
+| Key | Generated code |
+|-----|----------------|
+| `stream`, `unsafe`, `notunsafe` | hoisted to the package (see above) |
+| `interface` | a dispatcher for an interface declaration |
+| `versioned` | a versioned dispatcher |
+| `typed` | an additional `g.AddTyped(...)` |
+| `serializer=<name>` | `genopts.WithSerializer(...)` |
+| `dtm=<n>` | `genopts.WithDTM(...)` |
+| `validator=<name>` | `stopts.WithValidator(...)` or `tpopts.WithValidator(...)` |
+| `num=<enc>` | `tpopts.WithNumEncoding(...)` |
+| `lenenc=<enc>` | `tpopts.WithLenEncoding(...)` |
+| `lenvalidator=<name>` | `tpopts.WithLenValidator(...)` |
+| `elemvalidator=<name>` | `tpopts.WithElemValidator(...)` |
+| `keyvalidator=<name>` | `tpopts.WithKeyValidator(...)` |
+| `time=<unit>` | `tpopts.WithTimeUnit(...)` |
+| `underlyingtime` / `underlyingtime=<unit>` | `stopts.WithUnderlyingTime(...)` for a `time.Time` wrapper |
+| `impls=<TypeRef,...>` | `intropts.WithImpl(...)` or `intropts.WithStructImpl(...)` |
+| `register` | use `RegisterInterface` instead of `AddInterface` |
+| `marshaller` | `intropts.WithMarshaller()` or `intropts.WithRegisterMarshaller()` |
+| `versions=<TypeRef[:migration],...>` | `veropts.WithVersion(...)` and `veropts.WithCurrentVersion(...)` |
+
+The numeric encodings are `varint`, `varintpositive`, `raw` and `undefined`;
+the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
+(`secutc` decodes to UTC). `versions` needs exactly one entry without a
+`:migration`, which is the current version. `numenc`, `len`, `lenval`,
+`elemval` and `keyval` are accepted as shorter spellings of `num`, `lenenc`,
+`lenvalidator`, `elemvalidator` and `keyvalidator`.
+
+**Field keys**
+
+| Key | Generated code inside `stopts.WithField(...)` |
+|-----|-----------------------------------------------|
+| `ignore` | `fldopts.WithIgnore()` |
+| `validator=<name>` | `fldopts.WithType(tpopts.WithValidator(...))` |
+| `num=<enc>`, `lenenc=<enc>`, `time=<unit>` | `tpopts.WithNumEncoding`, `tpopts.WithLenEncoding`, `tpopts.WithTimeUnit` |
+| `lenvalidator`, `elemvalidator`, `keyvalidator` | `tpopts.WithLenValidator`, `tpopts.WithElemValidator`, `tpopts.WithKeyValidator` |
+
+`stopts.WithField` is positional: the CLI emits exactly one call per struct
+field, in declaration order, including ignored fields. A multi-name field
+(`A, B string`) gets one call per name.
+
+**Type references**
+
+A type reference is a local identifier, optionally instantiated (`Person`,
+`Foo[Int]`), or a foreign reference whose import path comes before the last `.`
+(`example.com/app/impl.Envelope`, `example.com/app/pair.Pair[A,B]`). Generic
+arguments are references too.
+
+**A complete example**
+
+`pkg/people/types.go`:
+
+```go
+// Package people declares the people types.
+//
+//binco:stream
+package people
+
+import "time"
+
+//binco:dtm=1;typed;validator=validatePerson
+type Person struct {
+	//binco:ignore
+	internalID uint64
+	//binco:time=secutc
+	Born time.Time
+	Name string
+}
+
+func (Person) kind() string { return "person" }
+
+func validatePerson(Person) error { return nil }
+
+//binco:num=raw
+type Count int
+
+//binco:interface;impls=Person;marshaller
+type Kind interface{ kind() string }
+```
+
+```bash
+binco ./pkg/people
+```
+
+writes `pkg/people/binco.gen.go`, the file the generator program from
+[Getting started](#71-getting-started) would produce:
+
+```go
+// Code generated by binco/codegen. DO NOT EDIT.
+
+package people
+
+const (
+	PersonDTM binco.DTM = 1
+)
+
+var PersonBinco = personBinco{}
+var PersonTypedBinco = typeid.NewSerializer(PersonDTM, PersonBinco)
+var CountBinco = countBinco{}
+var KindBinco = kindBinco{}
+```
+
+Because `stream` is set, the serializers take a `wirefmt.Reader` and a
+`wirefmt.Writer`; without it they take `[]byte`, exactly as in
+[Streaming mode](#79-streaming-mode). The result is ordinary generated code:
+commit it and run the CLI in CI to fail when it drifts.
 
 ## 8. Package guide
 

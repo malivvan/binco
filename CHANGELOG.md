@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The project
+follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html); 1.0.0 is the
+first stable release, and the wire format described in README §13 is frozen
+from it.
+
+## Unreleased
+
+### Added
+
+- `cmd/binco`, a CLI that generates serializers from `//binco:` comments
+  attached to the package clause, type declarations and struct fields. It
+  renders the usual `codegen.Generator` program, runs it, and writes
+  `binco.gen.go` in each package; `--debug` keeps the temporary program for
+  inspection. The CLI is a nested module (`cmd/go.mod`) so the library keeps its
+  no-dependency rule, and CI now tests it and publishes static binaries with
+  every release.
+
+### Fixed
+
+- `codegen.AddTyped` declares the `<Type>DTM` constant its generated code
+  reads. `AddStruct` + `AddTyped` and `AddStruct` + `AddTyped` +
+  `AddInterface` now produce compiling code without an interface or versioned
+  registration; a type registered twice still fails with
+  `binco.ErrDuplicateDTM`.

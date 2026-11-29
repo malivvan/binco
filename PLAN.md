@@ -21,7 +21,7 @@ Executed in order; each line is committed on its own.
 - [x] 9. `e2e_test.go`, CLI test suite
 - [x] 10. CI workflow
 - [x] 11. Makefile, `.gitignore`
-- [ ] 12. README, AGENTS.md, CHANGELOG, doc-check
+- [x] 12. README, AGENTS.md, CHANGELOG, doc-check
 - [ ] 13. full verification matrix
 
 ---
