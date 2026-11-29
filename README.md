@@ -5646,8 +5646,6 @@ bs, err := g.Generate()
 | `binco.ErrDuplicateType` | the generator assigned the same type identifier twice |
 | `gen.ErrNameCollision` | two types would be generated under the same name |
 | `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
-| `binco.ErrUnsupportedIntSize` | kept for compatibility; no code path raises it now that `int` has a fixed wire width |
-| `binco.ErrUnsupportedArch` | kept for compatibility; every codec supports every byte order, only the bulk fast path is gated by `HostLittleEndian` |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
 | `binco.UnexpectedTypeError` | a dispatcher read an unknown type identifier |
 | `binco.WrongTypeError` | `values.TypedSerializer` read a different identifier than its own |

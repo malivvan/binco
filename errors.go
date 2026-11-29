@@ -74,9 +74,6 @@ const MaxDepth = 1000
 // at which the goroutine stack would overflow.
 const MaxPointerDepth = 10000
 
-// ErrUnsupportedIntSize reports a host whose int is neither 32 nor 64 bits wide.
-var ErrUnsupportedIntSize = errors.New(ErrorPrefix + "unsupported IntSize")
-
 // ErrBudgetExceeded reports a decode that exceeded its byte or element budget.
 var ErrBudgetExceeded = errors.New(ErrorPrefix + "budget exceeded")
 
@@ -98,13 +95,6 @@ var ErrBufferTooSmall = errors.New(ErrorPrefix + "buffer too small")
 
 // ErrWrongLength reports a length that does not match the type, such as a short array.
 var ErrWrongLength = errors.New(ErrorPrefix + "wrong length")
-
-// ErrUnsupportedArch is retained for compatibility. The format is
-// little-endian on every host and no codec raises it; only the fixed-width bulk
-// copy path is gated by HostLittleEndian, and it falls back to the element
-// serializer elsewhere.
-var ErrUnsupportedArch = errors.New(ErrorPrefix + "unsupported architecture, " +
-	"little-endian byte order is required")
 
 // UnexpectedTypeError reports a type identifier that the reader does not know.
 type UnexpectedTypeError struct {

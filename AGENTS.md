@@ -266,9 +266,8 @@ the temporary module it builds.
 | `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before `RegisterInterface(reflect.TypeFor[any](), ...)` registered its implementations |
 
 `NewSchemaSerializer` raises `binco.ErrSchemaMismatch` when the 64-byte fingerprint
-prefix differs. `ErrNilInterface`, `ErrUnsupportedArch` and `ErrUnsupportedIntSize`
-are reserved: no code path raises them, but the names are stable and documented
-for callers that switch on them.
+prefix differs. `ErrNilInterface` is reserved for hand-written codecs: no code
+path in the module raises it, but a custom dispatcher may return it.
 
 Rules:
 
