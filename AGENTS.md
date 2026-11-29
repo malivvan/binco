@@ -524,7 +524,7 @@ A new documentation rule belongs in the script, not in a reviewer's memory.
 
 Coverage is measured, not enforced. `make cover` runs the suite with a profile
 over `go list ./...` and prints the module total; the CI job uploads the same
-profile to Coveralls. There is no statement-coverage gate and no exception list:
+profile to Codecov. There is no statement-coverage gate and no exception list:
 write the test that pins the behaviour you changed, not the test that moves a
 number. A branch that cannot be reached is a reason to delete or restructure the
 branch, not to add a coverage exception.
@@ -568,7 +568,7 @@ README does not exist, so it cannot drift.
 
 | Job | What it does |
 |-----|--------------|
-| `Test` | gofmt check, `go vet`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `go build ./...`, Coveralls upload |
+| `Test` | gofmt check, `go vet`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `go build ./...`, Codecov upload |
 | `Test (GOARCH=386)` | `GOARCH=386 go test ./...` on 32-bit |
 | `Portability` | `scripts/portable.sh`: build every Go target, test-compile the cross-section |
 | `Docs` | `python3 scripts/doccheck.py`: links, documented symbols, numbering, retired names |

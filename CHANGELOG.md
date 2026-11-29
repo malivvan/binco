@@ -26,6 +26,11 @@ from it.
   no-dependency rule, and CI now tests it and publishes static binaries with
   every release.
 
+### Changed
+
+- Coverage is uploaded to Codecov (with `CODECOV_TOKEN`) instead of Coveralls,
+  and the README badge points at the Codecov dashboard.
+
 ### Fixed
 
 - `codegen.AddTyped` declares the `<Type>DTM` constant its generated code

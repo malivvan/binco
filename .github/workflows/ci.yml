@@ -55,17 +55,14 @@ jobs:
         run: go build ./...
 
       # Coverage is generated on every run and only sent on a push: a pull
-      # request from a fork has no access to the Coveralls secret.
-      - name: Upload coverage to Coveralls
+      # request from a fork has no access to the Codecov token.
+      - name: Upload coverage to Codecov
         if: github.event_name != 'pull_request'
-        uses: shogo82148/actions-goveralls@v1
+        uses: codecov/codecov-action@v5
         with:
-          path-to-profile: coverage.out
-        env:
-          # actions-goveralls wraps mattn/goveralls, which reads the Coveralls
-          # repository token from COVERALLS_TOKEN. The secret follows Coveralls'
-          # own naming convention (COVERALLS_REPO_TOKEN), so map it across.
-          COVERALLS_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
+          files: coverage.out
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
 
   # int and uint use the same 64-bit wire width on every architecture; this job
   # covers the 32-bit build where the range checks live (D6/S6), without the race
