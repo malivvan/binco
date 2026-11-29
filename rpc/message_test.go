@@ -60,6 +60,12 @@ func TestNewMessage(t *testing.T) {
 	}
 }
 
+func TestNewMessageMethodTooLong(t *testing.T) {
+	mustPanic(t, "over-long method", func() {
+		NewMessage(CmdRequest, strings.Repeat("m", MaxMethodLen+1), nil, false, false, 1, nil, nil)
+	})
+}
+
 func TestNewWritevMessage(t *testing.T) {
 	h := NewHandler()
 

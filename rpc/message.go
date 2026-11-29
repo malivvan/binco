@@ -396,6 +396,10 @@ func newMessage(cmd byte, method string, v interface{}, isError bool, isAsync bo
 		msg     *Message
 	)
 
+	if len(method) > MaxMethodLen {
+		panic(fmt.Errorf("invalid method length: %v, should <= %v", len(method), MaxMethodLen))
+	}
+
 	data = ValueToBytes(v)
 	bodyLen = len(method) + len(data)
 
@@ -431,6 +435,10 @@ func newMessage(cmd byte, method string, v interface{}, isError bool, isAsync bo
 // Data from a []byte or *[]byte is copied into a Handler.Malloc buffer, since
 // the caller may modify it before the async write completes.
 func newWritevMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, h Handler, values map[interface{}]interface{}) *Message {
+	if len(method) > MaxMethodLen {
+		panic(fmt.Errorf("invalid method length: %v, should <= %v", len(method), MaxMethodLen))
+	}
+
 	data, owned := ValueToBytesOwned(v)
 	bodyLen := len(method) + len(data)
 
