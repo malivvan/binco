@@ -2346,3 +2346,9 @@ steps in each task.
   `stream.EncodeTo` verify the `Size`/`Marshal` contract with
   `binco.ErrWrongSize`; the ptrmap fixtures marshal directly where they
   intentionally exercise an unwrapped codec.
+- [x] REL-10 — streaming helper parity implemented and committed.
+- [x] REL-14 — `make offline` and `make deps-check` exist and are wired into CI.
+- [x] REL-03 — `cmd/targets.txt` is the single CLI target matrix, used by
+  `make cli-portable` and the release job.
+- [x] REL-15 — the release is created as a draft, checksummed, uploaded and only
+  then published.
