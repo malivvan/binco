@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/parser"
 	"go/token"
 	"os"
@@ -30,6 +31,13 @@ func scanPackage(dir string) (*Package, error) {
 			continue
 		}
 		filename := filepath.Join(dir, entry.Name())
+		match, err := build.Default.MatchFile(dir, entry.Name())
+		if err != nil {
+			return nil, err
+		}
+		if !match {
+			continue
+		}
 		src, err := os.ReadFile(filename)
 		if err != nil {
 			return nil, err

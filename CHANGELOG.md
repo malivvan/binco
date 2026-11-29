@@ -107,6 +107,11 @@ from it.
 
 ### Fixed
 
+- The CLI scanner honours the current build context (`go/build.MatchFile`), so
+  files excluded by GOOS/GOARCH or build tags are no longer scanned; a type
+  that exists only on another platform can no longer break generation.
+- The fuzz CI matrix now runs `stream.FuzzStreamDecode`, which already existed
+  and was documented in AGENTS.md but had no workflow entry.
 - `make cli-release` creates the output directory before building, so
   `OUT=dist/binco` works from a clean checkout without a manual `mkdir`.
 - The CLI reports the module version from its build info when no `-ldflags`

@@ -312,3 +312,28 @@ func TestIsGeneratedSource(t *testing.T) {
 		}
 	}
 }
+
+func TestScanPackageHonoursBuildConstraints(t *testing.T) {
+	t.Parallel()
+	dir := writePackage(t, map[string]string{
+		"types.go": `package p
+
+//binco:dtm=1
+type Included struct{ A int }
+`,
+		"excluded.go": `//go:build ignore
+
+package p
+
+//binco:dtm=2
+type Excluded struct{ A int }
+`,
+	})
+	pkg, err := scanPackage(dir)
+	if err != nil {
+		t.Fatalf("scanPackage: %v", err)
+	}
+	if len(pkg.Types) != 1 || pkg.Types[0].Name != "Included" {
+		t.Fatalf("types = %#v; want only Included", pkg.Types)
+	}
+}

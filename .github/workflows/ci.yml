@@ -199,6 +199,8 @@ jobs:
             target: FuzzTyped
           - package: ./varnum
             target: FuzzUnmarshal
+          - package: ./stream
+            target: FuzzStreamDecode
           - package: ./stream/varnum
             target: FuzzUnmarshal
           - package: ./stream/varnum
