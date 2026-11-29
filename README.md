@@ -3161,11 +3161,11 @@ server.Handler.Handle("Echo", func(ctx *rpc.Request) {
 })
 ```
 
-A fixed set of clients is an `rpc.Pool`, built by `rpc.NewPool` or
-`rpc.NewPoolFromDialers`. The logger lives in the same package: `rpc.SetLevel`,
-`rpc.SetLogger`, `rpc.Info` and friends. See
-[rpc/README.md](rpc/README.md) for the client, server, stream, pool and handler
-reference.
+A fixed set of clients is an `rpc.ClientPool`, built by `rpc.NewClientPool` or
+`rpc.NewClientPoolFromDialers`. The logger lives in the same package:
+`rpc.SetLevel`, `rpc.SetLogger`, `rpc.Info` and friends. See
+[rpc/README.md](rpc/README.md) for the client, server, stream, client pool and
+handler reference.
 
 
 ## 9. Cheat sheet

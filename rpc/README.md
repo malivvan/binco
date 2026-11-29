@@ -234,16 +234,16 @@ if err := stream.Recv(&rsp); err == io.EOF {
 message of the send half. The peer's `HandleStream` callback receives the
 `Stream` on its first message.
 
-## Pool
+## ClientPool
 
 ```go
-pool, err := rpc.NewPool(dialer, 4, handler)
+pool, err := rpc.NewClientPool(dialer, 4, handler)
 client := pool.Next() // round robin over running clients
 pool.Stop()
 ```
 
-`NewPoolFromDialers` takes one dialer per client. Both constructors share one
-`Handler` unless one is passed.
+`NewClientPoolFromDialers` takes one dialer per client. Both constructors share
+one `Handler` unless one is passed.
 
 ## Dedupe
 

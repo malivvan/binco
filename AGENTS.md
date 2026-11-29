@@ -271,9 +271,9 @@ in subpackages.
   `Message` methods read and write it in place. A received body length is
   bounded by `Handler.MaxBodyLen` before the buffer is allocated.
 * **Naming.** The middleware unit is `Request`: it carries an incoming
-  `Message` and the `Client` it came from. A fixed set of clients is `Pool`,
-  built by `rpc.NewPool` or `rpc.NewPoolFromDialers`. The logger is
-  `rpc.Logger`/`rpc.DefaultLogger`.
+  `Message` and the `Client` it came from. A fixed set of clients is
+  `ClientPool`, built by `rpc.NewClientPool` or `rpc.NewClientPoolFromDialers`.
+  The logger is `rpc.Logger`/`rpc.DefaultLogger`.
 * **Only the stream tree.** `rpc` consumes `stream`, `stream/scalar`,
   `stream/values` and `stream/varint`; it never imports the buffer codecs.
 

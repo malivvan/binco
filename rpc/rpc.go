@@ -45,9 +45,9 @@ var (
 	// ErrClientStopped is returned when the Client has been stopped.
 	ErrClientStopped = errors.New("client stopped")
 
-	// ErrInvalidPoolDialers is returned by NewPoolFromDialers when
+	// ErrClientInvalidPoolDialers is returned by NewClientPoolFromDialers when
 	// no dialer is given.
-	ErrInvalidPoolDialers = errors.New("invalid dialers: empty array")
+	ErrClientInvalidPoolDialers = errors.New("invalid dialers: empty array")
 
 	// ErrClientInvalidAsyncHandler is returned when the async handler is nil.
 	ErrClientInvalidAsyncHandler = errors.New("invalid async handler: should not be nil")
