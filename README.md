@@ -208,18 +208,21 @@ processes using different codec families still interoperate.
 go get github.com/malivvan/binco@latest
 ```
 
-The project is preparing v1.0.0, its first stable release. Until that tag is
-published the API is not frozen; the stream format in
-[The stream format](#13-the-stream-format) is frozen from the v1 series on. Release
+The current v1 series predates the byte-slice type identifier below; the change
+is a breaking API and stream-format change. The stream format in
+[The stream format](#13-the-stream-format) is frozen per major series. Release
 notes are on [GitHub](https://github.com/malivvan/binco/releases).
 
 * Go 1.27.3 or newer.
-* **No third-party dependencies.** `go.mod` requires nothing: no `go.sum`, no
-  `vendor/`. `make offline deps-check` checks that locally, and the CLI (`./cmd`)
-  is part of the same module, so one build covers both. The generator's import
-  fixing and path validation are local implementations in `gen` that
-  replace `golang.org/x/tools` and `golang.org/x/mod`
-  (see [`AGENTS.md`](./AGENTS.md)).
+* **One third-party dependency.** `go.mod` requires
+  `github.com/malivvan/xxhash v1.2.1`, used only by `gen` to derive deterministic
+  type identifiers. There is no `vendor/` directory. `go.sum` is committed;
+  `make deps-check` verifies the module files and that the runtime packages stay
+  stdlib-only. `make offline` needs `go mod download` once so the module cache is
+  populated. The CLI (`./cmd`) is part of the same module, so one build covers
+  both. The generator's import fixing and path validation are local
+  implementations in `gen` that replace `golang.org/x/tools` and
+  `golang.org/x/mod` (see [`AGENTS.md`](./AGENTS.md)).
 
 Add the import you need:
 
@@ -2027,9 +2030,9 @@ import (
 	"github.com/malivvan/binco/varint"
 )
 
-const (
-	FooType binco.Type = iota + 1
-	BarType
+var (
+	FooType = binco.MustTypeFromHex("01")
+	BarType = binco.MustTypeFromHex("02")
 )
 
 var (
@@ -2127,14 +2130,14 @@ func receive(bs []byte) (err error) {
 		return
 	}
 
-	switch typ {
-	case FooType:
+	switch string(typ) {
+	case string(FooType):
 		foo, _, err := FooTypedSerializer.UnmarshalData(bs[n:])
 		if err != nil {
 			return err
 		}
 		fmt.Printf("received Foo %+v\n", foo)
-	case BarType:
+	case string(BarType):
 		bar, _, err := BarTypedSerializer.UnmarshalData(bs[n:])
 		if err != nil {
 			return err
@@ -2161,7 +2164,7 @@ Type prefix: 1 (1 byte), data: [10]
 
 **An interface with a dispatch table.** Unmarshalling needs the concrete type,
 which is unknown until the identifier is read, so the interface codec switches
-on it (or looks it up in a `map[binco.Type]`). The second program implements an
+on it (or looks it up in a `map[string]binco.Type` keyed by `typ.Hex()`). The second program implements an
 `Instruction` interface with two concrete instructions and reports unknown ids
 with `binco.NewUnexpectedTypeError`.
 
@@ -2225,9 +2228,9 @@ import (
 	"github.com/malivvan/binco/varint"
 )
 
-const (
-	CopyType binco.Type = iota + 1
-	InsertType
+var (
+	CopyType   = binco.MustTypeFromHex("01")
+	InsertType = binco.MustTypeFromHex("02")
 )
 
 var (
@@ -2315,10 +2318,10 @@ func (instructionSerializer) Unmarshal(bs []byte) (v Instruction, n int, err err
 		return
 	}
 	var n1 int
-	switch typ {
-	case CopyType:
+	switch string(typ) {
+	case string(CopyType):
 		v, n1, err = CopyTypedSerializer.UnmarshalData(bs[n:])
-	case InsertType:
+	case string(InsertType):
 		v, n1, err = InsertTypedSerializer.UnmarshalData(bs[n:])
 	default:
 		err = fmt.Errorf("unexpected instruction: %w", binco.NewUnexpectedTypeError(typ))
@@ -2333,10 +2336,10 @@ func (instructionSerializer) Skip(bs []byte) (n int, err error) {
 		return
 	}
 	var n1 int
-	switch typ {
-	case CopyType:
+	switch string(typ) {
+	case string(CopyType):
 		n1, err = CopyTypedSerializer.SkipData(bs[n:])
-	case InsertType:
+	case string(InsertType):
 		n1, err = InsertTypedSerializer.SkipData(bs[n:])
 	default:
 		err = fmt.Errorf("unexpected instruction: %w", binco.NewUnexpectedTypeError(typ))
@@ -2400,7 +2403,7 @@ marshaled main.Insert {Str:hello world} → [2 11 104 101 108 108 111 32 119 111
   unmarshaled main.Insert (read 13 bytes): insert "hello world"
 
 skipped 3 of 3 bytes
-unknown instruction: unexpected instruction: binco: unexpected type 99
+unknown instruction: unexpected instruction: binco: unexpected type 0x63
 ```
 
 **Interface inside a struct.** Nothing special: the field's codec is the
@@ -2499,9 +2502,9 @@ import (
 	"github.com/malivvan/binco/varint"
 )
 
-const (
-	FooV1Type binco.Type = iota + 1
-	FooV2Type
+var (
+	FooV1Type = binco.MustTypeFromHex("01")
+	FooV2Type = binco.MustTypeFromHex("02")
 )
 
 var (
@@ -2568,15 +2571,15 @@ func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
 		return
 	}
 	var n1 int
-	switch typ {
-	case FooV1Type:
+	switch string(typ) {
+	case string(FooV1Type):
 		var old FooV1
 		old, n1, err = FooV1TypedSerializer.UnmarshalData(bs[n:])
 		if err != nil {
 			return
 		}
 		v = migrateFooV1(old)
-	case FooV2Type:
+	case string(FooV2Type):
 		var cur FooV2
 		cur, n1, err = FooV2TypedSerializer.UnmarshalData(bs[n:])
 		v = Foo(cur)
@@ -2593,10 +2596,10 @@ func (fooSerializer) Skip(bs []byte) (n int, err error) {
 		return
 	}
 	var n1 int
-	switch typ {
-	case FooV1Type:
+	switch string(typ) {
+	case string(FooV1Type):
 		n1, err = FooV1TypedSerializer.SkipData(bs[n:])
-	case FooV2Type:
+	case string(FooV2Type):
 		n1, err = FooV2TypedSerializer.SkipData(bs[n:])
 	default:
 		err = fmt.Errorf("unexpected version: %w", binco.NewUnexpectedTypeError(typ))
@@ -2682,7 +2685,7 @@ binco.MarshalTyped: [1 20]
 skipped 2 of 2 bytes
 skipped 9 of 9 bytes
 
-unknown version: unexpected version: binco: unexpected type 99
+unknown version: unexpected version: binco: unexpected type 0x63
 ```
 
 **Other strategies.** A version field inside the payload (a `uint8` first field)
@@ -2725,10 +2728,10 @@ import (
 	sscalar "github.com/malivvan/binco/stream/scalar"
 )
 
-const (
-	LoginType binco.Type = iota + 1
-	ChatType
-	UploadType
+var (
+	LoginType  = binco.MustTypeFromHex("01")
+	ChatType   = binco.MustTypeFromHex("02")
+	UploadType = binco.MustTypeFromHex("03")
 )
 
 type Login struct {
@@ -2963,8 +2966,8 @@ func receive(r stream.Reader) (stats, error) {
 		}
 		st.bytes += n
 
-		switch typ {
-		case LoginType:
+		switch string(typ) {
+		case string(LoginType):
 			login, n, err := LoginTyped.UnmarshalData(r)
 			if err != nil {
 				return st, err
@@ -2973,7 +2976,7 @@ func receive(r stream.Reader) (stats, error) {
 			st.bytes += n
 			fmt.Printf("   login:  %q joined\n", login.User)
 
-		case ChatType:
+		case string(ChatType):
 			chat, n, err := ChatTyped.UnmarshalData(r)
 			if err != nil {
 				return st, err
@@ -2983,7 +2986,7 @@ func receive(r stream.Reader) (stats, error) {
 			fmt.Printf("   chat:   %s says %q at %s\n", chat.From, chat.Text,
 				chat.At.Format(time.RFC3339))
 
-		case UploadType:
+		case string(UploadType):
 
 			n, err := UploadTyped.SkipData(r)
 			if err != nil {
@@ -3014,7 +3017,7 @@ type unknownMessage struct{}
 
 func (unknownMessage) writeTo(w stream.Writer) (n int, err error) {
 
-	if n, err = svalues.TypeID.Marshal(binco.Type(99), w); err != nil {
+	if n, err = svalues.TypeID.Marshal(binco.MustTypeFromHex("63"), w); err != nil {
 		return
 	}
 	var n1 int
@@ -3034,7 +3037,7 @@ Output:
    received 3 messages, skipped 1, consumed 75 bytes
 
 2. an unknown message type stops the reader
-   stopped with unknown message type: binco: unexpected type 99 (Type 99)
+   stopped with unknown message type: binco: unexpected type 0x63
    0 messages were received before the unknown one
 ```
 
@@ -3712,7 +3715,7 @@ import (
 	"github.com/malivvan/binco/varint"
 )
 
-const FooType binco.Type = 1
+var FooType = binco.MustTypeFromHex("01")
 
 var (
 	FooSerializer = fooSerializer{}
@@ -4341,7 +4344,7 @@ through binco.Serializer[int]: size=2
 required field: it is the import path of the package the generated file belongs
 to.
 
-Naming: the serializer variable is `<Type>Binco`, the identifier constant is
+Naming: the serializer variable is `<Type>Binco`, the identifier variable is
 `<Type>Type`, and a typed serializer is `<Type>TypedBinco`. Use
 `GeneratorConfig.SerializerNames` to change it
 (see [Serialization options](#75-serialization-options)).
@@ -4359,7 +4362,8 @@ cfg := gen.GeneratorConfig{
 	SerializerNames: map[reflect.Type]string{
 		reflect.TypeFor[other.Type](): "other.CustomSerializer",
 	},
-	Types:  map[reflect.Type]binco.Type{reflect.TypeFor[event.Login](): 7}, // pin a stream id
+	Types:  map[reflect.Type]binco.Type{reflect.TypeFor[event.Login](): binco.MustTypeFromHex("07")}, // explicit id override
+	TypeHash: gen.TypeHash64, // 32, 64 (default), 128 or 256
 	Logger: logger,           // destination of warnings
 	Stream: true,             // generate for io.Writer/io.Reader
 	Mode:   gen.ModeUnsafe,   // use the zero-copy codecs; gen.ModeHybrid keeps the copying string codec
@@ -4373,7 +4377,8 @@ g, err := gen.NewGenerator(&cfg)
 | `Package` | name of that package (default: the last path element) |
 | `Imports` | extra imports; an alias also resolves cross-package type names |
 | `SerializerNames` | custom serializer name for a type |
-| `Types` | pin the stream identifier of a versioned type or interface implementation |
+| `Types` | override the stream identifier of a versioned type or interface implementation; types without an entry are hashed |
+| `TypeHash` | digest width for computed identifiers: `TypeHash32`, `TypeHash64` (default), `TypeHash128`, `TypeHash256` |
 | `Logger` | receive the generator's warnings; the default discards them |
 | `Stream` | generate stream codecs |
 | `Mode` | `ModeUnsafe` for the fixed-width and zero-copy codecs everywhere, `ModeHybrid` for the same with the copying string codec |
@@ -4467,7 +4472,7 @@ g.AddInterface(reflect.TypeFor[Shape](), gen.InterfaceConfig{Impls: []reflect.Ty
 ```
 
 **RegisterInterface** - the convenience form: adds each implementation (struct
-or defined type), its typed serializer, the identifier constants and the
+or defined type), its typed serializer, the identifier variables and the
 interface codec:
 
 ```go
@@ -4801,7 +4806,7 @@ panic(...)
 
 Either way the receiver switches on the identifier and reports
 `UnexpectedTypeError` for unknown ids. A nil interface value is written as the
-reserved identifier `0` and decodes back to nil, so `Marshal(nil)` no longer
+zero-length identifier and decodes back to nil, so `Marshal(nil)` no longer
 panics.
 
 #### The empty interface
@@ -4809,7 +4814,7 @@ panics.
 `reflect.TypeFor[any]()` registers a closed set of implementations for `any`.
 Every `any` field, `[]any` and `map[string]any` in a type the generator renders
 then writes the identifier of the value's concrete type followed by its
-payload; a nil value is the reserved identifier `0`, so the bytes are the same
+payload; a nil value is the zero-length identifier, so the bytes are the same
 as a named
 interface ([Type identifiers](#1310-type-identifiers)).
 
@@ -4856,13 +4861,12 @@ The generated versioned codec is exactly the hand-written one from
 current version, `Unmarshal` accepts every version and migrates, `Skip` advances
 over every version.
 
-Pin the identifiers in `gen.GeneratorConfig.Types` in anything that is stored or
-sent.
-Without it the generator numbers the types in registration order, which is stable
-within one run but renumbers the payloads as soon as a type is added or removed.
-Generated constants carry literal values, a duplicate id or a negative id fails
-generation with `binco.ErrDuplicateType`, and mixing pinned and automatic ids is
-rejected. `g.TypeRegistry()` returns the mapping so you can commit it as a golden
+Identifiers are deterministic: the generator hashes each type's canonical
+identity (`package import path + "." + type name`) with the configured
+`gen.GeneratorConfig.TypeHash` width (64-bit by default). Use
+`gen.GeneratorConfig.Types` only to override an identifier. Two types that
+resolve to the same identifier fail generation with `binco.ErrDuplicateType`,
+and `g.TypeRegistry()` returns the mapping so you can commit it as a golden
 file and compare it in CI.
 
 ### 7.8 Multi-package and cross-package generation
@@ -4924,6 +4928,8 @@ package.
 | `generated name collision` | two types with the same bare name; give one an entry in `gen.GeneratorConfig.SerializerNames` |
 | `... is not a Go expression` | a validator or migration option contains a typo |
 | `... has the unexported field ...` | a struct from another package must export every field to be generated |
+| `missing go.sum entry for .../xxhash` | run `go mod tidy` once; the generator imports xxhash |
+| `duplicate type` / `share identifier` | two types resolve to the same id; change `typeid=`/`TypeHash` or rename/relocate a type |
 
 
 ### 7.11 The binco CLI
@@ -4931,8 +4937,8 @@ package.
 `binco` is a command line front end for the generator: it reads `//binco:`
 comments out of your types, renders the usual `gen.Generator` program,
 runs it, and writes `binco.gen.go` next to the package. The implementation is
-the main package `./cmd` of this module, so it links nothing but the library and
-the standard library, and `go install` builds it like any other command.
+the main package `./cmd` of this module, so it links the library and its single
+generator dependency, and `go install` builds it like any other command.
 
 ```bash
 go install github.com/malivvan/binco/cmd@latest
@@ -4963,13 +4969,16 @@ generation run ends with an aligned table on stdout listing each package,
 whether it was written, skipped or failed, the size of the result and its path;
 a dry run shows `would write`.
 
-**Read-only modes.** `-dry-run` and `-scan` never modify the selected
+**Read-only modes.** `-dry-run`, `-check` and `-scan` never modify the selected
 packages: they write no generated file, no `binco.failed.gen.go` diagnostic and
 no kept generator (even when `-debug` is also set, which logs a warning), and
 they resolve packages with `-mod=readonly` so `go.mod` and `go.sum` stay
-untouched. A package without directives is skipped; a failing package stops
-the run at the first error, and `-debug` lets the run continue across packages
-for triage.
+untouched. The generator itself imports `github.com/malivvan/xxhash`, so a
+module that has never built `binco/gen` needs `github.com/malivvan/xxhash` in
+its `go.sum`; run `go mod tidy` once if the read-only run reports a missing
+`go.sum` entry. A package without directives is skipped; a failing package
+stops the run at the first error, and `-debug` lets the run continue across
+packages for triage.
 
 **Directive syntax**
 
@@ -5003,6 +5012,7 @@ directive is a trailing comment on the field's own line.
 | `import=<path>` / `import=<path>:<alias>` | `Imports: []gen.Import{{Path: ...}}` with an optional `Alias` |
 | `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: ...}}})` |
 | `anydefined=<TypeRef,...>` | the same, with a `DefinedTypeImpl` entry |
+| `typehash=<bits>` | `TypeHash: gen.TypeHash32/64/128/256`; default `64` |
 
 `stream`, `unsafe` and `hybrid` are mutually exclusive and generator-wide: a
 mode flag on a type is hoisted to the package, and two different flags in one
@@ -5019,7 +5029,7 @@ the defaults of every directed type.
 | `versioned` | a versioned dispatcher |
 | `typed` | an additional `g.AddTyped(...)` |
 | `serializer=<name>` | `SerializerNames: map[reflect.Type]string{...}` |
-| `type=<n>` | `Types: map[reflect.Type]binco.Type{...}` |
+| `typeid=<hex>` | `Types: map[reflect.Type]binco.Type{...}` (an explicit override) |
 | `validator=<name>` | `Validator: ...` on the struct or type config |
 | `num=<enc>` | `NumEncoding: ...` |
 | `lenenc=<enc>` | `LenEncoding: ...` |
@@ -5108,7 +5118,7 @@ package people
 
 import "time"
 
-//binco:type=1;typed;validator=validatePerson
+//binco:typed;validator=validatePerson
 type Person struct {
 	internalID uint64    //binco:ignore
 	Born       time.Time //binco:time=secutc
@@ -5138,8 +5148,8 @@ writes `pkg/people/binco.gen.go`, the file the generator program from
 
 package people
 
-const (
-	PersonType binco.Type = 1
+var (
+	PersonType = binco.Type{0x37, 0x2f, 0x8a, 0xea, 0xb8, 0x59, 0xcf, 0x47}
 )
 
 var PersonBinco = personBinco{}
@@ -5230,13 +5240,26 @@ width equals `unsafe.Sizeof(*new(T))`.
 **Type identifiers**
 
 ```go
-type Type uint
+type Type []byte
+
+const MaxTypeIDSize = 32
+
+func NewType(b []byte) Type
+func TypeFromHex(s string) (Type, error)
+func MustTypeFromHex(s string) Type
+func (t Type) Clone() Type
+func (t Type) Equal(u Type) bool
+func (t Type) IsZero() bool
+func (t Type) Hex() string
+func (t Type) String() string
+func (t Type) GoLiteral() string
 ```
 
-`Type` is the stream type identifier. Identifiers are positive; zero is
-reserved for a nil interface value. It is a `uint` so a decoded identifier cannot
-be negative, while the stream codec still rejects zero and values that do not fit
-the host word.
+`Type` is the stream type identifier: the digest of the type's canonical
+identity, written as a length-prefixed byte string. The zero value (nil or an
+empty slice) is reserved for a nil interface value. A `Type` is a byte slice, so
+it is not comparable with `==` and cannot be a map key; use `Equal`, and key maps
+by `Hex()` or `string(t)`.
 
 **Validators**
 
@@ -5440,7 +5463,7 @@ Type identifiers in front of payloads.
 
 ```go
 values.TypeID                                 // binco.Serializer[binco.Type]
-values.OptionalTypeID                         // the same, with 0 reserved for a nil interface
+values.OptionalTypeID                         // the same, with the empty identifier reserved for nil
 values.NewTypedSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) values.TypedSerializer[T]
 
 serializer.TypeID() binco.Type
@@ -5451,10 +5474,13 @@ serializer.SkipData(bs []byte) (int, error)
 `values.TypedSerializer[T]` itself implements `binco.Serializer[T]`, so it drops into any position
 where a codec is expected, including inside slices and maps.
 
-`values.TypeID` rejects a zero identifier because an identifier on the stream is
-positive. `values.OptionalTypeID` has the same encoding and accepts zero, which is
-the reserved marker for a nil interface value; the generated interface codecs use
-it, so a nil value round-trips. The two agree on every non-zero identifier.
+`values.TypeID` rejects the empty identifier with `binco.ErrOverflow` and an
+identifier longer than `binco.MaxTypeIDSize` with `binco.ErrTooLargeLength`.
+`values.OptionalTypeID` has the same encoding and accepts the empty identifier,
+which is the reserved marker for a nil interface value; the generated interface
+codecs use it, so a nil value round-trips. The two agree on every non-empty
+identifier. `NewTypedSerializer`, `TypeID()`, and the error accessors copy the
+slice, so callers cannot mutate a serializer through a returned identifier.
 
 ### 8.6 stream
 
@@ -5588,25 +5614,26 @@ bs, err := g.Generate()
 
 | Error | Returned when |
 |-------|---------------|
-| `binco.ErrOverflow` | a varint carries more bits than the type has, or a value does not fit the host word |
+| `binco.ErrOverflow` | a varint carries more bits than the type has, a value does not fit the host word, or a type identifier is empty |
 | `binco.ErrBudgetExceeded` | a budget-aware decode exceeds its byte or element limit |
 | `binco.ErrNegativeLength` | a decoded length is negative |
 | `binco.ErrNonCanonical` | a varint is not in its shortest form |
-| `binco.ErrWrongFormat` | a flag byte or shape is invalid (bool > 1, unknown pointer flag) |
+| `binco.ErrWrongFormat` | a flag byte or shape is invalid (bool > 1, unknown pointer flag), or a hexadecimal type identifier is malformed |
 | `binco.ErrTruncated` | the input ends inside a value |
 | `binco.ErrBufferTooSmall` | Marshal would write past the output buffer |
 | `binco.ErrWrongSize` | a codec writes a different number of bytes than `Size` reported |
-| `binco.ErrTooLargeLength` | a length exceeds a fixed maximum (zero-size elements, array overflow) |
+| `binco.ErrTooLargeLength` | a length exceeds a fixed maximum (zero-size elements, array overflow), or a type identifier is longer than `binco.MaxTypeIDSize` |
 | `binco.ErrWrongLength` | a length does not match the type (array shorter or longer than its type) |
 | `binco.ErrTooDeep` | a value nests deeper than `binco.MaxDepth` / `binco.MaxPointerDepth` |
 | `binco.ErrPointerTypeMismatch` | a pointer identifier was defined by another type |
 | `binco.ErrTrailingBytes` | `binco.DecodeExact` read a complete value followed by more bytes |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` was built with mismatched type parameters |
-| `binco.ErrNilInterface` | reserved for custom codecs; generated codecs encode nil as identifier 0 |
-| `binco.ErrDuplicateType` | the generator assigned the same type identifier twice |
+| `binco.ErrNilInterface` | reserved for custom codecs; generated codecs encode nil as the zero-length identifier |
+| `binco.ErrDuplicateType` | two types resolve to the same identifier, or two generated names collide |
 | `gen.ErrNameCollision` | two types would be generated under the same name |
 | `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
 | `gen.ErrNoSerializer` | a field type has no codec; add it with an `Add*` method or name one in `gen.GeneratorConfig.SerializerNames` |
+| `gen.ErrInvalidTypeHash` | a `TypeHash` value is not 32, 64, 128 or 256 bits |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
 | `binco.UnexpectedTypeError` | a dispatcher read an unknown type identifier |
 | `binco.WrongTypeError` | `values.TypedSerializer` read a different identifier than its own |
@@ -5925,22 +5952,32 @@ silently outside roughly 1678-2262 (`UnixMilli` has a far wider range).
 
 ### 13.10 Type identifiers
 
-A type identifier (`binco.Type`) is a positive integer written in front of a
-payload to name its type:
+A type identifier (`binco.Type`) is a byte string written in front of a payload
+to name its type. On the wire it is a `varint.PositiveInt` length followed by
+that many digest bytes:
 
 ```
-Type 7 + int 300    ->  [7 216 4]
+Type {0xe3 0x75 0x9a 0x5b 0xb3 0xba 0xf7 0x93} + int 300
+    ->  [0x08 0xe3 0x75 0x9a 0x5b 0xb3 0xba 0xf7 0x93 216 4]
 ```
 
-It is written with `varint.PositiveInt`, so ids below 128 cost one byte. The
-receiver reads the id first and dispatches to the matching codec:
+The generator derives the digest from the type's canonical identity, the
+package import path, a dot, and the type name:
+
+```
+xxhash.Sum64("example.com/app.Login")  ->  ea4e45172a06760a
+```
+
+The width is selected by `gen.GeneratorConfig.TypeHash` or the package-scope
+`//binco:typehash=32|64|128|256` directive; 64 bits is the default. The
+receiver reads the identifier first and dispatches on its bytes:
 
 ```go
 typ, n, err := values.TypeID.Unmarshal(bs)
-switch typ {
-case LoginType:
+switch string(typ) {
+case string(LoginType):
 	// decode the rest with the Login codec
-case ChatType:
+case string(ChatType):
 	// decode the rest with the Chat codec
 default:
 	err = binco.NewUnexpectedTypeError(typ)
@@ -5952,19 +5989,21 @@ length, so the selected codec or an outer protocol must determine where that
 value ends.
 
 An empty-interface value has no identifier of its own: the writer stores the
-identifier
-of the concrete type followed by that type's payload, and the reserved identifier
-`0` means nil. The bytes are identical to a named interface, and a reader that
-does not know the concrete type reports `binco.UnexpectedTypeError`. Interface
-codecs read and write the identifier through `values.OptionalTypeID`,
-which accepts the zero marker; `values.TypeID` keeps rejecting it.
+identifier of the concrete type followed by that type's payload, and the
+zero-length identifier means nil. The bytes are identical to a named interface,
+and a reader that does not know the concrete type reports
+`binco.UnexpectedTypeError`. Interface codecs read and write the identifier
+through `values.OptionalTypeID`, which accepts the empty marker;
+`values.TypeID` keeps rejecting it.
 
-Ids are positive: a zero or negative id would be written as a huge unsigned
-number, so `values.TypeID` rejects it with `binco.ErrOverflow`. In the
-generator, pin the id of every registered type in `gen.GeneratorConfig.Types`; without it
-the generator numbers the types in registration order, and adding or removing one
-renumbers the others. Generated constants carry literal values, duplicate ids are
-rejected, and `Generator.TypeRegistry` returns the mapping for a golden file.
+Identifiers are deterministic. `gen.GeneratorConfig.Types` and the type-scope
+`//binco:typeid=<hex>` directive are explicit overrides; they may coexist with
+computed identifiers. Changing the package path, type name, hash width, or hash
+algorithm changes the identifier and is a stream-format change. Two registered
+types that resolve to the same bytes fail generation with
+`binco.ErrDuplicateType`. A 32-bit width is only suitable for small closed type
+sets: collisions inside one generation run are detected, but a collision with a
+type outside that run is not detectable at runtime.
 
 ### 13.11 A payload dissected
 
@@ -6011,6 +6050,11 @@ sequence with the same codecs. In practice:
 * Changing a field's codec or unit (`varint` to `scalar`, seconds to milliseconds).
 * Changing a length codec.
 * Reusing a type identifier for different data.
+* Changing the hash width (`typehash=`/`TypeHash`) or the hash algorithm.
+* Moving a type to another package or renaming the type or its package, because
+  the canonical identity and therefore its identifier change.
+* Replacing an explicit `typeid=` with a computed id, or vice versa, for data
+  that already exists.
 
 When a break is unavoidable, introduce a new version and keep the reader able to
 decode the old one; see [Versioning and migration](#610-versioning-and-migration).
