@@ -19,11 +19,11 @@ type Foo struct {
 Foo{A: 300, B: true, C: "hi"}    ->    [216 4 1 2 104 105]
 ```
 
-That is the whole idea. The [Start here](#start-here) table maps a task to the
+That is the whole idea. The [Getting started](#getting-started) table maps a task to the
 section that answers it; [`AGENTS.md`](./AGENTS.md) covers the architecture,
 conventions and commands if you are changing the library itself.
 
-## Start here
+## Getting started
 
 | Goal | Where to look |
 |------|---------------|
@@ -6058,7 +6058,7 @@ the data is misread.
 
 ## 14. FAQ
 
-**Where should I start?** The [Start here](#start-here) table maps a task to the
+**Where should I start?** The [Getting started](#getting-started) table maps a task to the
 section that answers it. [Quick start](#3-quick-start) encodes and decodes a
 value in three steps and ends with a short reading list.
 
