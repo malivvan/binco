@@ -18,8 +18,8 @@ func NewTypedSerializer[T any](typ binco.Type, serializer wire.Serializer[T]) Ty
 	return TypedSerializer[T]{typ, serializer}
 }
 
-// Type returns the identifier the serializer writes.
-func (s TypedSerializer[T]) Type() binco.Type {
+// TypeID returns the identifier the serializer writes.
+func (s TypedSerializer[T]) TypeID() binco.Type {
 	return s.typ
 }
 

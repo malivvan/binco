@@ -153,8 +153,8 @@ func typeidEncode[T any](t *testing.T, s wire.Serializer[T], v T) []byte {
 
 func TestSerializer(t *testing.T) {
 	serializer := wvalues.NewTypedSerializer(typeidTyp, wvarint.Int)
-	if serializer.Type() != typeidTyp {
-		t.Fatalf("Type returned %d", serializer.Type())
+	if serializer.TypeID() != typeidTyp {
+		t.Fatalf("TypeID returned %d", serializer.TypeID())
 	}
 
 	bs := typeidEncode(t, serializer, 300)

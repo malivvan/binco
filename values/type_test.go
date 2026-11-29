@@ -139,8 +139,8 @@ const typeidTyp binco.Type = 7
 
 func TestSerializer(t *testing.T) {
 	serializer := values.NewTypedSerializer(typeidTyp, varint.Int)
-	if serializer.Type() != typeidTyp {
-		t.Fatalf("Type returned %d", serializer.Type())
+	if serializer.TypeID() != typeidTyp {
+		t.Fatalf("TypeID returned %d", serializer.TypeID())
 	}
 	bs := binco.Encode(serializer, 300)
 	if want := []byte{7, 216, 4}; len(bs) != len(want) || bs[0] != 7 {

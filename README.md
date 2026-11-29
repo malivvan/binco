@@ -2889,7 +2889,7 @@ func main() {
 	fmt.Println("\n2. an unknown message type stops the reader")
 	stats, err = transfer([]typedMessage{unknownMessage{}})
 	if unexpected, ok := errors.AsType[binco.UnexpectedTypeError](err); ok {
-		fmt.Printf("   stopped with %v (Type %d)\n", err, unexpected.Type())
+		fmt.Printf("   stopped with %v (Type %d)\n", err, unexpected.TypeID())
 	} else {
 		fmt.Printf("   stopped with %v\n", err)
 	}
@@ -5452,7 +5452,7 @@ values.TypeID                                 // binco.Serializer[binco.Type]
 values.OptionalTypeID                         // the same, with 0 reserved for a nil interface
 values.NewTypedSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) values.TypedSerializer[T]
 
-serializer.Type() binco.Type
+serializer.TypeID() binco.Type
 serializer.UnmarshalData(bs []byte) (T, int, error)  // data only
 serializer.SkipData(bs []byte) (int, error)
 ```

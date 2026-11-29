@@ -664,8 +664,8 @@ func TestErrors(t *testing.T) {
 		t.Fatalf("unexpected error text %q, want %q", got, want)
 	}
 	unexpected := binco.NewUnexpectedTypeError(7)
-	if unexpected.Type() != 7 {
-		t.Fatalf("unexpected type %d", unexpected.Type())
+	if unexpected.TypeID() != 7 {
+		t.Fatalf("unexpected type %d", unexpected.TypeID())
 	}
 	if got, want := unexpected.Error(), "binco: unexpected type 7"; got != want {
 		t.Fatalf("unexpected error text %q, want %q", got, want)

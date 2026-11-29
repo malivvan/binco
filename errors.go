@@ -106,8 +106,8 @@ func NewUnexpectedTypeError(typ Type) UnexpectedTypeError {
 	return UnexpectedTypeError{typ: typ}
 }
 
-// Type returns the identifier that was read.
-func (e UnexpectedTypeError) Type() Type {
+// TypeID returns the identifier that was read.
+func (e UnexpectedTypeError) TypeID() Type {
 	return e.typ
 }
 
