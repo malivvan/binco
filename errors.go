@@ -65,9 +65,10 @@ const MaxDepth = 1000
 
 // MaxPointerDepth bounds the recursion of the plain pointer codec.
 //
-// Unlike ptrmap, which counts depth per decoded value, the plain pointer codec
-// has no per-value state to hang the counter on, so it shares an atomic
-// counter per serializer instance. The limit is therefore higher than MaxDepth
+// Unlike values.PointerSerializer, which counts depth per decoded value, the
+// plain pointer codec has no per-value state to hang the counter on, so it
+// shares an atomic counter per serializer instance. The limit is therefore
+// higher than MaxDepth
 // (process-wide concurrent nesting must stay below it) but far below the depth
 // at which the goroutine stack would overflow.
 const MaxPointerDepth = 10000
@@ -97,9 +98,10 @@ var ErrBufferTooSmall = errors.New(ErrorPrefix + "buffer too small")
 // ErrWrongLength reports a length that does not match the type, such as a short array.
 var ErrWrongLength = errors.New(ErrorPrefix + "wrong length")
 
-// ErrUnsupportedArch is retained for compatibility. Package direct supports
-// every byte order; only the fixed-width bulk copy path is gated by
-// HostLittleEndian.
+// ErrUnsupportedArch is retained for compatibility. The format is
+// little-endian on every host and no codec raises it; only the fixed-width bulk
+// copy path is gated by HostLittleEndian, and it falls back to the element
+// serializer elsewhere.
 var ErrUnsupportedArch = errors.New(ErrorPrefix + "unsupported architecture, " +
 	"little-endian byte order is required")
 
