@@ -14,7 +14,7 @@ Executed in order; each line is committed on its own.
 - [x] 2. `directive.go` + parser tests
 - [x] 3. `spec.go` (model, enums, TypeRef)
 - [x] 4. `scan.go` + scanner tests
-- [ ] 5. `render.go` + renderer tests
+- [x] 5. `render.go` + renderer tests
 - [ ] 6. `program.go`
 - [ ] 7. `selector.go` + tests
 - [ ] 8. `run.go`, `log.go`, `root.go`, `main.go`
