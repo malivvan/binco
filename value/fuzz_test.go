@@ -3,7 +3,7 @@ package value_test
 import (
 	"fmt"
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 	"os"
@@ -225,7 +225,7 @@ func FuzzArray(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	serializer := value.NewArraySerializer[[2]int, int](fixed.Int)
+	serializer := value.NewArraySerializer[[2]int, int](scalar.Int)
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		v, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {

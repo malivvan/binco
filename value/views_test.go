@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 )
 
@@ -129,10 +129,10 @@ func TestStringViewSerializers(t *testing.T) {
 		}
 	}
 
-	rawLen := value.NewStringViewSerializer(value.WithStringLenSerializer(fixed.Int))
+	rawLen := value.NewStringViewSerializer(value.WithStringLenSerializer(scalar.Int))
 	bs := binco.Encode(rawLen, "abc")
 	if len(bs) != 11 || bs[0] != 3 {
-		t.Fatalf("Marshal with a fixed.Int length = %v", bs)
+		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 	if got, err := binco.Decode(rawLen, bs); err != nil || got != "abc" {
 		t.Fatalf("Unmarshal = (%q, %v)", got, err)
@@ -180,10 +180,10 @@ func TestByteSliceViewSerializers(t *testing.T) {
 		}
 	}
 
-	rawLen := value.NewByteSliceViewSerializer(value.WithBytesLenSerializer(fixed.Int))
+	rawLen := value.NewByteSliceViewSerializer(value.WithBytesLenSerializer(scalar.Int))
 	bs := binco.Encode(rawLen, []byte{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
-		t.Fatalf("Marshal with a fixed.Int length = %v", bs)
+		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 
 	wantErr := errors.New("too long")

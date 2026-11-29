@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	wfixed "github.com/malivvan/binco/wire/fixed"
+	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalue "github.com/malivvan/binco/wire/value"
 	wvarint "github.com/malivvan/binco/wire/varint"
 	"reflect"
@@ -109,7 +109,7 @@ func FuzzArray(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	ser := wvalue.NewArraySerializer[[2]int, int](wfixed.Int)
+	ser := wvalue.NewArraySerializer[[2]int, int](wscalar.Int)
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		v, n, err := ser.Unmarshal(bytes.NewReader(bs))
 		if n < 0 || n > len(bs) {

@@ -1,4 +1,4 @@
-package fixed_test
+package scalar_test
 
 import (
 	"errors"
@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/malivvan/binco/wire"
-	"github.com/malivvan/binco/wire/fixed"
+	"github.com/malivvan/binco/wire/scalar"
 )
 
 func TestWriterFailsAtEveryByte(t *testing.T) {
@@ -18,16 +18,16 @@ func TestWriterFailsAtEveryByte(t *testing.T) {
 		bytes int
 		fn    func(w wire.Writer) (int, error)
 	}{
-		{"uint64", 8, func(w wire.Writer) (int, error) { return fixed.Uint64.Marshal(1<<40, w) }},
-		{"int64", 8, func(w wire.Writer) (int, error) { return fixed.Int64.Marshal(-1, w) }},
-		{"float64", 8, func(w wire.Writer) (int, error) { return fixed.Float64.Marshal(1.5, w) }},
-		{"time", 8, func(w wire.Writer) (int, error) { return fixed.TimeUnix.Marshal(ts, w) }},
-		{"uint32", 4, func(w wire.Writer) (int, error) { return fixed.Uint32.Marshal(1<<20, w) }},
-		{"int32", 4, func(w wire.Writer) (int, error) { return fixed.Int32.Marshal(-1, w) }},
-		{"float32", 4, func(w wire.Writer) (int, error) { return fixed.Float32.Marshal(1.5, w) }},
-		{"uint16", 2, func(w wire.Writer) (int, error) { return fixed.Uint16.Marshal(300, w) }},
-		{"int16", 2, func(w wire.Writer) (int, error) { return fixed.Int16.Marshal(-1, w) }},
-		{"uint8", 1, func(w wire.Writer) (int, error) { return fixed.Uint8.Marshal(1, w) }},
+		{"uint64", 8, func(w wire.Writer) (int, error) { return scalar.Uint64.Marshal(1<<40, w) }},
+		{"int64", 8, func(w wire.Writer) (int, error) { return scalar.Int64.Marshal(-1, w) }},
+		{"float64", 8, func(w wire.Writer) (int, error) { return scalar.Float64.Marshal(1.5, w) }},
+		{"time", 8, func(w wire.Writer) (int, error) { return scalar.TimeUnix.Marshal(ts, w) }},
+		{"uint32", 4, func(w wire.Writer) (int, error) { return scalar.Uint32.Marshal(1<<20, w) }},
+		{"int32", 4, func(w wire.Writer) (int, error) { return scalar.Int32.Marshal(-1, w) }},
+		{"float32", 4, func(w wire.Writer) (int, error) { return scalar.Float32.Marshal(1.5, w) }},
+		{"uint16", 2, func(w wire.Writer) (int, error) { return scalar.Uint16.Marshal(300, w) }},
+		{"int16", 2, func(w wire.Writer) (int, error) { return scalar.Int16.Marshal(-1, w) }},
+		{"uint8", 1, func(w wire.Writer) (int, error) { return scalar.Uint8.Marshal(1, w) }},
 	}
 
 	for _, tc := range tests {
@@ -52,19 +52,19 @@ func TestReaderFailsMidValue(t *testing.T) {
 		fn   func(r wire.Reader) (int, error)
 	}{
 		{"uint16", func(r wire.Reader) (int, error) {
-			_, n, err := fixed.Uint16.Unmarshal(r)
+			_, n, err := scalar.Uint16.Unmarshal(r)
 			return n, err
 		}},
 		{"float32", func(r wire.Reader) (int, error) {
-			_, n, err := fixed.Float32.Unmarshal(r)
+			_, n, err := scalar.Float32.Unmarshal(r)
 			return n, err
 		}},
 		{"float64", func(r wire.Reader) (int, error) {
-			_, n, err := fixed.Float64.Unmarshal(r)
+			_, n, err := scalar.Float64.Unmarshal(r)
 			return n, err
 		}},
 		{"time", func(r wire.Reader) (int, error) {
-			_, n, err := fixed.TimeUnix.Unmarshal(r)
+			_, n, err := scalar.TimeUnix.Unmarshal(r)
 			return n, err
 		}},
 	}

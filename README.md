@@ -96,7 +96,7 @@ conventions and commands if you are changing the library itself.
 * [Package guide](#8-package-guide)
   * [binco](#81-binco)
   * [varint](#82-varint)
-  * [fixed](#83-fixed)
+  * [scalar](#83-scalar)
   * [value](#84-value)
   * [type identifiers](#85-type-identifiers)
   * [config](#86-config)
@@ -194,7 +194,7 @@ notes are on [GitHub](https://github.com/malivvan/binco/releases).
 * **No third-party dependencies.** `go.mod` requires nothing: no `go.sum`, no
   `vendor/`. `make offline deps-check` enforces that in CI. The CLI is a
   separate dependency-free module (`cmd/go.mod`), and the generator's import
-  fixing and path validation are local implementations in `internal/` that
+  fixing and path validation are local implementations in `gen` that
   replace `golang.org/x/tools` and `golang.org/x/mod`
   (see [`AGENTS.md`](./AGENTS.md)).
 
@@ -204,7 +204,7 @@ Add the import you need:
 import (
 	"github.com/malivvan/binco"        // core: interfaces, helpers, errors, type identifiers
 	"github.com/malivvan/binco/varint" // variable-length numbers
-	"github.com/malivvan/binco/fixed"  // fixed-width numbers and time
+	"github.com/malivvan/binco/scalar" // fixed-width numbers and time
 	"github.com/malivvan/binco/value"  // bool, string, []byte, pointers, containers, arrays
 	"github.com/malivvan/binco/wire"   // wire API
 )
@@ -398,8 +398,8 @@ type Serializer[T any] interface {
 * `Skip` advances over a value without building it.
 
 Codecs are values, not functions with hidden state. The exported ones are
-package-level variables (`varint.Int`, `value.String`, `fixed.Uint64`,
-`fixed.Int32`, ...) and constructors (`value.NewSliceSerializer`, `value.PointerSerializer`,
+package-level variables (`varint.Int`, `value.String`, `scalar.Uint64`,
+`scalar.Int32`, ...) and constructors (`value.NewSliceSerializer`, `value.PointerSerializer`,
 `value.NewTypedSerializer`, ...). Because the interface is generic, codecs combine: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
@@ -436,7 +436,7 @@ consequences:
    wire format. Add new versions instead (see
    [Versioning and migration](#610-versioning-and-migration)).
 2. **Both sides must agree on every field's codec.** A `varint.Int` field read
-   by a `fixed.Int` parser produces garbage, not an error.
+   by a `scalar.Int` parser produces garbage, not an error.
 3. **You can drop data by not reading it.** Unknown trailing fields are not an
    error; a reader that knows fewer fields simply stops early.
 
@@ -498,7 +498,7 @@ a family:
 | Package | Encoding | Best for |
 |---------|----------|----------|
 | `varint` | LEB128, ZigZag for signed | small and medium numbers, ids, counters |
-| `fixed` | fixed width, little-endian | large numbers, random-access data, speed |
+| `scalar` | fixed width, little-endian | large numbers, random-access data, speed |
 
 `value` encodes everything that is not a number: bools, strings, byte slices,
 pointers, containers and arrays. It also holds the zero-copy pair
@@ -509,29 +509,29 @@ the format, only the code.
 **Points to weigh**
 
 * Space: varint wins below the thresholds in [Fixed width](#134-fixed-width).
-* Speed: `fixed` wins, because it avoids branches and bit assembly.
-* Variance: `fixed` has constant size, which simplifies fixed-size records and
+* Speed: `scalar` wins, because it avoids branches and bit assembly.
+* Variance: `scalar` has constant size, which simplifies fixed-size records and
   random access into a wire of records.
 
 **Length codecs** default to `varint.PositiveInt`. Replacing them with a
-fixed-width codec (`fixed.Int`) makes every length cost eight bytes instead of one
+fixed-width codec (`scalar.Int`) makes every length cost eight bytes instead of one
 to five, but decoding is a single load. Use it only when you need that.
 
-**Time units** are chosen by the codec: `fixed.TimeUnix` (seconds) for coarse
-timestamps, `fixed.TimeUnixNano` for precision. The `UTC` variants cost nothing
+**Time units** are chosen by the codec: `scalar.TimeUnix` (seconds) for coarse
+timestamps, `scalar.TimeUnixNano` for precision. The `UTC` variants cost nothing
 extra and remove the local-time surprise.
 
 **Generator modes** apply the same choice per type:
 
 | Go type | safe (default) | `WithUnsafe` | `WithNotUnsafe` |
 |---------|----------------|--------------|-----------------|
-| `int`, `int64`, `int32`, `int16`, `uint`, ... | `varint` | `fixed` | `fixed` |
-| `int8`, `uint8`, `byte`, `float32`, `float64` | `fixed` | `fixed` | `fixed` |
+| `int`, `int64`, `int32`, `int16`, `uint`, ... | `varint` | `scalar` | `scalar` |
+| `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `scalar` | `scalar` |
 | `bool` | `value.Bool` | `value.Bool` | `value.Bool` |
 | `string` | `value.String` | `value.StringView` | `value.String` |
 | `[]byte` | `value.ByteSlice` | `value.ByteSliceView` | `value.ByteSliceView` |
-| `complex64`, `complex128` | `fixed` | `fixed` | `fixed` |
-| `time.Time` | `fixed.TimeUnixUTC` | `fixed.TimeUnixUTC` | `fixed.TimeUnixUTC` |
+| `complex64`, `complex128` | `scalar` | `scalar` | `scalar` |
+| `time.Time` | `scalar.TimeUnixUTC` | `scalar.TimeUnixUTC` | `scalar.TimeUnixUTC` |
 
 ## 6. Use cases
 
@@ -582,11 +582,11 @@ var ErrUnknownLevel = errors.New("unknown level")
 type levelCodec struct{}
 
 func (levelCodec) Marshal(v Level, bs []byte) (n int) {
-	return fixed.Byte.Marshal(byte(v), bs)
+	return scalar.Byte.Marshal(byte(v), bs)
 }
 
 func (levelCodec) Unmarshal(bs []byte) (v Level, n int, err error) {
-	b, n, err := fixed.Byte.Unmarshal(bs)
+	b, n, err := scalar.Byte.Unmarshal(bs)
 	if err != nil {
 		return 0, n, err
 	}
@@ -597,7 +597,7 @@ func (levelCodec) Unmarshal(bs []byte) (v Level, n int, err error) {
 }
 
 func (levelCodec) Size(v Level) (size int) { return 1 }
-func (levelCodec) Skip(bs []byte) (n int, err error) { return fixed.Byte.Skip(bs) }
+func (levelCodec) Skip(bs []byte) (n int, err error) { return scalar.Byte.Skip(bs) }
 ```
 
 Unknown enum values are a fact of life in evolving systems; rejecting them is a
@@ -919,7 +919,7 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
@@ -930,7 +930,7 @@ func main() {
 
 		serializer = value.NewSliceSerializer(varint.Int)
 
-		rawLenSerializer = value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](fixed.Int))
+		rawLenSerializer = value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](scalar.Int))
 	)
 
 	bs := binco.Encode(serializer, items)
@@ -1052,7 +1052,7 @@ empty:    len=0, nil=false
 fixed-size record matters:
 
 ```go
-seekable := value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](fixed.Int))
+seekable := value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](scalar.Int))
 ```
 
 **Canonical maps.** Use the sorted map codec when the bytes must be reproducible
@@ -2703,7 +2703,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
 	wvalue "github.com/malivvan/binco/wire/value"
-	wfixed "github.com/malivvan/binco/wire/fixed"
+	wscalar "github.com/malivvan/binco/wire/scalar"
 )
 
 const (
@@ -2781,7 +2781,7 @@ func (chatSerializer) Marshal(v Chat, w wire.Writer) (n int, err error) {
 	if err != nil {
 		return
 	}
-	n1, err = wfixed.TimeUnixUTC.Marshal(v.At, w)
+	n1, err = wscalar.TimeUnixUTC.Marshal(v.At, w)
 	return n + n1, err
 }
 
@@ -2796,14 +2796,14 @@ func (chatSerializer) Unmarshal(r wire.Reader) (v Chat, n int, err error) {
 	if err != nil {
 		return
 	}
-	v.At, n1, err = wfixed.TimeUnixUTC.Unmarshal(r)
+	v.At, n1, err = wscalar.TimeUnixUTC.Unmarshal(r)
 	n += n1
 	return
 }
 
 func (chatSerializer) Size(v Chat) (size int) {
 	return wvalue.String.Size(v.From) + wvalue.String.Size(v.Text) +
-		wfixed.TimeUnixUTC.Size(v.At)
+		wscalar.TimeUnixUTC.Size(v.At)
 }
 
 func (chatSerializer) Skip(r wire.Reader) (n int, err error) {
@@ -2817,7 +2817,7 @@ func (chatSerializer) Skip(r wire.Reader) (n int, err error) {
 	if err != nil {
 		return
 	}
-	n1, err = wfixed.TimeUnixUTC.Skip(r)
+	n1, err = wscalar.TimeUnixUTC.Skip(r)
 	return n + n1, err
 }
 
@@ -3331,7 +3331,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
@@ -3339,7 +3339,7 @@ import (
 var (
 	idSerializer    = varint.Int
 	nameSerializer  = value.String
-	scoreSerializer = fixed.Int32
+	scoreSerializer = scalar.Int32
 )
 
 func main() {
@@ -3443,7 +3443,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 )
 
@@ -3497,17 +3497,17 @@ func main() {
 
 	parts := make([]string, 0, 4)
 	for _, v := range []uint64{0, 40, 1 << 40, ^uint64(0)} {
-		bs := binco.Encode(fixed.Uint64, v)
-		got, _, err := fixed.Uint64.Unmarshal(bs)
+		bs := binco.Encode(scalar.Uint64, v)
+		got, _, err := scalar.Uint64.Unmarshal(bs)
 		if err != nil {
 			panic(err)
 		}
 		parts = append(parts, fmt.Sprintf("%d (%d bytes)", got, len(bs)))
 	}
-	fmt.Printf("fixed.Uint64 round trips: %s\n", strings.Join(parts, ", "))
+	fmt.Printf("scalar.Uint64 round trips: %s\n", strings.Join(parts, ", "))
 
 	arr := [3]int32{7, 8, 9}
-	arrSerializer := value.NewArraySerializer[[3]int32, int32](fixed.Int32)
+	arrSerializer := value.NewArraySerializer[[3]int32, int32](scalar.Int32)
 	arrBS := binco.Encode(arrSerializer, arr)
 	gotArr, _, err := arrSerializer.Unmarshal(arrBS)
 	if err != nil {
@@ -3532,7 +3532,7 @@ copied strings after the loop:  ["first" "second"]
 decoded bytes: [1 2 3]
 after modifying the payload: [9 2 3] (the decoded slice changed)
 value.ByteSlice copied [9 2 3] and is unaffected by the payload change to [3 7 2 3]
-fixed.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
+scalar.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
 array: [7 8 9] → [7 8 9] (13 bytes)
 ```
 
@@ -4367,8 +4367,8 @@ g, err := gen.NewGenerator(
 
 **Modes**
 
-* *Portable* (default): `varint`, `fixed`, `value`. No `unsafe` package at all.
-* *Unsafe*: fixed-width `fixed` codecs for numbers and time, `value.StringView`
+* *Portable* (default): `varint`, `scalar`, `value`. No `unsafe` package at all.
+* *Unsafe*: fixed-width `scalar` codecs for numbers and time, `value.StringView`
   and `value.ByteSliceView` for strings and byte slices. A wire has no view
   codec, so generated wire code stays with `wire/value`.
 * *Not unsafe*: like unsafe, but strings use the copying `value` codec, which
@@ -4406,7 +4406,7 @@ type Lookup map[string]int
 type UintPtr *uint
 
 g.AddDefinedType(reflect.TypeFor[Int](),
-	gen.WithNumEncoding(gen.NumEncodingRaw), // fixed.Int for the underlying int
+	gen.WithNumEncoding(gen.NumEncodingRaw), // scalar.Int for the underlying int
 	gen.WithTypeValidator("ValidateInt"),           // called after decoding
 )
 ```
@@ -4541,7 +4541,7 @@ Options are attached to a type, then to a field with
 ```go
 gen.WithNumEncoding(gen.NumEncodingVarint)          // varint.Int
 gen.WithNumEncoding(gen.NumEncodingVarintPositive)  // varint.PositiveInt
-gen.WithNumEncoding(gen.NumEncodingRaw)             // fixed.Int
+gen.WithNumEncoding(gen.NumEncodingRaw)             // scalar.Int
 gen.WithTimeUnit(gen.TimeUnitMilli)
 gen.WithTypeValidator("Validate")
 gen.WithLenEncoding(gen.NumEncodingRaw)
@@ -4667,7 +4667,7 @@ package pkg
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 )
 
@@ -4686,12 +4686,12 @@ var CustomFooBinco = customFooBinco{}
 type customFooBinco struct{}
 
 func (s customFooBinco) Marshal(v Foo, bs []byte) (n int) {
-	n = fixed.Int.Marshal(v.Num, bs)
+	n = scalar.Int.Marshal(v.Num, bs)
 	return n + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Marshal(v.Str, bs[n:])
 }
 
 func (s customFooBinco) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	v.Num, n, err = fixed.Int.Unmarshal(bs)
+	v.Num, n, err = scalar.Int.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -4702,12 +4702,12 @@ func (s customFooBinco) Unmarshal(bs []byte) (v Foo, n int, err error) {
 }
 
 func (s customFooBinco) Size(v Foo) (size int) {
-	size = fixed.Int.Size(v.Num)
+	size = scalar.Int.Size(v.Num)
 	return size + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Size(v.Str)
 }
 
 func (s customFooBinco) Skip(bs []byte) (n int, err error) {
-	n, err = fixed.Int.Skip(bs)
+	n, err = scalar.Int.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -5188,7 +5188,7 @@ public tag with no binaries.
 
 ## 8. Package guide
 
-The public codec packages are `varint`, `fixed` and `value`.
+The public codec packages are `varint`, `scalar` and `value`.
 `value` also owns the type identifiers and the option structs of its containers;
 `wire` mirrors each of them for readers and writers, and `gen` is the code
 generator covered in [Code generation](#7-code-generation).
@@ -5228,7 +5228,13 @@ The method names carry the package name so a type can also satisfy
 ```go
 bs := binco.Encode(varint.Int, 42)       // allocate + Marshal
 v, err := binco.Decode(varint.Int, bs)   // Unmarshal without the byte count
+
+binco.FixedWidthOf[T](codec) (width int, ok bool) // can a []T be copied whole?
 ```
+
+`FixedWidthOf` answers what the slice codecs ask before they take the bulk path:
+the codec writes a raw little-endian value, the host is little-endian, and the
+width equals `unsafe.Sizeof(*new(T))`.
 
 **Type identifiers**
 
@@ -5315,21 +5321,21 @@ varint.DecodeZigZag[T Unsigned](t T) T
 * `Uint`/`Int` use a 64-bit wire width on every host; a value the host cannot
   hold is `binco.ErrOverflow`.
 
-### 8.3 fixed
+### 8.3 scalar
 
 Fixed-width numbers and timestamps, little-endian.
 
 ```go
-fixed.Byte
-fixed.Uint8, fixed.Uint16, fixed.Uint32, fixed.Uint64, fixed.Uint
-fixed.Int8,  fixed.Int16,  fixed.Int32,  fixed.Int64,  fixed.Int
-fixed.Float32, fixed.Float64
-fixed.Complex64, fixed.Complex128
+scalar.Byte
+scalar.Uint8, scalar.Uint16, scalar.Uint32, scalar.Uint64, scalar.Uint
+scalar.Int8,  scalar.Int16,  scalar.Int32,  scalar.Int64,  scalar.Int
+scalar.Float32, scalar.Float64
+scalar.Complex64, scalar.Complex128
 
-fixed.TimeUnix, fixed.TimeUnixMilli, fixed.TimeUnixMicro, fixed.TimeUnixNano
-fixed.TimeUnixUTC, fixed.TimeUnixMilliUTC, fixed.TimeUnixMicroUTC, fixed.TimeUnixNanoUTC
+scalar.TimeUnix, scalar.TimeUnixMilli, scalar.TimeUnixMicro, scalar.TimeUnixNano
+scalar.TimeUnixUTC, scalar.TimeUnixMilliUTC, scalar.TimeUnixMicroUTC, scalar.TimeUnixNanoUTC
 
-fixed.SkipInteger8, fixed.SkipInteger16, fixed.SkipInteger32, fixed.SkipInteger64
+scalar.SkipInteger8, scalar.SkipInteger16, scalar.SkipInteger32, scalar.SkipInteger64
 ```
 
 ### 8.4 value
@@ -5483,7 +5489,7 @@ bounded := value.NewStringSerializer(
 	})),
 )
 
-fixedLengths := value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](fixed.Int))
+fixedLengths := value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](scalar.Int))
 ```
 
 The wire tree has the same options under `binco/wire/config/*`. In both
@@ -5540,7 +5546,13 @@ byte of a value returns `io.EOF`. `wire.SliceWriter` adapts a `[]byte` to a
 
 Byte-slice building blocks and the scalar skip helpers mirror the buffer API:
 `wire/value.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
-`wire.Marshal`/`MarshalTyped`, and `wire/fixed.SkipInteger8/16/32/64`.
+`wire.Marshal`/`MarshalTyped`, and `wire/scalar.SkipInteger8/16/32/64`.
+
+The bounded reads every wire codec uses are `wire.ReadFull` (exactly len(buf)
+bytes), `wire.CopyN` (exactly n bytes into a writer), `wire.ReadFixed` (a
+length-prefixed body) and `wire.DiscardFixed` (skip one). All four bound a
+reader that keeps returning `(0, nil)` with `io.ErrNoProgress`, and they keep the
+`io.EOF`/`io.ErrUnexpectedEOF` distinction above.
 
 Marshalling and helper packages:
 
@@ -5556,7 +5568,7 @@ type MarshallerTyped interface {
 }
 ```
 
-Subpackages: `wire/varint`, `wire/fixed` and `wire/value`.
+Subpackages: `wire/varint`, `wire/scalar` and `wire/value`.
 `wire/value` has no view codec: a wire cannot hand out a view of bytes it has not
 read, so every string and byte slice is copied while decoding.
 
@@ -5689,7 +5701,7 @@ if errors.As(err, &wrong) {
 * Nested pointers stop at `binco.MaxDepth` / `binco.MaxPointerDepth` with
   `ErrTooDeep` instead of exhausting the stack. Containers whose elements consume
   no bytes are capped by `binco.MaxZeroSizeElements`.
-* `fixed` converts fixed-width values explicitly, so it is safe on any byte order
+* `scalar` converts fixed-width values explicitly, so it is safe on any byte order
   and at unaligned offsets. The `value` view codecs still alias the input buffer,
   and the array codec reinterprets memory only after checking its type
   parameters.
@@ -5706,14 +5718,14 @@ reuse. The `Encoder` pattern in
 shape for hot paths.
 
 **Encode fixed-width slices in bulk.** A slice whose element codec reports a
-fixed width (`fixed`) is copied in one operation instead of
+fixed width (`scalar`) is copied in one operation instead of
 one interface call per element, provided the host is little-endian. The fast path
 is automatic; element validators keep the per-element path.
 
 **Pick the codec family per field.**
 
 * `varint` for small and medium integers, ids, counters, lengths.
-* `fixed` for values above the thresholds in
+* `scalar` for values above the thresholds in
   [Fixed width](#134-fixed-width), for constant-size records, and when CPU
   matters more than bytes.
 * `value.StringView`/`value.ByteSliceView` for strings and blobs on paths where
@@ -5818,7 +5830,7 @@ bits), which keeps `0.0` and small denormals short and `1.5` at nine bytes.
 
 ### 13.4 Fixed width
 
-`package fixed` writes numbers in little-endian byte order using the width of
+`package scalar` writes numbers in little-endian byte order using the width of
 their Go type: eight bytes for 64-bit values, four for 32-bit, two for 16-bit,
 one for 8-bit. `int` and `uint` are always encoded as eight bytes, whatever the
 host word size is, so a payload written on amd64 reads back on a 32-bit build; a
@@ -5943,7 +5955,7 @@ exhausting the goroutine stack. See
 
 ```
 time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
-  with fixed.TimeUnixUTC  ->  [217 129 56 102 0 0 0 0]
+  with scalar.TimeUnixUTC  ->  [217 129 56 102 0 0 0 0]
 ```
 
 Four units are available: seconds, milliseconds, microseconds and nanoseconds.
@@ -6012,7 +6024,7 @@ Reading it back is a matter of knowing the schema:
 
 ```go
 id, n1, err := varint.Int.Unmarshal(bs)
-port, n2, err := fixed.Uint64.Unmarshal(bs[n1:])
+port, n2, err := scalar.Uint64.Unmarshal(bs[n1:])
 host, n3, err := value.String.Unmarshal(bs[n1+n2:])
 // id = 300, port = 15828, host = "localhost", n1+n2+n3 == len(bs)
 ```
@@ -6038,7 +6050,7 @@ sequence with the same codecs. In practice:
 **Breaking changes**
 
 * Reordering or removing fields.
-* Changing a field's codec or unit (`varint` to `fixed`, seconds to milliseconds).
+* Changing a field's codec or unit (`varint` to `scalar`, seconds to milliseconds).
 * Changing a length codec.
 * Reusing a type identifier for different data.
 

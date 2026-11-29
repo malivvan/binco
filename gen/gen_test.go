@@ -151,7 +151,7 @@ func TestGenerateStruct(t *testing.T) {
 		"v.Num, n, err = varint.Int.Unmarshal(bs)",
 		"var IgnoredFieldStructBinco = ignoredFieldStructBinco{}",
 		"var TimeBinco = timeBinco{}",
-		"fixed.TimeUnixMilli.Marshal(time.Time(v), bs)",
+		"scalar.TimeUnixMilli.Marshal(time.Time(v), bs)",
 		"var FullStructBinco = fullStructBinco{}",
 		"err = ValidateInt(v)",
 	)
@@ -228,8 +228,8 @@ func TestGenerateUnsafeModes(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		`"github.com/malivvan/binco/fixed"`,
-		"fixed.Int.Marshal(v.Num, bs)",
+		`"github.com/malivvan/binco/scalar"`,
+		"scalar.Int.Marshal(v.Num, bs)",
 		"value.StringView.Marshal(v.Str, bs[n:])",
 	)
 
@@ -238,7 +238,7 @@ func TestGenerateUnsafeModes(t *testing.T) {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src = generate(t, g)
-	mustContain(t, src, "fixed.Int.Marshal(v.Num, bs)", "value.String.Marshal(v.Str, bs[n:])")
+	mustContain(t, src, "scalar.Int.Marshal(v.Num, bs)", "value.String.Marshal(v.Str, bs[n:])")
 }
 
 func TestCustomSerializerName(t *testing.T) {

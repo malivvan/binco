@@ -378,7 +378,7 @@ func (s PrimitiveName[T]) Parse() (t TypeInfo[T], ok bool) {
 	return
 }
 
-// ParsePrimitiveType reports whether name is a built-in fixed.
+// ParsePrimitiveType reports whether name is a built-in scalar.
 func ParsePrimitiveType[T QualifiedName](name T) (t TypeInfo[T], ok bool) {
 	return PrimitiveName[T](name).Parse()
 }

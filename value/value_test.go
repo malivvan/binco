@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 	"reflect"
@@ -14,7 +14,7 @@ import (
 )
 
 func BenchmarkSliceMarshalFixedWidth(b *testing.B) {
-	serializer := value.NewSliceSerializer(fixed.Int32)
+	serializer := value.NewSliceSerializer(scalar.Int32)
 	v := make([]int32, 1024)
 	bs := make([]byte, serializer.Size(v))
 	b.ReportAllocs()
@@ -27,7 +27,7 @@ func BenchmarkSliceMarshalFixedWidth(b *testing.B) {
 }
 
 func BenchmarkSliceSkipFixedWidth(b *testing.B) {
-	serializer := value.NewSliceSerializer(fixed.Int32)
+	serializer := value.NewSliceSerializer(scalar.Int32)
 	v := make([]int32, 1024)
 	bs := make([]byte, serializer.Size(v))
 	serializer.Marshal(v, bs)
@@ -41,7 +41,7 @@ func BenchmarkSliceSkipFixedWidth(b *testing.B) {
 }
 
 func TestFixedWidthSliceSkipAllocations(t *testing.T) {
-	serializer := value.NewSliceSerializer(fixed.Int32)
+	serializer := value.NewSliceSerializer(scalar.Int32)
 	v := make([]int32, 1024)
 	bs := make([]byte, serializer.Size(v))
 	serializer.Marshal(v, bs)
@@ -199,7 +199,7 @@ func TestBudgetSlicesAndValidators(t *testing.T) {
 	if _, err := binco.SkipBudget(s, bs, binco.NewBudget(0, 2)); err != nil {
 		t.Fatalf("checked slice SkipBudget: %v", err)
 	}
-	fixedSlice := value.NewSliceSerializer(fixed.Int32)
+	fixedSlice := value.NewSliceSerializer(scalar.Int32)
 	fbs := binco.Encode(fixedSlice, []int32{1, 2, 3})
 	if _, err := binco.DecodeBudget(fixedSlice, fbs, binco.NewBudget(100, 3)); err != nil {
 		t.Fatalf("fixed-width slice budget: %v", err)
@@ -421,7 +421,7 @@ func TestCheckedMapLengthErrors(t *testing.T) {
 // TestSliceLengthErrors checks the slice codec's negative and missing lengths,
 // and the fixed-width fast path for an empty slice.
 func TestSliceLengthErrors(t *testing.T) {
-	if bs := binco.Encode(value.NewSliceSerializer(fixed.Int32), []int32{}); len(bs) != 1 {
+	if bs := binco.Encode(value.NewSliceSerializer(scalar.Int32), []int32{}); len(bs) != 1 {
 		t.Fatalf("empty fixed-width slice = %v, want just the length", bs)
 	}
 
@@ -440,12 +440,12 @@ func TestSliceLengthErrors(t *testing.T) {
 	}
 
 	// A fixed-width skip checks the element count before advancing.
-	if _, err := value.NewSliceSerializer(fixed.Int32).Skip([]byte{0x02}); !errors.Is(err, binco.ErrTruncated) {
+	if _, err := value.NewSliceSerializer(scalar.Int32).Skip([]byte{0x02}); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Skip of a short fixed-width slice = %v, want ErrTruncated", err)
 	}
 
 	// An empty fixed-width slice decodes without reading anything.
-	empty, n, err := value.NewSliceSerializer(fixed.Int32).Unmarshal([]byte{0x00})
+	empty, n, err := value.NewSliceSerializer(scalar.Int32).Unmarshal([]byte{0x00})
 	if err != nil || len(empty) != 0 || n != 1 {
 		t.Fatalf("Unmarshal of an empty slice = (%v, %d, %v)", empty, n, err)
 	}
@@ -652,18 +652,18 @@ func TestValidContainersRejectBadData(t *testing.T) {
 // of fixed-width scalars must produce exactly the bytes of the element-by-element
 // loop, and decode them back.
 func TestFixedWidthFastPathMatchesTheSlowPath(t *testing.T) {
-	if _, ok := interface{}(fixed.Int32).(binco.FixedWidth); !ok {
-		t.Fatal("fixed.Int32 does not report a fixed width")
+	if _, ok := interface{}(scalar.Int32).(binco.FixedWidth); !ok {
+		t.Fatal("scalar.Int32 does not report a fixed width")
 	}
 
 	v := []int32{0, 1, -1, 1 << 20, -1 << 20}
-	serializer := value.NewSliceSerializer(fixed.Int32)
+	serializer := value.NewSliceSerializer(scalar.Int32)
 	bs := binco.Encode(serializer, v)
 
 	// Reference: length prefix followed by the elements written one by one.
 	want := binco.Encode(varint.PositiveInt, len(v))
 	for _, e := range v {
-		want = append(want, binco.Encode(fixed.Int32, e)...)
+		want = append(want, binco.Encode(scalar.Int32, e)...)
 	}
 	if !bytes.Equal(bs, want) {
 		t.Fatalf("bulk Marshal = %v, want %v", bs, want)
@@ -694,9 +694,9 @@ func TestFixedWidthPathStillValidates(t *testing.T) {
 		}
 		return nil
 	})
-	serializer := value.NewSliceSerializer(fixed.Int32,
+	serializer := value.NewSliceSerializer(scalar.Int32,
 		value.WithSliceElemValidator[int32](notNegative))
-	bs := binco.Encode(value.NewSliceSerializer(fixed.Int32), []int32{1, -1})
+	bs := binco.Encode(value.NewSliceSerializer(scalar.Int32), []int32{1, -1})
 	if _, _, err := serializer.Unmarshal(bs); err == nil {
 		t.Fatal("the element validator was not called")
 	}

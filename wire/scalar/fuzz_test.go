@@ -1,6 +1,6 @@
 //go:build fuzz
 
-package fixed_test
+package scalar_test
 
 import (
 	"bytes"
@@ -8,7 +8,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	"github.com/malivvan/binco/wire/fixed"
+	"github.com/malivvan/binco/wire/scalar"
 )
 
 func FuzzFixedWidth(f *testing.F) {
@@ -16,9 +16,9 @@ func FuzzFixedWidth(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		checkFixed(t, "Uint64", fixed.Uint64, bs, binco.Num64RawSize)
-		checkFixed(t, "Int32", fixed.Int32, bs, binco.Num32RawSize)
-		checkFixed(t, "Float64", fixed.Float64, bs, binco.Num64RawSize)
+		checkFixed(t, "Uint64", scalar.Uint64, bs, binco.Num64RawSize)
+		checkFixed(t, "Int32", scalar.Int32, bs, binco.Num32RawSize)
+		checkFixed(t, "Float64", scalar.Float64, bs, binco.Num64RawSize)
 	})
 }
 
@@ -27,8 +27,8 @@ func FuzzTime(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		checkFixed(t, "TimeUnix", fixed.TimeUnix, bs, binco.Num64RawSize)
-		checkFixed(t, "TimeUnixNano", fixed.TimeUnixNano, bs, binco.Num64RawSize)
+		checkFixed(t, "TimeUnix", scalar.TimeUnix, bs, binco.Num64RawSize)
+		checkFixed(t, "TimeUnixNano", scalar.TimeUnixNano, bs, binco.Num64RawSize)
 	})
 }
 

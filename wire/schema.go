@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/internal"
 )
 
 // NewSchemaSerializer wraps s with the schema envelope described by
@@ -32,7 +31,7 @@ func (s schemaSerializer[T]) Marshal(v T, w Writer) (n int, err error) {
 }
 
 func (s schemaSerializer[T]) Unmarshal(r Reader) (v T, n int, err error) {
-	prefix, n, err := internal.ReadFixed(r, binco.SchemaFingerprintSize)
+	prefix, n, err := ReadFixed(r, binco.SchemaFingerprintSize)
 	if err != nil {
 		return
 	}
@@ -46,7 +45,7 @@ func (s schemaSerializer[T]) Unmarshal(r Reader) (v T, n int, err error) {
 
 // UnmarshalBudget decodes the payload and charges the schema envelope.
 func (s schemaSerializer[T]) UnmarshalBudget(r Reader, budget *binco.Budget) (v T, n int, err error) {
-	prefix, n, err := internal.ReadFixed(r, binco.SchemaFingerprintSize)
+	prefix, n, err := ReadFixed(r, binco.SchemaFingerprintSize)
 	if err != nil {
 		return
 	}
@@ -65,7 +64,7 @@ func (s schemaSerializer[T]) Size(v T) int {
 }
 
 func (s schemaSerializer[T]) Skip(r Reader) (n int, err error) {
-	prefix, n, err := internal.ReadFixed(r, binco.SchemaFingerprintSize)
+	prefix, n, err := ReadFixed(r, binco.SchemaFingerprintSize)
 	if err != nil {
 		return
 	}
@@ -79,7 +78,7 @@ func (s schemaSerializer[T]) Skip(r Reader) (n int, err error) {
 
 // SkipBudget skips the payload and charges the schema envelope.
 func (s schemaSerializer[T]) SkipBudget(r Reader, budget *binco.Budget) (n int, err error) {
-	prefix, n, err := internal.ReadFixed(r, binco.SchemaFingerprintSize)
+	prefix, n, err := ReadFixed(r, binco.SchemaFingerprintSize)
 	if err != nil {
 		return
 	}

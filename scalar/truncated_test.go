@@ -1,10 +1,10 @@
-package fixed_test
+package scalar_test
 
 import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 )
 
 func TestTruncatedInputs(t *testing.T) {
@@ -14,7 +14,7 @@ func TestTruncatedInputs(t *testing.T) {
 	}{
 		{"float64.Unmarshal", func() error {
 			for i := 0; i < binco.Num64RawSize; i++ {
-				if _, _, err := fixed.Float64.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
+				if _, _, err := scalar.Float64.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
 					return err
 				}
 			}
@@ -22,7 +22,7 @@ func TestTruncatedInputs(t *testing.T) {
 		}},
 		{"float32.Unmarshal", func() error {
 			for i := 0; i < binco.Num32RawSize; i++ {
-				if _, _, err := fixed.Float32.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
+				if _, _, err := scalar.Float32.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
 					return err
 				}
 			}
@@ -30,44 +30,44 @@ func TestTruncatedInputs(t *testing.T) {
 		}},
 		{"time.Unmarshal", func() error {
 			for i := 0; i < binco.Num64RawSize; i++ {
-				if _, _, err := fixed.TimeUnix.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
+				if _, _, err := scalar.TimeUnix.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
 					return err
 				}
 			}
 			return nil
 		}},
 		{"SkipInteger64", func() error {
-			if _, err := fixed.SkipInteger64(make([]byte, 7)); err != binco.ErrTruncated {
+			if _, err := scalar.SkipInteger64(make([]byte, 7)); err != binco.ErrTruncated {
 				return err
 			}
 			return nil
 		}},
 		{"SkipInteger32", func() error {
-			if _, err := fixed.SkipInteger32(make([]byte, 3)); err != binco.ErrTruncated {
+			if _, err := scalar.SkipInteger32(make([]byte, 3)); err != binco.ErrTruncated {
 				return err
 			}
 			return nil
 		}},
 		{"SkipInteger16", func() error {
-			if _, err := fixed.SkipInteger16(make([]byte, 1)); err != binco.ErrTruncated {
+			if _, err := scalar.SkipInteger16(make([]byte, 1)); err != binco.ErrTruncated {
 				return err
 			}
 			return nil
 		}},
 		{"SkipInteger8", func() error {
-			if _, err := fixed.SkipInteger8(nil); err != binco.ErrTruncated {
+			if _, err := scalar.SkipInteger8(nil); err != binco.ErrTruncated {
 				return err
 			}
 			return nil
 		}},
 		{"float64.Skip", func() error {
-			if _, err := fixed.Float64.Skip(make([]byte, 7)); err != binco.ErrTruncated {
+			if _, err := scalar.Float64.Skip(make([]byte, 7)); err != binco.ErrTruncated {
 				return err
 			}
 			return nil
 		}},
 		{"float32.Skip", func() error {
-			if _, err := fixed.Float32.Skip(make([]byte, 3)); err != binco.ErrTruncated {
+			if _, err := scalar.Float32.Skip(make([]byte, 3)); err != binco.ErrTruncated {
 				return err
 			}
 			return nil

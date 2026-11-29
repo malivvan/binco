@@ -6,7 +6,7 @@ import (
 	"github.com/malivvan/binco"
 	bvarint "github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	wfixed "github.com/malivvan/binco/wire/fixed"
+	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalue "github.com/malivvan/binco/wire/value"
 	wvarint "github.com/malivvan/binco/wire/varint"
 	"io"
@@ -110,7 +110,7 @@ func TestWireBudgetMapsAndSlices(t *testing.T) {
 	if _, err := wire.SkipBudget(checked, wire.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 2)); err != nil {
 		t.Fatalf("checked slice SkipBudget: %v", err)
 	}
-	fixedSlice := wvalue.NewSliceSerializer(wfixed.Int32)
+	fixedSlice := wvalue.NewSliceSerializer(wscalar.Int32)
 	var fbuf bytes.Buffer
 	if _, err := wire.Encode(fixedSlice, &fbuf, []int32{1, 2, 3}); err != nil {
 		t.Fatal(err)
@@ -474,7 +474,7 @@ func TestMapLengthAndValueErrors(t *testing.T) {
 // every error return.
 func TestSliceWireBranches(t *testing.T) {
 	boom := errors.New("boom")
-	fixedSlice := wvalue.NewSliceSerializer(wfixed.Int32)
+	fixedSlice := wvalue.NewSliceSerializer(wscalar.Int32)
 
 	var buf bytes.Buffer
 	if n, err := fixedSlice.Marshal([]int32{1, 2}, &buf); err != nil || n != buf.Len() {
@@ -492,7 +492,7 @@ func TestSliceWireBranches(t *testing.T) {
 
 	// An empty fixed-width slice writes only its length.
 	var empty bytes.Buffer
-	if _, err := wvalue.MarshalSlice([]int32{}, wfixed.Int32, wvarint.PositiveInt, &empty); err != nil {
+	if _, err := wvalue.MarshalSlice([]int32{}, wscalar.Int32, wvarint.PositiveInt, &empty); err != nil {
 		t.Fatalf("MarshalSlice of an empty slice: %v", err)
 	}
 	if v, _, err := fixedSlice.Unmarshal(reader(0)); err != nil || len(v) != 0 {
@@ -517,10 +517,10 @@ func TestSliceWireBranches(t *testing.T) {
 		hugeLen = 1 << 29
 	}
 	huge := binco.Encode(bvarint.PositiveInt, int(hugeLen))
-	if _, _, err := wvalue.NewSliceSerializer(wfixed.Int64).Unmarshal(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, _, err := wvalue.NewSliceSerializer(wscalar.Int64).Unmarshal(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Unmarshal of a huge fixed-width length = %v, want ErrTooLargeLength", err)
 	}
-	if _, err := wvalue.NewSliceSerializer(wfixed.Int64).Skip(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, err := wvalue.NewSliceSerializer(wscalar.Int64).Skip(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Skip of a huge fixed-width length = %v, want ErrTooLargeLength", err)
 	}
 
@@ -569,7 +569,7 @@ func TestSliceWireBranches(t *testing.T) {
 	}
 
 	// A writer that fails after the length byte reaches the fixed-width write.
-	if _, err := wvalue.MarshalSlice([]int32{1}, wfixed.Int32, wvarint.PositiveInt,
+	if _, err := wvalue.MarshalSlice([]int32{1}, wscalar.Int32, wvarint.PositiveInt,
 		&oneByteWriter{err: boom}); !errors.Is(err, boom) {
 		t.Fatalf("MarshalSlice with a failing writer = %v, want %v", err, boom)
 	}
@@ -587,7 +587,7 @@ func TestUnmarshalValidSliceWire(t *testing.T) {
 		t.Fatalf("valid decode = (%v, %v)", v, err)
 	}
 	// A fixed-width element takes the bulk path when no element validator is set.
-	if v, _, err := wvalue.UnmarshalValidSlice[int32](wfixed.Int32, wvarint.PositiveInt, nil, nil,
+	if v, _, err := wvalue.UnmarshalValidSlice[int32](wscalar.Int32, wvarint.PositiveInt, nil, nil,
 		bytes.NewReader([]byte{1, 4, 0, 0, 0})); err != nil || len(v) != 1 || v[0] != 4 {
 		t.Fatalf("fixed-width decode = (%v, %v)", v, err)
 	}

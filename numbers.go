@@ -3,6 +3,7 @@ package binco
 import (
 	"encoding/binary"
 	"math"
+	"unsafe"
 )
 
 // Num64RawSize is the width of a 64-bit value in bytes.
@@ -135,3 +136,22 @@ type FixedWidth interface {
 // The value comes from encoding/binary's build-tag-based NativeEndian, not from
 // a pointer probe, so it is correct on every target Go supports.
 var HostLittleEndian = binary.NativeEndian.Uint16([]byte{1, 0}) == 1
+
+// FixedWidthOf reports the encoded width of one value when serializer writes raw
+// little-endian values of exactly the size of T, which is the condition for the
+// slice codecs to copy a whole slice in one step.
+//
+// It reports false when serializer does not implement FixedWidth, when the host
+// is big-endian (so the raw bytes are not the wire format), and when the width
+// it reports is not the size of T.
+func FixedWidthOf[T any](serializer any) (width int, ok bool) {
+	codec, isFixed := serializer.(FixedWidth)
+	if !isFixed || !HostLittleEndian {
+		return 0, false
+	}
+	width = codec.FixedWidth()
+	if width <= 0 || int(unsafe.Sizeof(*new(T))) != width {
+		return 0, false
+	}
+	return width, true
+}

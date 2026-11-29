@@ -5,7 +5,7 @@ import ()
 // The package names the generated code refers to.
 const (
 	VarintPkg          = "varint"
-	FixedPkg           = "fixed"
+	ScalarPkg          = "scalar"
 	ValuePkg           = "value"
 	DefTimeSerializer  = "TimeUnixUTC"
 	TimeSerializerRule = "time_serializer"
@@ -55,21 +55,21 @@ func portableRules(tops TypeOptions) map[string]codecRef {
 	m["uint32"] = codecRef{pkg: numPkg}
 	m["uint16"] = codecRef{pkg: numPkg}
 
-	m["int8"] = codecRef{pkg: FixedPkg}
-	m["uint8"] = codecRef{pkg: FixedPkg}
-	m["float64"] = codecRef{pkg: FixedPkg}
-	m["float32"] = codecRef{pkg: FixedPkg}
-	m["complex64"] = codecRef{pkg: FixedPkg}
-	m["complex128"] = codecRef{pkg: FixedPkg}
-	m["byte"] = codecRef{pkg: FixedPkg}
-	m["time.Time"] = codecRef{pkg: FixedPkg, name: timeSerializer}
+	m["int8"] = codecRef{pkg: ScalarPkg}
+	m["uint8"] = codecRef{pkg: ScalarPkg}
+	m["float64"] = codecRef{pkg: ScalarPkg}
+	m["float32"] = codecRef{pkg: ScalarPkg}
+	m["complex64"] = codecRef{pkg: ScalarPkg}
+	m["complex128"] = codecRef{pkg: ScalarPkg}
+	m["byte"] = codecRef{pkg: ScalarPkg}
+	m["time.Time"] = codecRef{pkg: ScalarPkg, name: timeSerializer}
 
 	m["bool"] = codecRef{pkg: ValuePkg}
 	m["string"] = codecRef{pkg: ValuePkg}
 	m["[]byte"] = codecRef{pkg: ValuePkg}
 	m["[]uint8"] = codecRef{pkg: ValuePkg}
 
-	m[TimeSerializerRule] = codecRef{pkg: FixedPkg, name: timeSerializer}
+	m[TimeSerializerRule] = codecRef{pkg: ScalarPkg, name: timeSerializer}
 	return m
 }
 
@@ -81,7 +81,7 @@ func portableRules(tops TypeOptions) map[string]codecRef {
 func nativeRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
 	var (
 		m              = make(map[string]codecRef)
-		numPkg         = FixedPkg
+		numPkg         = ScalarPkg
 		timeSerializer = DefTimeSerializer
 		stringRef      = codecRef{pkg: ValuePkg, name: "StringView"}
 		byteSliceRef   = codecRef{pkg: ValuePkg, name: "ByteSliceView"}
@@ -105,21 +105,21 @@ func nativeRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
 	m["uint32"] = codecRef{pkg: numPkg}
 	m["uint16"] = codecRef{pkg: numPkg}
 
-	m["int8"] = codecRef{pkg: FixedPkg}
-	m["uint8"] = codecRef{pkg: FixedPkg}
-	m["float64"] = codecRef{pkg: FixedPkg}
-	m["float32"] = codecRef{pkg: FixedPkg}
-	m["complex64"] = codecRef{pkg: FixedPkg}
-	m["complex128"] = codecRef{pkg: FixedPkg}
-	m["time.Time"] = codecRef{pkg: FixedPkg, name: timeSerializer}
-	m["byte"] = codecRef{pkg: FixedPkg}
+	m["int8"] = codecRef{pkg: ScalarPkg}
+	m["uint8"] = codecRef{pkg: ScalarPkg}
+	m["float64"] = codecRef{pkg: ScalarPkg}
+	m["float32"] = codecRef{pkg: ScalarPkg}
+	m["complex64"] = codecRef{pkg: ScalarPkg}
+	m["complex128"] = codecRef{pkg: ScalarPkg}
+	m["time.Time"] = codecRef{pkg: ScalarPkg, name: timeSerializer}
+	m["byte"] = codecRef{pkg: ScalarPkg}
 	m["bool"] = codecRef{pkg: ValuePkg}
 	m["string"] = stringRef
 
 	m["[]byte"] = byteSliceRef
 	m["[]uint8"] = byteSliceRef
 
-	m[TimeSerializerRule] = codecRef{pkg: FixedPkg, name: timeSerializer}
+	m[TimeSerializerRule] = codecRef{pkg: ScalarPkg, name: timeSerializer}
 	return m
 }
 

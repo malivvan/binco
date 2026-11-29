@@ -1,4 +1,4 @@
-package fixed_test
+package scalar_test
 
 import (
 	"bytes"
@@ -8,7 +8,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	"github.com/malivvan/binco/wire/fixed"
+	"github.com/malivvan/binco/wire/scalar"
 )
 
 func TestSkipInteger(t *testing.T) {
@@ -17,10 +17,10 @@ func TestSkipInteger(t *testing.T) {
 		fn   func(wire.Reader) (int, error)
 		size int
 	}{
-		{"8", fixed.SkipInteger8, 1},
-		{"16", fixed.SkipInteger16, 2},
-		{"32", fixed.SkipInteger32, 4},
-		{"64", fixed.SkipInteger64, 8},
+		{"8", scalar.SkipInteger8, 1},
+		{"16", scalar.SkipInteger16, 2},
+		{"32", scalar.SkipInteger32, 4},
+		{"64", scalar.SkipInteger64, 8},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -39,7 +39,7 @@ func TestSkipInteger(t *testing.T) {
 
 func TestSkipIntegerTruncated(t *testing.T) {
 	r := bytes.NewReader([]byte{1})
-	if _, err := fixed.SkipInteger16(r); !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, binco.ErrTruncated) {
+	if _, err := scalar.SkipInteger16(r); !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("skip = %v, want a truncation error", err)
 	}
 }

@@ -1,12 +1,12 @@
 //go:build fuzz
 
-package fixed_test
+package scalar_test
 
 import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 )
 
 // FuzzFixedWidth decodes arbitrary bytes with the fixed-width codecs. None of
@@ -18,9 +18,9 @@ func FuzzFixedWidth(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		check(t, "Uint64", fixed.Uint64, bs, binco.Num64RawSize)
-		check(t, "Int32", fixed.Int32, bs, binco.Num32RawSize)
-		check(t, "Float64", fixed.Float64, bs, binco.Num64RawSize)
+		check(t, "Uint64", scalar.Uint64, bs, binco.Num64RawSize)
+		check(t, "Int32", scalar.Int32, bs, binco.Num32RawSize)
+		check(t, "Float64", scalar.Float64, bs, binco.Num64RawSize)
 	})
 }
 
@@ -47,7 +47,7 @@ func FuzzTime(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		check(t, "TimeUnix", fixed.TimeUnix, bs, binco.Num64RawSize)
-		check(t, "TimeUnixNano", fixed.TimeUnixNano, bs, binco.Num64RawSize)
+		check(t, "TimeUnix", scalar.TimeUnix, bs, binco.Num64RawSize)
+		check(t, "TimeUnixNano", scalar.TimeUnixNano, bs, binco.Num64RawSize)
 	})
 }

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
@@ -101,7 +101,7 @@ func TestString(t *testing.T) {
 
 func TestStringOptions(t *testing.T) {
 
-	serializer := value.NewStringSerializer(value.WithStringLenSerializer(fixed.Int))
+	serializer := value.NewStringSerializer(value.WithStringLenSerializer(scalar.Int))
 	bs := binco.Encode(serializer, "abc")
 	if want := append([]byte{3, 0, 0, 0, 0, 0, 0, 0}, 'a', 'b', 'c'); !reflect.DeepEqual(bs, want) {
 		t.Fatalf("Marshal = %v, want %v", bs, want)
@@ -225,10 +225,10 @@ func TestSlice(t *testing.T) {
 		t.Fatalf("Skip returned %v, want %v", err, wantErr)
 	}
 
-	rawSerializer := value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](fixed.Int))
+	rawSerializer := value.NewSliceSerializer(varint.Int, value.WithSliceLenSerializer[int](scalar.Int))
 	bs := binco.Encode(rawSerializer, []int{7})
 	if len(bs) != 9 || bs[0] != 1 || bs[8] != 14 {
-		t.Fatalf("Marshal with a fixed.Int length = %v", bs)
+		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 
 	lenErr, elemErr := errors.New("len"), errors.New("elem")
@@ -321,10 +321,10 @@ func TestMap(t *testing.T) {
 		t.Fatalf("Skip returned %v, want %v", err, keyErr)
 	}
 
-	rawMap := value.NewMapSerializer(varint.Int, varint.Int, value.WithMapLenSerializer[int, int](fixed.Int))
+	rawMap := value.NewMapSerializer(varint.Int, varint.Int, value.WithMapLenSerializer[int, int](scalar.Int))
 	bs := binco.Encode(rawMap, map[int]int{1: 2})
 	if len(bs) < 9 || bs[0] != 1 {
-		t.Fatalf("Marshal with a fixed.Int length = %v", bs)
+		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 	if _, err := rawMap.Skip(bs); err != nil {
 		t.Fatalf("Skip = %v", err)

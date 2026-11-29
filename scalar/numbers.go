@@ -1,4 +1,4 @@
-package fixed
+package scalar
 
 import "github.com/malivvan/binco"
 

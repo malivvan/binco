@@ -11,7 +11,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	wfixed "github.com/malivvan/binco/wire/fixed"
+	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalue "github.com/malivvan/binco/wire/value"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
@@ -34,7 +34,7 @@ type wireCase struct {
 
 // wireCases returns one representative value per wire codec family.
 func wireCases() []wireCase {
-	sl := wvalue.NewSliceSerializer[int32](wfixed.Int32)
+	sl := wvalue.NewSliceSerializer[int32](wscalar.Int32)
 	mp := wvalue.NewMapSerializer[int, int](wvarint.Int, wvarint.Int)
 	typed := wvalue.NewTypedSerializer(binco.Type(7), wvarint.Int32)
 	return []wireCase{
@@ -129,51 +129,51 @@ func wireCases() []wireCase {
 			name:           "value.Array",
 			lengthPrefixed: true,
 			encode: func(w wire.Writer) (int, error) {
-				return wvalue.NewArraySerializer[[3]int32, int32](wfixed.Int32).
+				return wvalue.NewArraySerializer[[3]int32, int32](wscalar.Int32).
 					Marshal([3]int32{1, -2, 3}, w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wvalue.NewArraySerializer[[3]int32, int32](wfixed.Int32).
+				_, n, err := wvalue.NewArraySerializer[[3]int32, int32](wscalar.Int32).
 					Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wvalue.NewArraySerializer[[3]int32, int32](wfixed.Int32).Skip(r)
+				return wvalue.NewArraySerializer[[3]int32, int32](wscalar.Int32).Skip(r)
 			},
 		},
 		{
 			name: "value.Ptr",
 			encode: func(w wire.Writer) (int, error) {
 				v := int32(-7)
-				return wvalue.NewPtrSerializer(wfixed.Int32).Marshal(&v, w)
+				return wvalue.NewPtrSerializer(wscalar.Int32).Marshal(&v, w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wvalue.NewPtrSerializer(wfixed.Int32).Unmarshal(r)
+				_, n, err := wvalue.NewPtrSerializer(wscalar.Int32).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wvalue.NewPtrSerializer(wfixed.Int32).Skip(r)
+				return wvalue.NewPtrSerializer(wscalar.Int32).Skip(r)
 			},
 		},
 		{
-			name:       "fixed.Uint64",
+			name:       "scalar.Uint64",
 			fixedWidth: true,
-			encode:     func(w wire.Writer) (int, error) { return wfixed.Uint64.Marshal(1<<40, w) },
+			encode:     func(w wire.Writer) (int, error) { return wscalar.Uint64.Marshal(1<<40, w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wfixed.Uint64.Unmarshal(r)
+				_, n, err := wscalar.Uint64.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wfixed.Uint64.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wscalar.Uint64.Skip(r) },
 		},
 		{
-			name:       "fixed.TimeUnix",
+			name:       "scalar.TimeUnix",
 			fixedWidth: true,
-			encode:     func(w wire.Writer) (int, error) { return wfixed.TimeUnix.Marshal(timeValue, w) },
+			encode:     func(w wire.Writer) (int, error) { return wscalar.TimeUnix.Marshal(timeValue, w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wfixed.TimeUnix.Unmarshal(r)
+				_, n, err := wscalar.TimeUnix.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wfixed.TimeUnix.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wscalar.TimeUnix.Skip(r) },
 		},
 	}
 }

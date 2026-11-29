@@ -11,7 +11,7 @@ import (
 	bord "github.com/malivvan/binco/value"
 	bvarint "github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	wfixed "github.com/malivvan/binco/wire/fixed"
+	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalue "github.com/malivvan/binco/wire/value"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
@@ -119,10 +119,10 @@ func TestString(t *testing.T) {
 		t.Fatalf("Skip of a truncated string returned %v", err)
 	}
 
-	serializer := wvalue.NewStringSerializer(wvalue.WithStringLenSerializer(wfixed.Int))
+	serializer := wvalue.NewStringSerializer(wvalue.WithStringLenSerializer(wscalar.Int))
 	bs := encode(t, serializer, "abc")
 	if len(bs) != 11 || bs[0] != 3 {
-		t.Fatalf("Marshal with a fixed.Int length = %v", bs)
+		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 	if got, err := decode(t, serializer, bs); err != nil || got != "abc" {
 		t.Fatalf("Unmarshal = (%q, %v)", got, err)
@@ -272,9 +272,9 @@ func TestSlice(t *testing.T) {
 		t.Fatalf("element validator returned %v", err)
 	}
 
-	rawLen := wvalue.NewSliceSerializer(wvarint.Int, wvalue.WithSliceLenSerializer[int](wfixed.Int))
+	rawLen := wvalue.NewSliceSerializer(wvarint.Int, wvalue.WithSliceLenSerializer[int](wscalar.Int))
 	if bs := encode(t, rawLen, []int{7}); len(bs) != 9 || bs[0] != 1 {
-		t.Fatalf("Marshal with a fixed.Int length = %v", bs)
+		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 }
 
@@ -342,9 +342,9 @@ func TestMap(t *testing.T) {
 		t.Fatalf("value validator returned %v", err)
 	}
 
-	rawLen := wvalue.NewMapSerializer(wvarint.Int, wvarint.Int, wvalue.WithMapLenSerializer[int, int](wfixed.Int))
+	rawLen := wvalue.NewMapSerializer(wvarint.Int, wvarint.Int, wvalue.WithMapLenSerializer[int, int](wscalar.Int))
 	if bs := encode(t, rawLen, map[int]int{1: 2}); len(bs) < 9 || bs[0] != 1 {
-		t.Fatalf("Marshal with a fixed.Int length = %v", bs)
+		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 }
 

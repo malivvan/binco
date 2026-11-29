@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	wfixed "github.com/malivvan/binco/wire/fixed"
+	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalue "github.com/malivvan/binco/wire/value"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
@@ -51,24 +51,24 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 		},
 		{
 			name:         "scalar int32",
-			buffer:       func() []byte { return binco.Encode(fixed.Int32, -12345) },
-			wire:         func() []byte { return wireBytes(t, wfixed.Int32, int32(-12345)) },
-			decodeWire:   func(bs []byte) error { return decodeWire(t, wfixed.Int32, bs, int32(-12345)) },
-			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, fixed.Int32, bs, int32(-12345)) },
+			buffer:       func() []byte { return binco.Encode(scalar.Int32, -12345) },
+			wire:         func() []byte { return wireBytes(t, wscalar.Int32, int32(-12345)) },
+			decodeWire:   func(bs []byte) error { return decodeWire(t, wscalar.Int32, bs, int32(-12345)) },
+			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, scalar.Int32, bs, int32(-12345)) },
 		},
 		{
 			name:         "float64",
-			buffer:       func() []byte { return binco.Encode(fixed.Float64, 1.5) },
-			wire:         func() []byte { return wireBytes(t, wfixed.Float64, 1.5) },
-			decodeWire:   func(bs []byte) error { return decodeWire(t, wfixed.Float64, bs, 1.5) },
-			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, fixed.Float64, bs, 1.5) },
+			buffer:       func() []byte { return binco.Encode(scalar.Float64, 1.5) },
+			wire:         func() []byte { return wireBytes(t, wscalar.Float64, 1.5) },
+			decodeWire:   func(bs []byte) error { return decodeWire(t, wscalar.Float64, bs, 1.5) },
+			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, scalar.Float64, bs, 1.5) },
 		},
 		{
 			name:         "time",
-			buffer:       func() []byte { return binco.Encode(fixed.TimeUnixUTC, ts) },
-			wire:         func() []byte { return wireBytes(t, wfixed.TimeUnixUTC, ts) },
-			decodeWire:   func(bs []byte) error { return decodeWire(t, wfixed.TimeUnixUTC, bs, ts) },
-			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, fixed.TimeUnixUTC, bs, ts) },
+			buffer:       func() []byte { return binco.Encode(scalar.TimeUnixUTC, ts) },
+			wire:         func() []byte { return wireBytes(t, wscalar.TimeUnixUTC, ts) },
+			decodeWire:   func(bs []byte) error { return decodeWire(t, wscalar.TimeUnixUTC, bs, ts) },
+			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, scalar.TimeUnixUTC, bs, ts) },
 		},
 		{
 			name:         "bool",
@@ -158,19 +158,19 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 		{
 			name: "array of int32",
 			buffer: func() []byte {
-				return binco.Encode(value.NewArraySerializer[[3]int32, int32](fixed.Int32),
+				return binco.Encode(value.NewArraySerializer[[3]int32, int32](scalar.Int32),
 					[3]int32{1, -2, 300})
 			},
 			wire: func() []byte {
-				return wireBytes(t, wvalue.NewArraySerializer[[3]int32, int32](wfixed.Int32),
+				return wireBytes(t, wvalue.NewArraySerializer[[3]int32, int32](wscalar.Int32),
 					[3]int32{1, -2, 300})
 			},
 			decodeWire: func(bs []byte) error {
-				return decodeWire(t, wvalue.NewArraySerializer[[3]int32, int32](wfixed.Int32),
+				return decodeWire(t, wvalue.NewArraySerializer[[3]int32, int32](wscalar.Int32),
 					bs, [3]int32{1, -2, 300})
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, value.NewArraySerializer[[3]int32, int32](fixed.Int32),
+				return decodeBuffer(t, value.NewArraySerializer[[3]int32, int32](scalar.Int32),
 					bs, [3]int32{1, -2, 300})
 			},
 		},
@@ -178,19 +178,19 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 			name: "pointer",
 			buffer: func() []byte {
 				v := int32(-7)
-				return binco.Encode(value.NewPtrSerializer(fixed.Int32), &v)
+				return binco.Encode(value.NewPtrSerializer(scalar.Int32), &v)
 			},
 			wire: func() []byte {
 				v := int32(-7)
-				return wireBytes(t, wvalue.NewPtrSerializer(wfixed.Int32), &v)
+				return wireBytes(t, wvalue.NewPtrSerializer(wscalar.Int32), &v)
 			},
 			decodeWire: func(bs []byte) error {
 				v := int32(-7)
-				return decodeWire(t, wvalue.NewPtrSerializer(wfixed.Int32), bs, &v)
+				return decodeWire(t, wvalue.NewPtrSerializer(wscalar.Int32), bs, &v)
 			},
 			decodeBuffer: func(bs []byte) error {
 				v := int32(-7)
-				return decodeBuffer(t, value.NewPtrSerializer(fixed.Int32), bs, &v)
+				return decodeBuffer(t, value.NewPtrSerializer(scalar.Int32), bs, &v)
 			},
 		},
 	}

@@ -28,8 +28,9 @@ with it.
 
 1. **No third-party dependencies.** `go.mod` requires nothing: no `go.sum`, no
    `vendor/`. The CLI is a nested, dependency-free module (`cmd/go.mod`). The
-   helpers the generator once took from `golang.org/x/{mod,tools}` live in
-   `internal/`. `GOPROXY=off go build ./...` and `go test ./...` must pass.
+   import pruning and path validation the generator once took from
+   `golang.org/x/{mod,tools}` live in `gen/imports.go` and `gen/path.go`.
+   `GOPROXY=off go build ./...` and `go test ./...` must pass.
 2. **One format, two implementations.** A codec family with a buffer and a wire
    flavour must emit and accept the same bytes; changing one means checking the
    other. A zero-copy buffer codec may have no wire twin when a wire cannot
@@ -85,10 +86,9 @@ exclude the nested `cmd/` module - use the `cli-*` targets.
 .
 ├── binco.go, codec.go, errors.go, length.go, numbers.go
 ├── budget.go, schema.go, pointer.go
-├── varint/, fixed/, value/
+├── varint/, scalar/, value/
 ├── wire/              wire counterparts and wire helpers
 ├── gen/                 generator API, options, pipeline stages, templates, fixtures
-├── internal/            shared implementation (internal/ only)
 ├── cmd/                 CLI in a nested Go module
 ├── binco.go             build-ignored docs/example tooling
 ├── Makefile             build, test and release entry points
@@ -102,7 +102,7 @@ from a checkout with `make cli-build` or `cd cmd && go install .`.
 ### The two trees
 
 Every codec package has a wire twin that emits and accepts identical bytes:
-`binco` ↔ `wire`, and `varint`, `fixed` and `value` ↔ the same name under
+`binco` ↔ `wire`, and `varint`, `scalar` and `value` ↔ the same name under
 `wire/`. The wire tree is a separate implementation, not a wrapper: a
 buffer codec knows the whole input, a wire codec must cope with what has
 arrived. The one deliberate exception is the zero-copy half of `value`: a wire
@@ -119,7 +119,7 @@ Wire-only rules (the buffer side has no counterpart):
   still needs the bytes of the next message. `wire.NewDecoder` owns one
   `bufio.Reader` and is the fast path for a wire the codec consumes.
 * Lengths never become an upfront allocation; blobs grow with the bytes that
-  arrive (`internal`).
+  arrive (`wire.ReadFixed`, `wire.DiscardFixed`).
 
 ## 4. Architecture
 
@@ -153,12 +153,15 @@ Four invariants hold for every codec, including generated ones:
 ### 4.2 Layering
 
 ```
-user code ──► gen ──► templates ──► internal
+user code ──► gen ──► res/*.tmpl ──► generated source
                  │
-                 ├─► scanner, classifier, typename
+                 ├─► scanner, classifier, type names
                  ├─► builder (reflect type → Specification)
-                 └─► converter (complete ⇄ full ⇄ relative name)
-user code ──► value ──► varint, fixed ──► binco
+                 ├─► converter (complete ⇄ full ⇄ relative name)
+                 └─► imports + path validation
+user code ──► value ──► varint, scalar ──► binco
+                 │
+                 └─► wire ──► wire/value, wire/scalar ──► binco
 ```
 
 `gen` is one package: the stages the generator runs are files in it, not
@@ -169,9 +172,11 @@ The options of a container (`SliceOptions`, `MapOptions`, `BytesOptions`,
 them.
 
 `binco` knows nothing about the codec packages: it defines the contract, the error
-values and the safety helpers. `varint`/`fixed`/`value` depend only on `binco`
-and each other where a container needs an element codec. `internal` sits below
-all of them and must never import `value`.
+values and the safety helpers, including `binco.FixedWidthOf`, which the slice
+codecs use to decide whether they can copy a whole slice. `varint`/`scalar`/
+`value` depend only on `binco` and each other where a container needs an element
+codec; each one writes its own little-endian bytes (`encoding/binary`), and the
+wire tree reads its fixed-size values through `wire.ReadFull`.
 Pointer identity is a codec inside `value` that combines other codecs and adds
 no wire type of its own. `wire/*` mirrors the same layering, and `gen` consumes the library and never
 the reverse.
@@ -181,10 +186,10 @@ the reverse.
 | Package | Role | Notes |
 |---------|------|-------|
 | `varint` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
-| `fixed` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
+| `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
 | `value` | bools, length-prefixed containers, pointers and arrays | per-element dispatch; `StringView`/`ByteSliceView` alias the buffer, the plain codecs copy; `PointerSerializer` keeps pointer identity |
 
-Siblings must agree byte for byte: `varint`/`fixed` on numbers, `value` on
+Siblings must agree byte for byte: `varint`/`scalar` on numbers, `value` on
 strings and blobs, buffer and wire everywhere.
 
 An `any` (empty interface) field has no runtime codec. The generator emits a
@@ -204,7 +209,7 @@ validators are options. Constructors return `binco.Serializer[T]` (wire:
 
 Generated code spells them `value.WithSliceLenValidator` and so on; it never
 names an option package of its own. Hand-written code aliases the wire libraries
-`wvalue`, `wfixed`, ... Keep those spellings.
+`wvalue`, `wscalar`, ... Keep those spellings.
 
 ### 4.5 Limits and safety
 
@@ -222,14 +227,18 @@ names an option package of its own. Hand-written code aliases the wire libraries
 Call `binco.CheckWrite` before writing, or panic with `binco.ErrBufferTooSmall`
 where a length is already known; never index the slice and let the runtime panic.
 
-### 4.6 `internal/`
+### 4.6 Shared helpers
 
-Nothing under `internal/` is public API, and nothing outside this module may
-import it.
+There is no `internal/` package: each helper lives in the package that needs it,
+and only what two packages share is exported.
 
-| Package | Responsibility | Shared by |
-|---------|----------------|-----------|
-| `internal` | little-endian byte and wire coding, the bulk-copy decision, bounded wire reads, generated-import pruning and module-path validation | the codecs and `gen` |
+| Helper | Where | Used by |
+|--------|-------|---------|
+| little-endian byte coding (`putLE*`, `readLE*`, `SkipInteger*`, word helpers) | `scalar/integer.go` | the `scalar` codecs |
+| little-endian wire coding (`writeLE*`, `readLE*`, `SkipInteger*`, word helpers) | `wire/scalar/memory.go` | the `wire/scalar` codecs |
+| bounded wire reads (`CopyN`, `ReadFull`, `ReadFixed`, `DiscardFixed`) | `wire/io.go` | `wire`, `wire/scalar`, `wire/value` |
+| fixed-width bulk decision (`binco.FixedWidthOf`) | `numbers.go` | `value`, `wire/value` |
+| import pruning (`processImports`) and path validation (`checkModulePath`, `checkImportPath`) | `gen/imports.go`, `gen/path.go` | `gen` |
 
 `gen/test` holds the fixture types the generator tests reflect over; it is a
 normal (importable) package, so the generated-code test can name its types from
@@ -282,7 +291,7 @@ The format is specified in README §13. Repository-side rules:
 * **The wire bytes are little-endian on every host.** Every multi-byte value goes
   through `encoding/binary`'s explicit `LittleEndian` (or shifts); no codec
   reinterprets host memory. The only raw-memory path is the fixed-width slice
-  copy, gated by `internal.Of` on `binco.HostLittleEndian`, which comes from
+  copy, gated by `binco.FixedWidthOf` on `binco.HostLittleEndian`, which comes from
   `binary.NativeEndian` - never from a pointer probe. `endianness_test.go` pins the
   golden bytes on any host; `TestBigEndianHost` there skips on little-endian hosts
   and asserts the fast path is disabled on ppc64, s390x, mips and mips64.
@@ -307,7 +316,7 @@ The format is specified in README §13. Repository-side rules:
 ### Pipeline
 
 ```
-Add*/Register*  ──► build.go ──► Specification ──► text/template ──► internal ──► Generate
+Add*/Register*  ──► build.go ──► Specification ──► text/template ──► processImports ──► Generate
       │                ▲
       │                └── scan.go + type.go + classify.go + convert.go
       └── records queued work, foreign types, anonymous serializers, id groups
@@ -333,7 +342,7 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 
 The import block has two sources: the fixed superset in `res/imports.tmpl`
 (the codec packages, `fmt`, `reflect`) and the packages the converter resolved
-while building types (`TypeNameConverter.Imports`). `internal.Process` then removes
+while building types (`TypeNameConverter.Imports`). `processImports` then removes
 unused entries, deduplicates by path (keeping an explicit alias) and formats the
 file.
 
@@ -387,10 +396,11 @@ is a field on the group's option struct plus a `With…` function; the construct
 reads it in one place and the wire twin does the same. Never silently ignore an
 option: honour it or reject it.
 
-### New internal helper
+### New shared helper
 
-Only put something in `internal/` when at least two packages need it or when it
-replaces a dependency. Document what it is *not* responsible for.
+A helper lives in the package that needs it. Promote it to a second package only
+when that package needs it too, and then export it with a doc comment that says
+what it is *not* responsible for; there is no `internal/` package to hide it in.
 
 ## 9. Testing
 
@@ -413,12 +423,12 @@ The suite is table-driven and lives next to the code. It covers:
 | Package | Targets |
 |---------|---------|
 | `value` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzType`, `FuzzTyped`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
-| `fixed` | `FuzzFixedWidth`, `FuzzTime` |
+| `scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `varint` | `FuzzUnmarshal` |
 | `wire` | `FuzzWireDecode` (one value per wire family: no panic, no over-read, `Skip` agreement) |
 | `wire/varint` | `FuzzUnmarshal`, `FuzzSkip` |
 | `wire/value` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzType`, `FuzzTyped`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
-| `wire/fixed` | `FuzzFixedWidth`, `FuzzTime` |
+| `wire/scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `gen` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the consumed
@@ -447,8 +457,8 @@ representative value of every codec family it checks that:
 * a nine-byte payload declaring a `MaxInt64` length fails immediately and
   allocates less than 8 MiB;
 * a reader that keeps returning `(0, nil)` fails with `io.ErrNoProgress` instead of
-  blocking (`internal.CopyN` bounds the empty reads, and the fixed-width reads go
-  through it);
+  blocking (`wire.CopyN` bounds the empty reads, and the fixed-width reads go
+  through `wire.ReadFull`);
 * an I/O error in the middle of a value reaches the caller unchanged;
 * every truncation of every value fails cleanly and never reads past the input;
 * `Skip` reports the same outcome as `Unmarshal` for every prefix;
@@ -512,7 +522,7 @@ drift.
   `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per
   run).
 * **Aliases** in imports: `w…` for the wire packages in hand-written code
-  (`wvalue`, `wfixed`, `wvarint`). The generator needs no alias: every option it
+  (`wvalue`, `wscalar`, `wvarint`). The generator needs no alias: every option it
   takes is a name in `gen`.
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named

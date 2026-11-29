@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/internal"
 	"go/token"
 	"io"
 	"log"
@@ -99,7 +98,7 @@ func WithPackage(str string) GeneratorOption {
 // WithImport adds an import path to the generated file.
 func WithImport(importPath string) GeneratorOption {
 	return func(o *GeneratorOptions) (err error) {
-		if err = internal.CheckImportPath(importPath); err != nil {
+		if err = checkImportPath(importPath); err != nil {
 			err = NewInvalidImportPathError(importPath)
 			return
 		}
@@ -111,7 +110,7 @@ func WithImport(importPath string) GeneratorOption {
 // WithImportAlias adds an import path together with the alias used to refer to it.
 func WithImportAlias(importPath, alias string) GeneratorOption {
 	return func(o *GeneratorOptions) (err error) {
-		if err = internal.CheckImportPath(importPath); err != nil {
+		if err = checkImportPath(importPath); err != nil {
 			err = NewInvalidImportPathError(importPath)
 			return
 		}
@@ -259,7 +258,7 @@ func (e NumEncoding) Package() (pkg string) {
 	case NumEncodingUndefined, NumEncodingVarint, NumEncodingVarintPositive:
 		return "varint"
 	case NumEncodingRaw:
-		return "fixed"
+		return "scalar"
 	default:
 		panic(fmt.Errorf("undefined %d NumEncoding", e))
 	}
@@ -273,7 +272,7 @@ func (e NumEncoding) LenSerializer() string {
 	case NumEncodingVarint:
 		return "varint.Int"
 	case NumEncodingRaw:
-		return "fixed.Int"
+		return "scalar.Int"
 	default:
 		panic(fmt.Errorf("undefined %d NumEncoding", e))
 	}

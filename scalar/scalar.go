@@ -1,4 +1,4 @@
-// Package fixed encodes numbers and timestamps in a fixed number of bytes.
+// Package scalar encodes numbers and timestamps in a fixed number of bytes.
 //
 // Every value occupies the width of its Go type, in little-endian byte order:
 // eight bytes for 64-bit types, four for 32-bit, two for 16-bit and one for
@@ -11,4 +11,4 @@
 //
 // The fixed-width codecs implement binco.FixedWidth, which lets the slice codecs
 // encode and decode them in bulk.
-package fixed
+package scalar

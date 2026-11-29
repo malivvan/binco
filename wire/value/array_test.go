@@ -8,7 +8,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	wfixed "github.com/malivvan/binco/wire/fixed"
+	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalue "github.com/malivvan/binco/wire/value"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
@@ -56,9 +56,9 @@ func TestArray(t *testing.T) {
 
 func TestArrayEdgeCases(t *testing.T) {
 	// A custom length codec replaces the default positive varint.
-	rawLen := wvalue.NewArraySerializer[[2]int, int](wvarint.Int, wvalue.WithArrayLenSerializer[int](wfixed.Int))
+	rawLen := wvalue.NewArraySerializer[[2]int, int](wvarint.Int, wvalue.WithArrayLenSerializer[int](wscalar.Int))
 	bs := directEncodeWire(t, rawLen, [2]int{1, 2})
-	if len(bs) != wfixed.Int.Size(0)+2 || bs[0] != 2 {
+	if len(bs) != wscalar.Int.Size(0)+2 || bs[0] != 2 {
 		t.Fatalf("Marshal with a length codec = %v", bs)
 	}
 	got, n, err := rawLen.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
@@ -116,10 +116,10 @@ func TestValidArray(t *testing.T) {
 	}
 
 	rawLen := wvalue.NewArraySerializer[[2]int, int](wvarint.Int,
-		wvalue.WithArrayLenSerializer[int](wfixed.Int))
+		wvalue.WithArrayLenSerializer[int](wscalar.Int))
 	bs := directEncodeWire(t, rawLen, [2]int{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
-		t.Fatalf("Marshal with a fixed.Int length = %v", bs)
+		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 }
 

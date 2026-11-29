@@ -42,7 +42,6 @@ import (
 	"embed"
 	"fmt"
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/internal"
 	"io/fs"
 	"path"
 	"reflect"
@@ -238,7 +237,7 @@ func (g *Generator) Generate() (scratch []byte, err error) {
 		return nil, fmt.Errorf("%w: %w", ErrCodeGenFailed, err)
 	}
 	tmp := buf.Bytes()
-	scratch, err = internal.Process(tmp)
+	scratch, err = processImports(tmp)
 	if err != nil {
 		return tmp, fmt.Errorf("%w: %v", ErrCodeGenFailed, err)
 	}

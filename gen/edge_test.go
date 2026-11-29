@@ -43,14 +43,14 @@ func TestSameTypeNameInTwoPackages(t *testing.T) {
 	}
 
 	// An explicit name resolves the collision.
-	fixed := newGenerator(t,
+	renamed := newGenerator(t,
 		gen.WithSerializer(reflect.TypeFor[other.SameName](), "OtherSameName"))
-	if err := fixed.AddStruct(reflect.TypeFor[testdata.SameName]()); err != nil {
+	if err := renamed.AddStruct(reflect.TypeFor[testdata.SameName]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	if err := fixed.AddStruct(reflect.TypeFor[other.SameName]()); err != nil {
+	if err := renamed.AddStruct(reflect.TypeFor[other.SameName]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	src := generate(t, fixed)
+	src := generate(t, renamed)
 	mustContain(t, src, "OtherSameNameBinco", "SameNameBinco")
 }

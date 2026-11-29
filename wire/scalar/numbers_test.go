@@ -1,4 +1,4 @@
-package fixed_test
+package scalar_test
 
 import (
 	"bytes"
@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	braw "github.com/malivvan/binco/fixed"
+	braw "github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/wire"
-	"github.com/malivvan/binco/wire/fixed"
+	"github.com/malivvan/binco/wire/scalar"
 )
 
 func encode[T any](t *testing.T, s wire.Serializer[T], v T) []byte {
@@ -58,23 +58,23 @@ func roundTrip[T any](t *testing.T, name string, s wire.Serializer[T], values []
 }
 
 func TestNumbers(t *testing.T) {
-	roundTrip(t, "byte", fixed.Byte, []byte{0, 1, 127, 255})
-	roundTrip(t, "uint8", fixed.Uint8, []uint8{0, 1, 255})
-	roundTrip(t, "uint16", fixed.Uint16, []uint16{0, 1, math.MaxUint16})
-	roundTrip(t, "uint32", fixed.Uint32, []uint32{0, 1, math.MaxUint32})
-	roundTrip(t, "uint64", fixed.Uint64, []uint64{0, 1, math.MaxUint64})
-	roundTrip(t, "uint", fixed.Uint, []uint{0, 1, math.MaxUint})
-	roundTrip(t, "int8", fixed.Int8, []int8{math.MinInt8, -1, 0, math.MaxInt8})
-	roundTrip(t, "int16", fixed.Int16, []int16{math.MinInt16, -1, 0, math.MaxInt16})
-	roundTrip(t, "int32", fixed.Int32, []int32{math.MinInt32, -1, 0, math.MaxInt32})
-	roundTrip(t, "int64", fixed.Int64, []int64{math.MinInt64, -1, 0, math.MaxInt64})
-	roundTrip(t, "int", fixed.Int, []int{math.MinInt, -1, 0, math.MaxInt})
+	roundTrip(t, "byte", scalar.Byte, []byte{0, 1, 127, 255})
+	roundTrip(t, "uint8", scalar.Uint8, []uint8{0, 1, 255})
+	roundTrip(t, "uint16", scalar.Uint16, []uint16{0, 1, math.MaxUint16})
+	roundTrip(t, "uint32", scalar.Uint32, []uint32{0, 1, math.MaxUint32})
+	roundTrip(t, "uint64", scalar.Uint64, []uint64{0, 1, math.MaxUint64})
+	roundTrip(t, "uint", scalar.Uint, []uint{0, 1, math.MaxUint})
+	roundTrip(t, "int8", scalar.Int8, []int8{math.MinInt8, -1, 0, math.MaxInt8})
+	roundTrip(t, "int16", scalar.Int16, []int16{math.MinInt16, -1, 0, math.MaxInt16})
+	roundTrip(t, "int32", scalar.Int32, []int32{math.MinInt32, -1, 0, math.MaxInt32})
+	roundTrip(t, "int64", scalar.Int64, []int64{math.MinInt64, -1, 0, math.MaxInt64})
+	roundTrip(t, "int", scalar.Int, []int{math.MinInt, -1, 0, math.MaxInt})
 }
 
 func TestFloats(t *testing.T) {
-	roundTrip(t, "float64", fixed.Float64, []float64{0, 1.5, -1.5, math.MaxFloat64,
+	roundTrip(t, "float64", scalar.Float64, []float64{0, 1.5, -1.5, math.MaxFloat64,
 		math.SmallestNonzeroFloat64, math.Inf(1), math.Inf(-1)})
-	roundTrip(t, "float32", fixed.Float32, []float32{0, 1.5, -1.5, math.MaxFloat32,
+	roundTrip(t, "float32", scalar.Float32, []float32{0, 1.5, -1.5, math.MaxFloat32,
 		math.SmallestNonzeroFloat32, float32(math.Inf(1))})
 }
 
@@ -85,20 +85,20 @@ func TestLayout(t *testing.T) {
 		buffer []byte
 		want   []byte
 	}{
-		{"uint64 40", encode(t, fixed.Uint64, 40), binco.Encode(braw.Uint64, 40),
+		{"uint64 40", encode(t, scalar.Uint64, 40), binco.Encode(braw.Uint64, 40),
 			[]byte{40, 0, 0, 0, 0, 0, 0, 0}},
-		{"uint64 max", encode(t, fixed.Uint64, math.MaxUint64),
+		{"uint64 max", encode(t, scalar.Uint64, math.MaxUint64),
 			binco.Encode(braw.Uint64, math.MaxUint64),
 			[]byte{255, 255, 255, 255, 255, 255, 255, 255}},
-		{"uint32 1", encode(t, fixed.Uint32, 1), binco.Encode(braw.Uint32, 1),
+		{"uint32 1", encode(t, scalar.Uint32, 1), binco.Encode(braw.Uint32, 1),
 			[]byte{1, 0, 0, 0}},
-		{"uint16 0x1234", encode(t, fixed.Uint16, 0x1234), binco.Encode(braw.Uint16, 0x1234),
+		{"uint16 0x1234", encode(t, scalar.Uint16, 0x1234), binco.Encode(braw.Uint16, 0x1234),
 			[]byte{0x34, 0x12}},
-		{"int64 -1", encode(t, fixed.Int64, -1), binco.Encode(braw.Int64, -1),
+		{"int64 -1", encode(t, scalar.Int64, -1), binco.Encode(braw.Int64, -1),
 			[]byte{255, 255, 255, 255, 255, 255, 255, 255}},
-		{"float64 1.0", encode(t, fixed.Float64, 1.0), binco.Encode(braw.Float64, 1.0),
+		{"float64 1.0", encode(t, scalar.Float64, 1.0), binco.Encode(braw.Float64, 1.0),
 			[]byte{0, 0, 0, 0, 0, 0, 0xF0, 0x3F}},
-		{"float32 1.5", encode(t, fixed.Float32, 1.5), binco.Encode(braw.Float32, 1.5),
+		{"float32 1.5", encode(t, scalar.Float32, 1.5), binco.Encode(braw.Float32, 1.5),
 			[]byte{0, 0, 0xC0, 0x3F}},
 	}
 	for _, tc := range tests {
@@ -124,14 +124,14 @@ func TestTime(t *testing.T) {
 		wire   wire.Serializer[time.Time]
 		buffer binco.Serializer[time.Time]
 	}{
-		{"unix", fixed.TimeUnix, braw.TimeUnix},
-		{"unix milli", fixed.TimeUnixMilli, braw.TimeUnixMilli},
-		{"unix micro", fixed.TimeUnixMicro, braw.TimeUnixMicro},
-		{"unix nano", fixed.TimeUnixNano, braw.TimeUnixNano},
-		{"unix utc", fixed.TimeUnixUTC, braw.TimeUnixUTC},
-		{"unix milli utc", fixed.TimeUnixMilliUTC, braw.TimeUnixMilliUTC},
-		{"unix micro utc", fixed.TimeUnixMicroUTC, braw.TimeUnixMicroUTC},
-		{"unix nano utc", fixed.TimeUnixNanoUTC, braw.TimeUnixNanoUTC},
+		{"unix", scalar.TimeUnix, braw.TimeUnix},
+		{"unix milli", scalar.TimeUnixMilli, braw.TimeUnixMilli},
+		{"unix micro", scalar.TimeUnixMicro, braw.TimeUnixMicro},
+		{"unix nano", scalar.TimeUnixNano, braw.TimeUnixNano},
+		{"unix utc", scalar.TimeUnixUTC, braw.TimeUnixUTC},
+		{"unix milli utc", scalar.TimeUnixMilliUTC, braw.TimeUnixMilliUTC},
+		{"unix micro utc", scalar.TimeUnixMicroUTC, braw.TimeUnixMicroUTC},
+		{"unix nano utc", scalar.TimeUnixNanoUTC, braw.TimeUnixNanoUTC},
 	}
 	for _, serializer := range serializers {
 		for _, v := range values {
@@ -162,8 +162,8 @@ func TestTime(t *testing.T) {
 	}
 
 	v := time.Date(2024, 5, 6, 7, 8, 9, 0, time.FixedZone("custom", 3*60*60))
-	got, _, err := fixed.TimeUnixUTC.Unmarshal(wire.NewReader(
-		bytes.NewReader(encode(t, fixed.TimeUnixUTC, v))))
+	got, _, err := scalar.TimeUnixUTC.Unmarshal(wire.NewReader(
+		bytes.NewReader(encode(t, scalar.TimeUnixUTC, v))))
 	if err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
@@ -182,32 +182,32 @@ func TestErrors(t *testing.T) {
 		fn   func() error
 	}{
 		{"uint64 empty", io.EOF, func() error {
-			_, _, err := fixed.Uint64.Unmarshal(reader())
+			_, _, err := scalar.Uint64.Unmarshal(reader())
 			return err
 		}},
 
 		{"uint16 truncated", io.ErrUnexpectedEOF, func() error {
-			_, _, err := fixed.Uint16.Unmarshal(reader(1))
+			_, _, err := scalar.Uint16.Unmarshal(reader(1))
 			return err
 		}},
 		{"int8 empty", io.EOF, func() error {
-			_, _, err := fixed.Int8.Unmarshal(reader())
+			_, _, err := scalar.Int8.Unmarshal(reader())
 			return err
 		}},
 		{"float64 truncated", io.ErrUnexpectedEOF, func() error {
-			_, _, err := fixed.Float64.Unmarshal(reader(1, 2, 3))
+			_, _, err := scalar.Float64.Unmarshal(reader(1, 2, 3))
 			return err
 		}},
 		{"time empty", io.EOF, func() error {
-			_, _, err := fixed.TimeUnix.Unmarshal(reader())
+			_, _, err := scalar.TimeUnix.Unmarshal(reader())
 			return err
 		}},
 		{"skip empty", io.EOF, func() error {
-			_, err := fixed.Uint64.Skip(reader())
+			_, err := scalar.Uint64.Skip(reader())
 			return err
 		}},
 		{"skip truncated", io.ErrUnexpectedEOF, func() error {
-			_, err := fixed.Int32.Skip(reader(1, 2))
+			_, err := scalar.Int32.Skip(reader(1, 2))
 			return err
 		}},
 	}
@@ -268,21 +268,21 @@ func TestPartialReads(t *testing.T) {
 		bytes []byte
 	}{
 		{"uint64", func(r wire.Reader) (int, error) {
-			_, n, err := fixed.Uint64.Unmarshal(r)
+			_, n, err := scalar.Uint64.Unmarshal(r)
 			return n, err
-		}, encode(t, fixed.Uint64, math.MaxUint64)},
+		}, encode(t, scalar.Uint64, math.MaxUint64)},
 		{"int32", func(r wire.Reader) (int, error) {
-			_, n, err := fixed.Int32.Unmarshal(r)
+			_, n, err := scalar.Int32.Unmarshal(r)
 			return n, err
-		}, encode(t, fixed.Int32, math.MinInt32)},
+		}, encode(t, scalar.Int32, math.MinInt32)},
 		{"float64", func(r wire.Reader) (int, error) {
-			_, n, err := fixed.Float64.Unmarshal(r)
+			_, n, err := scalar.Float64.Unmarshal(r)
 			return n, err
-		}, encode(t, fixed.Float64, 1.5)},
+		}, encode(t, scalar.Float64, 1.5)},
 		{"time", func(r wire.Reader) (int, error) {
-			_, n, err := fixed.TimeUnix.Unmarshal(r)
+			_, n, err := scalar.TimeUnix.Unmarshal(r)
 			return n, err
-		}, encode(t, fixed.TimeUnix, ts)},
+		}, encode(t, scalar.TimeUnix, ts)},
 	}
 	for _, tc := range tests {
 		for length := 0; length < len(tc.bytes); length++ {
@@ -312,10 +312,10 @@ func TestWriterErrorInTheMiddle(t *testing.T) {
 		remaining int
 		fn        func(w wire.Writer) (int, error)
 	}{
-		{"uint64", 3, func(w wire.Writer) (int, error) { return fixed.Uint64.Marshal(1, w) }},
-		{"int32", 3, func(w wire.Writer) (int, error) { return fixed.Int32.Marshal(1, w) }},
-		{"uint16", 1, func(w wire.Writer) (int, error) { return fixed.Uint16.Marshal(1, w) }},
-		{"float64", 3, func(w wire.Writer) (int, error) { return fixed.Float64.Marshal(1.5, w) }},
+		{"uint64", 3, func(w wire.Writer) (int, error) { return scalar.Uint64.Marshal(1, w) }},
+		{"int32", 3, func(w wire.Writer) (int, error) { return scalar.Int32.Marshal(1, w) }},
+		{"uint16", 1, func(w wire.Writer) (int, error) { return scalar.Uint16.Marshal(1, w) }},
+		{"float64", 3, func(w wire.Writer) (int, error) { return scalar.Float64.Marshal(1.5, w) }},
 	} {
 
 		w := &flakyWriter{remaining: tc.remaining, err: want}
@@ -332,12 +332,12 @@ func TestWriterErrors(t *testing.T) {
 		name string
 		fn   func(w wire.Writer) (int, error)
 	}{
-		{"byte", func(w wire.Writer) (int, error) { return fixed.Byte.Marshal(1, w) }},
-		{"uint16", func(w wire.Writer) (int, error) { return fixed.Uint16.Marshal(1, w) }},
-		{"uint64", func(w wire.Writer) (int, error) { return fixed.Uint64.Marshal(1, w) }},
-		{"int", func(w wire.Writer) (int, error) { return fixed.Int.Marshal(1, w) }},
-		{"float64", func(w wire.Writer) (int, error) { return fixed.Float64.Marshal(1.5, w) }},
-		{"time", func(w wire.Writer) (int, error) { return fixed.TimeUnix.Marshal(ts, w) }},
+		{"byte", func(w wire.Writer) (int, error) { return scalar.Byte.Marshal(1, w) }},
+		{"uint16", func(w wire.Writer) (int, error) { return scalar.Uint16.Marshal(1, w) }},
+		{"uint64", func(w wire.Writer) (int, error) { return scalar.Uint64.Marshal(1, w) }},
+		{"int", func(w wire.Writer) (int, error) { return scalar.Int.Marshal(1, w) }},
+		{"float64", func(w wire.Writer) (int, error) { return scalar.Float64.Marshal(1.5, w) }},
+		{"time", func(w wire.Writer) (int, error) { return scalar.TimeUnix.Marshal(ts, w) }},
 	} {
 		if _, err := tc.fn(failingWriter{err: want}); !errors.Is(err, want) {
 			t.Fatalf("%v: got %v, want %v", tc.name, err, want)

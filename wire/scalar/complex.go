@@ -1,10 +1,9 @@
-package fixed
+package scalar
 
 import (
 	"math"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/wire"
 )
 
@@ -14,21 +13,21 @@ var Complex64 = c64Codec{}
 type c64Codec struct{}
 
 func (s c64Codec) Marshal(v complex64, w wire.Writer) (n int, err error) {
-	n, err = internal.Write32(w, math.Float32bits(real(v)))
+	n, err = writeLE32(math.Float32bits(real(v)), w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = internal.Write32(w, math.Float32bits(imag(v)))
+	n1, err = writeLE32(math.Float32bits(imag(v)), w)
 	return n + n1, err
 }
 
 func (s c64Codec) Unmarshal(r wire.Reader) (v complex64, n int, err error) {
-	re, n, err := internal.Read32[uint32](r)
+	re, n, err := readLE32[uint32](r)
 	if err != nil {
 		return
 	}
-	im, n1, err := internal.Read32[uint32](r)
+	im, n1, err := readLE32[uint32](r)
 	n += n1
 	if err != nil {
 		return
@@ -39,12 +38,12 @@ func (s c64Codec) Unmarshal(r wire.Reader) (v complex64, n int, err error) {
 func (s c64Codec) Size(v complex64) (size int) { return 2 * binco.Num32RawSize }
 
 func (s c64Codec) Skip(r wire.Reader) (n int, err error) {
-	if _, err = internal.SkipWire32(r); err != nil {
+	if _, err = SkipInteger32(r); err != nil {
 		return
 	}
 	n = binco.Num32RawSize
 	var n1 int
-	n1, err = internal.SkipWire32(r)
+	n1, err = SkipInteger32(r)
 	return n + n1, err
 }
 
@@ -54,21 +53,21 @@ var Complex128 = c128Codec{}
 type c128Codec struct{}
 
 func (s c128Codec) Marshal(v complex128, w wire.Writer) (n int, err error) {
-	n, err = internal.Write64(w, math.Float64bits(real(v)))
+	n, err = writeLE64(math.Float64bits(real(v)), w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = internal.Write64(w, math.Float64bits(imag(v)))
+	n1, err = writeLE64(math.Float64bits(imag(v)), w)
 	return n + n1, err
 }
 
 func (s c128Codec) Unmarshal(r wire.Reader) (v complex128, n int, err error) {
-	re, n, err := internal.Read64[uint64](r)
+	re, n, err := readLE64[uint64](r)
 	if err != nil {
 		return
 	}
-	im, n1, err := internal.Read64[uint64](r)
+	im, n1, err := readLE64[uint64](r)
 	n += n1
 	if err != nil {
 		return
@@ -79,11 +78,11 @@ func (s c128Codec) Unmarshal(r wire.Reader) (v complex128, n int, err error) {
 func (s c128Codec) Size(v complex128) (size int) { return 2 * binco.Num64RawSize }
 
 func (s c128Codec) Skip(r wire.Reader) (n int, err error) {
-	if _, err = internal.SkipWire64(r); err != nil {
+	if _, err = SkipInteger64(r); err != nil {
 		return
 	}
 	n = binco.Num64RawSize
 	var n1 int
-	n1, err = internal.SkipWire64(r)
+	n1, err = SkipInteger64(r)
 	return n + n1, err
 }

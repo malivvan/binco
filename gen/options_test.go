@@ -392,7 +392,7 @@ func TestNumEncoding(t *testing.T) {
 		{gen.NumEncodingUndefined, "varint", "varint.PositiveInt"},
 		{gen.NumEncodingVarint, "varint", "varint.Int"},
 		{gen.NumEncodingVarintPositive, "varint", "varint.PositiveInt"},
-		{gen.NumEncodingRaw, "fixed", "fixed.Int"},
+		{gen.NumEncodingRaw, "scalar", "scalar.Int"},
 	}
 	for _, tc := range tests {
 		if got := tc.enc.Package(); got != tc.pkg {

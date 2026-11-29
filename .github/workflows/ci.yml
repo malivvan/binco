@@ -187,9 +187,9 @@ jobs:
             target: FuzzBytesView
           - package: ./value
             target: FuzzArray
-          - package: ./fixed
+          - package: ./scalar
             target: FuzzFixedWidth
-          - package: ./fixed
+          - package: ./scalar
             target: FuzzTime
           - package: ./value
             target: FuzzPointer
@@ -207,9 +207,9 @@ jobs:
             target: FuzzUnmarshal
           - package: ./wire/varint
             target: FuzzSkip
-          - package: ./wire/fixed
+          - package: ./wire/scalar
             target: FuzzFixedWidth
-          - package: ./wire/fixed
+          - package: ./wire/scalar
             target: FuzzTime
           - package: ./wire/value
             target: FuzzArray

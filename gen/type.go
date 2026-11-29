@@ -3,7 +3,6 @@ package gen
 import (
 	"errors"
 	"fmt"
-	"github.com/malivvan/binco/internal"
 	"go/token"
 	"path"
 	"reflect"
@@ -265,7 +264,7 @@ func (p PkgPath) Base() string {
 
 // StrToPkgPath checks that str is a valid import path.
 func StrToPkgPath(str string) (path PkgPath, err error) {
-	if err = internal.CheckPath(str); err != nil {
+	if err = checkModulePath(str); err != nil {
 		err = NewInvalidPkgPathError(str)
 		return
 	}

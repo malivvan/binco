@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	wfixed "github.com/malivvan/binco/wire/fixed"
+	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalue "github.com/malivvan/binco/wire/value"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
@@ -71,11 +71,11 @@ func TestParityWithBuffer(t *testing.T) {
 		binco.Encode(value.ByteSlice, []byte{1, 2}))
 	checkParity(t, "varint int64", encode(t, wvarint.Int64, -300), binco.Encode(varint.Int64, -300))
 	checkParity(t, "varint uint64", encode(t, wvarint.Uint64, 1<<40), binco.Encode(varint.Uint64, uint64(1<<40)))
-	checkParity(t, "raw int64", encode(t, wfixed.Int64, -300), binco.Encode(fixed.Int64, -300))
-	checkParity(t, "raw float64", encode(t, wfixed.Float64, 1.5), binco.Encode(fixed.Float64, 1.5))
+	checkParity(t, "raw int64", encode(t, wscalar.Int64, -300), binco.Encode(scalar.Int64, -300))
+	checkParity(t, "raw float64", encode(t, wscalar.Float64, 1.5), binco.Encode(scalar.Float64, 1.5))
 
 	ts := time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
-	checkParity(t, "time", encode(t, wfixed.TimeUnixUTC, ts), binco.Encode(fixed.TimeUnixUTC, ts))
+	checkParity(t, "time", encode(t, wscalar.TimeUnixUTC, ts), binco.Encode(scalar.TimeUnixUTC, ts))
 
 	ptr := 7
 	checkParity(t, "ptr", encode(t, wvalue.NewPtrSerializer(wvarint.Int), &ptr),
@@ -223,7 +223,7 @@ func (w failingWriter) WriteString(s string) (int, error) { return 0, w.err }
 
 func TestWriterErrors(t *testing.T) {
 	want := errors.New("boom")
-	if _, err := wfixed.Int64.Marshal(1, failingWriter{err: want}); !errors.Is(err, want) {
+	if _, err := wscalar.Int64.Marshal(1, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
 	if _, err := wvalue.Bool.Marshal(true, failingWriter{err: want}); !errors.Is(err, want) {
@@ -239,7 +239,7 @@ func TestWriterErrors(t *testing.T) {
 
 func TestReaderErrors(t *testing.T) {
 	empty := func() wire.Reader { return wire.NewReader(bytes.NewReader(nil)) }
-	if _, _, err := wfixed.Int64.Unmarshal(empty()); err == nil {
+	if _, _, err := wscalar.Int64.Unmarshal(empty()); err == nil {
 		t.Fatal("Unmarshal of an empty wire returned no error")
 	}
 	if _, err := wvalue.String.Skip(empty()); err == nil {
@@ -277,7 +277,7 @@ func (w onlyFailingWriter) Write(p []byte) (int, error) { return 0, w.err }
 func TestWriterAdapterWrite(t *testing.T) {
 
 	var buf bytes.Buffer
-	n, err := wfixed.Uint64.Marshal(1, wire.NewWriter(onlyWriter{w: &buf}))
+	n, err := wscalar.Uint64.Marshal(1, wire.NewWriter(onlyWriter{w: &buf}))
 	if err != nil || n != 8 {
 		t.Fatalf("Marshal = (%d, %v)", n, err)
 	}

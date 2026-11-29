@@ -2,7 +2,6 @@ package value
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/wire"
 	"github.com/malivvan/binco/wire/varint"
 )
@@ -51,7 +50,7 @@ func (s textCodec) Unmarshal(r wire.Reader) (v string, n int, err error) {
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = internal.ReadFixed(r, length)
+	body, n1, err = wire.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return
@@ -87,7 +86,7 @@ func (s checkedText) Unmarshal(r wire.Reader) (v string, n int, err error) {
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = internal.ReadFixed(r, length)
+	body, n1, err = wire.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return
@@ -123,7 +122,7 @@ func SkipString(r wire.Reader, lenSerializer wire.Serializer[int]) (n int, err e
 		return n, binco.ErrNegativeLength
 	}
 	var n1 int
-	n1, err = internal.DiscardFixed(r, length)
+	n1, err = wire.DiscardFixed(r, length)
 	n += n1
 	return
 }
@@ -186,7 +185,7 @@ func SkipByteSlice(r wire.Reader, lenSerializer wire.Serializer[int]) (n int, er
 		return n, binco.ErrNegativeLength
 	}
 	var n1 int
-	n1, err = internal.DiscardFixed(r, length)
+	n1, err = wire.DiscardFixed(r, length)
 	n += n1
 	return
 }
@@ -200,7 +199,7 @@ func (s blobCodec) Unmarshal(r wire.Reader) (v []byte, n int, err error) {
 		return nil, n, binco.ErrNegativeLength
 	}
 	var n1 int
-	v, n1, err = internal.ReadFixed(r, length)
+	v, n1, err = wire.ReadFixed(r, length)
 	n += n1
 	return
 }
@@ -218,7 +217,7 @@ func (s blobCodec) Skip(r wire.Reader) (n int, err error) {
 		return n, binco.ErrNegativeLength
 	}
 	var n1 int
-	n1, err = internal.DiscardFixed(r, length)
+	n1, err = wire.DiscardFixed(r, length)
 	n += n1
 	return
 }
@@ -242,7 +241,7 @@ func (s checkedBlob) Unmarshal(r wire.Reader) (v []byte, n int, err error) {
 		}
 	}
 	var n1 int
-	v, n1, err = internal.ReadFixed(r, length)
+	v, n1, err = wire.ReadFixed(r, length)
 	n += n1
 	return
 }
@@ -261,7 +260,7 @@ func (s textCodec) UnmarshalBudget(r wire.Reader, budget *binco.Budget) (v strin
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = internal.ReadFixed(r, length)
+	body, n1, err = wire.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return
@@ -282,7 +281,7 @@ func (s textCodec) SkipBudget(r wire.Reader, budget *binco.Budget) (n int, err e
 		return n, err
 	}
 	var n1 int
-	n1, err = internal.DiscardFixed(r, length)
+	n1, err = wire.DiscardFixed(r, length)
 	n += n1
 	return
 }
@@ -312,7 +311,7 @@ func (s blobCodec) UnmarshalBudget(r wire.Reader, budget *binco.Budget) (v []byt
 		return nil, n, err
 	}
 	var n1 int
-	v, n1, err = internal.ReadFixed(r, length)
+	v, n1, err = wire.ReadFixed(r, length)
 	n += n1
 	return
 }
@@ -330,7 +329,7 @@ func (s blobCodec) SkipBudget(r wire.Reader, budget *binco.Budget) (n int, err e
 		return n, err
 	}
 	var n1 int
-	n1, err = internal.DiscardFixed(r, length)
+	n1, err = wire.DiscardFixed(r, length)
 	n += n1
 	return
 }

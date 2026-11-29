@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/fixed"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varint"
 )
@@ -76,18 +76,18 @@ func TestValidArray(t *testing.T) {
 	}
 
 	rawSerializer := value.NewArraySerializer[[2]int, int](varint.Int,
-		value.WithArrayLenSerializer[int](fixed.Int))
+		value.WithArrayLenSerializer[int](scalar.Int))
 	bs := binco.Encode(rawSerializer, [2]int{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
-		t.Fatalf("Marshal with a fixed.Int length = %v", bs)
+		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 }
 
 func TestArrayWithLengthSerializer(t *testing.T) {
-	serializer := value.NewArraySerializer[[2]int, int](varint.Int, value.WithArrayLenSerializer[int](fixed.Int))
+	serializer := value.NewArraySerializer[[2]int, int](varint.Int, value.WithArrayLenSerializer[int](scalar.Int))
 	bs := binco.Encode(serializer, [2]int{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
-		t.Fatalf("Marshal with a fixed.Int length = %v", bs)
+		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 	if got, err := binco.Decode(serializer, bs); err != nil || got != [2]int{1, 2} {
 		t.Fatalf("Unmarshal = (%v, %v)", got, err)
@@ -102,8 +102,8 @@ func TestArraySerializerRejectsMismatchedTypes(t *testing.T) {
 		name string
 		fn   func()
 	}{
-		{"not an array", func() { value.NewArraySerializer[int32, int64](fixed.Int64) }},
-		{"wrong element type", func() { value.NewArraySerializer[[4]int32, int64](fixed.Int64) }},
+		{"not an array", func() { value.NewArraySerializer[int32, int64](scalar.Int64) }},
+		{"wrong element type", func() { value.NewArraySerializer[[4]int32, int64](scalar.Int64) }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
