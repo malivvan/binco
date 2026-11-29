@@ -77,11 +77,11 @@ func (c TypeNameConverter) ConvertToFullName(cname CompleteName) (
 }
 
 // NewTypeNameConverter returns a converter that knows the package of the generated file.
-func NewTypeNameConverter(gops GeneratorOptions) TypeNameConverter {
+func NewTypeNameConverter(gopts GeneratorOptions) TypeNameConverter {
 	return TypeNameConverter{
-		knownPkgs: map[Package]PkgPath{gops.Package: gops.PkgPath},
+		knownPkgs: map[Package]PkgPath{gopts.Package: gopts.PkgPath},
 		mu:        new(sync.Mutex),
-		gopts:     gops,
+		gopts:     gopts,
 	}
 }
 
@@ -178,18 +178,18 @@ func (o *fullNameOp) ProcessType(t TypeInfo[CompleteName],
 
 // newFullNameOp returns a full-name rewriter.
 func newFullNameOp(knownPkgs map[Package]PkgPath,
-	mu *sync.Mutex, gops GeneratorOptions) *fullNameOp {
-	return &fullNameOp{&strings.Builder{}, knownPkgs, mu, gops}
+	mu *sync.Mutex, gopts GeneratorOptions) *fullNameOp {
+	return &fullNameOp{&strings.Builder{}, knownPkgs, mu, gopts}
 }
 
 // relativeNameOp drops the package of the generated file from a full name.
 type relativeNameOp struct {
-	b    *strings.Builder
-	gops GeneratorOptions
+	b     *strings.Builder
+	gopts GeneratorOptions
 }
 
 func (o *relativeNameOp) choosePkg(t TypeInfo[FullName]) Package {
-	if t.Package == o.gops.Package {
+	if t.Package == o.gopts.Package {
 		return ""
 	}
 	return t.Package
@@ -243,8 +243,8 @@ func (o *relativeNameOp) ProcessType(t TypeInfo[FullName],
 }
 
 // newRelativeNameOp returns a relative-name rewriter.
-func newRelativeNameOp(gops GeneratorOptions) *relativeNameOp {
-	return &relativeNameOp{&strings.Builder{}, gops}
+func newRelativeNameOp(gopts GeneratorOptions) *relativeNameOp {
+	return &relativeNameOp{&strings.Builder{}, gopts}
 }
 
 // NewTwoPathsSameAliasError reports two import paths that would be referred to

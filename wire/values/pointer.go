@@ -22,15 +22,15 @@ import (
 // counts the active nesting and reports ErrTooDeep above
 // binco.MaxPointerDepth, so hostile input cannot exhaust the goroutine stack.
 func NewPtrSerializer[T any](baseSerializer wire.Serializer[T]) wire.Serializer[*T] {
-	return ptrCodec[T]{baseSerializer: baseSerializer, depth: new(atomic.Int64)}
+	return plainPtrCodec[T]{baseSerializer: baseSerializer, depth: new(atomic.Int64)}
 }
 
-type ptrCodec[T any] struct {
+type plainPtrCodec[T any] struct {
 	baseSerializer wire.Serializer[T]
 	depth          *atomic.Int64
 }
 
-func (s ptrCodec[T]) enter() bool {
+func (s plainPtrCodec[T]) enter() bool {
 	// The failed increment is undone: without that, one ErrTooDeep would leave
 	// the counter above the limit and every later call on this serializer would
 	// fail too.
@@ -41,11 +41,11 @@ func (s ptrCodec[T]) enter() bool {
 	return true
 }
 
-func (s ptrCodec[T]) leave() {
+func (s plainPtrCodec[T]) leave() {
 	s.depth.Add(-1)
 }
 
-func (s ptrCodec[T]) Marshal(v *T, w wire.Writer) (n int, err error) {
+func (s plainPtrCodec[T]) Marshal(v *T, w wire.Writer) (n int, err error) {
 	if v == nil {
 		err = w.WriteByte(byte(binco.PointerNil))
 		if err != nil {
@@ -66,7 +66,7 @@ func (s ptrCodec[T]) Marshal(v *T, w wire.Writer) (n int, err error) {
 	return
 }
 
-func (s ptrCodec[T]) Unmarshal(r wire.Reader) (v *T, n int, err error) {
+func (s plainPtrCodec[T]) Unmarshal(r wire.Reader) (v *T, n int, err error) {
 	b, err := r.ReadByte()
 	if err != nil {
 		return
@@ -93,7 +93,7 @@ func (s ptrCodec[T]) Unmarshal(r wire.Reader) (v *T, n int, err error) {
 	return
 }
 
-func (s ptrCodec[T]) Size(v *T) (size int) {
+func (s plainPtrCodec[T]) Size(v *T) (size int) {
 	size = 1
 	if v != nil {
 		if !s.enter() {
@@ -105,7 +105,7 @@ func (s ptrCodec[T]) Size(v *T) (size int) {
 	return
 }
 
-func (s ptrCodec[T]) Skip(r wire.Reader) (n int, err error) {
+func (s plainPtrCodec[T]) Skip(r wire.Reader) (n int, err error) {
 	b, err := r.ReadByte()
 	if err != nil {
 		return
@@ -161,7 +161,7 @@ func (s mappedPtrCodec[T]) Marshal(v *T, w wire.Writer) (n int, err error) {
 		return
 	}
 	n++
-	id, newOne := idFor(unsafe.Pointer(v), s.typ, s.ptrMap)
+	id, newOne := pointerID(unsafe.Pointer(v), s.typ, s.ptrMap)
 	var n1 int
 	n1, err = varint.PositiveInt.Marshal(id, w)
 	n += n1
@@ -220,7 +220,7 @@ func (s mappedPtrCodec[T]) Unmarshal(r wire.Reader) (v *T, n int, err error) {
 func (s mappedPtrCodec[T]) Size(v *T) (size int) {
 	size = 1
 	if v != nil {
-		id, newOne := idFor(unsafe.Pointer(v), s.typ, s.ptrMap)
+		id, newOne := pointerID(unsafe.Pointer(v), s.typ, s.ptrMap)
 		size += varint.PositiveInt.Size(id)
 		if newOne {
 			return size + s.baseSerializer.Size(*v)
@@ -283,7 +283,7 @@ func (s mappedPtrCodec[T]) unmarshalData(id int, r wire.Reader) (v *T, n int, er
 	return
 }
 
-func idFor(ptr unsafe.Pointer, typ reflect.Type, mp *binco.PointerMap) (id int, newOne bool) {
+func pointerID(ptr unsafe.Pointer, typ reflect.Type, mp *binco.PointerMap) (id int, newOne bool) {
 	id, pst := mp.Get(ptr, typ)
 	if !pst {
 		id = mp.Put(ptr, typ)

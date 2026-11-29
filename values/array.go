@@ -29,13 +29,13 @@ func NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
 
 func newArrayView[T, V any](elemSerializer binco.Serializer[V],
 	o ArrayOptions[V],
-) arrayView[T, V] {
+) arrayCodec[T, V] {
 	length := validateArrayType[T, V]()
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}
-	return arrayView[T, V]{
+	return arrayCodec[T, V]{
 		length:         length,
 		elemSerializer: elemSerializer,
 		lenSerializer:  lenSerializer,
@@ -59,7 +59,7 @@ func validateArrayType[T, V any]() (length int) {
 	return at.Len()
 }
 
-type arrayView[T, V any] struct {
+type arrayCodec[T, V any] struct {
 	length         int
 	elemSerializer binco.Serializer[V]
 	lenSerializer  binco.Serializer[int]
@@ -67,14 +67,14 @@ type arrayView[T, V any] struct {
 	elemVl         binco.Validator[V]
 }
 
-func (s arrayView[T, V]) Marshal(v T, bs []byte) (n int) {
+func (s arrayCodec[T, V]) Marshal(v T, bs []byte) (n int) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
 	return MarshalSlice(sl, s.elemSerializer, s.lenSerializer, bs)
 }
 
 // Unmarshal checks the decoded length before it decodes or allocates anything,
 // and decodes straight into the array memory instead of into a temporary slice.
-func (s arrayView[T, V]) Unmarshal(bs []byte) (v T, n int, err error) {
+func (s arrayCodec[T, V]) Unmarshal(bs []byte) (v T, n int, err error) {
 	length, n, err := s.lenSerializer.Unmarshal(bs)
 	if err != nil {
 		return
@@ -113,7 +113,7 @@ func (s arrayView[T, V]) Unmarshal(bs []byte) (v T, n int, err error) {
 	return v, n, nil
 }
 
-func (s arrayView[T, V]) Size(v T) (size int) {
+func (s arrayCodec[T, V]) Size(v T) (size int) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
 	return SizeSlice(sl, s.elemSerializer, s.lenSerializer)
 }
@@ -123,7 +123,7 @@ func (s arrayView[T, V]) Size(v T) (size int) {
 // The decoded length is checked against the array type exactly as Unmarshal
 // checks it, so an array of another length is rejected rather than silently
 // skipped.
-func (s arrayView[T, V]) Skip(bs []byte) (n int, err error) {
+func (s arrayCodec[T, V]) Skip(bs []byte) (n int, err error) {
 	length, n, err := s.lenSerializer.Unmarshal(bs)
 	if err != nil {
 		return
@@ -157,7 +157,7 @@ func lengthLimit(length int) binco.ValidatorFn[int] {
 }
 
 // UnmarshalBudget decodes an array, charging its elements and raw bytes.
-func (s arrayView[T, V]) UnmarshalBudget(bs []byte, budget *binco.Budget) (v T, n int, err error) {
+func (s arrayCodec[T, V]) UnmarshalBudget(bs []byte, budget *binco.Budget) (v T, n int, err error) {
 	length, n, err := s.lenSerializer.Unmarshal(bs)
 	if err != nil {
 		return
@@ -196,7 +196,7 @@ func (s arrayView[T, V]) UnmarshalBudget(bs []byte, budget *binco.Budget) (v T, 
 }
 
 // SkipBudget advances over an array, charging its elements.
-func (s arrayView[T, V]) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error) {
+func (s arrayCodec[T, V]) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error) {
 	length, n, err := s.lenSerializer.Unmarshal(bs)
 	if err != nil {
 		return

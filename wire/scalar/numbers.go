@@ -132,27 +132,27 @@ func (s u64Codec) Skip(r wire.Reader) (n int, err error) {
 
 // Uint serializes a uint. The wire width is always 64 bits, whatever the
 // host word size is; values that do not fit the host uint are ErrOverflow.
-var Uint = wordUnsignedCodec{}
+var Uint = uintWordCodec{}
 
-type wordUnsignedCodec struct{}
+type uintWordCodec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s wordUnsignedCodec) FixedWidth() int { return binco.Num64Size }
+func (s uintWordCodec) FixedWidth() int { return binco.Num64Size }
 
-func (s wordUnsignedCodec) Marshal(v uint, w wire.Writer) (n int, err error) {
+func (s uintWordCodec) Marshal(v uint, w wire.Writer) (n int, err error) {
 	return writeWordUnsigned(v, w)
 }
 
-func (s wordUnsignedCodec) Unmarshal(r wire.Reader) (v uint, n int, err error) {
+func (s uintWordCodec) Unmarshal(r wire.Reader) (v uint, n int, err error) {
 	return readWordUnsigned(r)
 }
 
-func (s wordUnsignedCodec) Size(v uint) (n int) {
+func (s uintWordCodec) Size(v uint) (n int) {
 	return wordUnsignedSize(v)
 }
 
-func (s wordUnsignedCodec) Skip(r wire.Reader) (n int, err error) {
+func (s uintWordCodec) Skip(r wire.Reader) (n int, err error) {
 	return skipWordUnsigned(r)
 }
 
@@ -258,26 +258,26 @@ func (s i64Codec) Skip(r wire.Reader) (n int, err error) {
 
 // Int serializes an int. The wire width is always 64 bits, whatever the
 // host word size is; values that do not fit the host int are ErrOverflow.
-var Int = wordIntCodec{}
+var Int = intWordCodec{}
 
-type wordIntCodec struct{}
+type intWordCodec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s wordIntCodec) FixedWidth() int { return binco.Num64Size }
+func (s intWordCodec) FixedWidth() int { return binco.Num64Size }
 
-func (s wordIntCodec) Marshal(v int, w wire.Writer) (n int, err error) {
+func (s intWordCodec) Marshal(v int, w wire.Writer) (n int, err error) {
 	return writeWord(v, w)
 }
 
-func (s wordIntCodec) Unmarshal(r wire.Reader) (v int, n int, err error) {
+func (s intWordCodec) Unmarshal(r wire.Reader) (v int, n int, err error) {
 	return readWord(r)
 }
 
-func (s wordIntCodec) Size(v int) (n int) {
+func (s intWordCodec) Size(v int) (n int) {
 	return wordSize(v)
 }
 
-func (s wordIntCodec) Skip(r wire.Reader) (n int, err error) {
+func (s intWordCodec) Skip(r wire.Reader) (n int, err error) {
 	return skipWord(r)
 }

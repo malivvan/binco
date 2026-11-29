@@ -19,7 +19,7 @@ func NewStringSerializer(opts ...StringOption) wire.Serializer[string] {
 
 	s := newTextCodec(o)
 	if o.LenValidator != nil {
-		return checkedText{s, o.LenValidator}
+		return checkedTextCodec{s, o.LenValidator}
 	}
 	return s
 }
@@ -66,12 +66,12 @@ func (s textCodec) Skip(r wire.Reader) (n int, err error) {
 	return SkipString(r, s.lenSerializer)
 }
 
-type checkedText struct {
+type checkedTextCodec struct {
 	textCodec
 	lenVl binco.Validator[int]
 }
 
-func (s checkedText) Unmarshal(r wire.Reader) (v string, n int, err error) {
+func (s checkedTextCodec) Unmarshal(r wire.Reader) (v string, n int, err error) {
 	length, n, err := s.lenSerializer.Unmarshal(r)
 	if err != nil {
 		return
@@ -137,7 +137,7 @@ func NewByteSliceSerializer(opts ...BytesOption) wire.Serializer[[]byte] {
 
 	s := newBlobCodec(o)
 	if o.LenValidator != nil {
-		return checkedBlob{s, o.LenValidator}
+		return checkedBlobCodec{s, o.LenValidator}
 	}
 	return s
 }
@@ -222,12 +222,12 @@ func (s blobCodec) Skip(r wire.Reader) (n int, err error) {
 	return
 }
 
-type checkedBlob struct {
+type checkedBlobCodec struct {
 	blobCodec
 	lenVl binco.Validator[int]
 }
 
-func (s checkedBlob) Unmarshal(r wire.Reader) (v []byte, n int, err error) {
+func (s checkedBlobCodec) Unmarshal(r wire.Reader) (v []byte, n int, err error) {
 	length, n, err := s.lenSerializer.Unmarshal(r)
 	if err != nil {
 		return
@@ -287,7 +287,7 @@ func (s textCodec) SkipBudget(r wire.Reader, budget *binco.Budget) (n int, err e
 }
 
 // UnmarshalBudget decodes a validated string, charging its body.
-func (s checkedText) UnmarshalBudget(r wire.Reader, budget *binco.Budget) (v string, n int, err error) {
+func (s checkedTextCodec) UnmarshalBudget(r wire.Reader, budget *binco.Budget) (v string, n int, err error) {
 	v, n, err = s.textCodec.UnmarshalBudget(r, budget)
 	if err != nil {
 		return
@@ -335,7 +335,7 @@ func (s blobCodec) SkipBudget(r wire.Reader, budget *binco.Budget) (n int, err e
 }
 
 // UnmarshalBudget decodes a validated byte slice, charging its body.
-func (s checkedBlob) UnmarshalBudget(r wire.Reader, budget *binco.Budget) (v []byte, n int, err error) {
+func (s checkedBlobCodec) UnmarshalBudget(r wire.Reader, budget *binco.Budget) (v []byte, n int, err error) {
 	v, n, err = s.blobCodec.UnmarshalBudget(r, budget)
 	if err != nil {
 		return

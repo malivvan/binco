@@ -41,7 +41,7 @@ func TestSliceWriter(t *testing.T) {
 	}
 
 	// A negative offset is a short buffer too.
-	w.N = -1
+	w.Written = -1
 	if err := w.WriteByte('x'); !errors.Is(err, io.ErrShortBuffer) {
 		t.Fatalf("WriteByte at a negative offset = %v, want io.ErrShortBuffer", err)
 	}

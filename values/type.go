@@ -82,18 +82,18 @@ func (d TypedSerializer[T]) SkipData(bs []byte) (n int, err error) {
 // Identifiers are positive: Marshal panics with binco.ErrOverflow for zero,
 // which would otherwise be written as a huge unsigned number and never match on
 // decode.
-var TypeID = metaCodec{}
+var TypeID = typeIDCodec{}
 
-type metaCodec struct{}
+type typeIDCodec struct{}
 
-func (s metaCodec) Marshal(typ binco.Type, bs []byte) (n int) {
+func (s typeIDCodec) Marshal(typ binco.Type, bs []byte) (n int) {
 	if typ == 0 {
 		panic(binco.ErrOverflow)
 	}
 	return varint.PositiveInt64.Marshal(int64(typ), bs)
 }
 
-func (s metaCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
+func (s typeIDCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
 	num, n, err := varint.PositiveInt64.Unmarshal(bs)
 	if err != nil {
 		return
@@ -105,14 +105,14 @@ func (s metaCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
 	return
 }
 
-func (s metaCodec) Size(typ binco.Type) (size int) {
+func (s typeIDCodec) Size(typ binco.Type) (size int) {
 	if typ == 0 {
 		panic(binco.ErrOverflow)
 	}
 	return varint.PositiveInt64.Size(int64(typ))
 }
 
-func (s metaCodec) Skip(bs []byte) (n int, err error) {
+func (s typeIDCodec) Skip(bs []byte) (n int, err error) {
 	// The identifier is read through Unmarshal so that Skip applies the same
 	// range checks: a value Unmarshal rejects is not silently skipped.
 	_, n, err = s.Unmarshal(bs)
@@ -126,15 +126,15 @@ func (s metaCodec) Skip(bs []byte) (n int, err error) {
 // interface value, so it is written and decoded instead of being rejected. Every
 // non-zero identifier behaves exactly like TypeID and produces the same
 // bytes.
-var OptionalTypeID = optionalMetaCodec{}
+var OptionalTypeID = optionalTypeIDCodec{}
 
-type optionalMetaCodec struct{}
+type optionalTypeIDCodec struct{}
 
-func (s optionalMetaCodec) Marshal(typ binco.Type, bs []byte) (n int) {
+func (s optionalTypeIDCodec) Marshal(typ binco.Type, bs []byte) (n int) {
 	return varint.PositiveInt64.Marshal(int64(typ), bs)
 }
 
-func (s optionalMetaCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
+func (s optionalTypeIDCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
 	num, n, err := varint.Uint64.Unmarshal(bs)
 	if err != nil {
 		return
@@ -148,13 +148,13 @@ func (s optionalMetaCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err erro
 	return binco.Type(num), n, nil
 }
 
-func (s optionalMetaCodec) Size(typ binco.Type) (size int) {
+func (s optionalTypeIDCodec) Size(typ binco.Type) (size int) {
 	return varint.PositiveInt64.Size(int64(typ))
 }
 
 // Skip validates exactly like Unmarshal, so the two agree on 32-bit hosts where
 // an identifier above MaxInt does not fit binco.Type.
-func (s optionalMetaCodec) Skip(bs []byte) (n int, err error) {
+func (s optionalTypeIDCodec) Skip(bs []byte) (n int, err error) {
 	_, n, err = s.Unmarshal(bs)
 	return
 }

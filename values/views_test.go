@@ -248,9 +248,9 @@ func TestViewBudget(t *testing.T) {
 	if _, err := binco.SkipBudget(values.ByteSliceView, bbs, binco.NewBudget(5, 0)); err != nil {
 		t.Fatalf("blob SkipBudget: %v", err)
 	}
-	checkedBlob := values.NewByteSliceViewSerializer(values.WithBytesLenValidator(
+	checkedBlobCodec := values.NewByteSliceViewSerializer(values.WithBytesLenValidator(
 		binco.ValidatorFn[int](func(int) error { return nil })))
-	if _, err := binco.DecodeBudget(checkedBlob, bbs, binco.NewBudget(5, 0)); err != nil {
+	if _, err := binco.DecodeBudget(checkedBlobCodec, bbs, binco.NewBudget(5, 0)); err != nil {
 		t.Fatalf("checked blob DecodeBudget: %v", err)
 	}
 }
@@ -274,9 +274,9 @@ func TestViewBudgetBranches(t *testing.T) {
 	if _, err := binco.SkipBudget(negText, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative text skip = %v", err)
 	}
-	checkedText := values.NewStringViewSerializer(values.WithStringLenValidator(bad))
+	checkedTextCodec := values.NewStringViewSerializer(values.WithStringLenValidator(bad))
 	textBS := binco.Encode(values.StringView, "x")
-	if _, err := binco.DecodeBudget(checkedText, textBS, binco.NewBudget(0, 0)); err == nil {
+	if _, err := binco.DecodeBudget(checkedTextCodec, textBS, binco.NewBudget(0, 0)); err == nil {
 		t.Fatal("validator error not returned")
 	}
 	emptyText := binco.Encode(values.StringView, "")
@@ -290,8 +290,8 @@ func TestViewBudgetBranches(t *testing.T) {
 	if _, err := binco.SkipBudget(negBlob, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative blob skip = %v", err)
 	}
-	checkedBlob := values.NewByteSliceViewSerializer(values.WithBytesLenValidator(bad))
-	if _, err := binco.DecodeBudget(checkedBlob, binco.Encode(values.ByteSliceView, []byte("x")), binco.NewBudget(0, 0)); err == nil {
+	checkedBlobCodec := values.NewByteSliceViewSerializer(values.WithBytesLenValidator(bad))
+	if _, err := binco.DecodeBudget(checkedBlobCodec, binco.Encode(values.ByteSliceView, []byte("x")), binco.NewBudget(0, 0)); err == nil {
 		t.Fatal("blob validator error not returned")
 	}
 	if _, err := binco.DecodeBudget(values.ByteSliceView, binco.Encode(values.ByteSliceView, nil), binco.NewBudget(0, 0)); err != nil {

@@ -222,15 +222,15 @@ func (u64Codec) Skip(r wire.Reader) (n int, err error) {
 
 // Uint serializes a uint. The wire width is always 64 bits, whatever the host
 // word size is.
-var Uint = wordCodec{}
+var Uint = uintWordCodec{}
 
-type wordCodec struct{}
+type uintWordCodec struct{}
 
-func (wordCodec) Marshal(v uint, w wire.Writer) (n int, err error) {
+func (uintWordCodec) Marshal(v uint, w wire.Writer) (n int, err error) {
 	return Uint64.Marshal(uint64(v), w)
 }
 
-func (wordCodec) Unmarshal(r wire.Reader) (v uint, n int, err error) {
+func (uintWordCodec) Unmarshal(r wire.Reader) (v uint, n int, err error) {
 	uv, n, err := Uint64.Unmarshal(r)
 	if err != nil {
 		return
@@ -239,11 +239,11 @@ func (wordCodec) Unmarshal(r wire.Reader) (v uint, n int, err error) {
 	return
 }
 
-func (wordCodec) Size(v uint) (size int) {
+func (uintWordCodec) Size(v uint) (size int) {
 	return Uint64.Size(uint64(v))
 }
 
-func (wordCodec) Skip(r wire.Reader) (n int, err error) {
-	_, n, err = wordCodec{}.Unmarshal(r)
+func (uintWordCodec) Skip(r wire.Reader) (n int, err error) {
+	_, n, err = uintWordCodec{}.Unmarshal(r)
 	return
 }

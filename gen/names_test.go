@@ -14,13 +14,13 @@ const targetPkg = "example.com/target"
 func newTestSerializerFns(t *testing.T, opts ...GeneratorOption) SerializerFns {
 	t.Helper()
 	opts = append([]GeneratorOption{WithPath(targetPkg)}, opts...)
-	gops := NewGeneratorOptions()
-	if err := ApplyGeneratorOptions(opts, &gops); err != nil {
+	gopts := NewGeneratorOptions()
+	if err := ApplyGeneratorOptions(opts, &gopts); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
-	conv := NewTypeNameConverter(gops)
-	fns, err := NewSerializerFns(conv, NewBuilder(conv, gops),
-		map[FullName]struct{}{}, TemplateFns{}, gops)
+	conv := NewTypeNameConverter(gopts)
+	fns, err := NewSerializerFns(conv, NewBuilder(conv, gopts),
+		map[FullName]struct{}{}, TemplateFns{}, gopts)
 	if err != nil {
 		t.Fatalf("NewSerializerFns: %v", err)
 	}

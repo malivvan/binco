@@ -127,15 +127,15 @@ func (i64Codec) Skip(r wire.Reader) (n int, err error) {
 
 // Int serializes an int. The wire width is always 64 bits, whatever the host
 // word size is.
-var Int = wordIntCodec{}
+var Int = intWordCodec{}
 
-type wordIntCodec struct{}
+type intWordCodec struct{}
 
-func (wordIntCodec) Marshal(v int, w wire.Writer) (n int, err error) {
+func (intWordCodec) Marshal(v int, w wire.Writer) (n int, err error) {
 	return putUnsigned(uint64(EncodeZigZag(int64(v))), w)
 }
 
-func (wordIntCodec) Unmarshal(r wire.Reader) (v int, n int, err error) {
+func (intWordCodec) Unmarshal(r wire.Reader) (v int, n int, err error) {
 	uv, n, err := Uint64.Unmarshal(r)
 	if err != nil {
 		return
@@ -145,11 +145,11 @@ func (wordIntCodec) Unmarshal(r wire.Reader) (v int, n int, err error) {
 	return v, n, err
 }
 
-func (wordIntCodec) Size(v int) (size int) {
+func (intWordCodec) Size(v int) (size int) {
 	return Uint64.Size(uint64(EncodeZigZag(int64(v))))
 }
 
-func (wordIntCodec) Skip(r wire.Reader) (n int, err error) {
-	_, n, err = wordIntCodec{}.Unmarshal(r)
+func (intWordCodec) Skip(r wire.Reader) (n int, err error) {
+	_, n, err = intWordCodec{}.Unmarshal(r)
 	return
 }

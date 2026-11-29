@@ -104,8 +104,8 @@ func TestTypeTypeEntryRejectsUnnamedTypes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
-	if _, err := g.typeTypeEntry(reflect.TypeFor[struct{ X int }]()); err == nil {
-		t.Fatal("typeTypeEntry accepted an unnamed type")
+	if _, err := g.entryFor(reflect.TypeFor[struct{ X int }]()); err == nil {
+		t.Fatal("entryFor accepted an unnamed type")
 	}
 }
 
@@ -119,11 +119,11 @@ func TestTypeTypeEntryReportsConversionErrors(t *testing.T) {
 	settings := conflictingAliasOptions(t)
 	g.converter = NewTypeNameConverter(settings)
 
-	if _, err := g.typeTypeEntry(reflect.TypeFor[testdata.SameName]()); err != nil {
-		t.Fatalf("first typeTypeEntry: %v", err)
+	if _, err := g.entryFor(reflect.TypeFor[testdata.SameName]()); err != nil {
+		t.Fatalf("first entryFor: %v", err)
 	}
-	if _, err := g.typeTypeEntry(reflect.TypeFor[other.SameName]()); err == nil {
-		t.Fatal("typeTypeEntry ignored a failing conversion")
+	if _, err := g.entryFor(reflect.TypeFor[other.SameName]()); err == nil {
+		t.Fatal("entryFor ignored a failing conversion")
 	}
 }
 

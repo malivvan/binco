@@ -247,8 +247,8 @@ func (w *oneByteWriter) WriteString(s string) (int, error) { return w.Write([]by
 // wire string and byte slice codecs.
 func TestBlobDecoderErrors(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checkedText := wvalues.NewStringSerializer(wvalues.WithStringLenValidator(never))
-	checkedBlob := wvalues.NewByteSliceSerializer(wvalues.WithBytesLenValidator(never))
+	checkedTextCodec := wvalues.NewStringSerializer(wvalues.WithStringLenValidator(never))
+	checkedBlobCodec := wvalues.NewByteSliceSerializer(wvalues.WithBytesLenValidator(never))
 
 	// An empty wire fails at the length.
 	for _, tc := range []struct {
@@ -257,8 +257,8 @@ func TestBlobDecoderErrors(t *testing.T) {
 	}{
 		{"String", func() error { _, _, err := wvalues.String.Unmarshal(reader()); return err }},
 		{"ByteSlice", func() error { _, _, err := wvalues.ByteSlice.Unmarshal(reader()); return err }},
-		{"checked text", func() error { _, _, err := checkedText.Unmarshal(reader()); return err }},
-		{"checked blob", func() error { _, _, err := checkedBlob.Unmarshal(reader()); return err }},
+		{"checked text", func() error { _, _, err := checkedTextCodec.Unmarshal(reader()); return err }},
+		{"checked blob", func() error { _, _, err := checkedBlobCodec.Unmarshal(reader()); return err }},
 		{"ByteSlice.Skip", func() error { _, err := wvalues.ByteSlice.Skip(reader()); return err }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -275,8 +275,8 @@ func TestBlobDecoderErrors(t *testing.T) {
 	}{
 		{"String", func() error { _, _, err := wvalues.String.Unmarshal(reader(5)); return err }},
 		{"ByteSlice", func() error { _, _, err := wvalues.ByteSlice.Unmarshal(reader(5)); return err }},
-		{"checked text", func() error { _, _, err := checkedText.Unmarshal(reader(5)); return err }},
-		{"checked blob", func() error { _, _, err := checkedBlob.Unmarshal(reader(5)); return err }},
+		{"checked text", func() error { _, _, err := checkedTextCodec.Unmarshal(reader(5)); return err }},
+		{"checked blob", func() error { _, _, err := checkedBlobCodec.Unmarshal(reader(5)); return err }},
 		{"ByteSlice.Skip", func() error { _, err := wvalues.ByteSlice.Skip(reader(5)); return err }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

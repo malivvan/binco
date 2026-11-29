@@ -86,18 +86,18 @@ func (s TypedSerializer[T]) SkipData(r wire.Reader) (n int, err error) {
 //
 // Identifiers are positive: Marshal returns binco.ErrOverflow for a zero or
 // zero value, which would otherwise be written as a huge unsigned number.
-var TypeID = metaCodec{}
+var TypeID = typeIDCodec{}
 
-type metaCodec struct{}
+type typeIDCodec struct{}
 
-func (s metaCodec) Marshal(typ binco.Type, w wire.Writer) (n int, err error) {
+func (s typeIDCodec) Marshal(typ binco.Type, w wire.Writer) (n int, err error) {
 	if typ == 0 {
 		return 0, binco.ErrOverflow
 	}
 	return varint.PositiveInt64.Marshal(int64(typ), w)
 }
 
-func (s metaCodec) Unmarshal(r wire.Reader) (typ binco.Type, n int, err error) {
+func (s typeIDCodec) Unmarshal(r wire.Reader) (typ binco.Type, n int, err error) {
 	num, n, err := varint.PositiveInt64.Unmarshal(r)
 	if err != nil {
 		return
@@ -109,14 +109,14 @@ func (s metaCodec) Unmarshal(r wire.Reader) (typ binco.Type, n int, err error) {
 	return
 }
 
-func (s metaCodec) Size(typ binco.Type) (size int) {
+func (s typeIDCodec) Size(typ binco.Type) (size int) {
 	if typ == 0 {
 		panic(binco.ErrOverflow)
 	}
 	return varint.PositiveInt64.Size(int64(typ))
 }
 
-func (s metaCodec) Skip(r wire.Reader) (n int, err error) {
+func (s typeIDCodec) Skip(r wire.Reader) (n int, err error) {
 	// The identifier is read through Unmarshal so that Skip applies the same
 	// range checks: a value Unmarshal rejects is not silently skipped.
 	_, n, err = s.Unmarshal(r)
@@ -130,15 +130,15 @@ func (s metaCodec) Skip(r wire.Reader) (n int, err error) {
 // interface value, so it is written and decoded instead of being rejected. Every
 // non-zero identifier behaves exactly like TypeID and produces the same
 // bytes.
-var OptionalTypeID = optionalMetaCodec{}
+var OptionalTypeID = optionalTypeIDCodec{}
 
-type optionalMetaCodec struct{}
+type optionalTypeIDCodec struct{}
 
-func (optionalMetaCodec) Marshal(typ binco.Type, w wire.Writer) (n int, err error) {
+func (optionalTypeIDCodec) Marshal(typ binco.Type, w wire.Writer) (n int, err error) {
 	return varint.PositiveInt64.Marshal(int64(typ), w)
 }
 
-func (optionalMetaCodec) Unmarshal(r wire.Reader) (typ binco.Type, n int, err error) {
+func (optionalTypeIDCodec) Unmarshal(r wire.Reader) (typ binco.Type, n int, err error) {
 	num, n, err := varint.Uint64.Unmarshal(r)
 	if err != nil {
 		return
@@ -152,11 +152,11 @@ func (optionalMetaCodec) Unmarshal(r wire.Reader) (typ binco.Type, n int, err er
 	return binco.Type(num), n, nil
 }
 
-func (optionalMetaCodec) Size(typ binco.Type) (size int) {
+func (optionalTypeIDCodec) Size(typ binco.Type) (size int) {
 	return varint.PositiveInt64.Size(int64(typ))
 }
 
-func (optionalMetaCodec) Skip(r wire.Reader) (n int, err error) {
-	_, n, err = (optionalMetaCodec{}).Unmarshal(r)
+func (optionalTypeIDCodec) Skip(r wire.Reader) (n int, err error) {
+	_, n, err = (optionalTypeIDCodec{}).Unmarshal(r)
 	return
 }

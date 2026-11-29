@@ -62,7 +62,7 @@ type Generator struct {
 	autoDefined  map[FullName]struct{}
 	serializers  SerializerFns
 	anonTypes    map[AnonSerializerName]AnonType
-	queue        []queued
+	queue        []queuedTemplate
 	typeGroups   [][]typeEntry
 	// typedTypes holds the identifier of every type AddTyped wrapped that no
 	// registration group has claimed yet.
@@ -219,7 +219,7 @@ func (g *Generator) addStructUnderlyingTime(t reflect.Type, sops StructOptions) 
 	}
 	g.markForeign(t, definedType.FullName)
 	g.markRegistered(definedType.FullName)
-	g.queue = append(g.queue, queued{definedSerializerTmpl, definedType})
+	g.queue = append(g.queue, queuedTemplate{definedSerializerTmpl, definedType})
 	return
 }
 
@@ -270,8 +270,8 @@ func (g *Generator) addType(entries []typeEntry) {
 	g.typeGroups = append(g.typeGroups, entries)
 }
 
-// typeTypeEntry names one type that receives a wire identifier.
-func (g *Generator) typeTypeEntry(t reflect.Type) (entry typeEntry, err error) {
+// entryFor names one type that receives a wire identifier.
+func (g *Generator) entryFor(t reflect.Type) (entry typeEntry, err error) {
 	cname, err := TypeCompleteName(t)
 	if err != nil {
 		return typeEntry{}, err
@@ -316,7 +316,7 @@ func (g *Generator) RegisterVersioned(t reflect.Type,
 		if err != nil {
 			return
 		}
-		entry, err := g.typeTypeEntry(version.Type)
+		entry, err := g.entryFor(version.Type)
 		if err != nil {
 			return err
 		}
@@ -364,7 +364,7 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 			return
 		}
 		iops = append(iops, WithInterfaceImpl(impl.Type))
-		entry, err := g.typeTypeEntry(impl.Type)
+		entry, err := g.entryFor(impl.Type)
 		if err != nil {
 			return err
 		}
@@ -380,7 +380,7 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 			return
 		}
 		iops = append(iops, WithInterfaceImpl(impl.Type))
-		entry, err := g.typeTypeEntry(impl.Type)
+		entry, err := g.entryFor(impl.Type)
 		if err != nil {
 			return err
 		}
@@ -411,7 +411,7 @@ func (g *Generator) AddVersioned(t reflect.Type, opts ...VersionOption) (
 	}
 	g.markForeign(t, versionedType.FullName)
 	g.markRegistered(versionedType.FullName)
-	g.queue = append(g.queue, queued{versionedSerializerTmpl, versionedType})
+	g.queue = append(g.queue, queuedTemplate{versionedSerializerTmpl, versionedType})
 	return nil
 }
 
@@ -434,7 +434,7 @@ func (g *Generator) AddInterface(t reflect.Type, opts ...InterfaceOption) (
 	}
 	g.markForeign(t, interfaceType.FullName)
 	g.markRegistered(interfaceType.FullName)
-	g.queue = append(g.queue, queued{interfaceSerializerTmpl, interfaceType})
+	g.queue = append(g.queue, queuedTemplate{interfaceSerializerTmpl, interfaceType})
 	return
 }
 
@@ -451,7 +451,7 @@ func (g *Generator) AddTyped(t reflect.Type, opts ...TypeOption) (
 	if err != nil {
 		return
 	}
-	entry, err := g.typeTypeEntry(t)
+	entry, err := g.entryFor(t)
 	if err != nil {
 		return
 	}
@@ -463,7 +463,7 @@ func (g *Generator) AddTyped(t reflect.Type, opts ...TypeOption) (
 		g.typedTypes[string(entry.FullName)] = entry
 		g.typedOrder = append(g.typedOrder, string(entry.FullName))
 	}
-	g.queue = append(g.queue, queued{typedSerializerTmpl, tp})
+	g.queue = append(g.queue, queuedTemplate{typedSerializerTmpl, tp})
 	return
 }
 
@@ -507,7 +507,7 @@ func (g *Generator) AddStruct(t reflect.Type, opts ...StructOption) (
 	}
 	g.markForeign(t, structType.FullName)
 	g.markRegistered(structType.FullName)
-	g.queue = append(g.queue, queued{structSerializerTmpl, structType})
+	g.queue = append(g.queue, queuedTemplate{structSerializerTmpl, structType})
 	return
 }
 
@@ -549,7 +549,7 @@ func (g *Generator) AddDefinedType(t reflect.Type, opts ...TypeOption) (
 		return fmt.Errorf("%w: the underlying type of %s is %s; call RegisterInterface(reflect.TypeFor[any](), ...) first",
 			ErrNoAnySerializer, definedType.FullName, definedType.UnderlyingTypeName)
 	}
-	g.queue = append(g.queue, queued{definedSerializerTmpl, definedType})
+	g.queue = append(g.queue, queuedTemplate{definedSerializerTmpl, definedType})
 	return
 }
 
@@ -586,7 +586,7 @@ func NewGenerator(opts ...GeneratorOption) (g *Generator, err error) {
 		autoDefined:  map[FullName]struct{}{},
 		serializers:  serializerFns,
 		anonTypes:    map[AnonSerializerName]AnonType{},
-		queue:        []queued{},
+		queue:        []queuedTemplate{},
 		typedTypes:   map[string]typeEntry{},
 		typeIDs:      typeIDs,
 		opts:         settings,
@@ -613,8 +613,8 @@ func typeIDsFor(settings GeneratorOptions, converter TypeNameConverter) (
 	return typeIDs, nil
 }
 
-// queued is one planned template execution: a template name and its data.
-type queued struct {
+// queuedTemplate is one planned template execution: a template name and its data.
+type queuedTemplate struct {
 	fileName string
 	typeData any
 }

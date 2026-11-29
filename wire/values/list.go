@@ -19,52 +19,52 @@ func NewSliceSerializer[T any](elemSerializer wire.Serializer[T], opts ...SliceO
 
 	s := newListCodec(elemSerializer, o)
 	if o.LenValidator != nil || o.ElemValidator != nil {
-		return checkedList[T]{listCodec: s, lenVl: o.LenValidator, elemVl: o.ElemValidator}
+		return checkedSliceCodec[T]{sliceCodec: s, lenVl: o.LenValidator, elemVl: o.ElemValidator}
 	}
 	return s
 }
 
 func newListCodec[T any](elemSerializer wire.Serializer[T], o SliceOptions[T]) (
-	s listCodec[T],
+	s sliceCodec[T],
 ) {
 	var lenSerializer wire.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}
-	return listCodec[T]{
+	return sliceCodec[T]{
 		elemSerializer: elemSerializer,
 		lenSerializer:  lenSerializer,
 	}
 }
 
-type listCodec[T any] struct {
+type sliceCodec[T any] struct {
 	lenSerializer  wire.Serializer[int]
 	elemSerializer wire.Serializer[T]
 }
 
-func (s listCodec[T]) Marshal(v []T, w wire.Writer) (n int, err error) {
+func (s sliceCodec[T]) Marshal(v []T, w wire.Writer) (n int, err error) {
 	return MarshalSlice(v, s.elemSerializer, s.lenSerializer, w)
 }
 
-func (s listCodec[T]) Unmarshal(r wire.Reader) (v []T, n int, err error) {
+func (s sliceCodec[T]) Unmarshal(r wire.Reader) (v []T, n int, err error) {
 	return UnmarshalSlice(s.elemSerializer, s.lenSerializer, r)
 }
 
-func (s listCodec[T]) Size(v []T) (size int) {
+func (s sliceCodec[T]) Size(v []T) (size int) {
 	return SizeSlice(v, s.elemSerializer, s.lenSerializer)
 }
 
-func (s listCodec[T]) Skip(r wire.Reader) (n int, err error) {
+func (s sliceCodec[T]) Skip(r wire.Reader) (n int, err error) {
 	return SkipSlice(s.elemSerializer, s.lenSerializer, r)
 }
 
-type checkedList[T any] struct {
-	listCodec[T]
+type checkedSliceCodec[T any] struct {
+	sliceCodec[T]
 	lenVl  binco.Validator[int]
 	elemVl binco.Validator[T]
 }
 
-func (s checkedList[T]) Unmarshal(r wire.Reader) (v []T, n int, err error) {
+func (s checkedSliceCodec[T]) Unmarshal(r wire.Reader) (v []T, n int, err error) {
 	return UnmarshalSliceValidated(s.elemSerializer, s.lenSerializer, s.lenVl, s.elemVl, r)
 }
 
@@ -279,17 +279,17 @@ func UnmarshalSliceValidated[T any](elemSerializer wire.Serializer[T],
 }
 
 // UnmarshalBudget decodes a slice, charging elements and nested value.
-func (s listCodec[T]) UnmarshalBudget(r wire.Reader, budget *binco.Budget) (v []T, n int, err error) {
+func (s sliceCodec[T]) UnmarshalBudget(r wire.Reader, budget *binco.Budget) (v []T, n int, err error) {
 	return unmarshalSliceBudget(r, s.elemSerializer, s.lenSerializer, budget, nil)
 }
 
 // SkipBudget advances over a slice, charging its elements.
-func (s listCodec[T]) SkipBudget(r wire.Reader, budget *binco.Budget) (n int, err error) {
+func (s sliceCodec[T]) SkipBudget(r wire.Reader, budget *binco.Budget) (n int, err error) {
 	return skipSliceBudget(r, s.elemSerializer, s.lenSerializer, budget)
 }
 
 // UnmarshalBudget decodes a validated slice, charging its elements.
-func (s checkedList[T]) UnmarshalBudget(r wire.Reader, budget *binco.Budget) (v []T, n int, err error) {
+func (s checkedSliceCodec[T]) UnmarshalBudget(r wire.Reader, budget *binco.Budget) (v []T, n int, err error) {
 	return unmarshalSliceBudget(r, s.elemSerializer, s.lenSerializer, budget, s.elemVl)
 }
 

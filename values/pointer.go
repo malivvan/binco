@@ -22,15 +22,15 @@ import (
 // binco.MaxPointerDepth, so hostile input cannot exhaust the goroutine stack.
 // The counter is atomic, so the serializer stays safe for concurrent use.
 func NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) binco.Serializer[*T] {
-	return ptrCodec[T]{baseSerializer: baseSerializer, depth: new(atomic.Int64)}
+	return plainPtrCodec[T]{baseSerializer: baseSerializer, depth: new(atomic.Int64)}
 }
 
-type ptrCodec[T any] struct {
+type plainPtrCodec[T any] struct {
 	baseSerializer binco.Serializer[T]
 	depth          *atomic.Int64
 }
 
-func (s ptrCodec[T]) enter() bool {
+func (s plainPtrCodec[T]) enter() bool {
 	// The failed increment is undone: without that, one ErrTooDeep would leave
 	// the counter above the limit and every later call on this serializer would
 	// fail too.
@@ -41,11 +41,11 @@ func (s ptrCodec[T]) enter() bool {
 	return true
 }
 
-func (s ptrCodec[T]) leave() {
+func (s plainPtrCodec[T]) leave() {
 	s.depth.Add(-1)
 }
 
-func (s ptrCodec[T]) Marshal(v *T, bs []byte) (n int) {
+func (s plainPtrCodec[T]) Marshal(v *T, bs []byte) (n int) {
 	binco.CheckWrite(bs, 0, 1)
 	if v == nil {
 		bs[0] = byte(binco.PointerNil)
@@ -60,7 +60,7 @@ func (s ptrCodec[T]) Marshal(v *T, bs []byte) (n int) {
 	return 1 + s.baseSerializer.Marshal(*v, bs[1:])
 }
 
-func (s ptrCodec[T]) Unmarshal(bs []byte) (v *T, n int, err error) {
+func (s plainPtrCodec[T]) Unmarshal(bs []byte) (v *T, n int, err error) {
 	if len(bs) < 1 {
 		err = binco.ErrTruncated
 		return
@@ -86,7 +86,7 @@ func (s ptrCodec[T]) Unmarshal(bs []byte) (v *T, n int, err error) {
 	return &k, 1 + n, err
 }
 
-func (s ptrCodec[T]) Size(v *T) (size int) {
+func (s plainPtrCodec[T]) Size(v *T) (size int) {
 	if v != nil {
 		if !s.enter() {
 			panic(binco.ErrTooDeep)
@@ -97,7 +97,7 @@ func (s ptrCodec[T]) Size(v *T) (size int) {
 	return 1
 }
 
-func (s ptrCodec[T]) Skip(bs []byte) (n int, err error) {
+func (s plainPtrCodec[T]) Skip(bs []byte) (n int, err error) {
 	if len(bs) < 1 {
 		err = binco.ErrTruncated
 		return
@@ -147,7 +147,7 @@ func (s mappedPtrCodec[T]) Marshal(v *T, bs []byte) (n int) {
 	}
 	bs[0] = byte(binco.PointerMapping)
 	n = 1
-	id, newOne := idFor(unsafe.Pointer(v), s.typ, s.ptrMap)
+	id, newOne := pointerID(unsafe.Pointer(v), s.typ, s.ptrMap)
 	n += varint.PositiveInt.Marshal(id, bs[n:])
 	if newOne {
 		n += s.baseSerializer.Marshal(*v, bs[n:])
@@ -182,7 +182,7 @@ func (s mappedPtrCodec[T]) Unmarshal(bs []byte) (v *T, n int, err error) {
 		ptr, typ, pst := s.revPointerMap.Get(id)
 		if !pst || ptr == nil {
 			var n1 int
-			v, n1, err = resolveData(id, s.typ, s.baseSerializer, s.revPointerMap, bs[n:])
+			v, n1, err = resolvePointer(id, s.typ, s.baseSerializer, s.revPointerMap, bs[n:])
 			n += n1
 			return
 		}
@@ -200,7 +200,7 @@ func (s mappedPtrCodec[T]) Unmarshal(bs []byte) (v *T, n int, err error) {
 func (s mappedPtrCodec[T]) Size(v *T) (size int) {
 	size = 1
 	if v != nil {
-		id, newOne := idFor(unsafe.Pointer(v), s.typ, s.ptrMap)
+		id, newOne := pointerID(unsafe.Pointer(v), s.typ, s.ptrMap)
 		size += varint.PositiveInt.Size(id)
 		if newOne {
 			return size + s.baseSerializer.Size(*v)
@@ -248,7 +248,7 @@ func (s mappedPtrCodec[T]) Skip(bs []byte) (n int, err error) {
 	return
 }
 
-func resolveData[T any](id int, typ reflect.Type, serializer binco.Serializer[T],
+func resolvePointer[T any](id int, typ reflect.Type, serializer binco.Serializer[T],
 	revPointerMap *binco.ReversePointerMap,
 	bs []byte,
 ) (v *T, n int, err error) {
@@ -269,7 +269,7 @@ func resolveData[T any](id int, typ reflect.Type, serializer binco.Serializer[T]
 	return
 }
 
-func idFor(ptr unsafe.Pointer, typ reflect.Type, ptrMap *binco.PointerMap) (id int, newOne bool) {
+func pointerID(ptr unsafe.Pointer, typ reflect.Type, ptrMap *binco.PointerMap) (id int, newOne bool) {
 	id, pst := ptrMap.Get(ptr, typ)
 	if !pst {
 		id = ptrMap.Put(ptr, typ)

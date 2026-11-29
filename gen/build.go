@@ -24,7 +24,7 @@ import (
 // Builder converts reflect types into the specifications the templates render.
 type Builder struct {
 	converter NameConverter
-	gops      GeneratorOptions
+	gopts     GeneratorOptions
 }
 
 func (b Builder) notInterfaceError(t reflect.Type) error {
@@ -118,7 +118,7 @@ func (b Builder) makeFields(t reflect.Type, fieldNames []FullName) []FieldType {
 			FullName:  fieldNames[i],
 			FieldName: t.Field(i).Name,
 			Index:     i,
-			Gops:      b.gops,
+			Gops:      b.gopts,
 		}
 	}
 	return fields
@@ -208,7 +208,7 @@ func (b Builder) BuildTimeType(t reflect.Type, uops UnderlyingTimeOptions,
 	definedType.FullName = name
 	definedType.UnderlyingTypeName = "time.Time"
 	definedType.Tops = tops
-	definedType.Gops = b.gops
+	definedType.Gops = b.gopts
 	return
 }
 
@@ -236,7 +236,7 @@ func (b Builder) BuildVersionedType(t reflect.Type, vops VersionOptions) (
 	versionedType.FullName = typeName
 	versionedType.Versions = versions
 	versionedType.Vops = vops
-	versionedType.Gops = b.gops
+	versionedType.Gops = b.gopts
 	return
 }
 
@@ -263,7 +263,7 @@ func (b Builder) BuildInterfaceType(t reflect.Type, iops InterfaceOptions) (
 	interfaceType.FullName = typeName
 	interfaceType.Impls = impls
 	interfaceType.Iops = iops
-	interfaceType.Gops = b.gops
+	interfaceType.Gops = b.gopts
 	return
 }
 
@@ -277,7 +277,7 @@ func (b Builder) BuildTyped(t reflect.Type) (
 		return
 	}
 	tp.FullName, err = b.parseTypeName(t)
-	tp.Gops = b.gops
+	tp.Gops = b.gopts
 	return
 }
 
@@ -314,7 +314,7 @@ func (b Builder) BuildStructType(t reflect.Type, sops StructOptions) (
 	structType.FullName = typeName
 	structType.Fields = b.makeFields(t, fieldNames)
 	structType.Sops = sops
-	structType.Gops = b.gops
+	structType.Gops = b.gopts
 	structType.Fingerprint = schemaFingerprint(structType.Fields)
 	return
 }
@@ -326,7 +326,7 @@ func (b Builder) BuildStructType(t reflect.Type, sops StructOptions) (
 // type that cannot be generated instead of failing later with a compile error
 // inside the generated file.
 func (b Builder) checkUnexported(t reflect.Type) error {
-	if t.PkgPath() == string(b.gops.PkgPath) {
+	if t.PkgPath() == string(b.gopts.PkgPath) {
 		return nil
 	}
 	for i := range t.NumField() {
@@ -371,13 +371,13 @@ func (b Builder) BuildDefinedType(t reflect.Type, tops TypeOptions) (
 	definedTime.FullName = typeName
 	definedTime.UnderlyingTypeName = underlyingTypeName
 	definedTime.Tops = tops
-	definedTime.Gops = b.gops
+	definedTime.Gops = b.gopts
 	return
 }
 
 // NewBuilder returns a builder that names types through converter.
-func NewBuilder(converter NameConverter, gops GeneratorOptions) Builder {
-	return Builder{converter, gops}
+func NewBuilder(converter NameConverter, gopts GeneratorOptions) Builder {
+	return Builder{converter, gopts}
 }
 
 // NameConverter rewrites Go type names so that the generated code refers to them correctly.

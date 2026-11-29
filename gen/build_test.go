@@ -16,11 +16,11 @@ func typenameFullName(s string) gen.FullName { return gen.FullName(s) }
 
 func newBuilder(t *testing.T) gen.Builder {
 	t.Helper()
-	gops := gen.NewGeneratorOptions()
-	if err := gen.ApplyGeneratorOptions([]gen.GeneratorOption{gen.WithPath(pkgPath), gen.WithPackage("testdata")}, &gops); err != nil {
+	gopts := gen.NewGeneratorOptions()
+	if err := gen.ApplyGeneratorOptions([]gen.GeneratorOption{gen.WithPath(pkgPath), gen.WithPackage("testdata")}, &gopts); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
-	return gen.NewBuilder(gen.NewTypeNameConverter(gops), gops)
+	return gen.NewBuilder(gen.NewTypeNameConverter(gopts), gopts)
 }
 
 func TestBuildDefinedType(t *testing.T) {
@@ -566,14 +566,14 @@ func (c errorConverter) ConvertToRelativeName(name gen.FullName) (gen.RelativeNa
 // newErrorBuilder returns a builder whose conversions fail for the markers.
 func newErrorBuilder(t *testing.T, full, rel string) gen.Builder {
 	t.Helper()
-	gops := gen.NewGeneratorOptions()
-	if err := gen.ApplyGeneratorOptions([]gen.GeneratorOption{gen.WithPath(pkgPath)}, &gops); err != nil {
+	gopts := gen.NewGeneratorOptions()
+	if err := gen.ApplyGeneratorOptions([]gen.GeneratorOption{gen.WithPath(pkgPath)}, &gopts); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
-	inner := gen.NewTypeNameConverter(gops)
+	inner := gen.NewTypeNameConverter(gopts)
 	return gen.NewBuilder(errorConverter{
 		inner: inner, full: full, rel: rel, err: errors.New("conversion failed"),
-	}, gops)
+	}, gopts)
 }
 
 // TestBuildDefinedTypeErrors covers the three early returns of BuildDefinedType
@@ -833,10 +833,10 @@ func TestValidateIdent(t *testing.T) {
 // TestInvalidValidatorIsRejectedByTheBuilder checks that the check runs for the
 // options a caller actually passes to the generator.
 func TestInvalidValidatorIsRejectedByTheBuilder(t *testing.T) {
-	gops := gen.NewGeneratorOptions()
-	gops.PkgPath = gen.PkgPath("example.com/p")
-	gops.Package = gen.Package("p")
-	b := gen.NewBuilder(gen.NewTypeNameConverter(gops), gops)
+	gopts := gen.NewGeneratorOptions()
+	gopts.PkgPath = gen.PkgPath("example.com/p")
+	gopts.Package = gen.Package("p")
+	b := gen.NewBuilder(gen.NewTypeNameConverter(gopts), gopts)
 
 	_, err := b.BuildStructType(reflect.TypeFor[field](), gen.StructOptions{
 		Validator: "NotAValidator(",

@@ -298,8 +298,8 @@ func TestBudgetZeroSizeAndErrorBranches(t *testing.T) {
 // length-prefixed decoder has for input that ends before its length.
 func TestBlobDecodersReportATruncatedLength(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checkedBlob := values.NewByteSliceSerializer(values.WithBytesLenValidator(never))
-	checkedText := values.NewStringSerializer(values.WithStringLenValidator(never))
+	checkedBlobCodec := values.NewByteSliceSerializer(values.WithBytesLenValidator(never))
+	checkedTextCodec := values.NewStringSerializer(values.WithStringLenValidator(never))
 	tests := []struct {
 		name string
 		call func() error
@@ -309,8 +309,8 @@ func TestBlobDecodersReportATruncatedLength(t *testing.T) {
 		{"ByteSlice.Unmarshal long", func() error { _, _, err := values.ByteSlice.Unmarshal([]byte{5, 1}); return err }},
 		{"SkipString", func() error { _, err := values.SkipString(varint.PositiveInt, nil); return err }},
 		{"ByteSlice.Unmarshal", func() error { _, _, err := values.ByteSlice.Unmarshal(nil); return err }},
-		{"checkedText.Unmarshal", func() error { _, _, err := checkedText.Unmarshal(nil); return err }},
-		{"checkedBlob.Unmarshal", func() error { _, _, err := checkedBlob.Unmarshal(nil); return err }},
+		{"checkedTextCodec.Unmarshal", func() error { _, _, err := checkedTextCodec.Unmarshal(nil); return err }},
+		{"checkedBlobCodec.Unmarshal", func() error { _, _, err := checkedBlobCodec.Unmarshal(nil); return err }},
 		{"SkipByteSlice", func() error { _, err := values.SkipByteSlice(varint.PositiveInt, nil); return err }},
 	}
 	for _, tc := range tests {

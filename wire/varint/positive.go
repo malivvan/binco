@@ -155,18 +155,18 @@ func (posI64Codec) Skip(r wire.Reader) (n int, err error) {
 //
 // The wire width is always 64 bits; values that do not fit the host int are
 // reported as ErrOverflow.
-var PositiveInt = posWordCodec{}
+var PositiveInt = positiveIntWordCodec{}
 
-type posWordCodec struct{}
+type positiveIntWordCodec struct{}
 
-func (posWordCodec) Marshal(v int, w wire.Writer) (n int, err error) {
+func (positiveIntWordCodec) Marshal(v int, w wire.Writer) (n int, err error) {
 	if v < 0 {
 		return 0, binco.ErrOverflow
 	}
 	return Uint64.Marshal(uint64(v), w)
 }
 
-func (posWordCodec) Unmarshal(r wire.Reader) (v int, n int, err error) {
+func (positiveIntWordCodec) Unmarshal(r wire.Reader) (v int, n int, err error) {
 	uv, n, err := Uint64.Unmarshal(r)
 	if err != nil {
 		return
@@ -178,14 +178,14 @@ func (posWordCodec) Unmarshal(r wire.Reader) (v int, n int, err error) {
 	return int(iv), n, nil
 }
 
-func (posWordCodec) Size(v int) (size int) {
+func (positiveIntWordCodec) Size(v int) (size int) {
 	if v < 0 {
 		panic(binco.ErrOverflow)
 	}
 	return Uint64.Size(uint64(v))
 }
 
-func (posWordCodec) Skip(r wire.Reader) (n int, err error) {
-	_, n, err = (posWordCodec{}).Unmarshal(r)
+func (positiveIntWordCodec) Skip(r wire.Reader) (n int, err error) {
+	_, n, err = (positiveIntWordCodec{}).Unmarshal(r)
 	return
 }

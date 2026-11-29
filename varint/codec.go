@@ -220,15 +220,15 @@ func (s u64Codec) Skip(bs []byte) (n int, err error) {
 // Uint serializes a uint. The wire width is always 64 bits, whatever the host
 // word size is, so a payload written on amd64 reads back on a 32-bit build.
 // Values that do not fit the host uint are reported as ErrOverflow.
-var Uint = wordCodec{}
+var Uint = uintWordCodec{}
 
-type wordCodec struct{}
+type uintWordCodec struct{}
 
-func (s wordCodec) Marshal(v uint, bs []byte) (n int) {
+func (s uintWordCodec) Marshal(v uint, bs []byte) (n int) {
 	return Uint64.Marshal(uint64(v), bs)
 }
 
-func (s wordCodec) Unmarshal(bs []byte) (v uint, n int, err error) {
+func (s uintWordCodec) Unmarshal(bs []byte) (v uint, n int, err error) {
 	uv, n, err := Uint64.Unmarshal(bs)
 	if err != nil {
 		return
@@ -237,11 +237,11 @@ func (s wordCodec) Unmarshal(bs []byte) (v uint, n int, err error) {
 	return
 }
 
-func (s wordCodec) Size(v uint) (size int) {
+func (s uintWordCodec) Size(v uint) (size int) {
 	return Uint64.Size(uint64(v))
 }
 
-func (s wordCodec) Skip(bs []byte) (n int, err error) {
+func (s uintWordCodec) Skip(bs []byte) (n int, err error) {
 	// Decode so that a value the host uint cannot hold is an error here just as
 	// it is in Unmarshal.
 	_, n, err = s.Unmarshal(bs)

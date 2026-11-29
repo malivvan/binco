@@ -19,7 +19,7 @@ func NewStringSerializer(opts ...StringOption) binco.Serializer[string] {
 
 	s := newTextCodec(o)
 	if o.LenValidator != nil {
-		return checkedText{s, o.LenValidator}
+		return checkedTextCodec{s, o.LenValidator}
 	}
 	return s
 }
@@ -60,12 +60,12 @@ func (s textCodec) Skip(bs []byte) (n int, err error) {
 	return SkipString(s.lenSerializer, bs)
 }
 
-type checkedText struct {
+type checkedTextCodec struct {
 	textCodec
 	lenVl binco.Validator[int]
 }
 
-func (s checkedText) Unmarshal(bs []byte) (v string, n int, err error) {
+func (s checkedTextCodec) Unmarshal(bs []byte) (v string, n int, err error) {
 	length, n, err := s.lenSerializer.Unmarshal(bs)
 	if err != nil {
 		return
@@ -134,7 +134,7 @@ func NewByteSliceSerializer(opts ...BytesOption) binco.Serializer[[]byte] {
 
 	s := newBlobCodec(o)
 	if o.LenValidator != nil {
-		return checkedBlob{s, o.LenValidator}
+		return checkedBlobCodec{s, o.LenValidator}
 	}
 	return s
 }
@@ -182,12 +182,12 @@ func (s blobCodec) Skip(bs []byte) (n int, err error) {
 	return SkipByteSlice(s.lenSerializer, bs)
 }
 
-type checkedBlob struct {
+type checkedBlobCodec struct {
 	blobCodec
 	lenVl binco.Validator[int]
 }
 
-func (s checkedBlob) Unmarshal(bs []byte) (v []byte, n int, err error) {
+func (s checkedBlobCodec) Unmarshal(bs []byte) (v []byte, n int, err error) {
 	length, n, err := s.lenSerializer.Unmarshal(bs)
 	if err != nil {
 		return
@@ -262,7 +262,7 @@ func (s textCodec) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error
 }
 
 // UnmarshalBudget decodes a validated string, charging its body.
-func (s checkedText) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n int, err error) {
+func (s checkedTextCodec) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n int, err error) {
 	v, n, err = s.textCodec.UnmarshalBudget(bs, budget)
 	if err != nil {
 		return
@@ -303,7 +303,7 @@ func (s blobCodec) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error
 }
 
 // UnmarshalBudget decodes a validated byte slice, charging its body.
-func (s checkedBlob) UnmarshalBudget(bs []byte, budget *binco.Budget) (v []byte, n int, err error) {
+func (s checkedBlobCodec) UnmarshalBudget(bs []byte, budget *binco.Budget) (v []byte, n int, err error) {
 	v, n, err = s.blobCodec.UnmarshalBudget(bs, budget)
 	if err != nil {
 		return

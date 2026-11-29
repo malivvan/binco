@@ -18,7 +18,7 @@ type SerializerFns struct {
 	foreignTypes    map[FullName]struct{}
 	registered      map[FullName]struct{}
 	serializerNames map[FullName]string
-	names           map[string]FullName
+	usedNames       map[string]FullName
 	utilFns         TemplateFns
 	gopts           GeneratorOptions
 }
@@ -65,12 +65,12 @@ func (f SerializerFns) codecName(name FullName) (string, error) {
 		}
 		rname = rel.WithoutTypeParams()
 	}
-	if f.names != nil {
-		if other, dup := f.names[rname]; dup && other != name {
+	if f.usedNames != nil {
+		if other, dup := f.usedNames[rname]; dup && other != name {
 			return "", fmt.Errorf("%w: %s and %s would both be generated as %q; give one of them a name with WithSerializer",
 				ErrNameCollision, other, name, rname)
 		}
-		f.names[rname] = name
+		f.usedNames[rname] = name
 	}
 	return rname, nil
 }
@@ -233,7 +233,7 @@ func (f SerializerFns) Key(anonType AnonType, opts GeneratorOptions) (string, er
 	return f.SerializerOf(anonType.KeyType, TypeOptions{}, opts)
 }
 
-// Of returns the expression that names the serializer of a type.
+// Of returns the expression that usedNames the serializer of a type.
 func (f SerializerFns) SerializerOf(fullName FullName, tops TypeOptions,
 	opts GeneratorOptions,
 ) (string, error) {
@@ -344,7 +344,7 @@ func (f SerializerFns) isTargetType(fullName FullName) bool {
 	return strings.HasPrefix(string(fullName), prefix)
 }
 
-// isStdlibType reports whether fullName names a type in a standard-library
+// isStdlibType reports whether fullName usedNames a type in a standard-library
 // package that cannot contain generated code.
 func isStdlibType(fullName FullName) bool {
 	name := string(fullName)
@@ -471,7 +471,7 @@ func newSerializerFns(converter TypeNameConverter,
 		foreignTypes:    foreignTypes,
 		registered:      registered,
 		serializerNames: serializerNames,
-		names:           map[string]FullName{},
+		usedNames:       map[string]FullName{},
 		utilFns:         utilFns,
 		gopts:           gopts,
 	}, nil
