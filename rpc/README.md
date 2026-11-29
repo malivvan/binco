@@ -4,7 +4,7 @@ Bidirectional RPC for Go, built on [binco](../README.md) stream encoding.
 
 Both ends of a connection can call each other, send one-way notifications and
 open streams. Calls can be synchronous, asynchronous or de-duplicated with
-singleflight; messages can be written one by one, batched or with `writev`.
+dedupe; messages can be written one by one, batched or with `writev`.
 The package is standard-library only, like the rest of binco.
 
 ## Install
@@ -207,7 +207,7 @@ Other Handler hooks:
 * `BeforeRecv` / `BeforeSend` for I/O hooks;
 * `UseCoder` for message coders (compression, encryption) applied to the whole
   frame, in order on encode and reverse order on decode;
-* `Singleflight(method, keyFunc...)` to de-duplicate concurrent calls;
+* `Dedupe(method, keyFunc...)` to de-duplicate concurrent calls;
 * `Use`, `Handle`, `HandleStream`, `HandleNotFound`;
 * the transport and queue settings (`SetAsyncWrite`, `SetAsyncWritev`,
   `SetBatchRecv`, `SetBatchSend`, `SetSendQueueSize`, `SetReadTimeout`, ...).
@@ -247,10 +247,10 @@ pool.Stop()
 `NewPoolFromDialers` takes one dialer per client. Both constructors share one
 `Handler` unless one is passed.
 
-## Singleflight
+## Dedupe
 
 ```go
-handler.Singleflight("User.Get", func(req interface{}) string {
+handler.Dedupe("User.Get", func(req interface{}) string {
 	return fmt.Sprintf("user:%d", req.(*UserRequest).ID)
 })
 ```

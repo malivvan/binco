@@ -5,7 +5,7 @@
 // reserved flags, command, message flags, method length and sequence number),
 // then the method name and the body. Both sides of a connection can call each
 // other, send notifications and open streams, with synchronous, asynchronous
-// and writev send modes, middleware, broadcast, reconnect and singleflight
+// and writev send modes, middleware, broadcast, reconnect and dedupe
 // de-duplication.
 //
 // Serialization is not pluggable. The package has no Codec option and no JSON

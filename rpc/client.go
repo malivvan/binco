@@ -100,9 +100,9 @@ type Client struct {
 
 	onStop func(*Client)
 
-	// sfGroup de-duplicates concurrent calls of methods enabled by
-	// Handler.Singleflight.
-	sfGroup singleflightGroup
+	// dedupeGroup de-duplicates concurrent calls of methods enabled by
+	// Handler.Dedupe.
+	dedupeGroup dedupeGroup
 
 	values map[interface{}]interface{}
 	// UserData interface{}
@@ -223,14 +223,14 @@ func (c *Client) Call(method string, req interface{}, rsp interface{}, timeout t
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	if key, ok := c.Handler.SingleflightKey(method, req); ok {
-		return c.callSingleflight(ctx, method, req, rsp, key, args...)
+	if key, ok := c.Handler.DedupeKey(method, req); ok {
+		return c.callDedupe(ctx, method, req, rsp, key, args...)
 	}
 
 	return c.callContext(ctx, method, req, rsp, args...)
 }
 
-// callContext is the body of Call and CallContext without singleflight: it
+// callContext is the body of Call and CallContext without dedupe: it
 // sends the request and decodes the response into rsp.
 func (c *Client) callContext(ctx context.Context, method string, req interface{}, rsp interface{}, args ...interface{}) error {
 	msg := c.newRequestMessage(CmdRequest, method, req, false, false, args...)
@@ -243,13 +243,13 @@ func (c *Client) callContext(ctx context.Context, method string, req interface{}
 	return err
 }
 
-// callSingleflight is Call/CallContext for a method with singleflight
+// callDedupe is Call/CallContext for a method with dedupe
 // enabled. Concurrent calls with the same key send only one request: the
 // leader sends it, and followers wait for its response and each decode it into
 // their own rsp. Each caller still honors its own ctx.
-func (c *Client) callSingleflight(ctx context.Context, method string, req interface{}, rsp interface{}, key string, args ...interface{}) error {
-	k := sfKey{method: method, key: key}
-	call, leader := c.sfGroup.acquire(k)
+func (c *Client) callDedupe(ctx context.Context, method string, req interface{}, rsp interface{}, key string, args ...interface{}) error {
+	k := dedupeKey{method: method, key: key}
+	call, leader := c.dedupeGroup.acquire(k)
 	if leader {
 		data, err := c.requestData(ctx, method, req, args...)
 		// Decode the payload once into rsp and publish the decoded value so
@@ -258,12 +258,12 @@ func (c *Client) callSingleflight(ctx context.Context, method string, req interf
 		if err == nil {
 			result, err = c.parseSharedResult(data, rsp)
 		}
-		c.sfGroup.finish(k, call, data, result, err)
-		c.sfGroup.releaseCall(call)
+		c.dedupeGroup.finish(k, call, data, result, err)
+		c.dedupeGroup.releaseCall(call)
 		return err
 	}
 
-	defer c.sfGroup.releaseCall(call)
+	defer c.dedupeGroup.releaseCall(call)
 	select {
 	case <-call.done:
 	case <-ctx.Done():
@@ -341,7 +341,7 @@ func (c *Client) sendRequest(ctx context.Context, msg *Message) (*Message, error
 	}
 }
 
-// requestData is the request of a singleflight leader: it sends the request
+// requestData is the request of a dedupe leader: it sends the request
 // and returns a copy of the response data, which stays valid after the
 // response is released and can be decoded with parseData.
 func (c *Client) requestData(ctx context.Context, method string, req interface{}, args ...interface{}) ([]byte, error) {
@@ -389,7 +389,7 @@ func (c *Client) parseData(data []byte, rsp interface{}) error {
 	return nil
 }
 
-// parseSharedResult is the singleflight leader's decode step. It decodes data
+// parseSharedResult is the dedupe leader's decode step. It decodes data
 // once into a fresh holder of rsp's type, copies the decoded value into the
 // leader's own rsp, and returns the holder so that followers can copy it
 // instead of decoding data again(see applySharedResult). The holder is only
@@ -410,7 +410,7 @@ func (c *Client) parseSharedResult(data []byte, rsp interface{}) (interface{}, e
 	return holder.Interface(), nil
 }
 
-// applySharedResult gives a singleflight follower its response by copying the
+// applySharedResult gives a dedupe follower its response by copying the
 // leader's already-decoded result into rsp, avoiding a repeated decode of the
 // same payload. Because the copy is shallow, the decoded value is shared among
 // all callers and must be treated as read-only. It falls back to decoding data
@@ -443,8 +443,8 @@ func (c *Client) CallContext(ctx context.Context, method string, req interface{}
 		return err
 	}
 
-	if key, ok := c.Handler.SingleflightKey(method, req); ok {
-		return c.callSingleflight(ctx, method, req, rsp, key, args...)
+	if key, ok := c.Handler.DedupeKey(method, req); ok {
+		return c.callDedupe(ctx, method, req, rsp, key, args...)
 	}
 
 	return c.callContext(ctx, method, req, rsp, args...)
@@ -461,20 +461,20 @@ func (c *Client) CallAsync(method string, req interface{}, handler AsyncHandlerF
 		return err
 	}
 
-	if key, ok := c.Handler.SingleflightKey(method, req); ok {
-		return c.callAsyncSingleflight(method, req, handler, timeout, key, args...)
+	if key, ok := c.Handler.DedupeKey(method, req); ok {
+		return c.callAsyncDedupe(method, req, handler, timeout, key, args...)
 	}
 
 	return c.callAsyncOnce(method, req, handler, timeout, args...)
 }
 
-// callAsyncSingleflight is CallAsync for a method with singleflight enabled.
+// callAsyncDedupe is CallAsync for a method with dedupe enabled.
 // Concurrent calls with the same key send only one request: the leader sends
 // it, and followers' handlers are called with its response, or with
 // ErrTimeout if their own timeout comes first.
-func (c *Client) callAsyncSingleflight(method string, req interface{}, handler AsyncHandlerFunc, timeout time.Duration, key string, args ...interface{}) error {
-	k := sfKey{method: method, key: key, async: true}
-	call, leader := c.sfGroup.acquire(k)
+func (c *Client) callAsyncDedupe(method string, req interface{}, handler AsyncHandlerFunc, timeout time.Duration, key string, args ...interface{}) error {
+	k := dedupeKey{method: method, key: key, async: true}
+	call, leader := c.dedupeGroup.acquire(k)
 
 	if leader {
 		// The leader runs its own handler, then publishes the result to
@@ -482,15 +482,15 @@ func (c *Client) callAsyncSingleflight(method string, req interface{}, handler A
 		// entry in one critical section; fireAsyncSubs delivers to them.
 		internal := func(ctx *Request, err error) {
 			handler(ctx, err)
-			c.fireAsyncSubs(ctx, err, c.sfGroup.finishAsync(k, call))
-			c.sfGroup.releaseCall(call)
+			c.fireAsyncSubs(ctx, err, c.dedupeGroup.finishAsync(k, call))
+			c.dedupeGroup.releaseCall(call)
 		}
 		if err := c.callAsyncOnce(method, req, internal, timeout, args...); err != nil {
 			// The request was never sent: wake any followers with the error and
 			// drop the entry. The leader itself learns via the returned err(its
-			// handler is not called), matching non-singleflight CallAsync.
-			c.fireAsyncSubs(nil, err, c.sfGroup.finishAsync(k, call))
-			c.sfGroup.releaseCall(call)
+			// handler is not called), matching non-dedupe CallAsync.
+			c.fireAsyncSubs(nil, err, c.dedupeGroup.finishAsync(k, call))
+			c.dedupeGroup.releaseCall(call)
 			return err
 		}
 		return nil
@@ -498,12 +498,12 @@ func (c *Client) callAsyncSingleflight(method string, req interface{}, handler A
 
 	// Follower: subscribe to the leader's result, honoring our own timeout. The
 	// reference taken in acquire keeps call alive across addSub.
-	defer c.sfGroup.releaseCall(call)
-	sub := &sfAsyncSub{handler: handler}
+	defer c.dedupeGroup.releaseCall(call)
+	sub := &dedupeAsyncSub{handler: handler}
 	sub.timer = time.AfterFunc(timeout, func() {
 		sub.fire(nil, ErrTimeout)
 	})
-	if !c.sfGroup.addSub(call, sub) {
+	if !c.dedupeGroup.addSub(call, sub) {
 		// The leader already finished; fall back to a real request of our own.
 		sub.timer.Stop()
 		return c.callAsyncOnce(method, req, handler, timeout, args...)
@@ -518,7 +518,7 @@ func (c *Client) callAsyncSingleflight(method string, req interface{}, handler A
 // holding an independent copy of the payload(see cloneAsyncRequest), so they
 // can Bind safely even after the leader's pooled Request is recycled. On
 // error/timeout they receive a nil Request and err, matching CallAsync.
-func (c *Client) fireAsyncSubs(ctx *Request, err error, subs []*sfAsyncSub) {
+func (c *Client) fireAsyncSubs(ctx *Request, err error, subs []*dedupeAsyncSub) {
 	if len(subs) == 0 {
 		return
 	}
@@ -552,7 +552,7 @@ func (c *Client) cloneAsyncRequest(ctx *Request) *Request {
 }
 
 // callAsyncOnce performs one real CallAsync round-trip. It is the shared body
-// executed by the singleflight leader(and by non-singleflight CallAsync).
+// executed by the dedupe leader(and by non-dedupe CallAsync).
 func (c *Client) callAsyncOnce(method string, req interface{}, handler AsyncHandlerFunc, timeout time.Duration, args ...interface{}) error {
 	var err error
 

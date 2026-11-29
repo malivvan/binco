@@ -14,49 +14,49 @@ import (
 )
 
 const (
-	methodSingleflight       = "/singleflight"
-	methodSingleflightKey    = "/singleflightkey"
-	methodSingleflightCtx    = "/singleflightctx"
-	methodSingleflightAsc    = "/singleflightasync"
-	methodSingleflightStruct = "/singleflightstruct"
+	methodDedupe       = "/dedupe"
+	methodDedupeKey    = "/dedupekey"
+	methodDedupeCtx    = "/dedupectx"
+	methodDedupeAsc    = "/dedupeasync"
+	methodDedupeStruct = "/dedupestruct"
 )
 
-type sfReq struct {
+type dedupeReq struct {
 	ID int
 }
 
-func (r sfReq) MarshalBinco(w stream.Writer) (n int, err error) {
+func (r dedupeReq) MarshalBinco(w stream.Writer) (n int, err error) {
 	return svarint.Int.Marshal(r.ID, w)
 }
 
-func (r sfReq) SizeBinco() int {
+func (r dedupeReq) SizeBinco() int {
 	return svarint.Int.Size(r.ID)
 }
 
-func (r *sfReq) UnmarshalBinco(rd stream.Reader) (n int, err error) {
+func (r *dedupeReq) UnmarshalBinco(rd stream.Reader) (n int, err error) {
 	id, n, err := svarint.Int.Unmarshal(rd)
 	r.ID = id
 	return n, err
 }
 
-// String makes sfReq a fmt.Stringer so the default singleflight key func can
+// String makes dedupeReq a fmt.Stringer so the default dedupe key func can
 // derive a key from it.
-func (r *sfReq) String() string {
-	return fmt.Sprintf("sfReq:%d", r.ID)
+func (r *dedupeReq) String() string {
+	return fmt.Sprintf("dedupeReq:%d", r.ID)
 }
 
-// sfResp is a struct response used to exercise the struct-decode singleflight
+// dedupeResp is a struct response used to exercise the struct-decode dedupe
 // path(where the decode-once optimization matters most).
-type sfResp struct {
+type dedupeResp struct {
 	ID   int
 	Name string
 	Tags []string
 }
 
-// sfTags is the binco stream serializer of sfResp.Tags.
+// sfTags is the binco stream serializer of dedupeResp.Tags.
 var sfTags = svalues.NewSliceSerializer(svalues.String, nil)
 
-func (r sfResp) MarshalBinco(w stream.Writer) (n int, err error) {
+func (r dedupeResp) MarshalBinco(w stream.Writer) (n int, err error) {
 	n1, err := svarint.Int.Marshal(r.ID, w)
 	if err != nil {
 		return n1, err
@@ -69,11 +69,11 @@ func (r sfResp) MarshalBinco(w stream.Writer) (n int, err error) {
 	return n1 + n2 + n3, err
 }
 
-func (r sfResp) SizeBinco() int {
+func (r dedupeResp) SizeBinco() int {
 	return svarint.Int.Size(r.ID) + svalues.String.Size(r.Name) + sfTags.Size(r.Tags)
 }
 
-func (r *sfResp) UnmarshalBinco(rd stream.Reader) (n int, err error) {
+func (r *dedupeResp) UnmarshalBinco(rd stream.Reader) (n int, err error) {
 	id, n1, err := svarint.Int.Unmarshal(rd)
 	if err != nil {
 		return n1, err
@@ -87,36 +87,36 @@ func (r *sfResp) UnmarshalBinco(rd stream.Reader) (n int, err error) {
 	return n1 + n2 + n3, err
 }
 
-// newSingleflightServer starts a server on an ephemeral port that counts how
+// newDedupeServer starts a server on an ephemeral port that counts how
 // many times each method is actually invoked and echoes a per-method response
 // after a small delay(so concurrent Calls overlap and can be de-duplicated). It
 // returns the server address.
-func newSingleflightServer(t *testing.T, hits *int32) string {
+func newDedupeServer(t *testing.T, hits *int32) string {
 	_, addr := startServer(t, func(h Handler) {
 		echo := func(ctx *Request) {
 			atomic.AddInt32(hits, 1)
-			var req sfReq
+			var req dedupeReq
 			_ = ctx.Bind(&req)
 			time.Sleep(time.Second / 10)
 			_ = ctx.Write(fmt.Sprintf("resp:%d", req.ID))
 		}
-		for _, m := range []string{methodSingleflight, methodSingleflightKey, methodSingleflightCtx, methodSingleflightAsc} {
+		for _, m := range []string{methodDedupe, methodDedupeKey, methodDedupeCtx, methodDedupeAsc} {
 			h.Handle(m, echo, true)
 		}
-		h.Handle(methodSingleflightStruct, func(ctx *Request) {
+		h.Handle(methodDedupeStruct, func(ctx *Request) {
 			atomic.AddInt32(hits, 1)
-			var req sfReq
+			var req dedupeReq
 			_ = ctx.Bind(&req)
 			time.Sleep(time.Second / 10)
-			_ = ctx.Write(&sfResp{ID: req.ID, Name: fmt.Sprintf("name-%d", req.ID), Tags: []string{"a", "b"}})
+			_ = ctx.Write(&dedupeResp{ID: req.ID, Name: fmt.Sprintf("name-%d", req.ID), Tags: []string{"a", "b"}})
 		}, true)
 	})
 	return addr
 }
 
-// newSingleflightClient connects a Client using handler to addr, and stops it
+// newDedupeClient connects a Client using handler to addr, and stops it
 // at the end of the test.
-func newSingleflightClient(t *testing.T, addr string, handler Handler) *Client {
+func newDedupeClient(t *testing.T, addr string, handler Handler) *Client {
 	c, err := NewClient(tcpDialer(addr), handler)
 	if err != nil {
 		t.Fatalf("NewClient failed: %v", err)
@@ -125,14 +125,14 @@ func newSingleflightClient(t *testing.T, addr string, handler Handler) *Client {
 	return c
 }
 
-func TestClient_SingleflightDefaultKey(t *testing.T) {
+func TestClient_DedupeDefaultKey(t *testing.T) {
 	var hits int32
-	addr := newSingleflightServer(t, &hits)
+	addr := newDedupeServer(t, &hits)
 
 	handler := DefaultHandler.Clone()
-	handler.Singleflight(methodSingleflight)
+	handler.Dedupe(methodDedupe)
 
-	c := newSingleflightClient(t, addr, handler)
+	c := newDedupeClient(t, addr, handler)
 
 	const n = 20
 	var wg sync.WaitGroup
@@ -140,9 +140,9 @@ func TestClient_SingleflightDefaultKey(t *testing.T) {
 	for i := 0; i < n; i++ {
 		go func() {
 			defer wg.Done()
-			req := &sfReq{ID: 1}
+			req := &dedupeReq{ID: 1}
 			var rsp string
-			if err := c.Call(methodSingleflight, req, &rsp, time.Second*3); err != nil {
+			if err := c.Call(methodDedupe, req, &rsp, time.Second*3); err != nil {
 				t.Errorf("Call error: %v", err)
 				return
 			}
@@ -156,21 +156,21 @@ func TestClient_SingleflightDefaultKey(t *testing.T) {
 	// All n concurrent Calls share the same key, so the server should be hit
 	// far fewer than n times(ideally once, allow a little slack for timing).
 	if got := atomic.LoadInt32(&hits); got >= n {
-		t.Fatalf("singleflight did not de-duplicate: server hits=%v, want < %v", got, n)
+		t.Fatalf("dedupe did not de-duplicate: server hits=%v, want < %v", got, n)
 	}
 }
 
-func TestClient_SingleflightCustomKey(t *testing.T) {
+func TestClient_DedupeCustomKey(t *testing.T) {
 	var hits int32
-	addr := newSingleflightServer(t, &hits)
+	addr := newDedupeServer(t, &hits)
 
 	handler := DefaultHandler.Clone()
 	// Key by the request ID; two distinct IDs must not be de-duplicated.
-	handler.Singleflight(methodSingleflightKey, func(req interface{}) string {
-		return fmt.Sprintf("%d", req.(*sfReq).ID)
+	handler.Dedupe(methodDedupeKey, func(req interface{}) string {
+		return fmt.Sprintf("%d", req.(*dedupeReq).ID)
 	})
 
-	c := newSingleflightClient(t, addr, handler)
+	c := newDedupeClient(t, addr, handler)
 
 	const groups = 2
 	const perGroup = 10
@@ -181,9 +181,9 @@ func TestClient_SingleflightCustomKey(t *testing.T) {
 		for i := 0; i < perGroup; i++ {
 			go func() {
 				defer wg.Done()
-				req := &sfReq{ID: id}
+				req := &dedupeReq{ID: id}
 				var rsp string
-				if err := c.Call(methodSingleflightKey, req, &rsp, time.Second*3); err != nil {
+				if err := c.Call(methodDedupeKey, req, &rsp, time.Second*3); err != nil {
 					t.Errorf("Call error: %v", err)
 					return
 				}
@@ -202,18 +202,18 @@ func TestClient_SingleflightCustomKey(t *testing.T) {
 		t.Fatalf("expected at least %v server hits(one per key), got %v", groups, got)
 	}
 	if got >= groups*perGroup {
-		t.Fatalf("singleflight did not de-duplicate: server hits=%v, want < %v", got, groups*perGroup)
+		t.Fatalf("dedupe did not de-duplicate: server hits=%v, want < %v", got, groups*perGroup)
 	}
 }
 
-func TestClient_SingleflightCallContext(t *testing.T) {
+func TestClient_DedupeCallContext(t *testing.T) {
 	var hits int32
-	addr := newSingleflightServer(t, &hits)
+	addr := newDedupeServer(t, &hits)
 
 	handler := DefaultHandler.Clone()
-	handler.Singleflight(methodSingleflightCtx)
+	handler.Dedupe(methodDedupeCtx)
 
-	c := newSingleflightClient(t, addr, handler)
+	c := newDedupeClient(t, addr, handler)
 
 	const n = 20
 	var wg sync.WaitGroup
@@ -223,9 +223,9 @@ func TestClient_SingleflightCallContext(t *testing.T) {
 			defer wg.Done()
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second*3)
 			defer cancel()
-			req := &sfReq{ID: 1}
+			req := &dedupeReq{ID: 1}
 			var rsp string
-			if err := c.CallContext(ctx, methodSingleflightCtx, req, &rsp); err != nil {
+			if err := c.CallContext(ctx, methodDedupeCtx, req, &rsp); err != nil {
 				t.Errorf("CallContext error: %v", err)
 				return
 			}
@@ -237,18 +237,18 @@ func TestClient_SingleflightCallContext(t *testing.T) {
 	wg.Wait()
 
 	if got := atomic.LoadInt32(&hits); got >= n {
-		t.Fatalf("singleflight did not de-duplicate CallContext: server hits=%v, want < %v", got, n)
+		t.Fatalf("dedupe did not de-duplicate CallContext: server hits=%v, want < %v", got, n)
 	}
 }
 
-func TestClient_SingleflightCallAsync(t *testing.T) {
+func TestClient_DedupeCallAsync(t *testing.T) {
 	var hits int32
-	addr := newSingleflightServer(t, &hits)
+	addr := newDedupeServer(t, &hits)
 
 	handler := DefaultHandler.Clone()
-	handler.Singleflight(methodSingleflightAsc)
+	handler.Dedupe(methodDedupeAsc)
 
-	c := newSingleflightClient(t, addr, handler)
+	c := newDedupeClient(t, addr, handler)
 
 	const n = 20
 	var (
@@ -258,8 +258,8 @@ func TestClient_SingleflightCallAsync(t *testing.T) {
 	)
 	wg.Add(n)
 	for i := 0; i < n; i++ {
-		req := &sfReq{ID: 1}
-		err := c.CallAsync(methodSingleflightAsc, req, func(ctx *Request, err error) {
+		req := &dedupeReq{ID: 1}
+		err := c.CallAsync(methodDedupeAsc, req, func(ctx *Request, err error) {
 			defer wg.Done()
 			if err != nil {
 				atomic.AddInt32(&errCnt, 1)
@@ -286,28 +286,28 @@ func TestClient_SingleflightCallAsync(t *testing.T) {
 
 	// Every caller's handler must fire exactly once with the shared response.
 	if got := atomic.LoadInt32(&okCnt); got != n {
-		t.Fatalf("CallAsync singleflight: %v handlers succeeded, want %v (errs=%v)", got, n, atomic.LoadInt32(&errCnt))
+		t.Fatalf("CallAsync dedupe: %v handlers succeeded, want %v (errs=%v)", got, n, atomic.LoadInt32(&errCnt))
 	}
 	// But only a few real requests should have reached the server.
 	if got := atomic.LoadInt32(&hits); got >= n {
-		t.Fatalf("singleflight did not de-duplicate CallAsync: server hits=%v, want < %v", got, n)
+		t.Fatalf("dedupe did not de-duplicate CallAsync: server hits=%v, want < %v", got, n)
 	}
 }
 
-// TestClient_SingleflightCallAsyncPooled exercises the async fan-out with
+// TestClient_DedupeCallAsyncPooled exercises the async fan-out with
 // message pooling enabled on the client, so the leader's response Request is
 // recycled right after its handler returns. Followers are dispatched via
 // AsyncExecute and must still Bind the response correctly from the standalone
 // clone(not the recycled Request).
-func TestClient_SingleflightCallAsyncPooled(t *testing.T) {
+func TestClient_DedupeCallAsyncPooled(t *testing.T) {
 	var hits int32
-	addr := newSingleflightServer(t, &hits)
+	addr := newDedupeServer(t, &hits)
 
 	handler := DefaultHandler.Clone()
 	handler.EnablePool(true)
-	handler.Singleflight(methodSingleflightStruct)
+	handler.Dedupe(methodDedupeStruct)
 
-	c := newSingleflightClient(t, addr, handler)
+	c := newDedupeClient(t, addr, handler)
 
 	const n = 30
 	var (
@@ -317,14 +317,14 @@ func TestClient_SingleflightCallAsyncPooled(t *testing.T) {
 	)
 	wg.Add(n)
 	for i := 0; i < n; i++ {
-		req := &sfReq{ID: 1}
-		err := c.CallAsync(methodSingleflightStruct, req, func(ctx *Request, err error) {
+		req := &dedupeReq{ID: 1}
+		err := c.CallAsync(methodDedupeStruct, req, func(ctx *Request, err error) {
 			defer wg.Done()
 			if err != nil {
 				atomic.AddInt32(&errCnt, 1)
 				return
 			}
-			var rsp sfResp
+			var rsp dedupeResp
 			if err := ctx.Bind(&rsp); err != nil {
 				atomic.AddInt32(&errCnt, 1)
 				return
@@ -344,21 +344,21 @@ func TestClient_SingleflightCallAsyncPooled(t *testing.T) {
 	wg.Wait()
 
 	if got := atomic.LoadInt32(&okCnt); got != n {
-		t.Fatalf("pooled CallAsync singleflight: %v handlers succeeded, want %v (errs=%v)", got, n, atomic.LoadInt32(&errCnt))
+		t.Fatalf("pooled CallAsync dedupe: %v handlers succeeded, want %v (errs=%v)", got, n, atomic.LoadInt32(&errCnt))
 	}
 	if got := atomic.LoadInt32(&hits); got >= n {
-		t.Fatalf("singleflight did not de-duplicate pooled CallAsync: server hits=%v, want < %v", got, n)
+		t.Fatalf("dedupe did not de-duplicate pooled CallAsync: server hits=%v, want < %v", got, n)
 	}
 }
 
-func TestClient_SingleflightStructResult(t *testing.T) {
+func TestClient_DedupeStructResult(t *testing.T) {
 	var hits int32
-	addr := newSingleflightServer(t, &hits)
+	addr := newDedupeServer(t, &hits)
 
 	handler := DefaultHandler.Clone()
-	handler.Singleflight(methodSingleflightStruct)
+	handler.Dedupe(methodDedupeStruct)
 
-	c := newSingleflightClient(t, addr, handler)
+	c := newDedupeClient(t, addr, handler)
 
 	const n = 20
 	var wg sync.WaitGroup
@@ -366,11 +366,11 @@ func TestClient_SingleflightStructResult(t *testing.T) {
 	for i := 0; i < n; i++ {
 		go func() {
 			defer wg.Done()
-			req := &sfReq{ID: 1}
+			req := &dedupeReq{ID: 1}
 			// Each caller decodes into its own rsp; the leader decodes once and
 			// followers copy the shared result.
-			var rsp sfResp
-			if err := c.Call(methodSingleflightStruct, req, &rsp, time.Second*3); err != nil {
+			var rsp dedupeResp
+			if err := c.Call(methodDedupeStruct, req, &rsp, time.Second*3); err != nil {
 				t.Errorf("Call error: %v", err)
 				return
 			}
@@ -383,28 +383,28 @@ func TestClient_SingleflightStructResult(t *testing.T) {
 
 	// All n concurrent Calls shared one request(and one decode).
 	if got := atomic.LoadInt32(&hits); got >= n {
-		t.Fatalf("singleflight did not de-duplicate struct result: server hits=%v, want < %v", got, n)
+		t.Fatalf("dedupe did not de-duplicate struct result: server hits=%v, want < %v", got, n)
 	}
 }
 
-func TestHandler_SingleflightKey(t *testing.T) {
+func TestHandler_DedupeKey(t *testing.T) {
 	h := NewHandler()
 
-	if _, ok := h.SingleflightKey("/x", &sfReq{ID: 1}); ok {
-		t.Fatal("SingleflightKey should report not-enabled before Singleflight is called")
+	if _, ok := h.DedupeKey("/x", &dedupeReq{ID: 1}); ok {
+		t.Fatal("DedupeKey should report not-enabled before Dedupe is called")
 	}
 
 	// Default key uses fmt.Stringer.
-	h.Singleflight("/x")
-	if key, ok := h.SingleflightKey("/x", &sfReq{ID: 7}); !ok || key != "sfReq:7" {
-		t.Fatalf("default key = (%q, %v), want (%q, true)", key, ok, "sfReq:7")
+	h.Dedupe("/x")
+	if key, ok := h.DedupeKey("/x", &dedupeReq{ID: 7}); !ok || key != "dedupeReq:7" {
+		t.Fatalf("default key = (%q, %v), want (%q, true)", key, ok, "dedupeReq:7")
 	}
 
 	// Custom key func takes precedence.
-	h.Singleflight("/y", func(req interface{}) string {
+	h.Dedupe("/y", func(req interface{}) string {
 		return "custom"
 	})
-	if key, ok := h.SingleflightKey("/y", &sfReq{ID: 7}); !ok || key != "custom" {
+	if key, ok := h.DedupeKey("/y", &dedupeReq{ID: 7}); !ok || key != "custom" {
 		t.Fatalf("custom key = (%q, %v), want (%q, true)", key, ok, "custom")
 	}
 }

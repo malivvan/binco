@@ -136,7 +136,7 @@ func TestHandler_Clone(t *testing.T) {
 	h.UseCoder(xorCoder{})
 	h.Handle("/a", func(*Request) {})
 	h.HandleStream("/s", func(*Stream) {})
-	h.Singleflight("/a")
+	h.Dedupe("/a")
 
 	cp := h.Clone()
 	origCtx, _ := h.Context()
@@ -144,8 +144,8 @@ func TestHandler_Clone(t *testing.T) {
 	if cp.LogTag() != "orig" || len(cp.Coders()) != 1 || origCtx == cpCtx {
 		t.Fatal("Clone should copy the settings with a new context")
 	}
-	if _, ok := cp.SingleflightKey("/a", 1); !ok {
-		t.Fatal("Clone should copy singleflights")
+	if _, ok := cp.DedupeKey("/a", 1); !ok {
+		t.Fatal("Clone should copy dedupes")
 	}
 
 	// Changes to the clone do not affect the original.
@@ -153,10 +153,10 @@ func TestHandler_Clone(t *testing.T) {
 	cp.UseCoder(xorCoder{})
 	cp.Handle("/b", func(*Request) {})
 	cp.HandleStream("/t", func(*Stream) {})
-	cp.Singleflight("/b")
+	cp.Dedupe("/b")
 	o, c := h.(*handler), cp.(*handler)
 	if len(o.middles) != 1 || len(o.msgCoders) != 1 || len(o.routes["/a"].handlers) != 2 ||
-		o.routes["/b"] != nil || o.streams["/t"] != nil || o.singleflights["/b"] != nil {
+		o.routes["/b"] != nil || o.streams["/t"] != nil || o.dedupes["/b"] != nil {
 		t.Fatal("changes to the clone leaked into the original")
 	}
 	if len(c.routes["/a"].handlers) != 3 || c.streams["/s"] == nil {
@@ -176,7 +176,7 @@ func TestHandler_HandlePanics(t *testing.T) {
 	h.HandleStream("/s", func(*Stream) {})
 	mustPanic(t, "duplicate stream method", func() { h.HandleStream("/s", func(*Stream) {}) })
 
-	mustPanic(t, "empty singleflight method", func() { h.Singleflight("") })
+	mustPanic(t, "empty dedupe method", func() { h.Dedupe("") })
 
 	// Re-registering the not-found handler is allowed.
 	h.HandleNotFound(func(*Request) {})
@@ -274,14 +274,14 @@ func TestHandler_UseCoder(t *testing.T) {
 	}
 }
 
-func TestHandler_Singleflight(t *testing.T) {
+func TestHandler_Dedupe(t *testing.T) {
 	h := NewHandler()
-	if _, ok := h.SingleflightKey("/x", 1); ok {
-		t.Fatal("singleflight should be off by default")
+	if _, ok := h.DedupeKey("/x", 1); ok {
+		t.Fatal("dedupe should be off by default")
 	}
-	h.Singleflight("/x")
-	h.Singleflight("/nil", nil)
-	h.Singleflight("/custom", func(req interface{}) string { return "custom" })
+	h.Dedupe("/x")
+	h.Dedupe("/nil", nil)
+	h.Dedupe("/custom", func(req interface{}) string { return "custom" })
 
 	for _, tc := range []struct {
 		method string
@@ -289,16 +289,16 @@ func TestHandler_Singleflight(t *testing.T) {
 		key    string
 	}{
 		{"/x", 42, "42"},
-		{"/x", &sfReq{ID: 7}, "sfReq:7"}, // fmt.Stringer
+		{"/x", &dedupeReq{ID: 7}, "dedupeReq:7"}, // fmt.Stringer
 		{"/nil", "s", "s"},
 		{"/custom", 1, "custom"},
 	} {
-		if key, ok := h.SingleflightKey(tc.method, tc.req); !ok || key != tc.key {
-			t.Fatalf("SingleflightKey(%v, %v) = %q, %v, want %q", tc.method, tc.req, key, ok, tc.key)
+		if key, ok := h.DedupeKey(tc.method, tc.req); !ok || key != tc.key {
+			t.Fatalf("DedupeKey(%v, %v) = %q, %v, want %q", tc.method, tc.req, key, ok, tc.key)
 		}
 	}
-	if _, ok := h.SingleflightKey("/other", 1); ok {
-		t.Fatal("singleflight should be off for other methods")
+	if _, ok := h.DedupeKey("/other", 1); ok {
+		t.Fatal("dedupe should be off for other methods")
 	}
 }
 
@@ -671,7 +671,7 @@ func TestDefaultHandlerFuncs(t *testing.T) {
 		UseCoder(xorCoder{})
 		Handle("/a", func(*Request) {})
 		HandleNotFound(func(*Request) {})
-		Singleflight("/a")
+		Dedupe("/a")
 		if err := Register("Calc", &calcService{}); err != nil {
 			t.Fatalf("Register: %v", err)
 		}
@@ -681,8 +681,8 @@ func TestDefaultHandlerFuncs(t *testing.T) {
 		if len(hh.middles) != 1 || len(hh.msgCoders) != 1 || hh.routes["/a"] == nil || hh.routes["Calc.Add"] == nil {
 			t.Fatal("package-level routes not applied to DefaultHandler")
 		}
-		if _, ok := h.SingleflightKey("/a", 1); !ok {
-			t.Fatal("Singleflight not applied")
+		if _, ok := h.DedupeKey("/a", 1); !ok {
+			t.Fatal("Dedupe not applied")
 		}
 	})
 }

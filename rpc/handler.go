@@ -271,18 +271,18 @@ type Handler interface {
 	// the Client's read goroutine (false), overriding AsyncResponse.
 	Handle(m string, h HandlerFunc, args ...interface{})
 
-	// Singleflight enables singleflight de-duplication of Client.Call,
+	// Dedupe enables dedupe de-duplication of Client.Call,
 	// CallContext and CallAsync for method: concurrent calls with the same key
 	// send only one request and share its response.
 	//
 	// keyFunc is optional and computes the key from the call's req. If it is
 	// omitted or nil, the key is req.String() when req implements
 	// fmt.Stringer, otherwise fmt.Sprintf("%v", req).
-	Singleflight(method string, keyFunc ...func(req interface{}) string)
+	Dedupe(method string, keyFunc ...func(req interface{}) string)
 
-	// SingleflightKey reports whether method has singleflight enabled and, if
+	// DedupeKey reports whether method has dedupe enabled and, if
 	// so, returns the key computed from req.
-	SingleflightKey(method string, req interface{}) (string, bool)
+	DedupeKey(method string, req interface{}) (string, bool)
 
 	// Register registers the eligible methods of h as handlers, with route
 	// names in the "Service.Method" form: m + "." + the method name, or just
@@ -403,9 +403,9 @@ type handler struct {
 	routes  map[string]*routerHandler
 	streams map[string]*streamHandler
 
-	// singleflights maps each method with singleflight enabled to the func
+	// dedupes maps each method with dedupe enabled to the func
 	// computing the key from req.
-	singleflights map[string]func(req interface{}) string
+	dedupes map[string]func(req interface{}) string
 
 	middles   []HandlerFunc
 	msgCoders []MessageCoder
@@ -443,10 +443,10 @@ func (h *handler) Clone() Handler {
 		cp.streams[k] = sh
 	}
 
-	if h.singleflights != nil {
-		cp.singleflights = make(map[string]func(req interface{}) string, len(h.singleflights))
-		for k, v := range h.singleflights {
-			cp.singleflights[k] = v
+	if h.dedupes != nil {
+		cp.dedupes = make(map[string]func(req interface{}) string, len(h.dedupes))
+		for k, v := range h.dedupes {
+			cp.dedupes[k] = v
 		}
 	}
 
@@ -816,34 +816,34 @@ func (h *handler) Register(m string, h2 interface{}) error {
 	return nil
 }
 
-// defaultSingleflightKey is the key func used when Singleflight gets none:
+// defaultDedupeKey is the key func used when Dedupe gets none:
 // req.String() if req is a fmt.Stringer, otherwise fmt.Sprintf("%v", req).
-func defaultSingleflightKey(req interface{}) string {
+func defaultDedupeKey(req interface{}) string {
 	if s, ok := req.(fmt.Stringer); ok {
 		return s.String()
 	}
 	return fmt.Sprintf("%v", req)
 }
 
-func (h *handler) Singleflight(method string, keyFunc ...func(req interface{}) string) {
+func (h *handler) Dedupe(method string, keyFunc ...func(req interface{}) string) {
 	if method == "" {
-		panic(fmt.Errorf("empty('') method is not allowed for Singleflight"))
+		panic(fmt.Errorf("empty('') method is not allowed for Dedupe"))
 	}
-	if h.singleflights == nil {
-		h.singleflights = map[string]func(req interface{}) string{}
+	if h.dedupes == nil {
+		h.dedupes = map[string]func(req interface{}) string{}
 	}
-	kf := defaultSingleflightKey
+	kf := defaultDedupeKey
 	if len(keyFunc) > 0 && keyFunc[0] != nil {
 		kf = keyFunc[0]
 	}
-	h.singleflights[method] = kf
+	h.dedupes[method] = kf
 }
 
-func (h *handler) SingleflightKey(method string, req interface{}) (string, bool) {
-	if h.singleflights == nil {
+func (h *handler) DedupeKey(method string, req interface{}) (string, bool) {
+	if h.dedupes == nil {
 		return "", false
 	}
-	kf, ok := h.singleflights[method]
+	kf, ok := h.dedupes[method]
 	if !ok {
 		return "", false
 	}
@@ -1418,9 +1418,9 @@ func Register(m string, h interface{}) error {
 	return DefaultHandler.Register(m, h)
 }
 
-// Singleflight calls DefaultHandler.Singleflight.
-func Singleflight(method string, keyFunc ...func(req interface{}) string) {
-	DefaultHandler.Singleflight(method, keyFunc...)
+// Dedupe calls DefaultHandler.Dedupe.
+func Dedupe(method string, keyFunc ...func(req interface{}) string) {
+	DefaultHandler.Dedupe(method, keyFunc...)
 }
 
 // HandleNotFound calls DefaultHandler.HandleNotFound.

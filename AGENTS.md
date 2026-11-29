@@ -444,7 +444,7 @@ The suite is table-driven and lives next to the code. It covers:
 * the empty interface: registration order, missing registration, map keys, nil
   identifiers, and both trees;
 * `rpc`: every write mode (sync, async, batch, writev), coders, pools, streams,
-  singleflight, reconnect, and the binco stream body encode/decode paths.
+  dedupe, reconnect, and the binco stream body encode/decode paths.
 
 ### Fuzz targets (build tag `fuzz`)
 
