@@ -2356,3 +2356,4 @@ steps in each task.
   `BudgetUnmarshaler`/`BudgetSkipper` interfaces, `DecodeBudget` helpers in both
   trees, budget accounting in the value/direct containers and generated
   struct/defined-type codecs, plus nested-element and byte tests.
+- [x] REL-10 — streaming helper parity implemented and tested.

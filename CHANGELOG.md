@@ -9,6 +9,12 @@ from it.
 
 ### Added
 
+- Streaming helper parity: `stream.Marshal`/`MarshalTyped`,
+  `stream/value.MarshalByteSlice`/`SizeByteSlice`/`SkipByteSlice`, and
+  `stream/scalar.SkipInteger8/16/32/64`.
+
+### Added
+
 - Opt-in per-decode budgets: `binco.NewBudget`, `binco.ErrBudgetExceeded`,
   `binco.DecodeBudget`, `binco.UnmarshalBudget`/`SkipBudget` (and the `stream`
   equivalents) cap the total decoded bytes and container elements across nested
