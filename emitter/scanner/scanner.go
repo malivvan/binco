@@ -7,6 +7,7 @@
 package scanner
 
 import (
+	"fmt"
 	"path"
 
 	tpopts "github.com/malivvan/binco/emitter/config/type"
@@ -153,4 +154,9 @@ func (o noopOp[T]) ProcessLeftSquare() {}
 
 func (o noopOp[T]) ProcessType(t TypeInfo[T], tops tpopts.Options) (err error) {
 	return
+}
+
+// NewUnsupportedQualifiedNameError reports a name the scanner cannot parse.
+func NewUnsupportedQualifiedNameError[T QualifiedName](name T) error {
+	return fmt.Errorf("unsupported '%v' QualifiedTypeName", name)
 }

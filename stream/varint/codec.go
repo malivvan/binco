@@ -1,3 +1,7 @@
+// Package varint writes variable-length integers to a wire.
+//
+// The encoding matches the buffer codecs of
+
 package varint
 
 import (

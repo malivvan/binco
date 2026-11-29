@@ -2,7 +2,7 @@ package direct
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/internal/streamio"
+	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/stream"
 	stropts "github.com/malivvan/binco/stream/config/string"
 	"github.com/malivvan/binco/stream/values"
@@ -52,7 +52,7 @@ func (s textView) Unmarshal(r stream.Reader) (v string, n int, err error) {
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = streamio.ReadFixed(r, length)
+	body, n1, err = internal.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return
@@ -88,7 +88,7 @@ func (s checkedText) Unmarshal(r stream.Reader) (v string, n int, err error) {
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = streamio.ReadFixed(r, length)
+	body, n1, err = internal.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return
@@ -110,7 +110,7 @@ func (s textView) UnmarshalBudget(r stream.Reader, budget *binco.Budget) (v stri
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = streamio.ReadFixed(r, length)
+	body, n1, err = internal.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return
@@ -131,7 +131,7 @@ func (s textView) SkipBudget(r stream.Reader, budget *binco.Budget) (n int, err 
 		return n, err
 	}
 	var n1 int
-	n1, err = streamio.DiscardFixed(r, length)
+	n1, err = internal.DiscardFixed(r, length)
 	n += n1
 	return
 }

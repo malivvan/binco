@@ -158,3 +158,19 @@ func DecodeBudget[T any](s Serializer[T], bs []byte, budget *Budget) (v T, err e
 	v, _, err = UnmarshalBudget(s, bs, budget)
 	return
 }
+
+// Validator inspects a decoded value, or a decoded length, and can reject the payload.
+type Validator[T any] interface {
+	Validate(t T) error
+}
+
+// ValidatorFn adapts a function to the Validator interface.
+type ValidatorFn[T any] func(t T) (err error)
+
+// Validate calls the function.
+func (fn ValidatorFn[T]) Validate(t T) (err error) {
+	return fn(t)
+}
+
+// Type identifies the type of a payload. It is written as a positive integer in front of the data.
+type Type uint

@@ -2,7 +2,7 @@ package values
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/internal/streamio"
+	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/stream"
 	bslopts "github.com/malivvan/binco/stream/config/bytes"
 	stropts "github.com/malivvan/binco/stream/config/string"
@@ -53,7 +53,7 @@ func (s textCodec) Unmarshal(r stream.Reader) (v string, n int, err error) {
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = streamio.ReadFixed(r, length)
+	body, n1, err = internal.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return
@@ -89,7 +89,7 @@ func (s checkedText) Unmarshal(r stream.Reader) (v string, n int, err error) {
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = streamio.ReadFixed(r, length)
+	body, n1, err = internal.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return
@@ -125,7 +125,7 @@ func SkipString(r stream.Reader, lenSerializer stream.Serializer[int]) (n int, e
 		return n, binco.ErrNegativeLength
 	}
 	var n1 int
-	n1, err = streamio.DiscardFixed(r, length)
+	n1, err = internal.DiscardFixed(r, length)
 	n += n1
 	return
 }
@@ -188,7 +188,7 @@ func SkipByteSlice(r stream.Reader, lenSerializer stream.Serializer[int]) (n int
 		return n, binco.ErrNegativeLength
 	}
 	var n1 int
-	n1, err = streamio.DiscardFixed(r, length)
+	n1, err = internal.DiscardFixed(r, length)
 	n += n1
 	return
 }
@@ -202,7 +202,7 @@ func (s blobCodec) Unmarshal(r stream.Reader) (v []byte, n int, err error) {
 		return nil, n, binco.ErrNegativeLength
 	}
 	var n1 int
-	v, n1, err = streamio.ReadFixed(r, length)
+	v, n1, err = internal.ReadFixed(r, length)
 	n += n1
 	return
 }
@@ -220,7 +220,7 @@ func (s blobCodec) Skip(r stream.Reader) (n int, err error) {
 		return n, binco.ErrNegativeLength
 	}
 	var n1 int
-	n1, err = streamio.DiscardFixed(r, length)
+	n1, err = internal.DiscardFixed(r, length)
 	n += n1
 	return
 }
@@ -244,7 +244,7 @@ func (s checkedBlob) Unmarshal(r stream.Reader) (v []byte, n int, err error) {
 		}
 	}
 	var n1 int
-	v, n1, err = streamio.ReadFixed(r, length)
+	v, n1, err = internal.ReadFixed(r, length)
 	n += n1
 	return
 }
@@ -263,7 +263,7 @@ func (s textCodec) UnmarshalBudget(r stream.Reader, budget *binco.Budget) (v str
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = streamio.ReadFixed(r, length)
+	body, n1, err = internal.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return
@@ -284,7 +284,7 @@ func (s textCodec) SkipBudget(r stream.Reader, budget *binco.Budget) (n int, err
 		return n, err
 	}
 	var n1 int
-	n1, err = streamio.DiscardFixed(r, length)
+	n1, err = internal.DiscardFixed(r, length)
 	n += n1
 	return
 }
@@ -314,7 +314,7 @@ func (s blobCodec) UnmarshalBudget(r stream.Reader, budget *binco.Budget) (v []b
 		return nil, n, err
 	}
 	var n1 int
-	v, n1, err = streamio.ReadFixed(r, length)
+	v, n1, err = internal.ReadFixed(r, length)
 	n += n1
 	return
 }
@@ -332,7 +332,7 @@ func (s blobCodec) SkipBudget(r stream.Reader, budget *binco.Budget) (n int, err
 		return n, err
 	}
 	var n1 int
-	n1, err = streamio.DiscardFixed(r, length)
+	n1, err = internal.DiscardFixed(r, length)
 	n += n1
 	return
 }

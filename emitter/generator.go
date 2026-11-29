@@ -21,7 +21,7 @@ import (
 	bldr "github.com/malivvan/binco/emitter/spec/builder"
 	cnvtr "github.com/malivvan/binco/emitter/spec/converter"
 	"github.com/malivvan/binco/emitter/typename"
-	"github.com/malivvan/binco/internal/importfix"
+	"github.com/malivvan/binco/internal"
 )
 
 // Generator collects the types to generate code for and renders the result.
@@ -212,7 +212,7 @@ func (g *Generator) Generate() (scratch []byte, err error) {
 		return nil, fmt.Errorf("%w: %w", ErrCodeGenFailed, err)
 	}
 	tmp := buf.Bytes()
-	scratch, err = importfix.Process(tmp)
+	scratch, err = internal.Process(tmp)
 	if err != nil {
 		return tmp, fmt.Errorf("%w: %v", ErrCodeGenFailed, err)
 	}

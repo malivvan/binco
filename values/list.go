@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco"
 	slopts "github.com/malivvan/binco/config/slice"
-	"github.com/malivvan/binco/internal/fixedwidth"
+	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -74,7 +74,7 @@ func MarshalSlice[T any](v []T, elemSerializer binco.Serializer[T],
 	lenSerializer binco.Serializer[int], bs []byte,
 ) (n int) {
 	n = lenSerializer.Marshal(len(v), bs)
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok {
+	if width, ok := internal.Of[T](elemSerializer); ok {
 		if len(v) == 0 {
 			return n
 		}
@@ -110,7 +110,7 @@ func UnmarshalSlice[T any](bs []byte, elemSerializer binco.Serializer[T],
 		err = binco.ErrNegativeLength
 		return
 	}
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok {
+	if width, ok := internal.Of[T](elemSerializer); ok {
 		return unmarshalFixedSlice[T](bs, n, length, width)
 	}
 	// Elements take at least one byte each; allocating more than the input can
@@ -163,7 +163,7 @@ func SizeSlice[T any](v []T, elemSerializer binco.Serializer[T],
 ) (size int) {
 	length := len(v)
 	size = lenSerializer.Size(length)
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok && length <= math.MaxInt/width {
+	if width, ok := internal.Of[T](elemSerializer); ok && length <= math.MaxInt/width {
 		return size + length*width
 	}
 	for i := range length {
@@ -184,7 +184,7 @@ func SkipSlice[T any](bs []byte, elemSerializer binco.Serializer[T],
 		err = binco.ErrNegativeLength
 		return
 	}
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok {
+	if width, ok := internal.Of[T](elemSerializer); ok {
 		if err = binco.CheckLengthElem(bs, n, length, width); err != nil {
 			return n, err
 		}
@@ -230,7 +230,7 @@ func UnmarshalValidSlice[T any](bs []byte, elemSerializer binco.Serializer[T],
 	// A fixed-width element with no element validator takes the same one-copy
 	// path the streaming codec uses; the length validator has already run.
 	if elemVl == nil {
-		if width, ok := fixedwidth.Of[T](elemSerializer); ok {
+		if width, ok := internal.Of[T](elemSerializer); ok {
 			return unmarshalFixedSlice[T](bs, n, length, width)
 		}
 	}
@@ -291,7 +291,7 @@ func unmarshalSliceBudget[T any](bs []byte, elemSerializer binco.Serializer[T],
 	if length < 0 {
 		return nil, n, binco.ErrNegativeLength
 	}
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok && elemVl == nil {
+	if width, ok := internal.Of[T](elemSerializer); ok && elemVl == nil {
 		if err = binco.CheckLengthElemBudget(bs, n, length, width, budget); err != nil {
 			return nil, n, err
 		}
@@ -338,7 +338,7 @@ func skipSliceBudget[T any](bs []byte, elemSerializer binco.Serializer[T],
 	if length < 0 {
 		return n, binco.ErrNegativeLength
 	}
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok {
+	if width, ok := internal.Of[T](elemSerializer); ok {
 		if err = binco.CheckLengthElemBudget(bs, n, length, width, budget); err != nil {
 			return n, err
 		}

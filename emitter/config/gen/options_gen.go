@@ -13,7 +13,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/emitter/classifier"
 	"github.com/malivvan/binco/emitter/typename"
-	"github.com/malivvan/binco/internal/modpath"
+	"github.com/malivvan/binco/internal"
 )
 
 // ImportPath is a Go import path.
@@ -89,7 +89,7 @@ func WithPackage(str string) SetOption {
 // WithImport adds an import path to the generated file.
 func WithImport(importPath string) SetOption {
 	return func(o *Options) (err error) {
-		if err = modpath.CheckImportPath(importPath); err != nil {
+		if err = internal.CheckImportPath(importPath); err != nil {
 			err = NewInvalidImportPathError(importPath)
 			return
 		}
@@ -101,7 +101,7 @@ func WithImport(importPath string) SetOption {
 // WithImportAlias adds an import path together with the alias used to refer to it.
 func WithImportAlias(importPath, alias string) SetOption {
 	return func(o *Options) (err error) {
-		if err = modpath.CheckImportPath(importPath); err != nil {
+		if err = internal.CheckImportPath(importPath); err != nil {
 			err = NewInvalidImportPathError(importPath)
 			return
 		}
@@ -216,3 +216,15 @@ func Apply(ops []SetOption, o *Options) (err error) {
 func addImportAlias(o *Options) {
 	o.importAliases[ImportPath(o.PkgPath)] = Alias(o.Package)
 }
+
+// Mode selects the codec family the generator emits.
+type Mode int
+
+const (
+	// ModeSafe selects the copying codecs (the generator default).
+	ModeSafe Mode = iota
+	// ModeUnsafe selects the zero-copy codecs.
+	ModeUnsafe
+	// ModeNotUnsafe selects the zero-copy codecs with the copying string codec.
+	ModeNotUnsafe
+)

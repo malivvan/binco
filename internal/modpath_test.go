@@ -1,9 +1,9 @@
-package modpath_test
+package internal_test
 
 import (
 	"testing"
 
-	"github.com/malivvan/binco/internal/modpath"
+	"github.com/malivvan/binco/internal"
 )
 
 func TestCheckPath(t *testing.T) {
@@ -17,7 +17,7 @@ func TestCheckPath(t *testing.T) {
 		"example.com/x~a", // a tilde followed by non-digits is not a short name
 	}
 	for _, path := range valid {
-		if err := modpath.CheckPath(path); err != nil {
+		if err := internal.CheckPath(path); err != nil {
 			t.Fatalf("CheckPath(%q) = %v, want nil", path, err)
 		}
 	}
@@ -45,7 +45,7 @@ func TestCheckPath(t *testing.T) {
 		"gopkg.in/yaml.v2-unstable-extra",
 	}
 	for _, path := range invalid {
-		if err := modpath.CheckPath(path); err == nil {
+		if err := internal.CheckPath(path); err == nil {
 			t.Fatalf("CheckPath(%q) returned nil, want an error", path)
 		}
 	}
@@ -62,7 +62,7 @@ func TestCheckImportPath(t *testing.T) {
 		"example.com/x/y_z_1",
 	}
 	for _, path := range valid {
-		if err := modpath.CheckImportPath(path); err != nil {
+		if err := internal.CheckImportPath(path); err != nil {
 			t.Fatalf("CheckImportPath(%q) = %v, want nil", path, err)
 		}
 	}
@@ -79,7 +79,7 @@ func TestCheckImportPath(t *testing.T) {
 		"example.com/x/y_z~1", // looks like a Windows short name
 	}
 	for _, path := range invalid {
-		if err := modpath.CheckImportPath(path); err == nil {
+		if err := internal.CheckImportPath(path); err == nil {
 			t.Fatalf("CheckImportPath(%q) returned nil, want an error", path)
 		}
 	}

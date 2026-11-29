@@ -1,4 +1,4 @@
-package importfix_test
+package internal_test
 
 import (
 	"go/parser"
@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/malivvan/binco/internal/importfix"
+	"github.com/malivvan/binco/internal"
 )
 
 func process(t *testing.T, src string) string {
 	t.Helper()
-	out, err := importfix.Process([]byte(src))
+	out, err := internal.Process([]byte(src))
 	if err != nil {
 		t.Fatalf("Process: %v", err)
 	}
@@ -160,7 +160,7 @@ func f() { _ = unknown.Thing() }
 // TestReportsParseErrors checks that invalid source is reported instead of being
 // formatted into something else.
 func TestReportsParseErrors(t *testing.T) {
-	if _, err := importfix.Process([]byte("package p\n\nfunc {")); err == nil {
+	if _, err := internal.Process([]byte("package p\n\nfunc {")); err == nil {
 		t.Fatal("Process accepted invalid source")
 	}
 }

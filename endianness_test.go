@@ -7,7 +7,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/direct"
-	"github.com/malivvan/binco/internal/fixedwidth"
+	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/stream"
 	wscalar "github.com/malivvan/binco/stream/scalar"
@@ -109,18 +109,18 @@ func TestEmptySliceUsesTheSameBytesOnBothPaths(t *testing.T) {
 // exactly on a little-endian host, for a raw little-endian codec whose width
 // matches the element type.
 func TestFixedWidthGuardFollowsTheHost(t *testing.T) {
-	width, ok := fixedwidth.Of[int32](scalar.Int32)
+	width, ok := internal.Of[int32](scalar.Int32)
 	if ok != binco.HostLittleEndian {
-		t.Fatalf("fixedwidth.Of(scalar.Int32) ok = %v, want %v", ok, binco.HostLittleEndian)
+		t.Fatalf("internal.Of(scalar.Int32) ok = %v, want %v", ok, binco.HostLittleEndian)
 	}
 	if ok && width != 4 {
-		t.Fatalf("fixedwidth.Of(scalar.Int32) width = %d, want 4", width)
+		t.Fatalf("internal.Of(scalar.Int32) width = %d, want 4", width)
 	}
-	if _, ok := fixedwidth.Of[int32](varint.Int32); ok {
-		t.Fatal("fixedwidth.Of accepted a varint codec")
+	if _, ok := internal.Of[int32](varint.Int32); ok {
+		t.Fatal("internal.Of accepted a varint codec")
 	}
-	if _, ok := fixedwidth.Of[int64](scalar.Int32); ok {
-		t.Fatal("fixedwidth.Of accepted a codec whose width differs from the element type")
+	if _, ok := internal.Of[int64](scalar.Int32); ok {
+		t.Fatal("internal.Of accepted a codec whose width differs from the element type")
 	}
 }
 
@@ -155,7 +155,7 @@ func TestBigEndianHost(t *testing.T) {
 	if binco.HostLittleEndian {
 		t.Fatal("a big-endian target reports HostLittleEndian")
 	}
-	if width, ok := fixedwidth.Of[int32](scalar.Int32); ok {
+	if width, ok := internal.Of[int32](scalar.Int32); ok {
 		t.Fatalf("the bulk path is enabled on a big-endian host (width %d)", width)
 	}
 	if got, want := binco.Encode(scalar.Uint32, 0x01020304), []byte{0x04, 0x03, 0x02, 0x01}; !bytes.Equal(got, want) {

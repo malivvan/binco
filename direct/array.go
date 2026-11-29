@@ -1,3 +1,15 @@
+// Package direct encodes and decodes through direct memory access.
+//
+// The codecs here produce the same bytes as scalar and value, but they hand
+// out strings and byte slices that point into the input buffer instead of
+// copying it. That makes them the fastest option in this module, at one cost: a
+// decoded string or slice is only valid while its buffer is, and must not be
+// modified. Reusing the buffer (for example through a sync.Pool of read
+// buffers) silently mutates values that were already decoded, and any small
+// string keeps the whole buffer alive.
+//
+// Fixed-width scalars are converted with encoding/binary, so the
+
 package direct
 
 import (

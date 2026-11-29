@@ -1,10 +1,10 @@
-package fixedwidth_test
+package internal_test
 
 import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/internal/fixedwidth"
+	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/varint"
 )
@@ -17,10 +17,10 @@ func TestOfAcceptsRawScalars(t *testing.T) {
 		width int
 		ok    func() (int, bool)
 	}{
-		{"int32", 4, func() (int, bool) { return fixedwidth.Of[int32](scalar.Int32) }},
-		{"uint64", 8, func() (int, bool) { return fixedwidth.Of[uint64](scalar.Uint64) }},
-		{"float64", 8, func() (int, bool) { return fixedwidth.Of[float64](scalar.Float64) }},
-		{"byte", 1, func() (int, bool) { return fixedwidth.Of[byte](scalar.Byte) }},
+		{"int32", 4, func() (int, bool) { return internal.Of[int32](scalar.Int32) }},
+		{"uint64", 8, func() (int, bool) { return internal.Of[uint64](scalar.Uint64) }},
+		{"float64", 8, func() (int, bool) { return internal.Of[float64](scalar.Float64) }},
+		{"byte", 1, func() (int, bool) { return internal.Of[byte](scalar.Byte) }},
 	} {
 		width, ok := tc.ok()
 		if !ok || width != tc.width {
@@ -33,11 +33,11 @@ func TestOfAcceptsRawScalars(t *testing.T) {
 // element-by-element path.
 func TestOfRejectsMismatches(t *testing.T) {
 	// Not a fixed-width codec.
-	if _, ok := fixedwidth.Of[int](varint.Int); ok {
+	if _, ok := internal.Of[int](varint.Int); ok {
 		t.Fatal("Of accepted a varint codec")
 	}
 	// Fixed width, but not the size of the Go type.
-	if _, ok := fixedwidth.Of[int16](scalar.Int32); ok {
+	if _, ok := internal.Of[int16](scalar.Int32); ok {
 		t.Fatal("Of accepted a codec whose width differs from the type")
 	}
 	// A codec that reports a width but is not implemented as raw bytes cannot

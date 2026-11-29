@@ -1,3 +1,7 @@
+// Package ptrmap encodes values whose pointers matter.
+//
+// A plain pointer codec in
+
 package pointer
 
 import (

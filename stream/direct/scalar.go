@@ -1,3 +1,10 @@
+// Package direct provides the streaming counterparts of the zero-copy codecs.
+//
+// The bytes are identical to those of stream/scalar, but fixed-width scalars
+// are converted through a small local buffer and written with one call instead
+// of one call per byte. Strings are allocated while decoding, because a wire
+// cannot expose bytes it has not read yet, so this
+
 package direct
 
 import (
@@ -370,3 +377,17 @@ func (s f32View) Size(v float32) (n int) {
 func (s f32View) Skip(r stream.Reader) (n int, err error) {
 	return scalar.Float32.Skip(r)
 }
+
+// This package used to refuse to run on a big-endian host, because it converted
+// scalars by reinterpreting the value's bytes in place. The conversions now go
+// through encoding/binary with an explicit little-endian order, so the host byte
+// order no longer matters.
+//
+// Strings and byte slices are still allocated while decoding: a stream cannot
+// expose bytes it has not read yet.
+
+// Complex64 serializes a complex64 with the same bytes as stream/scalar.Complex64.
+var Complex64 = scalar.Complex64
+
+// Complex128 serializes a complex128 with the same bytes as stream/scalar.Complex128.
+var Complex128 = scalar.Complex128

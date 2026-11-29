@@ -366,3 +366,17 @@ func (s f32View) Size(v float32) (size int) {
 func (s f32View) Skip(bs []byte) (n int, err error) {
 	return scalar.SkipInteger32(bs)
 }
+
+// This package used to refuse to run on a big-endian host, because it read and
+// wrote scalars by reinterpreting the bytes of the value in place. The codecs
+// now convert through encoding/binary with an explicit little-endian order, so
+// the byte order of the host no longer matters and no such check is needed.
+//
+// The zero-copy property is unaffected: strings and byte slices still alias the
+// input buffer, and arrays are still decoded by reinterpreting their memory.
+
+// Complex64 serializes a complex64 with the same bytes as scalar.Complex64.
+var Complex64 = scalar.Complex64
+
+// Complex128 serializes a complex128 with the same bytes as scalar.Complex128.
+var Complex128 = scalar.Complex128

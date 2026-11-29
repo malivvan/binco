@@ -5,8 +5,7 @@ import (
 	"unsafe"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/internal/fixedwidth"
-	"github.com/malivvan/binco/internal/streamio"
+	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/stream"
 	slopts "github.com/malivvan/binco/stream/config/slice"
 	"github.com/malivvan/binco/stream/varint"
@@ -84,7 +83,7 @@ func MarshalSlice[T any](v []T, elemSerializer stream.Serializer[T],
 	if err != nil {
 		return
 	}
-	if _, ok := fixedwidth.Of[T](elemSerializer); ok {
+	if _, ok := internal.Of[T](elemSerializer); ok {
 		if len(v) == 0 {
 			return n, nil
 		}
@@ -118,7 +117,7 @@ func UnmarshalSlice[T any](elemSerializer stream.Serializer[T],
 	if length < 0 {
 		return nil, n, binco.ErrNegativeLength
 	}
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok {
+	if width, ok := internal.Of[T](elemSerializer); ok {
 		return unmarshalFixedSlice[T](r, n, length, width)
 	}
 	v = make([]T, 0, hintLength(length))
@@ -159,7 +158,7 @@ func unmarshalFixedSlice[T any](r stream.Reader, n, length, width int) (
 	if total == 0 {
 		return []T{}, n, nil
 	}
-	body, n1, err := streamio.ReadFixed(r, total)
+	body, n1, err := internal.ReadFixed(r, total)
 	n += n1
 	if err != nil {
 		return nil, n, err
@@ -185,7 +184,7 @@ func hintLength(length int) int {
 func SizeSlice[T any](v []T, elemSerializer stream.Serializer[T],
 	lenSerializer stream.Serializer[int]) (size int) {
 	size = lenSerializer.Size(len(v))
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok && len(v) <= math.MaxInt/width {
+	if width, ok := internal.Of[T](elemSerializer); ok && len(v) <= math.MaxInt/width {
 		return size + len(v)*width
 	}
 	for i := range v {
@@ -204,12 +203,12 @@ func SkipSlice[T any](elemSerializer stream.Serializer[T],
 	if length < 0 {
 		return n, binco.ErrNegativeLength
 	}
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok {
+	if width, ok := internal.Of[T](elemSerializer); ok {
 		if length > math.MaxInt/width {
 			return n, binco.ErrTooLargeLength
 		}
 		var n1 int
-		n1, err = streamio.DiscardFixed(r, length*width)
+		n1, err = internal.DiscardFixed(r, length*width)
 		n += n1
 		return n, err
 	}
@@ -247,7 +246,7 @@ func UnmarshalValidSlice[T any](elemSerializer stream.Serializer[T],
 		}
 	}
 	if elemVl == nil {
-		if width, ok := fixedwidth.Of[T](elemSerializer); ok {
+		if width, ok := internal.Of[T](elemSerializer); ok {
 			return unmarshalFixedSlice[T](r, n, length, width)
 		}
 	}
@@ -309,7 +308,7 @@ func unmarshalSliceBudget[T any](r stream.Reader, elemSerializer stream.Serializ
 	if err = budget.AddElems(length); err != nil {
 		return nil, n, err
 	}
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok && elemVl == nil {
+	if width, ok := internal.Of[T](elemSerializer); ok && elemVl == nil {
 		if length > math.MaxInt/width {
 			return nil, n, binco.ErrTooLargeLength
 		}
@@ -359,7 +358,7 @@ func skipSliceBudget[T any](r stream.Reader, elemSerializer stream.Serializer[T]
 	if err = budget.AddElems(length); err != nil {
 		return n, err
 	}
-	if width, ok := fixedwidth.Of[T](elemSerializer); ok {
+	if width, ok := internal.Of[T](elemSerializer); ok {
 		if length > math.MaxInt/width {
 			return n, binco.ErrTooLargeLength
 		}
@@ -367,7 +366,7 @@ func skipSliceBudget[T any](r stream.Reader, elemSerializer stream.Serializer[T]
 			return n, err
 		}
 		var n1 int
-		n1, err = streamio.DiscardFixed(r, length*width)
+		n1, err = internal.DiscardFixed(r, length*width)
 		n += n1
 		return n, err
 	}

@@ -4,7 +4,7 @@ import (
 	"go/token"
 	"path"
 
-	"github.com/malivvan/binco/internal/modpath"
+	"github.com/malivvan/binco/internal"
 )
 
 // Package is a Go package name.
@@ -30,7 +30,7 @@ func (p PkgPath) Base() string {
 
 // StrToPkgPath checks that str is a valid import path.
 func StrToPkgPath(str string) (path PkgPath, err error) {
-	if err = modpath.CheckPath(str); err != nil {
+	if err = internal.CheckPath(str); err != nil {
 		err = NewInvalidPkgPathError(str)
 		return
 	}
