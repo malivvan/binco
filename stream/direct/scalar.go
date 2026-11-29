@@ -1,4 +1,4 @@
-package zerocopy
+package direct
 
 import (
 	"math"

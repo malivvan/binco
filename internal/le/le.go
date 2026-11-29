@@ -1,6 +1,6 @@
 // Package le reads and writes little-endian fixed-width values in a byte slice.
 //
-// The buffer codecs of package scalar and package zerocopy need the same
+// The buffer codecs of package scalar and package direct need the same
 // byte-level work; this package is the one implementation they share. The
 // encoding is always little-endian, whatever the host byte order is, and every
 // function checks the input or output length before touching it.

@@ -7,13 +7,13 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/internal/fixedwidth"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/stream"
 	wcomposite "github.com/malivvan/binco/stream/composite"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	"github.com/malivvan/binco/varnum"
-	"github.com/malivvan/binco/zerocopy"
 )
 
 // TestHostEndiannessMatchesStdlib pins the flag the bulk fast path depends on to
@@ -38,10 +38,10 @@ func TestWireBytesAreLittleEndianOnEveryHost(t *testing.T) {
 		{"scalar.Uint32", binco.Encode(scalar.Uint32, 0x01020304), []byte{0x04, 0x03, 0x02, 0x01}},
 		{"scalar.Uint64", binco.Encode(scalar.Uint64, 0x0102030405060708), []byte{8, 7, 6, 5, 4, 3, 2, 1}},
 		{"scalar.Float64", binco.Encode(scalar.Float64, 1.0), []byte{0, 0, 0, 0, 0, 0, 0xF0, 0x3F}},
-		{"zerocopy.Uint16", binco.Encode(zerocopy.Uint16, 0x1234), []byte{0x34, 0x12}},
-		{"zerocopy.Uint32", binco.Encode(zerocopy.Uint32, 0x01020304), []byte{0x04, 0x03, 0x02, 0x01}},
-		{"zerocopy.Uint64", binco.Encode(zerocopy.Uint64, 0x0102030405060708), []byte{8, 7, 6, 5, 4, 3, 2, 1}},
-		{"zerocopy.Float64", binco.Encode(zerocopy.Float64, 1.0), []byte{0, 0, 0, 0, 0, 0, 0xF0, 0x3F}},
+		{"direct.Uint16", binco.Encode(direct.Uint16, 0x1234), []byte{0x34, 0x12}},
+		{"direct.Uint32", binco.Encode(direct.Uint32, 0x01020304), []byte{0x04, 0x03, 0x02, 0x01}},
+		{"direct.Uint64", binco.Encode(direct.Uint64, 0x0102030405060708), []byte{8, 7, 6, 5, 4, 3, 2, 1}},
+		{"direct.Float64", binco.Encode(direct.Float64, 1.0), []byte{0, 0, 0, 0, 0, 0, 0xF0, 0x3F}},
 	}
 	for _, tc := range cases {
 		if !bytes.Equal(tc.got, tc.want) {
@@ -128,7 +128,7 @@ func TestFixedWidthGuardFollowsTheHost(t *testing.T) {
 // element codec's little-endian bytes, on any host.
 func TestArrayCodecIsHostIndependent(t *testing.T) {
 	values := [3]int32{1, -2, 3}
-	codec := zerocopy.NewArraySerializer[[3]int32, int32](scalar.Int32)
+	codec := direct.NewArraySerializer[[3]int32, int32](scalar.Int32)
 
 	want := []byte{3}
 	for _, v := range values {

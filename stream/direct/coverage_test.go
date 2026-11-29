@@ -1,4 +1,4 @@
-package zerocopy_test
+package direct_test
 
 import (
 	"bytes"
@@ -9,8 +9,8 @@ import (
 	"github.com/malivvan/binco"
 	arropts "github.com/malivvan/binco/stream/config/array"
 	stropts "github.com/malivvan/binco/stream/config/string"
+	"github.com/malivvan/binco/stream/direct"
 	"github.com/malivvan/binco/stream/varnum"
-	"github.com/malivvan/binco/stream/zerocopy"
 )
 
 // TestFixedWidth checks the bulk-path width every streaming scalar and timestamp
@@ -21,25 +21,25 @@ func TestFixedWidth(t *testing.T) {
 		s    binco.FixedWidth
 		want int
 	}{
-		{"Byte", zerocopy.Byte, 1},
-		{"Uint8", zerocopy.Uint8, 1},
-		{"Uint16", zerocopy.Uint16, 2},
-		{"Uint32", zerocopy.Uint32, 4},
-		{"Uint64", zerocopy.Uint64, 8},
-		{"Uint", zerocopy.Uint, 8},
-		{"Int8", zerocopy.Int8, 1},
-		{"Int16", zerocopy.Int16, 2},
-		{"Int32", zerocopy.Int32, 4},
-		{"Int64", zerocopy.Int64, 8},
-		{"Int", zerocopy.Int, 8},
-		{"TimeUnix", zerocopy.TimeUnix, 8},
-		{"TimeUnixMilli", zerocopy.TimeUnixMilli, 8},
-		{"TimeUnixMicro", zerocopy.TimeUnixMicro, 8},
-		{"TimeUnixNano", zerocopy.TimeUnixNano, 8},
-		{"TimeUnixUTC", zerocopy.TimeUnixUTC, 8},
-		{"TimeUnixMilliUTC", zerocopy.TimeUnixMilliUTC, 8},
-		{"TimeUnixMicroUTC", zerocopy.TimeUnixMicroUTC, 8},
-		{"TimeUnixNanoUTC", zerocopy.TimeUnixNanoUTC, 8},
+		{"Byte", direct.Byte, 1},
+		{"Uint8", direct.Uint8, 1},
+		{"Uint16", direct.Uint16, 2},
+		{"Uint32", direct.Uint32, 4},
+		{"Uint64", direct.Uint64, 8},
+		{"Uint", direct.Uint, 8},
+		{"Int8", direct.Int8, 1},
+		{"Int16", direct.Int16, 2},
+		{"Int32", direct.Int32, 4},
+		{"Int64", direct.Int64, 8},
+		{"Int", direct.Int, 8},
+		{"TimeUnix", direct.TimeUnix, 8},
+		{"TimeUnixMilli", direct.TimeUnixMilli, 8},
+		{"TimeUnixMicro", direct.TimeUnixMicro, 8},
+		{"TimeUnixNano", direct.TimeUnixNano, 8},
+		{"TimeUnixUTC", direct.TimeUnixUTC, 8},
+		{"TimeUnixMilliUTC", direct.TimeUnixMilliUTC, 8},
+		{"TimeUnixMicroUTC", direct.TimeUnixMicroUTC, 8},
+		{"TimeUnixNanoUTC", direct.TimeUnixNanoUTC, 8},
 	}
 	for _, tc := range codecs {
 		t.Run(tc.name, func(t *testing.T) {
@@ -57,8 +57,8 @@ func TestArraySerializerRejectsMismatchedTypes(t *testing.T) {
 		name string
 		call func()
 	}{
-		{"not an array", func() { zerocopy.NewArraySerializer[int, int](varnum.Int) }},
-		{"wrong element", func() { zerocopy.NewArraySerializer[[2]int, string](zerocopy.String) }},
+		{"not an array", func() { direct.NewArraySerializer[int, int](varnum.Int) }},
+		{"wrong element", func() { direct.NewArraySerializer[[2]int, string](direct.String) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			defer func() {
@@ -74,13 +74,13 @@ func TestArraySerializerRejectsMismatchedTypes(t *testing.T) {
 
 // TestArrayUnmarshalErrors covers the array decoder's early returns.
 func TestArrayUnmarshalErrors(t *testing.T) {
-	arrays := zerocopy.NewArraySerializer[[2]int, int](varnum.Int)
+	arrays := direct.NewArraySerializer[[2]int, int](varnum.Int)
 	if _, _, err := arrays.Unmarshal(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream = %v, want io.EOF", err)
 	}
 
 	// A signed length codec can produce a negative length.
-	signed := zerocopy.NewArraySerializer[[2]int, int](varnum.Int,
+	signed := direct.NewArraySerializer[[2]int, int](varnum.Int,
 		arropts.WithLenSerializer[int](varnum.Int))
 	if _, _, err := signed.Unmarshal(bytes.NewReader([]byte{1})); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
@@ -104,12 +104,12 @@ func TestArrayUnmarshalErrors(t *testing.T) {
 // a view of bytes it has not read yet.
 func TestCheckedTextReportsAnEmptyStream(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	text := zerocopy.NewStringSerializer(stropts.WithLenValidator(never))
+	text := direct.NewStringSerializer(stropts.WithLenValidator(never))
 	if _, _, err := text.Unmarshal(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
 		t.Fatalf("checked string Unmarshal of an empty stream = %v, want io.EOF", err)
 	}
 
-	negativeText := zerocopy.NewStringSerializer(stropts.WithLenSerializer(varnum.Int),
+	negativeText := direct.NewStringSerializer(stropts.WithLenSerializer(varnum.Int),
 		stropts.WithLenValidator(never))
 	if _, _, err := negativeText.Unmarshal(bytes.NewReader([]byte{1})); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("checked string Unmarshal of a negative length = %v, want ErrNegativeLength", err)

@@ -15,11 +15,11 @@ import (
 	"github.com/malivvan/binco/stream"
 	wcomposite "github.com/malivvan/binco/stream/composite"
 	sstropts "github.com/malivvan/binco/stream/config/string"
+	snative "github.com/malivvan/binco/stream/direct"
 	wptrmap "github.com/malivvan/binco/stream/ptrmap"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
-	snative "github.com/malivvan/binco/stream/zerocopy"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varnum"
 )

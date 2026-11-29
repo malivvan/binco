@@ -1,4 +1,4 @@
-package zerocopy_test
+package direct_test
 
 import (
 	"errors"
@@ -9,8 +9,8 @@ import (
 	arropts "github.com/malivvan/binco/config/array"
 	bslopts "github.com/malivvan/binco/config/byte_slice"
 	stropts "github.com/malivvan/binco/config/string"
+	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/varnum"
-	"github.com/malivvan/binco/zerocopy"
 )
 
 // TestFixedWidth checks the bulk-path width every scalar and timestamp codec
@@ -21,25 +21,25 @@ func TestFixedWidth(t *testing.T) {
 		s    binco.FixedWidth
 		want int
 	}{
-		{"Byte", zerocopy.Byte, 1},
-		{"Uint8", zerocopy.Uint8, 1},
-		{"Uint16", zerocopy.Uint16, 2},
-		{"Uint32", zerocopy.Uint32, 4},
-		{"Uint64", zerocopy.Uint64, 8},
-		{"Uint", zerocopy.Uint, 8},
-		{"Int8", zerocopy.Int8, 1},
-		{"Int16", zerocopy.Int16, 2},
-		{"Int32", zerocopy.Int32, 4},
-		{"Int64", zerocopy.Int64, 8},
-		{"Int", zerocopy.Int, 8},
-		{"TimeUnix", zerocopy.TimeUnix, 8},
-		{"TimeUnixMilli", zerocopy.TimeUnixMilli, 8},
-		{"TimeUnixMicro", zerocopy.TimeUnixMicro, 8},
-		{"TimeUnixNano", zerocopy.TimeUnixNano, 8},
-		{"TimeUnixUTC", zerocopy.TimeUnixUTC, 8},
-		{"TimeUnixMilliUTC", zerocopy.TimeUnixMilliUTC, 8},
-		{"TimeUnixMicroUTC", zerocopy.TimeUnixMicroUTC, 8},
-		{"TimeUnixNanoUTC", zerocopy.TimeUnixNanoUTC, 8},
+		{"Byte", direct.Byte, 1},
+		{"Uint8", direct.Uint8, 1},
+		{"Uint16", direct.Uint16, 2},
+		{"Uint32", direct.Uint32, 4},
+		{"Uint64", direct.Uint64, 8},
+		{"Uint", direct.Uint, 8},
+		{"Int8", direct.Int8, 1},
+		{"Int16", direct.Int16, 2},
+		{"Int32", direct.Int32, 4},
+		{"Int64", direct.Int64, 8},
+		{"Int", direct.Int, 8},
+		{"TimeUnix", direct.TimeUnix, 8},
+		{"TimeUnixMilli", direct.TimeUnixMilli, 8},
+		{"TimeUnixMicro", direct.TimeUnixMicro, 8},
+		{"TimeUnixNano", direct.TimeUnixNano, 8},
+		{"TimeUnixUTC", direct.TimeUnixUTC, 8},
+		{"TimeUnixMilliUTC", direct.TimeUnixMilliUTC, 8},
+		{"TimeUnixMicroUTC", direct.TimeUnixMicroUTC, 8},
+		{"TimeUnixNanoUTC", direct.TimeUnixNanoUTC, 8},
 	}
 	for _, tc := range codecs {
 		t.Run(tc.name, func(t *testing.T) {
@@ -57,14 +57,14 @@ func TestTimeUnmarshalRejectsTruncatedInput(t *testing.T) {
 		name string
 		s    binco.Serializer[time.Time]
 	}{
-		{"TimeUnix", zerocopy.TimeUnix},
-		{"TimeUnixMilli", zerocopy.TimeUnixMilli},
-		{"TimeUnixMicro", zerocopy.TimeUnixMicro},
-		{"TimeUnixNano", zerocopy.TimeUnixNano},
-		{"TimeUnixUTC", zerocopy.TimeUnixUTC},
-		{"TimeUnixMilliUTC", zerocopy.TimeUnixMilliUTC},
-		{"TimeUnixMicroUTC", zerocopy.TimeUnixMicroUTC},
-		{"TimeUnixNanoUTC", zerocopy.TimeUnixNanoUTC},
+		{"TimeUnix", direct.TimeUnix},
+		{"TimeUnixMilli", direct.TimeUnixMilli},
+		{"TimeUnixMicro", direct.TimeUnixMicro},
+		{"TimeUnixNano", direct.TimeUnixNano},
+		{"TimeUnixUTC", direct.TimeUnixUTC},
+		{"TimeUnixMilliUTC", direct.TimeUnixMilliUTC},
+		{"TimeUnixMicroUTC", direct.TimeUnixMicroUTC},
+		{"TimeUnixNanoUTC", direct.TimeUnixNanoUTC},
 	}
 	for _, tc := range codecs {
 		t.Run(tc.name, func(t *testing.T) {
@@ -79,8 +79,8 @@ func TestTimeUnmarshalRejectsTruncatedInput(t *testing.T) {
 // codecs' error return for an empty input.
 func TestCheckedTextReportsATruncatedLength(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	text := zerocopy.NewStringSerializer(stropts.WithLenValidator(never))
-	blob := zerocopy.NewByteSliceSerializer(bslopts.WithLenValidator(never))
+	text := direct.NewStringSerializer(stropts.WithLenValidator(never))
+	blob := direct.NewByteSliceSerializer(bslopts.WithLenValidator(never))
 
 	if _, _, err := text.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("checked string Unmarshal(nil) = %v, want ErrTruncated", err)
@@ -93,7 +93,7 @@ func TestCheckedTextReportsATruncatedLength(t *testing.T) {
 // TestArrayUnmarshalErrors covers the array decoder's early returns: a missing
 // length, a negative length, a mismatched length and the empty array.
 func TestArrayUnmarshalErrors(t *testing.T) {
-	arrays := zerocopy.NewArraySerializer[[2]int, int](varnum.Int)
+	arrays := direct.NewArraySerializer[[2]int, int](varnum.Int)
 	if _, _, err := arrays.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Unmarshal(nil) = %v, want ErrTruncated", err)
 	}
@@ -103,7 +103,7 @@ func TestArrayUnmarshalErrors(t *testing.T) {
 
 	// A signed length codec can produce a negative length; the array codec must
 	// reject it before reading anything.
-	signed := zerocopy.NewArraySerializer[[2]int, int](varnum.Int,
+	signed := direct.NewArraySerializer[[2]int, int](varnum.Int,
 		arropts.WithLenSerializer[int](varnum.Int))
 	if _, _, err := signed.Unmarshal(binco.Encode(varnum.Int, -1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
@@ -111,7 +111,7 @@ func TestArrayUnmarshalErrors(t *testing.T) {
 
 	// The empty array accepts exactly the zero length, and its built-in length
 	// validator rejects anything else.
-	empty := zerocopy.NewArraySerializer[[0]int, int](varnum.Int)
+	empty := direct.NewArraySerializer[[0]int, int](varnum.Int)
 	if _, n, err := empty.Unmarshal(binco.Encode(varnum.PositiveInt, 0)); err != nil || n != 1 {
 		t.Fatalf("Unmarshal of an empty array = (%d, %v)", n, err)
 	}

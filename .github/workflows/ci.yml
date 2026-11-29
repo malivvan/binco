@@ -174,13 +174,13 @@ jobs:
             target: FuzzMap
           - package: ./composite
             target: FuzzPtr
-          - package: ./zerocopy
+          - package: ./direct
             target: FuzzString
-          - package: ./zerocopy
+          - package: ./direct
             target: FuzzByteSlice
-          - package: ./zerocopy
+          - package: ./direct
             target: FuzzArray
-          - package: ./zerocopy
+          - package: ./direct
             target: FuzzScalars
           - package: ./scalar
             target: FuzzFixedWidth

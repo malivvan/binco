@@ -1,4 +1,4 @@
-package zerocopy_test
+package direct_test
 
 import (
 	"bytes"
@@ -10,9 +10,9 @@ import (
 	"github.com/malivvan/binco/stream"
 	sarropts "github.com/malivvan/binco/stream/config/array"
 	sstropts "github.com/malivvan/binco/stream/config/string"
+	snative "github.com/malivvan/binco/stream/direct"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
-	snative "github.com/malivvan/binco/stream/zerocopy"
 )
 
 func TestArrayEdgeCases(t *testing.T) {

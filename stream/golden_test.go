@@ -8,16 +8,16 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/stream"
 	wcomposite "github.com/malivvan/binco/stream/composite"
+	wdirect "github.com/malivvan/binco/stream/direct"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
-	wzerocopy "github.com/malivvan/binco/stream/zerocopy"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varnum"
-	"github.com/malivvan/binco/zerocopy"
 )
 
 // The buffer packages and stream implement the same format twice (D3). These
@@ -162,19 +162,19 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 		{
 			name: "array of int32",
 			buffer: func() []byte {
-				return binco.Encode(zerocopy.NewArraySerializer[[3]int32, int32](scalar.Int32),
+				return binco.Encode(direct.NewArraySerializer[[3]int32, int32](scalar.Int32),
 					[3]int32{1, -2, 300})
 			},
 			stream: func() []byte {
-				return streamBytes(t, wzerocopy.NewArraySerializer[[3]int32, int32](wscalar.Int32),
+				return streamBytes(t, wdirect.NewArraySerializer[[3]int32, int32](wscalar.Int32),
 					[3]int32{1, -2, 300})
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, wzerocopy.NewArraySerializer[[3]int32, int32](wscalar.Int32),
+				return decodeStream(t, wdirect.NewArraySerializer[[3]int32, int32](wscalar.Int32),
 					bs, [3]int32{1, -2, 300})
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, zerocopy.NewArraySerializer[[3]int32, int32](scalar.Int32),
+				return decodeBuffer(t, direct.NewArraySerializer[[3]int32, int32](scalar.Int32),
 					bs, [3]int32{1, -2, 300})
 			},
 		},

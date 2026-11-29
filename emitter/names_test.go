@@ -137,14 +137,14 @@ func TestSerializerFnsOf(t *testing.T) {
 
 	unsafeFns := newTestSerializerFns(t, genopts.WithUnsafe())
 	for _, tc := range []struct{ name, want string }{
-		{"int", "zerocopy.Int"},
-		{"int8", "zerocopy.Int8"},
-		{"uint64", "zerocopy.Uint64"},
-		{"float64", "zerocopy.Float64"},
-		{"bool", "zerocopy.Bool"},
-		{"string", "zerocopy.String"},
-		{"[]byte", "zerocopy.ByteSlice"},
-		{"time.Time", "zerocopy.TimeUnixUTC"},
+		{"int", "direct.Int"},
+		{"int8", "direct.Int8"},
+		{"uint64", "direct.Uint64"},
+		{"float64", "direct.Float64"},
+		{"bool", "direct.Bool"},
+		{"string", "direct.String"},
+		{"[]byte", "direct.ByteSlice"},
+		{"time.Time", "direct.TimeUnixUTC"},
 	} {
 		value, err := unsafeFns.Of(typename.FullName(tc.name), tpopts.Options{}, unsafeFns.gopts)
 		if err != nil {
@@ -156,7 +156,7 @@ func TestSerializerFnsOf(t *testing.T) {
 	}
 
 	notUnsafe := newTestSerializerFns(t, genopts.WithNotUnsafe())
-	if value, err := notUnsafe.Of("int", tpopts.Options{}, notUnsafe.gopts); err != nil || value != "zerocopy.Int" {
+	if value, err := notUnsafe.Of("int", tpopts.Options{}, notUnsafe.gopts); err != nil || value != "direct.Int" {
 		t.Fatalf("not-unsafe Of(int) = (%q, %v)", value, err)
 	}
 	if value, err := notUnsafe.Of("string", tpopts.Options{}, notUnsafe.gopts); err != nil || value != "composite.String" {

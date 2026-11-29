@@ -35,6 +35,11 @@ from it.
 
 ### Changed
 
+- The zero-copy package moved from `zerocopy` to `direct` (the
+  `emitter.DirectPkg` rule): import `github.com/malivvan/binco/direct` for
+  `direct.String`, `direct.ByteSlice`, the array codec and the fast scalars.
+  The streaming flavour is `stream/direct` and its customary alias in
+  hand-written code is `wdirect`.
 - The streaming tree moved from `wirefmt` to `stream`: import
   `github.com/malivvan/binco/stream` for `stream.Decode`, `stream.NewReader`
   and the `Reader`/`Writer` interfaces, and the matching subpackages of

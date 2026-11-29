@@ -91,7 +91,7 @@ var ErrBufferTooSmall = errors.New(ErrorPrefix + "buffer too small")
 // ErrWrongLength reports a length that does not match the type, such as a short array.
 var ErrWrongLength = errors.New(ErrorPrefix + "wrong length")
 
-// ErrUnsupportedArch reports a big-endian host, which package zerocopy cannot serve.
+// ErrUnsupportedArch reports a big-endian host, which package direct cannot serve.
 var ErrUnsupportedArch = errors.New(ErrorPrefix + "unsupported architecture, " +
 	"little-endian byte order is required")
 

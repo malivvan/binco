@@ -10,7 +10,7 @@ const (
 	VarnumPkg          = "varnum"
 	ScalarPkg          = "scalar"
 	CompositePkg       = "composite"
-	ZerocopyPkg        = "zerocopy"
+	DirectPkg          = "direct"
 	DefTimeSerializer  = "TimeUnixUTC"
 	TimeSerializerRule = "time_serializer"
 )
@@ -57,8 +57,8 @@ func portableRules(tops tpopts.Options) map[string]string {
 func nativeRules(tops tpopts.Options, opts genopts.Options) map[string]string {
 	var (
 		m              = make(map[string]string)
-		numPkg         = ZerocopyPkg
-		byteSlicePkg   = ZerocopyPkg
+		numPkg         = DirectPkg
+		byteSlicePkg   = DirectPkg
 		timeSerializer = DefTimeSerializer
 	)
 	if tops.NumEncoding != tpopts.NumEncodingUndefined {
@@ -79,14 +79,14 @@ func nativeRules(tops tpopts.Options, opts genopts.Options) map[string]string {
 	m["uint32"] = numPkg
 	m["uint16"] = numPkg
 
-	m["int8"] = ZerocopyPkg
-	m["uint8"] = ZerocopyPkg
-	m["float64"] = ZerocopyPkg
-	m["float32"] = ZerocopyPkg
-	m["time.Time"] = ZerocopyPkg
-	m["byte"] = ZerocopyPkg
-	m["bool"] = ZerocopyPkg
-	m["string"] = ZerocopyPkg
+	m["int8"] = DirectPkg
+	m["uint8"] = DirectPkg
+	m["float64"] = DirectPkg
+	m["float32"] = DirectPkg
+	m["time.Time"] = DirectPkg
+	m["byte"] = DirectPkg
+	m["bool"] = DirectPkg
+	m["string"] = DirectPkg
 
 	m["[]byte"] = byteSlicePkg
 	m["[]uint8"] = byteSlicePkg

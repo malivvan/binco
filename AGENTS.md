@@ -123,7 +123,7 @@ it, and delete it if a stray copy is left behind.
 ├── varnum/             LEB128 + ZigZag codecs
 ├── scalar/             fixed-width little-endian codecs and time
 ├── composite/          bool, string, []byte, pointer, slice, array-adjacent, map
-├── zerocopy/           zero-copy strings/blobs, array codec, fast scalars
+├── direct/           zero-copy strings/blobs, array codec, fast scalars
 ├── ptrmap/             shared pointers, cycles, Wrap
 ├── typeid/             DTM meta-codec and typed serializers
 ├── config/             option types: array, byte_slice, map, slice, string
@@ -151,7 +151,7 @@ it. Build it with an explicit output name (`make cli-build` or
 | `binco/varnum` | `binco/stream/varnum` | identical |
 | `binco/scalar` | `binco/stream/scalar` | identical |
 | `binco/composite` | `binco/stream/composite` | identical |
-| `binco/zerocopy` | `binco/stream/zerocopy` | identical |
+| `binco/direct` | `binco/stream/direct` | identical |
 | `binco/ptrmap` | `binco/stream/ptrmap` | identical |
 | `binco/typeid` | `binco/stream/typeid` | identical |
 | `binco/config/*` | `binco/stream/config/*` | n/a (options) |
@@ -208,14 +208,14 @@ emitter ──► templates ──► internal/importfix
    │
    ├─► spec ◄── spec/builder ◄── scanner, classifier, typename
    └─► spec/converter
-user code ──► ptrmap, typeid ──► composite, zerocopy ──► varnum, scalar ──► binco
+user code ──► ptrmap, typeid ──► composite, direct ──► varnum, scalar ──► binco
                                     │
                               config/* options
 ```
 
 * `binco` knows nothing about the codec packages. It defines the contract, the
   error values and the safety helpers.
-* `varnum`/`scalar`/`composite`/`zerocopy` depend only on `binco`, `config/*` and
+* `varnum`/`scalar`/`composite`/`direct` depend only on `binco`, `config/*` and
   each other where a container needs an element codec.
 * `ptrmap` and `typeid` compose codecs; they do not add wire types of their own.
 * `stream/*` mirrors the same layering for streams.
@@ -228,12 +228,12 @@ user code ──► ptrmap, typeid ──► composite, zerocopy ──► varnu
 | `varnum` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
 | `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
 | `composite` | length-prefixed containers and pointers | per-element interface dispatch |
-| `zerocopy` | aliasing strings/blobs, arrays | scalars converted with `encoding/binary`; arrays validated at construction |
+| `direct` | aliasing strings/blobs, arrays | scalars converted with `encoding/binary`; arrays validated at construction |
 | `ptrmap` | pointer identity, cycles | typed ids, per-value depth limit, `Wrap` clears the maps |
 | `typeid` | DTM dispatch | positive ids only; typed serializer embeds the id |
 
 A codec family must agree byte for byte with its siblings:
-`varnum`/`scalar`/`zerocopy` on numbers, `composite`/`zerocopy` on strings and
+`varnum`/`scalar`/`direct` on numbers, `composite`/`direct` on strings and
 blobs, buffer and stream everywhere.
 
 An `any` (empty interface) field has no runtime codec: the generator emits a DTM
@@ -276,8 +276,8 @@ import it.
 
 | Package | Responsibility | Shared by |
 |---------|----------------|-----------|
-| `le` | little-endian fixed-width coding in a `[]byte` | `scalar`, `zerocopy` |
-| `lew` | the same over an `io.Reader`/`io.Writer` | `stream/scalar`, `stream/zerocopy` |
+| `le` | little-endian fixed-width coding in a `[]byte` | `scalar`, `direct` |
+| `lew` | the same over an `io.Reader`/`io.Writer` | `stream/scalar`, `stream/direct` |
 | `fixedwidth` | decides whether a slice can be copied in bulk | both `composite` trees |
 | `wireio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
 | `importfix` | prunes unused imports, dedupes, groups, gofmts | `emitter` |
@@ -457,7 +457,7 @@ The suite is table-driven and lives next to the code. What it covers:
 | Package | Targets |
 |---------|---------|
 | `composite` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap`, `FuzzPtr` |
-| `zerocopy` | `FuzzString`, `FuzzByteSlice`, `FuzzArray`, `FuzzScalars` |
+| `direct` | `FuzzString`, `FuzzByteSlice`, `FuzzArray`, `FuzzScalars` |
 | `scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `ptrmap` | `FuzzPointer`, `FuzzPointerSlice` |
 | `typeid` | `FuzzDTM`, `FuzzTyped` |
@@ -470,7 +470,7 @@ The suite is table-driven and lives next to the code. What it covers:
 Every target asserts the same properties: arbitrary bytes never panic, the
 consumed count stays inside the input, `Skip` matches `Unmarshal`, and a decoded
 value round-trips with an exact `Size`. The buffer container targets and the
-`zerocopy` targets run under a memory limit so an allocation regression fails
+`direct` targets run under a memory limit so an allocation regression fails
 instead of killing the runner. Crashers
 are written to `<package>/testdata/fuzz/<target>`; commit them as seeds (one is
 already committed under `varnum/testdata/fuzz`).
@@ -619,7 +619,7 @@ Release checklist:
   register each implementation once.
 * **Field options are positional.** `stopts.WithField` is called once per struct
   field, including ignored ones; an ignored field does not shift the options.
-* **`zerocopy` aliasing.** A decoded string or `[]byte` points into the input
+* **`direct` aliasing.** A decoded string or `[]byte` points into the input
   buffer; never reuse or modify it while the value is alive.
 * **32-bit builds.** `int` is still 64-bit on the wire; tests must use explicit
   `int64`/`uint64` values where the host cannot hold them.

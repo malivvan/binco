@@ -12,10 +12,10 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
 	wcomposite "github.com/malivvan/binco/stream/composite"
+	wdirect "github.com/malivvan/binco/stream/direct"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
-	wzerocopy "github.com/malivvan/binco/stream/zerocopy"
 )
 
 // timeValue is the timestamp the time codecs round-trip.
@@ -95,14 +95,14 @@ func streamCases() []streamCase {
 			skip: func(r stream.Reader) (int, error) { return mp.Skip(r) },
 		},
 		{
-			name:           "zerocopy.String",
+			name:           "direct.String",
 			lengthPrefixed: true,
-			encode:         func(w stream.Writer) (int, error) { return wzerocopy.String.Marshal("hello world", w) },
+			encode:         func(w stream.Writer) (int, error) { return wdirect.String.Marshal("hello world", w) },
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wzerocopy.String.Unmarshal(r)
+				_, n, err := wdirect.String.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r stream.Reader) (int, error) { return wzerocopy.String.Skip(r) },
+			skip: func(r stream.Reader) (int, error) { return wdirect.String.Skip(r) },
 		},
 		{
 			name:           "typeid typed int32",
@@ -128,19 +128,19 @@ func streamCases() []streamCase {
 			},
 		},
 		{
-			name:           "zerocopy.Array",
+			name:           "direct.Array",
 			lengthPrefixed: true,
 			encode: func(w stream.Writer) (int, error) {
-				return wzerocopy.NewArraySerializer[[3]int32, int32](wscalar.Int32).
+				return wdirect.NewArraySerializer[[3]int32, int32](wscalar.Int32).
 					Marshal([3]int32{1, -2, 3}, w)
 			},
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wzerocopy.NewArraySerializer[[3]int32, int32](wscalar.Int32).
+				_, n, err := wdirect.NewArraySerializer[[3]int32, int32](wscalar.Int32).
 					Unmarshal(r)
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) {
-				return wzerocopy.NewArraySerializer[[3]int32, int32](wscalar.Int32).Skip(r)
+				return wdirect.NewArraySerializer[[3]int32, int32](wscalar.Int32).Skip(r)
 			},
 		},
 		{
@@ -178,14 +178,14 @@ func streamCases() []streamCase {
 			skip: func(r stream.Reader) (int, error) { return wscalar.TimeUnix.Skip(r) },
 		},
 		{
-			name:       "zerocopy.Uint64",
+			name:       "direct.Uint64",
 			fixedWidth: true,
-			encode:     func(w stream.Writer) (int, error) { return wzerocopy.Uint64.Marshal(1<<40, w) },
+			encode:     func(w stream.Writer) (int, error) { return wdirect.Uint64.Marshal(1<<40, w) },
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wzerocopy.Uint64.Unmarshal(r)
+				_, n, err := wdirect.Uint64.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r stream.Reader) (int, error) { return wzerocopy.Uint64.Skip(r) },
+			skip: func(r stream.Reader) (int, error) { return wdirect.Uint64.Skip(r) },
 		},
 	}
 }

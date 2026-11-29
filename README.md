@@ -101,7 +101,7 @@ architecture, conventions and commands.
   * [varnum](#82-varnum)
   * [scalar](#83-scalar)
   * [composite](#84-composite)
-  * [zerocopy](#85-zerocopy)
+  * [direct](#85-direct)
   * [ptrmap](#86-ptrmap)
   * [typeid](#87-typeid)
   * [config](#88-config)
@@ -141,7 +141,7 @@ struct above occupies five bytes, of which four carry actual information.
 ### Fast paths, chosen at compile time
 
 Every encoding decision is static: which codec, which width, which length
-prefix. The generator inlines the whole structure of a type, and the `zerocopy`
+prefix. The generator inlines the whole structure of a type, and the `direct`
 package avoids copies for strings and byte slices while keeping scalar work
 branch-free. Nothing in the hot path uses reflection, interfaces you did not ask
 for, or map lookups.
@@ -209,7 +209,7 @@ import (
 	"github.com/malivvan/binco/varnum"     // variable-length numbers
 	"github.com/malivvan/binco/scalar"     // fixed-width numbers and time
 	"github.com/malivvan/binco/composite"  // bool, string, []byte, pointers, slices, maps
-	"github.com/malivvan/binco/zerocopy"    // zero-copy scalars and containers
+	"github.com/malivvan/binco/direct"    // zero-copy scalars and containers
 	"github.com/malivvan/binco/ptrmap"     // pointer mapping
 	"github.com/malivvan/binco/typeid"     // type identifiers
 	"github.com/malivvan/binco/stream"    // streaming API
@@ -405,7 +405,7 @@ type Serializer[T any] interface {
 
 Codecs are values, not functions with hidden state. The exported ones are
 package-level variables (`varnum.Int`, `composite.String`, `scalar.Uint64`,
-`zerocopy.Int32`, ...) and constructors (`composite.NewSliceSerializer`, `ptrmap.NewPtrSerializer`,
+`direct.Int32`, ...) and constructors (`composite.NewSliceSerializer`, `ptrmap.NewPtrSerializer`,
 `typeid.NewSerializer`, ...). Because the interface is generic, codecs compose: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
@@ -505,16 +505,16 @@ within a family:
 |---------|----------|----------|
 | `varnum` | LEB128, ZigZag for signed | small and medium numbers, ids, counters |
 | `scalar` | fixed width, little-endian | large numbers, random-access data, speed |
-| `zerocopy` | fixed width, same bytes as `scalar`; zero-copy strings and blobs | hot paths, aliasing views |
+| `direct` | fixed width, same bytes as `scalar`; zero-copy strings and blobs | hot paths, aliasing views |
 
-`zerocopy` is byte-compatible with `scalar` for numbers and with `composite` for
+`direct` is byte-compatible with `scalar` for numbers and with `composite` for
 strings and byte slices, so switching codecs never changes the format, only the
 code.
 
 **Points to weigh**
 
 * Space: varint wins below the thresholds in [Fixed width](#134-fixed-width).
-* Speed: `scalar` and `zerocopy` win, because they avoid branches and bit assembly.
+* Speed: `scalar` and `direct` win, because they avoid branches and bit assembly.
 * Variance: `scalar` has constant size, which simplifies fixed-size records and
   random access into a stream of records.
 
@@ -530,10 +530,10 @@ extra and remove the local-time surprise.
 
 | Go type | safe (default) | `WithUnsafe` | `WithNotUnsafe` |
 |---------|----------------|--------------|-----------------|
-| `int`, `int64`, `int32`, `int16`, `uint`, ... | `varnum` | `zerocopy` | `zerocopy` |
-| `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `zerocopy` | `zerocopy` |
-| `bool`, `string`, `[]byte` | `composite` | `zerocopy` | `zerocopy` (`composite` for strings) |
-| `time.Time` | `scalar.TimeUnixUTC` | `zerocopy.TimeUnixUTC` | `zerocopy.TimeUnixUTC` |
+| `int`, `int64`, `int32`, `int16`, `uint`, ... | `varnum` | `direct` | `direct` |
+| `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `direct` | `direct` |
+| `bool`, `string`, `[]byte` | `composite` | `direct` | `direct` (`composite` for strings) |
+| `time.Time` | `scalar.TimeUnixUTC` | `direct.TimeUnixUTC` | `direct.TimeUnixUTC` |
 
 ## 6. Use cases
 
@@ -659,11 +659,11 @@ boundedBlob := composite.NewByteSliceSerializer(
 )
 ```
 
-**Zero-copy variants.** If the buffer outlives the value, `zerocopy` avoids the
+**Zero-copy variants.** If the buffer outlives the value, `direct` avoids the
 copy:
 
 ```go
-s, n, err := zerocopy.String.Unmarshal(bs)   // s aliases bs
+s, n, err := direct.String.Unmarshal(bs)   // s aliases bs
 ```
 
 Read [Zero-copy hot paths](#614-zero-copy-hot-paths) before using it.
@@ -865,13 +865,13 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/composite"
 	"github.com/malivvan/binco/varnum"
-	"github.com/malivvan/binco/zerocopy"
+	"github.com/malivvan/binco/direct"
 )
 
 func main() {
 	var (
 		value      = [3]int{1, 2, 3}
-		serializer = zerocopy.NewArraySerializer[[3]int, int](varnum.Int)
+		serializer = direct.NewArraySerializer[[3]int, int](varnum.Int)
 	)
 
 	size := serializer.Size(value)
@@ -3428,7 +3428,7 @@ value in reverse order, buffer that value first and use the buffer API.
 
 ### 6.14 Zero-copy hot paths
 
-`zerocopy` decodes strings and byte slices without copying: the returned value
+`direct` decodes strings and byte slices without copying: the returned value
 **aliases the input buffer**. That is the fastest option and the easiest to get
 wrong. The program below shows the payload equivalence with `composite`, the
 aliasing pitfall (a reused buffer changes strings that were already decoded), the
@@ -3447,13 +3447,13 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/composite"
 	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/zerocopy"
+	"github.com/malivvan/binco/direct"
 )
 
 func main() {
 
 	value := "hello"
-	fmt.Printf("zerocopy.String: %v\n", binco.Encode(zerocopy.String, value))
+	fmt.Printf("direct.String: %v\n", binco.Encode(direct.String, value))
 	fmt.Printf("composite.String:    %v\n\n", binco.Encode(composite.String, value))
 
 	messages := []string{"first", "second"}
@@ -3465,9 +3465,9 @@ func main() {
 	)
 	for _, msg := range messages {
 
-		n := copy(buf, binco.Encode(zerocopy.String, msg))
+		n := copy(buf, binco.Encode(direct.String, msg))
 
-		str, _, err := zerocopy.String.Unmarshal(buf[:n])
+		str, _, err := direct.String.Unmarshal(buf[:n])
 		if err != nil {
 			panic(err)
 		}
@@ -3481,8 +3481,8 @@ func main() {
 	fmt.Printf("\naliased strings after the loop: %q\n", aliased)
 	fmt.Printf("copied strings after the loop:  %q\n", copied)
 
-	payload := binco.Encode(zerocopy.ByteSlice, []byte{1, 2, 3})
-	data, _, err := zerocopy.ByteSlice.Unmarshal(payload)
+	payload := binco.Encode(direct.ByteSlice, []byte{1, 2, 3})
+	data, _, err := direct.ByteSlice.Unmarshal(payload)
 	if err != nil {
 		panic(err)
 	}
@@ -3500,17 +3500,17 @@ func main() {
 
 	parts := make([]string, 0, 4)
 	for _, v := range []uint64{0, 40, 1 << 40, ^uint64(0)} {
-		bs := binco.Encode(zerocopy.Uint64, v)
-		got, _, err := zerocopy.Uint64.Unmarshal(bs)
+		bs := binco.Encode(direct.Uint64, v)
+		got, _, err := direct.Uint64.Unmarshal(bs)
 		if err != nil {
 			panic(err)
 		}
 		parts = append(parts, fmt.Sprintf("%d (%d bytes)", got, len(bs)))
 	}
-	fmt.Printf("zerocopy.Uint64 round trips: %s\n", strings.Join(parts, ", "))
+	fmt.Printf("direct.Uint64 round trips: %s\n", strings.Join(parts, ", "))
 
 	arr := [3]int32{7, 8, 9}
-	arrSerializer := zerocopy.NewArraySerializer[[3]int32, int32](scalar.Int32)
+	arrSerializer := direct.NewArraySerializer[[3]int32, int32](scalar.Int32)
 	arrBS := binco.Encode(arrSerializer, arr)
 	gotArr, _, err := arrSerializer.Unmarshal(arrBS)
 	if err != nil {
@@ -3523,7 +3523,7 @@ func main() {
 Output:
 
 ```text
-zerocopy.String: [5 104 101 108 108 111]
+direct.String: [5 104 101 108 108 111]
 composite.String:    [5 104 101 108 108 111]
 
 processing "first"
@@ -3535,7 +3535,7 @@ copied strings after the loop:  ["first" "second"]
 decoded bytes: [1 2 3]
 after modifying the payload: [9 2 3] (the decoded slice changed)
 composite.ByteSlice copied [9 2 3] and is unaffected by the payload change to [3 7 2 3]
-zerocopy.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
+direct.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
 native array: [7 8 9] → [7 8 9] (13 bytes)
 ```
 
@@ -3969,7 +3969,7 @@ func writeOrder(w io.Writer, v Order) error {
 ```
 
 **Decoding allocations.** Slices, maps and strings allocate by construction.
-`zerocopy.String`/`zerocopy.ByteSlice` are the only zero-allocation decoders, and
+`direct.String`/`direct.ByteSlice` are the only zero-allocation decoders, and
 `Skip` is the only way to decode nothing. For a fixed-size message, decode into
 reused fields (a slice's backing array can be reused by decoding into
 `v.Items[:0]` and appending, which is what `composite` cannot do for you - it
@@ -4366,13 +4366,13 @@ g, err := emitter.NewGenerator(
 | `WithDTM` | pin the wire identifier of a versioned type or interface implementation |
 | `WithLogger` | receive the generator's warnings; the default discards them |
 | `WithStream` | generate streaming codecs |
-| `WithUnsafe` | generate with `binco/zerocopy` everywhere |
-| `WithNotUnsafe` | generate with `binco/zerocopy`, except for strings |
+| `WithUnsafe` | generate with `binco/direct` everywhere |
+| `WithNotUnsafe` | generate with `binco/direct`, except for strings |
 
 **Modes**
 
 * *Portable* (default): `varnum`, `scalar`, `composite`. No `unsafe` package at all.
-* *Unsafe*: `binco/zerocopy` for numbers, bools, strings, byte slices and time.
+* *Unsafe*: `binco/direct` for numbers, bools, strings, byte slices and time.
 * *Not unsafe*: like unsafe, but strings use the copying `composite` codec, which
   removes the zero-copy side effects.
 
@@ -5334,21 +5334,21 @@ composite.UnmarshalValidSlice
 composite.SkipBool
 ```
 
-### 8.5 zerocopy
+### 8.5 direct
 
 Same wire format as `scalar`/`composite`, faster, and zero-copy for strings and byte
 slices. Every scalar is available, plus arrays:
 
 ```go
-zerocopy.Bool, zerocopy.String, zerocopy.ByteSlice
-zerocopy.Byte, zerocopy.Uint8 ... zerocopy.Uint64, zerocopy.Uint
-zerocopy.Int8 ... zerocopy.Int64, zerocopy.Int
-zerocopy.Float32, zerocopy.Float64
-zerocopy.TimeUnix ... zerocopy.TimeUnixNanoUTC
+direct.Bool, direct.String, direct.ByteSlice
+direct.Byte, direct.Uint8 ... direct.Uint64, direct.Uint
+direct.Int8 ... direct.Int64, direct.Int
+direct.Float32, direct.Float64
+direct.TimeUnix ... direct.TimeUnixNanoUTC
 
-zerocopy.NewStringSerializer(opts ...stropts.SetOption)
-zerocopy.NewByteSliceSerializer(opts ...bslopts.SetOption)
-zerocopy.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V], opts ...arropts.SetOption[V])
+direct.NewStringSerializer(opts ...stropts.SetOption)
+direct.NewByteSliceSerializer(opts ...bslopts.SetOption)
+direct.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V], opts ...arropts.SetOption[V])
 ```
 
 Rules:
@@ -5509,8 +5509,8 @@ type MarshallerTyped interface {
 }
 ```
 
-Subpackages: `stream/varnum`, `stream/scalar`, `stream/composite`, `stream/zerocopy`,
-`stream/ptrmap`, `stream/typeid`, `stream/config/*`. `stream/zerocopy` has no byte slice
+Subpackages: `stream/varnum`, `stream/scalar`, `stream/composite`, `stream/direct`,
+`stream/ptrmap`, `stream/typeid`, `stream/config/*`. `stream/direct` has no byte slice
 codec: a wire cannot hand out a view of bytes it has not read yet, so byte slices
 go through `stream/composite`.
 
@@ -5532,7 +5532,7 @@ n := serializer.Marshal(v, bs)
 composite.NewSliceSerializer(varnum.Int)
 composite.NewMapSerializer(composite.String, varnum.Int)
 composite.NewPtrSerializer(composite.String)
-zerocopy.NewArraySerializer[[3]int, int](varnum.Int)
+direct.NewArraySerializer[[3]int, int](varnum.Int)
 
 // Validation
 composite.NewStringSerializer(stropts.WithLenValidator(vl))
@@ -5550,8 +5550,8 @@ ptrmap.NewPtrSerializer(ptrMap, revPtrMap, base)
 ptrmap.Wrap(ptrMap, revPtrMap, outer)
 
 // Zero copy
-zerocopy.String.Unmarshal(bs)      // aliases bs
-zerocopy.ByteSlice.Unmarshal(bs)   // aliases bs
+direct.String.Unmarshal(bs)      // aliases bs
+direct.ByteSlice.Unmarshal(bs)   // aliases bs
 strings.Clone(s) / bytes.Clone(b) // make it independent
 
 // Streaming
@@ -5587,7 +5587,7 @@ bs, err := g.Generate()
 | `emitter.ErrNameCollision` | two types would be generated under the same name |
 | `emitter.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
 | `binco.ErrUnsupportedIntSize` | kept for compatibility; no code path raises it now that `int` has a fixed wire width |
-| `binco.ErrUnsupportedArch` | kept for compatibility; `zerocopy` no longer requires a little-endian host |
+| `binco.ErrUnsupportedArch` | kept for compatibility; `direct` no longer requires a little-endian host |
 | `binco.UnexpectedDTMError` | a dispatcher read an unknown type identifier |
 | `binco.WrongDTMError` | `typeid.Serializer` read a different identifier than its own |
 | `io.EOF` (streams) | the stream ended cleanly between values |
@@ -5613,8 +5613,8 @@ if errors.As(err, &wrong) {
   exactly that many; `Skip` advances exactly as far.
 * Encoding is deterministic except for maps (iteration order) and pointer ids
   (assignment order). Everything else is a pure function of the value.
-* Buffer codecs and streaming codecs emit identical bytes; `scalar`/`zerocopy` agree
-  on numbers; `composite`/`zerocopy` agree on strings and byte slices.
+* Buffer codecs and streaming codecs emit identical bytes; `scalar`/`direct` agree
+  on numbers; `composite`/`direct` agree on strings and byte slices.
 * Decoding never reads past the value it returns and never panics on malformed
   input.
 * Lengths are checked without overflow: a decoded `MaxInt64` length returns
@@ -5639,7 +5639,7 @@ if errors.As(err, &wrong) {
 * Nested pointers stop at `binco.MaxDepth` / `binco.MaxPointerDepth` with
   `ErrTooDeep` instead of exhausting the stack. Containers whose elements consume
   no bytes are capped by `binco.MaxZeroSizeElements`.
-* `binco/zerocopy` converts scalars explicitly, so it is safe on any byte order and
+* `binco/direct` converts scalars explicitly, so it is safe on any byte order and
   at unaligned offsets. Its strings and slices still alias the input buffer.
 * The generator validates validator and migration expressions before it emits
   them, replaces panics with errors, and reports name collisions instead of
@@ -5654,7 +5654,7 @@ reuse. The `Encoder` pattern in
 shape for hot paths.
 
 **Encode fixed-width slices in bulk.** A slice whose element codec reports a
-fixed width (`scalar` and `zerocopy` scalars) is copied in one operation instead of
+fixed width (`scalar` and `direct` scalars) is copied in one operation instead of
 one interface call per element, provided the host is little-endian. The fast path
 is automatic; element validators keep the per-element path.
 
@@ -5663,7 +5663,7 @@ is automatic; element validators keep the per-element path.
 * `varnum` for small and medium integers, ids, counters, lengths.
 * `scalar` for values above the thresholds in [Fixed width](#134-fixed-width), for constant-size
   records, and when CPU matters more than bytes.
-* `zerocopy` for scalars and blobs on paths where the aliasing rules are
+* `direct` for scalars and blobs on paths where the aliasing rules are
   acceptable; it is correct on every byte order.
 
 **Skip what you do not need.** `Skip` costs a few branches and no allocation.
@@ -5973,7 +5973,7 @@ sequence with the same codecs. In practice:
   payload that contains it. Old payloads lack the bytes, so new readers must
   know the format version some other way (a DTM, an envelope, or a version field
   at the front).
-* Changing a codec's *implementation* (`composite.String` to `zerocopy.String`, a
+* Changing a codec's *implementation* (`composite.String` to `direct.String`, a
   generator mode switch) - the bytes are identical.
 * Adding a new type with a new DTM.
 
@@ -6012,7 +6012,7 @@ versa (through a `bytes.Reader`/`bytes.Buffer`).
 bytes with `ErrTrailingBytes`.
 
 **Can I modify a decoded string or byte slice?** With `composite`, yes: its
-codecs copy. With `zerocopy`, no: the value aliases the input buffer. Copy it
+codecs copy. With `direct`, no: the value aliases the input buffer. Copy it
 with `strings.Clone`/`bytes.Clone`, or use the `composite` codecs.
 
 **Can I use binco for data that must be readable by a program in another
