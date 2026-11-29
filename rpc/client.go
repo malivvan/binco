@@ -1530,26 +1530,26 @@ func NewClient(dialer DialerFunc, args ...interface{}) (*Client, error) {
 	return c, nil
 }
 
-// ClientPool is a fixed set of client-role Clients.
-type ClientPool struct {
+// Pool is a fixed set of client-role Clients.
+type Pool struct {
 	size    uint64
 	round   uint64
 	clients []*Client
 }
 
 // Size returns the number of Clients.
-func (pool *ClientPool) Size() int {
+func (pool *Pool) Size() int {
 	return len(pool.clients)
 }
 
 // Get returns the Client at index, modulo the pool size.
-func (pool *ClientPool) Get(index int) *Client {
+func (pool *Pool) Get(index int) *Client {
 	return pool.clients[uint64(index)%pool.size]
 }
 
 // Next returns the next Client in round robin, skipping the ones stopped or
 // reconnecting. If all of them are, it returns the last one tried.
-func (pool *ClientPool) Next() *Client {
+func (pool *Pool) Next() *Client {
 	var client = pool.clients[atomic.AddUint64(&pool.round, 1)%pool.size]
 	if client.running && !client.reconnecting {
 		return client
@@ -1565,23 +1565,23 @@ func (pool *ClientPool) Next() *Client {
 
 // Handler returns the Handler of the next Client, which all Clients share
 // when the pool is created with one Handler.
-func (pool *ClientPool) Handler() Handler {
+func (pool *Pool) Handler() Handler {
 	return pool.Next().Handler
 }
 
 // Stop stops all Clients.
-func (pool *ClientPool) Stop() {
+func (pool *Pool) Stop() {
 	for _, c := range pool.clients {
 		c.Stop()
 	}
 }
 
-// NewClientPool creates a ClientPool of size Clients dialed with dialer and
+// NewPool creates a Pool of size Clients dialed with dialer and
 // sharing one Handler: args[0] if it is a Handler, or else a clone of
 // DefaultHandler. If any dial fails, the created Clients are stopped and the
 // error is returned.
-func NewClientPool(dialer DialerFunc, size int, args ...interface{}) (*ClientPool, error) {
-	pool := &ClientPool{
+func NewPool(dialer DialerFunc, size int, args ...interface{}) (*Pool, error) {
+	pool := &Pool{
 		size:    uint64(size),
 		round:   0xFFFFFFFFFFFFFFFF,
 		clients: make([]*Client, size),
@@ -1611,17 +1611,17 @@ func NewClientPool(dialer DialerFunc, size int, args ...interface{}) (*ClientPoo
 	return pool, nil
 }
 
-// NewClientPoolFromDialers is like NewClientPool, with one Client per dialer.
-// It returns ErrClientInvalidPoolDialers if dialers is empty.
-func NewClientPoolFromDialers(dialers []DialerFunc, args ...interface{}) (*ClientPool, error) {
-	pool := &ClientPool{
+// NewPoolFromDialers is like NewPool, with one Client per dialer.
+// It returns ErrInvalidPoolDialers if dialers is empty.
+func NewPoolFromDialers(dialers []DialerFunc, args ...interface{}) (*Pool, error) {
+	pool := &Pool{
 		size:    0,
 		round:   0xFFFFFFFFFFFFFFFF,
 		clients: []*Client{},
 	}
 
 	if len(dialers) == 0 {
-		return nil, ErrClientInvalidPoolDialers
+		return nil, ErrInvalidPoolDialers
 	}
 
 	var handler Handler

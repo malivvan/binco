@@ -287,7 +287,7 @@ func TestErrors(t *testing.T) {
 	errs := []error{
 		ErrClientTimeout, ErrClientInvalidTimeoutZero, ErrClientInvalidTimeoutLessThanZero,
 		ErrClientInvalidTimeoutZeroWithNonNilCallback, ErrClientOverstock, ErrClientReconnecting,
-		ErrClientStopped, ErrClientInvalidPoolDialers, ErrClientInvalidAsyncHandler,
+		ErrClientStopped, ErrInvalidPoolDialers, ErrClientInvalidAsyncHandler,
 		ErrInvalidRspMessage, ErrMethodNotFound, ErrInvalidFlagBitIndex,
 		ErrContextResponseToNotify, ErrStreamClosedSend, ErrTimeout,
 	}

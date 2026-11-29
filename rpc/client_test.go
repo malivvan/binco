@@ -699,14 +699,14 @@ func TestNewClient(t *testing.T) {
 	}
 }
 
-func TestClientPool(t *testing.T) {
+func TestPool(t *testing.T) {
 	_, addr := startServer(t, func(h Handler) {
 		h.Handle(routeEcho, func(ctx *Context) { ctx.Write(ctx.Body()) })
 	})
 	h := NewHandler()
-	pool, err := NewClientPool(tcpDialer(addr), 3, h)
+	pool, err := NewPool(tcpDialer(addr), 3, h)
 	if err != nil {
-		t.Fatalf("NewClientPool: %v", err)
+		t.Fatalf("NewPool: %v", err)
 	}
 	defer pool.Stop()
 
@@ -748,7 +748,7 @@ func TestClientPool(t *testing.T) {
 	}
 }
 
-func TestClientPool_Errors(t *testing.T) {
+func TestPool_Errors(t *testing.T) {
 	_, addr := startServer(t, nil)
 	errDial := errors.New("dial failed")
 	var (
@@ -772,15 +772,15 @@ func TestClientPool_Errors(t *testing.T) {
 		}
 	}
 
-	if _, err := NewClientPool(failSecond(), 3, h); err != errDial {
-		t.Fatalf("NewClientPool = %v", err)
+	if _, err := NewPool(failSecond(), 3, h); err != errDial {
+		t.Fatalf("NewPool = %v", err)
 	}
-	if _, err := NewClientPoolFromDialers(nil); err != ErrClientInvalidPoolDialers {
-		t.Fatalf("NewClientPoolFromDialers(nil) = %v", err)
+	if _, err := NewPoolFromDialers(nil); err != ErrInvalidPoolDialers {
+		t.Fatalf("NewPoolFromDialers(nil) = %v", err)
 	}
 	d := failSecond()
-	if _, err := NewClientPoolFromDialers([]DialerFunc{d, d, d}, h); err != errDial {
-		t.Fatalf("NewClientPoolFromDialers = %v", err)
+	if _, err := NewPoolFromDialers([]DialerFunc{d, d, d}, h); err != errDial {
+		t.Fatalf("NewPoolFromDialers = %v", err)
 	}
 	// The Clients created before the failure are stopped.
 	waitFor(t, "created clients stopped", func() bool {
@@ -795,14 +795,14 @@ func TestClientPool_Errors(t *testing.T) {
 	})
 
 	// Without a Handler arg, a clone of DefaultHandler is used.
-	pool, err := NewClientPool(tcpDialer(addr), 1)
+	pool, err := NewPool(tcpDialer(addr), 1)
 	if err != nil {
-		t.Fatalf("NewClientPool: %v", err)
+		t.Fatalf("NewPool: %v", err)
 	}
 	pool.Stop()
-	pool, err = NewClientPoolFromDialers([]DialerFunc{tcpDialer(addr), tcpDialer(addr)})
+	pool, err = NewPoolFromDialers([]DialerFunc{tcpDialer(addr), tcpDialer(addr)})
 	if err != nil || pool.Size() != 2 {
-		t.Fatalf("NewClientPoolFromDialers = %v", err)
+		t.Fatalf("NewPoolFromDialers = %v", err)
 	}
 	pool.Stop()
 }
