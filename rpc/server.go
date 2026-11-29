@@ -157,7 +157,8 @@ func (s *Server) Stop() error {
 	_ = ln.Close()
 	// Stop returns immediately; Shutdown waits for the accept loop.
 	select {
-	case <-chStop:
+	case err := <-chStop:
+		_ = err
 	default:
 	}
 	return nil
@@ -177,7 +178,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	defer Info("%v \"%v\" Shutdown", s.Handler.LogTag(), ln.Addr())
 	_ = ln.Close()
 	select {
-	case <-chStop:
+	case err := <-chStop:
+		_ = err
 	case <-ctx.Done():
 		return ErrTimeout
 	}
