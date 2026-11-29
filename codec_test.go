@@ -377,13 +377,13 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 		want = append(want, littleEndianInt32(v)...)
 	}
 
-	if got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32), vals); !bytes.Equal(got, want) {
+	if got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32, nil), vals); !bytes.Equal(got, want) {
 		t.Fatalf("buffer slice = %v, want %v", got, want)
 	}
 
 	var buf [64]byte
 	w := stream.NewSliceWriter(buf[:])
-	n, err := svalues.NewSliceSerializer[int32](sscalar.Int32).Marshal(vals, w)
+	n, err := svalues.NewSliceSerializer[int32](sscalar.Int32, nil).Marshal(vals, w)
 	if err != nil {
 		t.Fatalf("stream Marshal: %v", err)
 	}
@@ -391,7 +391,7 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 		t.Fatalf("stream slice = %v, want %v", got, want)
 	}
 
-	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32), want)
+	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32, nil), want)
 	if err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
@@ -404,11 +404,11 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 
 // TestEmptySliceUsesTheSameBytesOnBothPaths checks the zero-length shortcut.
 func TestEmptySliceUsesTheSameBytesOnBothPaths(t *testing.T) {
-	got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32), []int32{})
+	got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32, nil), []int32{})
 	if !bytes.Equal(got, []byte{0}) {
 		t.Fatalf("empty slice = %v, want [0]", got)
 	}
-	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32), got)
+	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32, nil), got)
 	if err != nil || back == nil || len(back) != 0 {
 		t.Fatalf("empty slice round trip = (%v, %v), want an empty non-nil slice", back, err)
 	}
@@ -460,7 +460,7 @@ func TestFixedWidthOfReportsEveryWidth(t *testing.T) {
 // element codec's little-endian bytes, on any host.
 func TestArrayCodecIsHostIndependent(t *testing.T) {
 	elems := [3]int32{1, -2, 3}
-	codec := values.NewArraySerializer[[3]int32, int32](scalar.Int32)
+	codec := values.NewArraySerializer[[3]int32, int32](scalar.Int32, nil)
 
 	want := []byte{3}
 	for _, v := range elems {
@@ -496,11 +496,11 @@ func TestBigEndianHost(t *testing.T) {
 	for _, v := range vals {
 		want = append(want, littleEndianInt32(v)...)
 	}
-	got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32), vals)
+	got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32, nil), vals)
 	if !bytes.Equal(got, want) {
 		t.Fatalf("slice = %v, want %v", got, want)
 	}
-	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32), got)
+	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32, nil), got)
 	if err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
@@ -525,10 +525,10 @@ func TestMarshalPanicsWithOneSentinel(t *testing.T) {
 		{"values.String", func() { values.String.Marshal("abcd", make([]byte, 2)) }},
 		{"values.ByteSlice", func() { values.ByteSlice.Marshal([]byte{1, 2}, make([]byte, 1)) }},
 		{"values.Slice", func() {
-			values.NewSliceSerializer(varint.Int).Marshal([]int{1, 2, 3}, make([]byte, 2))
+			values.NewSliceSerializer(varint.Int, nil).Marshal([]int{1, 2, 3}, make([]byte, 2))
 		}},
 		{"values.Map", func() {
-			values.NewMapSerializer(varint.Int, varint.Int).Marshal(map[int]int{1: 1}, nil)
+			values.NewMapSerializer(varint.Int, varint.Int, nil).Marshal(map[int]int{1: 1}, nil)
 		}},
 		{"values.Ptr", func() {
 			v := 1

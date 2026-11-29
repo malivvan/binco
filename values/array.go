@@ -19,9 +19,9 @@ import (
 // An ArrayConfig replaces the length codec and validates every decoded
 // element; a nil field keeps the default.
 func NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
-	cfgs ...ArrayConfig[V],
+	conf *ArrayConfig[V],
 ) binco.Serializer[T] {
-	cfg := applyArrayConfigs(cfgs)
+	cfg := configOf(conf)
 	return newArrayView[T, V](elemSerializer, cfg)
 }
 

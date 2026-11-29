@@ -15,7 +15,7 @@ import (
 )
 
 func TestDecodeBudgetNestedElements(t *testing.T) {
-	s := svalues.NewSliceSerializer(svalues.NewSliceSerializer(svalues.String))
+	s := svalues.NewSliceSerializer(svalues.NewSliceSerializer(svalues.String, nil), nil)
 	v := [][]string{{"a", "b"}, {"c"}}
 	var buf bytes.Buffer
 	if _, err := stream.Encode(s, &buf, v); err != nil {
@@ -40,7 +40,7 @@ func TestStreamBudgetBlobs(t *testing.T) {
 		serializer stream.Serializer[string]
 	}{
 		{"plain", svalues.String},
-		{"checked", svalues.NewStringSerializer(svalues.StringConfig{LenValidator: valid})},
+		{"checked", svalues.NewStringSerializer(&svalues.StringConfig{LenValidator: valid})},
 	} {
 		var buf bytes.Buffer
 		if _, err := stream.Encode(tc.serializer, &buf, "hello"); err != nil {
@@ -76,12 +76,9 @@ func TestStreamBudgetMapsAndSlices(t *testing.T) {
 		name       string
 		serializer stream.Serializer[map[string]string]
 	}{
-		{"plain", svalues.NewMapSerializer(svalues.String, svalues.String)},
-		{"checked", svalues.NewMapSerializer(svalues.String, svalues.String,
-			svalues.MapConfig[string, string]{LenValidator: valid},
-			svalues.MapConfig[string, string]{KeyValidator: validStr},
-			svalues.MapConfig[string, string]{ValueValidator: validStr})},
-		{"sorted", svalues.NewSortedMapSerializer(svalues.String, svalues.String)},
+		{"plain", svalues.NewMapSerializer(svalues.String, svalues.String, nil)},
+		{"checked", svalues.NewMapSerializer(svalues.String, svalues.String, &svalues.MapConfig[string, string]{LenValidator: valid, KeyValidator: validStr, ValueValidator: validStr})},
+		{"sorted", svalues.NewSortedMapSerializer(svalues.String, svalues.String, nil)},
 	}
 	m := map[string]string{"a": "one", "b": "two"}
 	for _, tc := range maps {
@@ -99,7 +96,7 @@ func TestStreamBudgetMapsAndSlices(t *testing.T) {
 			t.Fatalf("%s over budget = %v", tc.name, err)
 		}
 	}
-	checked := svalues.NewSliceSerializer(svalues.String, svalues.SliceConfig[string]{ElemValidator: validStr})
+	checked := svalues.NewSliceSerializer(svalues.String, &svalues.SliceConfig[string]{ElemValidator: validStr})
 	var buf bytes.Buffer
 	if _, err := stream.Encode(checked, &buf, []string{"a", "b"}); err != nil {
 		t.Fatal(err)
@@ -110,7 +107,7 @@ func TestStreamBudgetMapsAndSlices(t *testing.T) {
 	if _, err := stream.SkipBudget(checked, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 2)); err != nil {
 		t.Fatalf("checked slice SkipBudget: %v", err)
 	}
-	fixedSlice := svalues.NewSliceSerializer(sscalar.Int32)
+	fixedSlice := svalues.NewSliceSerializer(sscalar.Int32, nil)
 	var fbuf bytes.Buffer
 	if _, err := stream.Encode(fixedSlice, &fbuf, []int32{1, 2, 3}); err != nil {
 		t.Fatal(err)
@@ -125,7 +122,7 @@ func TestStreamBudgetMapsAndSlices(t *testing.T) {
 
 func TestStreamBudgetCheckedBlob(t *testing.T) {
 	valid := binco.ValidatorFn[int](func(int) error { return nil })
-	blob := svalues.NewByteSliceSerializer(svalues.BytesConfig{LenValidator: valid})
+	blob := svalues.NewByteSliceSerializer(&svalues.BytesConfig{LenValidator: valid})
 	var buf bytes.Buffer
 	if _, err := stream.Encode(blob, &buf, []byte("hello")); err != nil {
 		t.Fatal(err)
@@ -163,7 +160,7 @@ func (negStreamCodec) Size(int) int                              { return 1 }
 func (negStreamCodec) Skip(stream.Reader) (int, error)           { return 1, nil }
 
 func TestStreamBudgetZeroAndErrorBranches(t *testing.T) {
-	zero := svalues.NewSliceSerializer(zeroStreamCodec{})
+	zero := svalues.NewSliceSerializer(zeroStreamCodec{}, nil)
 	var buf bytes.Buffer
 	if _, err := stream.Encode(zero, &buf, []int{1, 2, 3}); err != nil {
 		t.Fatal(err)
@@ -174,7 +171,7 @@ func TestStreamBudgetZeroAndErrorBranches(t *testing.T) {
 	if _, err := stream.SkipBudget(zero, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 3)); err != nil {
 		t.Fatalf("zero slice skip: %v", err)
 	}
-	errList := svalues.NewSliceSerializer(errStreamCodec{})
+	errList := svalues.NewSliceSerializer(errStreamCodec{}, nil)
 	var ebuf bytes.Buffer
 	if _, err := stream.Encode(errList, &ebuf, []int{1}); err != nil {
 		t.Fatal(err)
@@ -185,14 +182,14 @@ func TestStreamBudgetZeroAndErrorBranches(t *testing.T) {
 	if _, err := stream.SkipBudget(errList, stream.NewReader(bytes.NewReader(ebuf.Bytes())), binco.NewBudget(0, 1)); err == nil {
 		t.Fatal("skip element error not returned")
 	}
-	negList := svalues.NewSliceSerializer(svalues.String, svalues.SliceConfig[string]{LenSerializer: negStreamCodec{}})
+	negList := svalues.NewSliceSerializer(svalues.String, &svalues.SliceConfig[string]{LenSerializer: negStreamCodec{}})
 	if _, _, err := stream.UnmarshalBudget(negList, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative slice = %v", err)
 	}
 	if _, err := stream.SkipBudget(negList, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative slice skip = %v", err)
 	}
-	noProgress := svalues.NewMapSerializer(zeroStreamCodec{}, zeroStreamCodec{})
+	noProgress := svalues.NewMapSerializer(zeroStreamCodec{}, zeroStreamCodec{}, nil)
 	var mbuf bytes.Buffer
 	if _, err := stream.Encode(noProgress, &mbuf, map[int]int{1: 2}); err != nil {
 		t.Fatal(err)
@@ -203,7 +200,7 @@ func TestStreamBudgetZeroAndErrorBranches(t *testing.T) {
 	if _, err := stream.SkipBudget(noProgress, stream.NewReader(bytes.NewReader(mbuf.Bytes())), binco.NewBudget(0, 1)); err != nil {
 		t.Fatalf("zero map skip: %v", err)
 	}
-	negMap := svalues.NewMapSerializer(svalues.String, svalues.String, svalues.MapConfig[string, string]{LenSerializer: negStreamCodec{}})
+	negMap := svalues.NewMapSerializer(svalues.String, svalues.String, &svalues.MapConfig[string, string]{LenSerializer: negStreamCodec{}})
 	if _, _, err := stream.UnmarshalBudget(negMap, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative map = %v", err)
 	}
@@ -247,8 +244,8 @@ func (w *oneByteWriter) WriteString(s string) (int, error) { return w.Write([]by
 // stream string and byte slice codecs.
 func TestBlobDecoderErrors(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checkedTextCodec := svalues.NewStringSerializer(svalues.StringConfig{LenValidator: never})
-	checkedBlobCodec := svalues.NewByteSliceSerializer(svalues.BytesConfig{LenValidator: never})
+	checkedTextCodec := svalues.NewStringSerializer(&svalues.StringConfig{LenValidator: never})
+	checkedBlobCodec := svalues.NewByteSliceSerializer(&svalues.BytesConfig{LenValidator: never})
 
 	// An empty stream fails at the length.
 	for _, tc := range []struct {
@@ -287,13 +284,11 @@ func TestBlobDecoderErrors(t *testing.T) {
 	}
 
 	// A signed length codec lets a negative length through to the codec.
-	negativeText := svalues.NewStringSerializer(svalues.StringConfig{LenSerializer: svarint.Int},
-		svalues.StringConfig{LenValidator: never})
+	negativeText := svalues.NewStringSerializer(&svalues.StringConfig{LenSerializer: svarint.Int, LenValidator: never})
 	if _, _, err := negativeText.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("text with a negative length = %v, want ErrNegativeLength", err)
 	}
-	negativeBlob := svalues.NewByteSliceSerializer(svalues.BytesConfig{LenSerializer: svarint.Int},
-		svalues.BytesConfig{LenValidator: never})
+	negativeBlob := svalues.NewByteSliceSerializer(&svalues.BytesConfig{LenSerializer: svarint.Int, LenValidator: never})
 	if _, _, err := negativeBlob.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("blob with a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -399,7 +394,7 @@ func TestPointerCodecPropagatesBaseErrors(t *testing.T) {
 // TestSortedMapStream covers the stream sorted map in every method.
 func TestSortedMapStream(t *testing.T) {
 	value := map[int]string{1: "a", 2: "b"}
-	sorted := svalues.NewSortedMapSerializer(svarint.Int, svalues.String)
+	sorted := svalues.NewSortedMapSerializer(svarint.Int, svalues.String, nil)
 
 	var buf bytes.Buffer
 	n, err := sorted.Marshal(value, &buf)
@@ -421,7 +416,7 @@ func TestSortedMapStream(t *testing.T) {
 // TestMapStopsWhenNothingIsConsumed checks the zero-progress shortcut in the map
 // decoder and skipper.
 func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
-	m := svalues.NewMapSerializer[struct{}, struct{}](zeroStream{}, zeroStream{})
+	m := svalues.NewMapSerializer[struct{}, struct{}](zeroStream{}, zeroStream{}, nil)
 	v, n, err := m.Unmarshal(reader(3))
 	if err != nil || len(v) != 1 || n != 1 {
 		t.Fatalf("Unmarshal = (%v, %d, %v), want one pair", v, n, err)
@@ -449,22 +444,19 @@ func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
 // the value-skip error path.
 func TestMapLengthAndValueErrors(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checked := svalues.NewMapSerializer(svarint.Int, svarint.Int,
-		svalues.MapConfig[int, int]{LenValidator: never})
+	checked := svalues.NewMapSerializer(svarint.Int, svarint.Int, &svalues.MapConfig[int, int]{LenValidator: never})
 	if _, _, err := checked.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream = %v, want io.EOF", err)
 	}
 
-	negative := svalues.NewMapSerializer(svarint.Int, svarint.Int,
-		svalues.MapConfig[int, int]{LenSerializer: svarint.Int},
-		svalues.MapConfig[int, int]{LenValidator: never})
+	negative := svalues.NewMapSerializer(svarint.Int, svarint.Int, &svalues.MapConfig[int, int]{LenSerializer: svarint.Int, LenValidator: never})
 	if _, _, err := negative.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
 
 	// A map whose value serializer fails to skip reports the error.
 	boom := errors.New("boom")
-	badValue := svalues.NewMapSerializer(svarint.Int, failingElemSerializer{err: boom})
+	badValue := svalues.NewMapSerializer(svarint.Int, failingElemSerializer{err: boom}, nil)
 	if _, err := badValue.Skip(reader(1, 0, 0)); !errors.Is(err, boom) {
 		t.Fatalf("Skip with a failing value = %v, want %v", err, boom)
 	}
@@ -474,7 +466,7 @@ func TestMapLengthAndValueErrors(t *testing.T) {
 // every error return.
 func TestSliceStreamBranches(t *testing.T) {
 	boom := errors.New("boom")
-	fixedSlice := svalues.NewSliceSerializer(sscalar.Int32)
+	fixedSlice := svalues.NewSliceSerializer(sscalar.Int32, nil)
 
 	var buf bytes.Buffer
 	if n, err := fixedSlice.Marshal([]int32{1, 2}, &buf); err != nil || n != buf.Len() {
@@ -517,16 +509,16 @@ func TestSliceStreamBranches(t *testing.T) {
 		hugeLen = 1 << 29
 	}
 	huge := binco.Encode(bvarint.PositiveInt, int(hugeLen))
-	if _, _, err := svalues.NewSliceSerializer(sscalar.Int64).Unmarshal(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, _, err := svalues.NewSliceSerializer(sscalar.Int64, nil).Unmarshal(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Unmarshal of a huge fixed-width length = %v, want ErrTooLargeLength", err)
 	}
-	if _, err := svalues.NewSliceSerializer(sscalar.Int64).Skip(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, err := svalues.NewSliceSerializer(sscalar.Int64, nil).Skip(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Skip of a huge fixed-width length = %v, want ErrTooLargeLength", err)
 	}
 
 	// Zero-size elements fill without looping, are capped, and exercise the
 	// allocation hint.
-	zero := svalues.NewSliceSerializer(zeroStream{})
+	zero := svalues.NewSliceSerializer(zeroStream{}, nil)
 	if v, _, err := zero.Unmarshal(reader(3)); err != nil || len(v) != 3 {
 		t.Fatalf("zero-size Unmarshal = (%v, %v)", v, err)
 	}
@@ -545,7 +537,7 @@ func TestSliceStreamBranches(t *testing.T) {
 	}
 
 	// A signed length codec reaches the negative-length checks.
-	negative := svalues.NewSliceSerializer(svarint.Int, svalues.SliceConfig[int]{LenSerializer: svarint.Int})
+	negative := svalues.NewSliceSerializer(svarint.Int, &svalues.SliceConfig[int]{LenSerializer: svarint.Int})
 	if _, _, err := negative.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -560,7 +552,7 @@ func TestSliceStreamBranches(t *testing.T) {
 	}
 
 	// Element errors surface from Unmarshal and Skip.
-	badElem := svalues.NewSliceSerializer(failingElemSerializer{err: boom})
+	badElem := svalues.NewSliceSerializer(failingElemSerializer{err: boom}, nil)
 	if _, _, err := badElem.Unmarshal(reader(1)); !errors.Is(err, boom) {
 		t.Fatalf("Unmarshal with a failing element = %v, want %v", err, boom)
 	}
@@ -659,20 +651,19 @@ func TestSortedMapWriteErrors(t *testing.T) {
 	value := map[int]string{1: "a"}
 
 	// A failing key codec is reported instead of writing a shifted payload.
-	badKey := svalues.NewSortedMapSerializer(failingCodec{err: boom}, svalues.String)
+	badKey := svalues.NewSortedMapSerializer(failingCodec{err: boom}, svalues.String, nil)
 	if _, err := badKey.Marshal(value, &bytes.Buffer{}); !errors.Is(err, boom) {
 		t.Fatalf("failing key codec = %v, want %v", err, boom)
 	}
 
 	// A failing length codec is reported by the first write.
-	badLen := svalues.NewSortedMapSerializer(svarint.Int, svalues.String,
-		svalues.MapConfig[int, string]{LenSerializer: failingLenStream{err: boom}})
+	badLen := svalues.NewSortedMapSerializer(svarint.Int, svalues.String, &svalues.MapConfig[int, string]{LenSerializer: failingLenStream{err: boom}})
 	if _, err := badLen.Marshal(value, &bytes.Buffer{}); !errors.Is(err, boom) {
 		t.Fatalf("failing length codec = %v, want %v", err, boom)
 	}
 
 	// The length byte is followed by the key, then the svalues.
-	sorted := svalues.NewSortedMapSerializer(svarint.Int, svalues.String)
+	sorted := svalues.NewSortedMapSerializer(svarint.Int, svalues.String, nil)
 	if _, err := sorted.Marshal(value, &failAfterWriter{limit: 1, err: boom}); !errors.Is(err, boom) {
 		t.Fatalf("failing key write = %v, want %v", err, boom)
 	}
@@ -683,8 +674,7 @@ func TestSortedMapWriteErrors(t *testing.T) {
 
 // TestMapSkipNegativeLength checks the skipper's negative-length rule.
 func TestMapSkipNegativeLength(t *testing.T) {
-	m := svalues.NewMapSerializer(svarint.Int, svarint.Int,
-		svalues.MapConfig[int, int]{LenSerializer: svarint.Int})
+	m := svalues.NewMapSerializer(svarint.Int, svarint.Int, &svalues.MapConfig[int, int]{LenSerializer: svarint.Int})
 	if _, err := m.Skip(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Skip of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -747,11 +737,11 @@ func TestWriterErrorsAtEveryStep(t *testing.T) {
 			return err
 		}},
 		{"slice", func(w stream.Writer) error {
-			_, err := svalues.NewSliceSerializer(svarint.Int).Marshal([]int{1, 2, 3}, w)
+			_, err := svalues.NewSliceSerializer(svarint.Int, nil).Marshal([]int{1, 2, 3}, w)
 			return err
 		}},
 		{"map", func(w stream.Writer) error {
-			_, err := svalues.NewMapSerializer(svarint.Int, svarint.Int).Marshal(
+			_, err := svalues.NewMapSerializer(svarint.Int, svarint.Int, nil).Marshal(
 				map[int]int{1: 2, 3: 4}, w)
 			return err
 		}},
@@ -760,11 +750,11 @@ func TestWriterErrorsAtEveryStep(t *testing.T) {
 			return err
 		}},
 		{"valid slice", func(w stream.Writer) error {
-			_, err := svalues.NewSliceSerializer(svarint.Int).Marshal([]int{1, 2}, w)
+			_, err := svalues.NewSliceSerializer(svarint.Int, nil).Marshal([]int{1, 2}, w)
 			return err
 		}},
 		{"valid map", func(w stream.Writer) error {
-			_, err := svalues.NewMapSerializer(svarint.Int, svarint.Int).Marshal(
+			_, err := svalues.NewMapSerializer(svarint.Int, svarint.Int, nil).Marshal(
 				map[int]int{1: 2}, w)
 			return err
 		}},
@@ -805,23 +795,23 @@ func TestUnmarshalTruncatedStreams(t *testing.T) {
 			return err
 		}},
 		{"slice length", func() error {
-			_, _, err := svalues.NewSliceSerializer(svarint.Int).Unmarshal(reader())
+			_, _, err := svalues.NewSliceSerializer(svarint.Int, nil).Unmarshal(reader())
 			return err
 		}},
 		{"slice elements", func() error {
-			_, _, err := svalues.NewSliceSerializer(svarint.Int).Unmarshal(reader(2, 2))
+			_, _, err := svalues.NewSliceSerializer(svarint.Int, nil).Unmarshal(reader(2, 2))
 			return err
 		}},
 		{"map length", func() error {
-			_, _, err := svalues.NewMapSerializer(svarint.Int, svarint.Int).Unmarshal(reader())
+			_, _, err := svalues.NewMapSerializer(svarint.Int, svarint.Int, nil).Unmarshal(reader())
 			return err
 		}},
 		{"map key", func() error {
-			_, _, err := svalues.NewMapSerializer(svarint.Int, svarint.Int).Unmarshal(reader(1))
+			_, _, err := svalues.NewMapSerializer(svarint.Int, svarint.Int, nil).Unmarshal(reader(1))
 			return err
 		}},
 		{"map value", func() error {
-			_, _, err := svalues.NewMapSerializer(svarint.Int, svarint.Int).Unmarshal(reader(1, 2))
+			_, _, err := svalues.NewMapSerializer(svarint.Int, svarint.Int, nil).Unmarshal(reader(1, 2))
 			return err
 		}},
 		{"ptr flag", func() error {
@@ -833,11 +823,11 @@ func TestUnmarshalTruncatedStreams(t *testing.T) {
 			return err
 		}},
 		{"valid slice", func() error {
-			_, _, err := svalues.NewSliceSerializer(svarint.Int).Unmarshal(reader(2, 2))
+			_, _, err := svalues.NewSliceSerializer(svarint.Int, nil).Unmarshal(reader(2, 2))
 			return err
 		}},
 		{"valid map", func() error {
-			_, _, err := svalues.NewMapSerializer(svarint.Int, svarint.Int).Unmarshal(reader(1, 2))
+			_, _, err := svalues.NewMapSerializer(svarint.Int, svarint.Int, nil).Unmarshal(reader(1, 2))
 			return err
 		}},
 	}
@@ -870,19 +860,19 @@ func TestSkipTruncatedStreams(t *testing.T) {
 			return err
 		}},
 		{"slice length", func() error {
-			_, err := svalues.NewSliceSerializer(svarint.Int).Skip(reader())
+			_, err := svalues.NewSliceSerializer(svarint.Int, nil).Skip(reader())
 			return err
 		}},
 		{"slice elements", func() error {
-			_, err := svalues.NewSliceSerializer(svarint.Int).Skip(reader(2, 2))
+			_, err := svalues.NewSliceSerializer(svarint.Int, nil).Skip(reader(2, 2))
 			return err
 		}},
 		{"map length", func() error {
-			_, err := svalues.NewMapSerializer(svarint.Int, svarint.Int).Skip(reader())
+			_, err := svalues.NewMapSerializer(svarint.Int, svarint.Int, nil).Skip(reader())
 			return err
 		}},
 		{"map entries", func() error {
-			_, err := svalues.NewMapSerializer(svarint.Int, svarint.Int).Skip(reader(1, 2))
+			_, err := svalues.NewMapSerializer(svarint.Int, svarint.Int, nil).Skip(reader(1, 2))
 			return err
 		}},
 		{"ptr flag", func() error {
@@ -925,26 +915,22 @@ func TestValidatedLengthsRejectBeforeReading(t *testing.T) {
 	}
 
 	t.Run("string", func(t *testing.T) {
-		ser := svalues.NewStringSerializer(
-			svalues.StringConfig{LenValidator: validator})
+		ser := svalues.NewStringSerializer(&svalues.StringConfig{LenValidator: validator})
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 
 	t.Run("byte slice", func(t *testing.T) {
-		ser := svalues.NewByteSliceSerializer(
-			svalues.BytesConfig{LenValidator: validator})
+		ser := svalues.NewByteSliceSerializer(&svalues.BytesConfig{LenValidator: validator})
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 
 	t.Run("slice", func(t *testing.T) {
-		ser := svalues.NewSliceSerializer(svarint.Int,
-			svalues.SliceConfig[int]{LenValidator: validator})
+		ser := svalues.NewSliceSerializer(svarint.Int, &svalues.SliceConfig[int]{LenValidator: validator})
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 
 	t.Run("map", func(t *testing.T) {
-		ser := svalues.NewMapSerializer(svarint.Int, svarint.Int,
-			svalues.MapConfig[int, int]{LenValidator: validator})
+		ser := svalues.NewMapSerializer(svarint.Int, svarint.Int, &svalues.MapConfig[int, int]{LenValidator: validator})
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 }
@@ -974,7 +960,7 @@ func (failingCodec) Skip(r stream.Reader) (n int, err error) {
 // to swallow: a failing key or value codec must fail the whole Marshal.
 func TestSortedMapPropagatesElementError(t *testing.T) {
 	want := errors.New("encode failed")
-	sorted := svalues.NewSortedMapSerializer(svarint.Int, failingCodec{err: want})
+	sorted := svalues.NewSortedMapSerializer(svarint.Int, failingCodec{err: want}, nil)
 
 	var buf bytes.Buffer
 	if _, err := sorted.Marshal(map[int]int{1: 2}, stream.NewWriter(&buf)); !errors.Is(err, want) {
@@ -999,7 +985,7 @@ func (shortCodec) Size(v int) (size int)                   { return 2 }
 func (shortCodec) Skip(r stream.Reader) (n int, err error) { return 2, nil }
 
 func TestSortedMapRejectsInconsistentSize(t *testing.T) {
-	sorted := svalues.NewSortedMapSerializer(svarint.Int, shortCodec{})
+	sorted := svalues.NewSortedMapSerializer(svarint.Int, shortCodec{}, nil)
 
 	var buf bytes.Buffer
 	_, err := sorted.Marshal(map[int]int{1: 7}, stream.NewWriter(&buf))

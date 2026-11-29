@@ -17,7 +17,7 @@ func TestPointerMapping(t *testing.T) {
 
 	var ptrCodec = values.NewPointerSerializer(ptrMap, revPointerMap, varint.Int)
 
-	var listSerializer = values.WrapPointer(ptrMap, revPointerMap, values.NewSliceSerializer(ptrCodec))
+	var listSerializer = values.WrapPointer(ptrMap, revPointerMap, values.NewSliceSerializer(ptrCodec, nil))
 
 	a, b := 10, 20
 	v := []*int{&a, &a, &b}

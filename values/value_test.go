@@ -14,7 +14,7 @@ import (
 )
 
 func BenchmarkSliceMarshalFixedWidth(b *testing.B) {
-	serializer := values.NewSliceSerializer(scalar.Int32)
+	serializer := values.NewSliceSerializer(scalar.Int32, nil)
 	v := make([]int32, 1024)
 	bs := make([]byte, serializer.Size(v))
 	b.ReportAllocs()
@@ -27,7 +27,7 @@ func BenchmarkSliceMarshalFixedWidth(b *testing.B) {
 }
 
 func BenchmarkSliceSkipFixedWidth(b *testing.B) {
-	serializer := values.NewSliceSerializer(scalar.Int32)
+	serializer := values.NewSliceSerializer(scalar.Int32, nil)
 	v := make([]int32, 1024)
 	bs := make([]byte, serializer.Size(v))
 	serializer.Marshal(v, bs)
@@ -41,7 +41,7 @@ func BenchmarkSliceSkipFixedWidth(b *testing.B) {
 }
 
 func TestFixedWidthSliceSkipAllocations(t *testing.T) {
-	serializer := values.NewSliceSerializer(scalar.Int32)
+	serializer := values.NewSliceSerializer(scalar.Int32, nil)
 	v := make([]int32, 1024)
 	bs := make([]byte, serializer.Size(v))
 	serializer.Marshal(v, bs)
@@ -81,7 +81,7 @@ func TestStringViewUnmarshalAllocations(t *testing.T) {
 }
 
 func TestDecodeBudgetNestedElements(t *testing.T) {
-	s := values.NewSliceSerializer(values.NewSliceSerializer(values.String))
+	s := values.NewSliceSerializer(values.NewSliceSerializer(values.String, nil), nil)
 	v := [][]string{{"a", "b"}, {"c"}}
 	bs := binco.Encode(s, v)
 
@@ -106,7 +106,7 @@ func TestDecodeBudgetNestedElements(t *testing.T) {
 }
 
 func TestDecodeBudgetBytes(t *testing.T) {
-	s := values.NewSliceSerializer(values.String)
+	s := values.NewSliceSerializer(values.String, nil)
 	bs := binco.Encode(s, []string{"abc", "def"})
 	if _, err := binco.DecodeBudget(s, bs, binco.NewBudget(5, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
 		t.Fatalf("DecodeBudget = %v, want ErrBudgetExceeded", err)
@@ -117,7 +117,7 @@ func TestDecodeBudgetBytes(t *testing.T) {
 }
 
 func TestDecodeBudgetNilIsNoOp(t *testing.T) {
-	s := values.NewSliceSerializer(values.String)
+	s := values.NewSliceSerializer(values.String, nil)
 	bs := binco.Encode(s, []string{"abc"})
 	if _, err := binco.DecodeBudget(s, bs, nil); err != nil {
 		t.Fatalf("nil budget: %v", err)
@@ -126,8 +126,8 @@ func TestDecodeBudgetNilIsNoOp(t *testing.T) {
 
 func TestBudgetCheckedBlobsAndMaps(t *testing.T) {
 	valid := binco.ValidatorFn[int](func(int) error { return nil })
-	text := values.NewStringSerializer(values.StringConfig{LenValidator: valid})
-	blob := values.NewByteSliceSerializer(values.BytesConfig{LenValidator: valid})
+	text := values.NewStringSerializer(&values.StringConfig{LenValidator: valid})
+	blob := values.NewByteSliceSerializer(&values.BytesConfig{LenValidator: valid})
 	for _, tc := range []struct {
 		name       string
 		serializer binco.Serializer[string]
@@ -160,12 +160,9 @@ func TestBudgetMaps(t *testing.T) {
 	val := values.String
 	valid := binco.ValidatorFn[int](func(int) error { return nil })
 	pathValid := binco.ValidatorFn[string](func(string) error { return nil })
-	plain := values.NewMapSerializer(key, val)
-	checked := values.NewMapSerializer(key, val,
-		values.MapConfig[string, string]{LenValidator: valid},
-		values.MapConfig[string, string]{KeyValidator: pathValid},
-		values.MapConfig[string, string]{ValueValidator: pathValid})
-	sorted := values.NewSortedMapSerializer(key, val)
+	plain := values.NewMapSerializer(key, val, nil)
+	checked := values.NewMapSerializer(key, val, &values.MapConfig[string, string]{LenValidator: valid, KeyValidator: pathValid, ValueValidator: pathValid})
+	sorted := values.NewSortedMapSerializer(key, val, nil)
 	m := map[string]string{"a": "one", "b": "two"}
 	for _, tc := range []struct {
 		name       string
@@ -191,7 +188,7 @@ func TestBudgetMaps(t *testing.T) {
 
 func TestBudgetSlicesAndValidators(t *testing.T) {
 	valid := binco.ValidatorFn[string](func(string) error { return nil })
-	s := values.NewSliceSerializer(values.String, values.SliceConfig[string]{ElemValidator: valid})
+	s := values.NewSliceSerializer(values.String, &values.SliceConfig[string]{ElemValidator: valid})
 	bs := binco.Encode(s, []string{"a", "b"})
 	if _, err := binco.DecodeBudget(s, bs, binco.NewBudget(0, 2)); err != nil {
 		t.Fatalf("checked slice budget: %v", err)
@@ -199,7 +196,7 @@ func TestBudgetSlicesAndValidators(t *testing.T) {
 	if _, err := binco.SkipBudget(s, bs, binco.NewBudget(0, 2)); err != nil {
 		t.Fatalf("checked slice SkipBudget: %v", err)
 	}
-	fixedSlice := values.NewSliceSerializer(scalar.Int32)
+	fixedSlice := values.NewSliceSerializer(scalar.Int32, nil)
 	fbs := binco.Encode(fixedSlice, []int32{1, 2, 3})
 	if _, err := binco.DecodeBudget(fixedSlice, fbs, binco.NewBudget(100, 3)); err != nil {
 		t.Fatalf("fixed-width slice budget: %v", err)
@@ -214,7 +211,7 @@ func TestBudgetSlicesAndValidators(t *testing.T) {
 
 func TestBudgetCheckedBlobAndListErrors(t *testing.T) {
 	valid := binco.ValidatorFn[int](func(int) error { return nil })
-	blob := values.NewByteSliceSerializer(values.BytesConfig{LenValidator: valid})
+	blob := values.NewByteSliceSerializer(&values.BytesConfig{LenValidator: valid})
 	bs := binco.Encode(blob, []byte("hello"))
 	if _, err := binco.DecodeBudget(blob, bs, binco.NewBudget(4, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
 		t.Fatalf("checked blob over = %v", err)
@@ -222,7 +219,7 @@ func TestBudgetCheckedBlobAndListErrors(t *testing.T) {
 	if _, err := binco.DecodeBudget(blob, bs[:1], binco.NewBudget(10, 0)); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("checked blob truncated = %v", err)
 	}
-	list := values.NewSliceSerializer(values.String, values.SliceConfig[string]{ElemValidator: binco.ValidatorFn[string](func(string) error { return nil })})
+	list := values.NewSliceSerializer(values.String, &values.SliceConfig[string]{ElemValidator: binco.ValidatorFn[string](func(string) error { return nil })})
 	lbs := binco.Encode(list, []string{"a", "b"})
 	if _, err := binco.DecodeBudget(list, lbs, binco.NewBudget(0, 1)); !errors.Is(err, binco.ErrBudgetExceeded) {
 		t.Fatalf("checked list over = %v", err)
@@ -254,7 +251,7 @@ func (negLengthCodec) Size(int) int                       { return 1 }
 func (negLengthCodec) Skip([]byte) (int, error)           { return 1, nil }
 
 func TestBudgetZeroSizeAndErrorBranches(t *testing.T) {
-	zero := values.NewSliceSerializer(zeroCodec{})
+	zero := values.NewSliceSerializer(zeroCodec{}, nil)
 	bs := binco.Encode(zero, []int{1, 2, 3})
 	if _, err := binco.DecodeBudget(zero, bs, binco.NewBudget(0, 3)); err != nil {
 		t.Fatalf("zero-size DecodeBudget: %v", err)
@@ -262,21 +259,21 @@ func TestBudgetZeroSizeAndErrorBranches(t *testing.T) {
 	if _, err := binco.SkipBudget(zero, bs, binco.NewBudget(0, 3)); err != nil {
 		t.Fatalf("zero-size SkipBudget: %v", err)
 	}
-	errList := values.NewSliceSerializer(errCodec{})
+	errList := values.NewSliceSerializer(errCodec{}, nil)
 	if _, err := binco.DecodeBudget(errList, binco.Encode(errList, []int{1}), binco.NewBudget(0, 1)); err == nil {
 		t.Fatal("list element error not returned")
 	}
 	if _, err := binco.SkipBudget(errList, binco.Encode(errList, []int{1}), binco.NewBudget(0, 1)); err == nil {
 		t.Fatal("list skip element error not returned")
 	}
-	negList := values.NewSliceSerializer(values.String, values.SliceConfig[string]{LenSerializer: negLengthCodec{}})
+	negList := values.NewSliceSerializer(values.String, &values.SliceConfig[string]{LenSerializer: negLengthCodec{}})
 	if _, err := binco.DecodeBudget(negList, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative list = %v", err)
 	}
 	if _, err := binco.SkipBudget(negList, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative list skip = %v", err)
 	}
-	noProgress := values.NewMapSerializer(zeroCodec{}, zeroCodec{})
+	noProgress := values.NewMapSerializer(zeroCodec{}, zeroCodec{}, nil)
 	mbs := binco.Encode(noProgress, map[int]int{1: 2})
 	if _, err := binco.DecodeBudget(noProgress, mbs, binco.NewBudget(0, 1)); err != nil {
 		t.Fatalf("zero map DecodeBudget: %v", err)
@@ -284,7 +281,7 @@ func TestBudgetZeroSizeAndErrorBranches(t *testing.T) {
 	if _, err := binco.SkipBudget(noProgress, mbs, binco.NewBudget(0, 1)); err != nil {
 		t.Fatalf("zero map SkipBudget: %v", err)
 	}
-	negMap := values.NewMapSerializer(values.String, values.String, values.MapConfig[string, string]{LenSerializer: negLengthCodec{}})
+	negMap := values.NewMapSerializer(values.String, values.String, &values.MapConfig[string, string]{LenSerializer: negLengthCodec{}})
 	if _, err := binco.DecodeBudget(negMap, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative map = %v", err)
 	}
@@ -297,8 +294,8 @@ func TestBudgetZeroSizeAndErrorBranches(t *testing.T) {
 // length-prefixed decoder has for input that ends before its length.
 func TestBlobDecodersReportATruncatedLength(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checkedBlobCodec := values.NewByteSliceSerializer(values.BytesConfig{LenValidator: never})
-	checkedTextCodec := values.NewStringSerializer(values.StringConfig{LenValidator: never})
+	checkedBlobCodec := values.NewByteSliceSerializer(&values.BytesConfig{LenValidator: never})
+	checkedTextCodec := values.NewStringSerializer(&values.StringConfig{LenValidator: never})
 	tests := []struct {
 		name string
 		call func() error
@@ -325,7 +322,7 @@ func TestBlobDecodersReportATruncatedLength(t *testing.T) {
 // through the ordinary map codec, so its payloads are symmetric.
 func TestSortedMapUnmarshalAndSkip(t *testing.T) {
 	m := map[int]string{1: "a", 2: "b"}
-	sorted := values.NewSortedMapSerializer(varint.Int, values.String)
+	sorted := values.NewSortedMapSerializer(varint.Int, values.String, nil)
 	bs := binco.Encode(sorted, m)
 
 	got, n, err := sorted.Unmarshal(bs)
@@ -350,7 +347,7 @@ func (errorSerializer) Skip(bs []byte) (n int, err error) { return 0, binco.ErrW
 // TestZeroSizeElementsFillInsteadOfLooping checks the shortcut for elements that
 // consume nothing, and the cap that keeps a huge length from spinning.
 func TestZeroSizeElementsFillInsteadOfLooping(t *testing.T) {
-	slice := values.NewSliceSerializer[struct{}](zeroSerializer{})
+	slice := values.NewSliceSerializer[struct{}](zeroSerializer{}, nil)
 	payload := binco.Encode(varint.PositiveInt, 3)
 
 	v, n, err := slice.Unmarshal(payload)
@@ -373,7 +370,7 @@ func TestZeroSizeElementsFillInsteadOfLooping(t *testing.T) {
 // TestMapStopsWhenNothingIsConsumed checks that a map with zero-size keys and
 // values stops after the first pair instead of spinning on the declared length.
 func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
-	m := values.NewMapSerializer[struct{}, struct{}](zeroSerializer{}, zeroSerializer{})
+	m := values.NewMapSerializer[struct{}, struct{}](zeroSerializer{}, zeroSerializer{}, nil)
 	payload := binco.Encode(varint.PositiveInt, 3)
 
 	v, n, err := m.Unmarshal(payload)
@@ -403,15 +400,12 @@ func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
 // handling: a failed length read and a negative length.
 func TestCheckedMapLengthErrors(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checked := values.NewMapSerializer(varint.Int, varint.Int,
-		values.MapConfig[int, int]{LenValidator: never})
+	checked := values.NewMapSerializer(varint.Int, varint.Int, &values.MapConfig[int, int]{LenValidator: never})
 	if _, _, err := checked.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Unmarshal of an empty input = %v, want ErrTruncated", err)
 	}
 
-	negative := values.NewMapSerializer(varint.Int, varint.Int,
-		values.MapConfig[int, int]{LenSerializer: varint.Int},
-		values.MapConfig[int, int]{LenValidator: never})
+	negative := values.NewMapSerializer(varint.Int, varint.Int, &values.MapConfig[int, int]{LenSerializer: varint.Int, LenValidator: never})
 	if _, _, err := negative.Unmarshal(binco.Encode(varint.Int, -1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -420,11 +414,11 @@ func TestCheckedMapLengthErrors(t *testing.T) {
 // TestSliceLengthErrors checks the slice codec's negative and missing lengths,
 // and the fixed-width fast path for an empty slice.
 func TestSliceLengthErrors(t *testing.T) {
-	if bs := binco.Encode(values.NewSliceSerializer(scalar.Int32), []int32{}); len(bs) != 1 {
+	if bs := binco.Encode(values.NewSliceSerializer(scalar.Int32, nil), []int32{}); len(bs) != 1 {
 		t.Fatalf("empty fixed-width slice = %v, want just the length", bs)
 	}
 
-	negative := values.NewSliceSerializer(varint.Int, values.SliceConfig[int]{LenSerializer: varint.Int})
+	negative := values.NewSliceSerializer(varint.Int, &values.SliceConfig[int]{LenSerializer: varint.Int})
 	if _, _, err := negative.Unmarshal([]byte{0x01}); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -439,12 +433,12 @@ func TestSliceLengthErrors(t *testing.T) {
 	}
 
 	// A fixed-width skip checks the element count before advancing.
-	if _, err := values.NewSliceSerializer(scalar.Int32).Skip([]byte{0x02}); !errors.Is(err, binco.ErrTruncated) {
+	if _, err := values.NewSliceSerializer(scalar.Int32, nil).Skip([]byte{0x02}); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Skip of a short fixed-width slice = %v, want ErrTruncated", err)
 	}
 
 	// An empty fixed-width slice decodes without reading anything.
-	empty, n, err := values.NewSliceSerializer(scalar.Int32).Unmarshal([]byte{0x00})
+	empty, n, err := values.NewSliceSerializer(scalar.Int32, nil).Unmarshal([]byte{0x00})
 	if err != nil || len(empty) != 0 || n != 1 {
 		t.Fatalf("Unmarshal of an empty slice = (%v, %d, %v)", empty, n, err)
 	}
@@ -593,12 +587,12 @@ func TestStringEdgeCases(t *testing.T) {
 	}
 
 	// The validating codec reports a rejected length and a short payload.
-	valid := values.NewStringSerializer(values.StringConfig{LenValidator: binco.ValidatorFn[int](func(int) error { return errTooLong })})
+	valid := values.NewStringSerializer(&values.StringConfig{LenValidator: binco.ValidatorFn[int](func(int) error { return errTooLong })})
 	if _, _, err := valid.Unmarshal([]byte{3, 'a', 'b', 'c'}); !errors.Is(err, errTooLong) {
 		t.Fatalf("validated Unmarshal returned %v, want %v", err, errTooLong)
 	}
 
-	short := values.NewStringSerializer(values.StringConfig{LenValidator: binco.ValidatorFn[int](func(int) error { return nil })})
+	short := values.NewStringSerializer(&values.StringConfig{LenValidator: binco.ValidatorFn[int](func(int) error { return nil })})
 	if _, _, err := short.Unmarshal([]byte{3, 'a'}); err != binco.ErrTruncated {
 		t.Fatalf("validated Unmarshal of a short payload returned %v", err)
 	}
@@ -609,12 +603,12 @@ func TestByteSliceEdgeCases(t *testing.T) {
 		t.Fatalf("SkipByteSlice returned %v, want ErrTruncated", err)
 	}
 
-	valid := values.NewByteSliceSerializer(values.BytesConfig{LenValidator: binco.ValidatorFn[int](func(int) error { return errTooLong })})
+	valid := values.NewByteSliceSerializer(&values.BytesConfig{LenValidator: binco.ValidatorFn[int](func(int) error { return errTooLong })})
 	if _, _, err := valid.Unmarshal([]byte{3, 1, 2, 3}); !errors.Is(err, errTooLong) {
 		t.Fatalf("validated Unmarshal returned %v, want %v", err, errTooLong)
 	}
 
-	short := values.NewByteSliceSerializer(values.BytesConfig{LenValidator: binco.ValidatorFn[int](func(int) error { return nil })})
+	short := values.NewByteSliceSerializer(&values.BytesConfig{LenValidator: binco.ValidatorFn[int](func(int) error { return nil })})
 	if _, _, err := short.Unmarshal([]byte{3, 1}); err != binco.ErrTruncated {
 		t.Fatalf("validated Unmarshal of a short payload returned %v", err)
 	}
@@ -630,14 +624,12 @@ func TestPtrUnmarshalTruncated(t *testing.T) {
 func TestValidContainersRejectBadData(t *testing.T) {
 	reject := binco.ValidatorFn[int](func(int) error { return errTooLong })
 
-	validSlice := values.NewSliceSerializer(varint.Int,
-		values.SliceConfig[int]{ElemValidator: reject})
+	validSlice := values.NewSliceSerializer(varint.Int, &values.SliceConfig[int]{ElemValidator: reject})
 	if _, _, err := validSlice.Unmarshal([]byte{2, 2, 4}); !errors.Is(err, errTooLong) {
 		t.Fatalf("element validator returned %v, want %v", err, errTooLong)
 	}
 
-	validMap := values.NewMapSerializer(varint.Int, varint.Int,
-		values.MapConfig[int, int]{KeyValidator: reject})
+	validMap := values.NewMapSerializer(varint.Int, varint.Int, &values.MapConfig[int, int]{KeyValidator: reject})
 	if _, _, err := validMap.Unmarshal([]byte{1, 2, 4}); !errors.Is(err, errTooLong) {
 		t.Fatalf("key validator returned %v, want %v", err, errTooLong)
 	}
@@ -652,7 +644,7 @@ func TestFixedWidthFastPathMatchesTheSlowPath(t *testing.T) {
 	}
 
 	v := []int32{0, 1, -1, 1 << 20, -1 << 20}
-	serializer := values.NewSliceSerializer(scalar.Int32)
+	serializer := values.NewSliceSerializer(scalar.Int32, nil)
 	bs := binco.Encode(serializer, v)
 
 	// Reference: length prefix followed by the elements written one by one.
@@ -689,9 +681,8 @@ func TestFixedWidthPathStillValidates(t *testing.T) {
 		}
 		return nil
 	})
-	serializer := values.NewSliceSerializer(scalar.Int32,
-		values.SliceConfig[int32]{ElemValidator: notNegative})
-	bs := binco.Encode(values.NewSliceSerializer(scalar.Int32), []int32{1, -1})
+	serializer := values.NewSliceSerializer(scalar.Int32, &values.SliceConfig[int32]{ElemValidator: notNegative})
+	bs := binco.Encode(values.NewSliceSerializer(scalar.Int32, nil), []int32{1, -1})
 	if _, _, err := serializer.Unmarshal(bs); err == nil {
 		t.Fatal("the element validator was not called")
 	}
@@ -728,11 +719,11 @@ func TestHugeLengthDoesNotPanic(t *testing.T) {
 			return err
 		}},
 		{"Slice", func() error {
-			_, _, err := values.NewSliceSerializer(varint.Int).Unmarshal(maxInt64Varint)
+			_, _, err := values.NewSliceSerializer(varint.Int, nil).Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"Map", func() error {
-			_, _, err := values.NewMapSerializer(varint.Int, varint.Int).Unmarshal(maxInt64Varint)
+			_, _, err := values.NewMapSerializer(varint.Int, varint.Int, nil).Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"StringSkip", func() error {
@@ -770,10 +761,10 @@ func TestHugeLengthAllocatesLittle(t *testing.T) {
 
 	before := allocBytes()
 	for range 3 {
-		if _, _, err := values.NewSliceSerializer(varint.Int).Unmarshal(payload); err == nil {
+		if _, _, err := values.NewSliceSerializer(varint.Int, nil).Unmarshal(payload); err == nil {
 			t.Fatal("Unmarshal of a truncated slice returned no error")
 		}
-		if _, _, err := values.NewMapSerializer(varint.Int, varint.Int).Unmarshal(payload); err == nil {
+		if _, _, err := values.NewMapSerializer(varint.Int, varint.Int, nil).Unmarshal(payload); err == nil {
 			t.Fatal("Unmarshal of a truncated map returned no error")
 		}
 		if _, _, err := values.ByteSlice.Unmarshal([]byte{0x80, 0x80, 0x80, 0x80, 0x01}); err == nil {
@@ -803,20 +794,17 @@ func TestValidatorsAreHonoured(t *testing.T) {
 	})
 	long := binco.Encode(values.String, "abcd")
 
-	if _, _, err := values.NewStringSerializer(values.StringConfig{LenValidator: tooLong}).
+	if _, _, err := values.NewStringSerializer(&values.StringConfig{LenValidator: tooLong}).
 		Unmarshal(long); err == nil {
 		t.Fatal("NewStringSerializer ignored its length validator")
 	}
-	if _, _, err := values.NewByteSliceSerializer(
-		values.BytesConfig{LenValidator: tooLong}).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
+	if _, _, err := values.NewByteSliceSerializer(&values.BytesConfig{LenValidator: tooLong}).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewByteSliceSerializer ignored its length validator")
 	}
-	if _, _, err := values.NewSliceSerializer(varint.Int,
-		values.SliceConfig[int]{LenValidator: tooLong}).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
+	if _, _, err := values.NewSliceSerializer(varint.Int, &values.SliceConfig[int]{LenValidator: tooLong}).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewSliceSerializer ignored its length validator")
 	}
-	if _, _, err := values.NewMapSerializer(varint.Int, varint.Int,
-		values.MapConfig[int, int]{LenValidator: tooLong}).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
+	if _, _, err := values.NewMapSerializer(varint.Int, varint.Int, &values.MapConfig[int, int]{LenValidator: tooLong}).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewMapSerializer ignored its length validator")
 	}
 }
@@ -828,10 +816,10 @@ func TestZeroSizeElementsAreBounded(t *testing.T) {
 	payload := binco.Encode(varint.PositiveInt, huge)
 
 	start := time.Now()
-	if _, _, err := values.NewSliceSerializer(zeroSerializer{}).Unmarshal(payload); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, _, err := values.NewSliceSerializer(zeroSerializer{}, nil).Unmarshal(payload); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Unmarshal returned %v, want ErrTooLargeLength", err)
 	}
-	if _, err := values.NewSliceSerializer(zeroSerializer{}).Skip(payload); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, err := values.NewSliceSerializer(zeroSerializer{}, nil).Skip(payload); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Skip returned %v, want ErrTooLargeLength", err)
 	}
 	if elapsed := time.Since(start); elapsed > time.Second {
@@ -852,7 +840,7 @@ func (zeroSerializer) Skip(bs []byte) (n int, err error)          { return 0, ni
 // with an ordinary map codec.
 func TestSortedMapIsDeterministic(t *testing.T) {
 	m := map[int]string{3: "c", 1: "a", 2: "b"}
-	sorted := values.NewSortedMapSerializer(varint.Int, values.String)
+	sorted := values.NewSortedMapSerializer(varint.Int, values.String, nil)
 
 	want := binco.Encode(sorted, m)
 	for range 20 {
@@ -863,7 +851,7 @@ func TestSortedMapIsDeterministic(t *testing.T) {
 	if got := sorted.Size(m); got != len(want) {
 		t.Fatalf("Size = %d, Marshal wrote %d", got, len(want))
 	}
-	decoded, err := binco.Decode(values.NewMapSerializer(varint.Int, values.String), want)
+	decoded, err := binco.Decode(values.NewMapSerializer(varint.Int, values.String, nil), want)
 	if err != nil {
 		t.Fatalf("Decode with the ordinary map codec: %v", err)
 	}
@@ -881,7 +869,7 @@ func TestSortedMapIsDeterministic(t *testing.T) {
 // usual sentinel instead of silently writing a truncated entry.
 func TestSortedMapRejectsShortBuffer(t *testing.T) {
 	m := map[int]int{1: 1, 2: 2}
-	sorted := values.NewSortedMapSerializer(varint.Int, varint.Int)
+	sorted := values.NewSortedMapSerializer(varint.Int, varint.Int, nil)
 	bs := make([]byte, sorted.Size(m)-1)
 
 	defer func() {
@@ -908,7 +896,7 @@ func (shortCodec) Skip(bs []byte) (n int, err error)             { return 2, nil
 // TestSortedMapRejectsInconsistentSize checks that a codec whose Marshal
 // disagrees with its Size is reported rather than corrupting the payload.
 func TestSortedMapRejectsInconsistentSize(t *testing.T) {
-	sorted := values.NewSortedMapSerializer(varint.Int, shortCodec{})
+	sorted := values.NewSortedMapSerializer(varint.Int, shortCodec{}, nil)
 
 	defer func() {
 		err, ok := recover().(error)

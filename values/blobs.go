@@ -6,14 +6,14 @@ import (
 )
 
 // String serializes a string as a length-prefixed byte sequence.
-var String = NewStringSerializer()
+var String = NewStringSerializer(nil)
 
-// NewStringSerializer returns a string serializer configured by cfgs.
+// NewStringSerializer returns a string serializer configured by conf.
 //
 // A StringConfig replaces the length codec and can bound a length before it is
-// used; a nil field keeps the default.
-func NewStringSerializer(cfgs ...StringConfig) binco.Serializer[string] {
-	cfg := applyStringConfigs(cfgs)
+// used; a nil field keeps the default and a nil conf selects every default.
+func NewStringSerializer(conf *StringConfig) binco.Serializer[string] {
+	cfg := configOf(conf)
 	s := newTextCodec(cfg)
 	if cfg.LenValidator != nil {
 		return checkedTextCodec{s, cfg.LenValidator}
@@ -121,14 +121,14 @@ func SkipString(lenSerializer binco.Serializer[int], bs []byte) (n int, err erro
 }
 
 // ByteSlice serializes a byte slice as a length-prefixed byte sequence.
-var ByteSlice = NewByteSliceSerializer()
+var ByteSlice = NewByteSliceSerializer(nil)
 
-// NewByteSliceSerializer returns a byte slice serializer configured by cfgs.
+// NewByteSliceSerializer returns a byte slice serializer configured by conf.
 //
 // A BytesConfig replaces the length codec and can bound a length before it is
 // used; a nil field keeps the default.
-func NewByteSliceSerializer(cfgs ...BytesConfig) binco.Serializer[[]byte] {
-	cfg := applyBytesConfigs(cfgs)
+func NewByteSliceSerializer(conf *BytesConfig) binco.Serializer[[]byte] {
+	cfg := configOf(conf)
 	s := newBlobCodec(cfg)
 	if cfg.LenValidator != nil {
 		return checkedBlobCodec{s, cfg.LenValidator}

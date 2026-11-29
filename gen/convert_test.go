@@ -9,7 +9,7 @@ import (
 
 func newConverter(t *testing.T, cfg gen.GeneratorConfig) gen.TypeNameConverter {
 	t.Helper()
-	return gen.NewTypeNameConverter(cfg)
+	return gen.NewTypeNameConverter(&cfg)
 }
 
 // fullName converts and fails the test on error.

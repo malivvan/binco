@@ -20,9 +20,9 @@ func newTestSerializerFns(t *testing.T, cfg GeneratorConfig) SerializerFns {
 	if err != nil {
 		t.Fatalf("normalize: %v", err)
 	}
-	conv := NewTypeNameConverter(cfg)
-	fns, err := NewSerializerFns(conv, NewBuilder(conv, cfg),
-		map[FullName]struct{}{}, TemplateFns{}, cfg)
+	conv := NewTypeNameConverter(&cfg)
+	fns, err := NewSerializerFns(conv, NewBuilder(conv, &cfg),
+		map[FullName]struct{}{}, TemplateFns{}, &cfg)
 	if err != nil {
 		t.Fatalf("NewSerializerFns: %v", err)
 	}
@@ -200,23 +200,23 @@ func TestSerializerFnsOpts(t *testing.T) {
 		got  string
 		want string
 	}{
-		{"string empty", must(f.StringOpts(AnonType{})), "values.StringConfig{}"},
+		{"string empty", must(f.StringOpts(AnonType{})), "&values.StringConfig{}"},
 		{"string len serializer", must(f.StringOpts(AnonType{LenSerializer: "scalar.Int"})),
-			"values.StringConfig{LenSerializer: scalar.Int}"},
+			"&values.StringConfig{LenSerializer: scalar.Int}"},
 		{"string all", must(f.StringOpts(AnonType{LenSerializer: "scalar.Int", LenVl: "vl"})),
-			"values.StringConfig{LenSerializer: scalar.Int, LenValidator: vl}"},
-		{"string nil", must(f.StringOpts(AnonType{LenSerializer: "nil", LenVl: "nil"})), "values.StringConfig{}"},
+			"&values.StringConfig{LenSerializer: scalar.Int, LenValidator: vl}"},
+		{"string nil", must(f.StringOpts(AnonType{LenSerializer: "nil", LenVl: "nil"})), "&values.StringConfig{}"},
 		{"byte slice all", must(f.ByteSliceOpts(AnonType{LenSerializer: "scalar.Int", LenVl: "vl"})),
-			"values.BytesConfig{LenSerializer: scalar.Int, LenValidator: vl}"},
+			"&values.BytesConfig{LenSerializer: scalar.Int, LenValidator: vl}"},
 		{"array all",
 			must(f.ArrayOpts(AnonType{ElemType: "int", LenSerializer: "scalar.Int", ElemVl: "ev"})),
-			"values.ArrayConfig[int]{LenSerializer: scalar.Int, ElemValidator: ev}"},
+			"&values.ArrayConfig[int]{LenSerializer: scalar.Int, ElemValidator: ev}"},
 		{"slice all", must(f.SliceOpts(AnonType{ElemType: "int", LenSerializer: "scalar.Int",
 			LenVl: "lv", ElemVl: "ev"})),
-			"values.SliceConfig[int]{LenSerializer: scalar.Int, LenValidator: lv, ElemValidator: ev}"},
+			"&values.SliceConfig[int]{LenSerializer: scalar.Int, LenValidator: lv, ElemValidator: ev}"},
 		{"map all", must(f.MapOpts(AnonType{KeyType: "int", ElemType: "string",
 			LenSerializer: "scalar.Int", LenVl: "lv", KeyVl: "kv", ElemVl: "ev"})),
-			"values.MapConfig[int, string]{LenSerializer: scalar.Int, LenValidator: lv, " +
+			"&values.MapConfig[int, string]{LenSerializer: scalar.Int, LenValidator: lv, " +
 				"KeyValidator: kv, ValueValidator: ev}"},
 	}
 	for _, tc := range tests {
@@ -423,7 +423,7 @@ func TestTemplateFnsInclude(t *testing.T) {
 func TestFillCrossgen(t *testing.T) {
 	newGen := func(t *testing.T, pkgPath string) *Generator {
 		t.Helper()
-		g, err := NewGenerator(GeneratorConfig{PkgPath: PkgPath(pkgPath)})
+		g, err := NewGenerator(&GeneratorConfig{PkgPath: PkgPath(pkgPath)})
 		if err != nil {
 			t.Fatalf("NewGenerator: %v", err)
 		}
@@ -534,8 +534,9 @@ func TestOfNamesTheDocumentedTypes(t *testing.T) {
 // per-type serializer names.
 func TestNewSerializerFnsErrors(t *testing.T) {
 	// A type that has no name at all.
-	_, err := NewSerializerFns(NewTypeNameConverter(NewGeneratorConfig()), nil, nil, TemplateFns{},
-		GeneratorConfig{SerializerNames: map[reflect.Type]string{
+	def := NewGeneratorConfig()
+	_, err := NewSerializerFns(NewTypeNameConverter(&def), nil, nil, TemplateFns{},
+		&GeneratorConfig{SerializerNames: map[reflect.Type]string{
 			reflect.TypeFor[struct{ X int }](): "X",
 		}})
 	if err == nil {
@@ -549,7 +550,7 @@ func TestNewSerializerFnsErrors(t *testing.T) {
 		reflect.TypeFor[testdata.SameName](): "SameName",
 		reflect.TypeFor[other.SameName]():    "SameName2",
 	}
-	_, err = NewSerializerFns(NewTypeNameConverter(opts), nil, nil, TemplateFns{}, opts)
+	_, err = NewSerializerFns(NewTypeNameConverter(&opts), nil, nil, TemplateFns{}, &opts)
 	if err == nil {
 		t.Fatal("NewSerializerFns ignored a failing conversion")
 	}

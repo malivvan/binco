@@ -17,10 +17,10 @@ import (
 const maxFuzzLength = 1 << 12
 
 var (
-	fuzzString    stream.Serializer[string]      = svalues.NewStringSerializer(svalues.StringConfig{LenValidator: lengthLimit()})
-	fuzzByteSlice stream.Serializer[[]byte]      = svalues.NewByteSliceSerializer(svalues.BytesConfig{LenValidator: lengthLimit()})
-	fuzzSlice     stream.Serializer[[]int]       = svalues.NewSliceSerializer(svarint.Int, svalues.SliceConfig[int]{LenValidator: lengthLimit()})
-	fuzzMap       stream.Serializer[map[int]int] = svalues.NewMapSerializer(svarint.Int, svarint.Int, svalues.MapConfig[int, int]{LenValidator: lengthLimit()})
+	fuzzString    stream.Serializer[string]      = svalues.NewStringSerializer(&svalues.StringConfig{LenValidator: lengthLimit()})
+	fuzzByteSlice stream.Serializer[[]byte]      = svalues.NewByteSliceSerializer(&svalues.BytesConfig{LenValidator: lengthLimit()})
+	fuzzSlice     stream.Serializer[[]int]       = svalues.NewSliceSerializer(svarint.Int, &svalues.SliceConfig[int]{LenValidator: lengthLimit()})
+	fuzzMap       stream.Serializer[map[int]int] = svalues.NewMapSerializer(svarint.Int, svarint.Int, &svalues.MapConfig[int, int]{LenValidator: lengthLimit()})
 )
 
 func lengthLimit() binco.Validator[int] {
@@ -109,7 +109,7 @@ func FuzzArray(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	ser := svalues.NewArraySerializer[[2]int, int](sscalar.Int)
+	ser := svalues.NewArraySerializer[[2]int, int](sscalar.Int, nil)
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		v, n, err := ser.Unmarshal(bytes.NewReader(bs))
 		if n < 0 || n > len(bs) {
@@ -166,7 +166,7 @@ func FuzzPointerSlice(f *testing.F) {
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
 		el := svalues.NewPointerSerializer(pm, rpm, svarint.Int)
-		ser := svalues.WrapPointer(pm, rpm, svalues.NewSliceSerializer(el))
+		ser := svalues.WrapPointer(pm, rpm, svalues.NewSliceSerializer(el, nil))
 		_, n, err := ser.Unmarshal(bytes.NewReader(bs))
 		if n < 0 || n > len(bs) {
 			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))

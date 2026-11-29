@@ -91,7 +91,7 @@ func TestStreamHugeLengthIsBounded(t *testing.T) {
 	if _, _, err := svalues.ByteSlice.Unmarshal(stream.NewReader(bytes.NewReader(maxInt64))); err == nil {
 		t.Fatal("truncated blob returned no error")
 	}
-	if _, _, err := svalues.NewSliceSerializer(svarint.Int).Unmarshal(
+	if _, _, err := svalues.NewSliceSerializer(svarint.Int, nil).Unmarshal(
 		stream.NewReader(bytes.NewReader([]byte{0x80, 0x80, 0x80, 0x80, 0x01}))); err == nil {
 		t.Fatal("truncated slice returned no error")
 	}
@@ -112,7 +112,7 @@ func TestStreamZeroSizeElementsAreBounded(t *testing.T) {
 	if _, err := svarint.PositiveInt.Marshal(binco.MaxZeroSizeElements+1, &buf); err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	if _, _, err := svalues.NewSliceSerializer(zeroSerializer{}).Unmarshal(
+	if _, _, err := svalues.NewSliceSerializer(zeroSerializer{}, nil).Unmarshal(
 		stream.NewReader(&buf)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Unmarshal returned %v, want ErrTooLargeLength", err)
 	}

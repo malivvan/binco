@@ -12,8 +12,8 @@ import (
 //
 // A SliceConfig replaces the length codec and validates lengths and elements;
 // a nil field keeps the default.
-func NewSliceSerializer[T any](elemSerializer binco.Serializer[T], cfgs ...SliceConfig[T]) binco.Serializer[[]T] {
-	cfg := applySliceConfigs(cfgs)
+func NewSliceSerializer[T any](elemSerializer binco.Serializer[T], conf *SliceConfig[T]) binco.Serializer[[]T] {
+	cfg := configOf(conf)
 	s := newListCodec(elemSerializer, cfg)
 	if cfg.LenValidator != nil || cfg.ElemValidator != nil {
 		return checkedSliceCodec[T]{sliceCodec: s, lenVl: cfg.LenValidator, elemVl: cfg.ElemValidator}

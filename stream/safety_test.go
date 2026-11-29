@@ -34,8 +34,8 @@ type streamCase struct {
 
 // streamCases returns one representative value per stream codec family.
 func streamCases() []streamCase {
-	sl := svalues.NewSliceSerializer[int32](sscalar.Int32)
-	mp := svalues.NewMapSerializer[int, int](svarint.Int, svarint.Int)
+	sl := svalues.NewSliceSerializer[int32](sscalar.Int32, nil)
+	mp := svalues.NewMapSerializer[int, int](svarint.Int, svarint.Int, nil)
 	typed := svalues.NewTypedSerializer(binco.Type(7), svarint.Int32)
 	return []streamCase{
 		{
@@ -62,14 +62,14 @@ func streamCases() []streamCase {
 			name:           "value slice of int",
 			lengthPrefixed: true,
 			encode: func(w stream.Writer) (int, error) {
-				return svalues.NewSliceSerializer[int](svarint.Int).Marshal([]int{1, 2, 300}, w)
+				return svalues.NewSliceSerializer[int](svarint.Int, nil).Marshal([]int{1, 2, 300}, w)
 			},
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := svalues.NewSliceSerializer[int](svarint.Int).Unmarshal(r)
+				_, n, err := svalues.NewSliceSerializer[int](svarint.Int, nil).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) {
-				return svalues.NewSliceSerializer[int](svarint.Int).Skip(r)
+				return svalues.NewSliceSerializer[int](svarint.Int, nil).Skip(r)
 			},
 		},
 		{
@@ -129,16 +129,16 @@ func streamCases() []streamCase {
 			name:           "values.Array",
 			lengthPrefixed: true,
 			encode: func(w stream.Writer) (int, error) {
-				return svalues.NewArraySerializer[[3]int32, int32](sscalar.Int32).
+				return svalues.NewArraySerializer[[3]int32, int32](sscalar.Int32, nil).
 					Marshal([3]int32{1, -2, 3}, w)
 			},
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := svalues.NewArraySerializer[[3]int32, int32](sscalar.Int32).
+				_, n, err := svalues.NewArraySerializer[[3]int32, int32](sscalar.Int32, nil).
 					Unmarshal(r)
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) {
-				return svalues.NewArraySerializer[[3]int32, int32](sscalar.Int32).Skip(r)
+				return svalues.NewArraySerializer[[3]int32, int32](sscalar.Int32, nil).Skip(r)
 			},
 		},
 		{

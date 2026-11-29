@@ -373,9 +373,10 @@ func (b Builder) BuildDefinedType(t reflect.Type, tops TypeConfig) (
 	return
 }
 
-// NewBuilder returns a builder that names types through converter.
-func NewBuilder(converter NameConverter, gopts GeneratorConfig) Builder {
-	return Builder{converter, gopts}
+// NewBuilder returns a builder that names types through converter; a nil conf
+// selects every default.
+func NewBuilder(converter NameConverter, conf *GeneratorConfig) Builder {
+	return Builder{converter, configOf(conf)}
 }
 
 // NameConverter rewrites Go type names so that the generated code refers to them correctly.

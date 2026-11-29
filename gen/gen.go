@@ -503,18 +503,19 @@ func (g *Generator) AddDefinedType(t reflect.Type, tops TypeConfig) (err error) 
 	return
 }
 
-// NewGenerator returns a Generator configured by cfg. Only GeneratorConfig.PkgPath
-// is required; the package name is derived from it when it is empty.
-func NewGenerator(cfg GeneratorConfig) (g *Generator, err error) {
-	cfg, err = cfg.normalize()
+// NewGenerator returns a Generator configured by conf. Only GeneratorConfig.PkgPath
+// is required; the package name is derived from it when it is empty, and a nil
+// conf selects every default.
+func NewGenerator(conf *GeneratorConfig) (g *Generator, err error) {
+	cfg, err := configOf(conf).normalize()
 	if err != nil {
 		return nil, err
 	}
 	var (
 		foreignTypes = map[FullName]struct{}{}
 		registered   = map[FullName]struct{}{}
-		converter    = NewTypeNameConverter(cfg)
-		builder      = NewBuilder(converter, cfg)
+		converter    = NewTypeNameConverter(&cfg)
+		builder      = NewBuilder(converter, &cfg)
 	)
 	typeIDs, err := typeIDsFor(cfg, converter)
 	if err != nil {

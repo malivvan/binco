@@ -94,34 +94,34 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 		{
 			name: "slice",
 			buffer: func() []byte {
-				return binco.Encode(values.NewSliceSerializer(varint.Int), []int{1, -1, 300})
+				return binco.Encode(values.NewSliceSerializer(varint.Int, nil), []int{1, -1, 300})
 			},
 			stream: func() []byte {
-				return streamBytes(t, svalues.NewSliceSerializer(svarint.Int), []int{1, -1, 300})
+				return streamBytes(t, svalues.NewSliceSerializer(svarint.Int, nil), []int{1, -1, 300})
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, svalues.NewSliceSerializer(svarint.Int), bs, []int{1, -1, 300})
+				return decodeStream(t, svalues.NewSliceSerializer(svarint.Int, nil), bs, []int{1, -1, 300})
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, values.NewSliceSerializer(varint.Int), bs, []int{1, -1, 300})
+				return decodeBuffer(t, values.NewSliceSerializer(varint.Int, nil), bs, []int{1, -1, 300})
 			},
 		},
 		{
 			name: "sorted map",
 			buffer: func() []byte {
-				return binco.Encode(values.NewSortedMapSerializer(varint.Int, varint.Int),
+				return binco.Encode(values.NewSortedMapSerializer(varint.Int, varint.Int, nil),
 					map[int]int{2: 20, 1: 10, 3: 30})
 			},
 			stream: func() []byte {
-				return streamBytes(t, svalues.NewSortedMapSerializer(svarint.Int, svarint.Int),
+				return streamBytes(t, svalues.NewSortedMapSerializer(svarint.Int, svarint.Int, nil),
 					map[int]int{2: 20, 1: 10, 3: 30})
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, svalues.NewSortedMapSerializer(svarint.Int, svarint.Int),
+				return decodeStream(t, svalues.NewSortedMapSerializer(svarint.Int, svarint.Int, nil),
 					bs, map[int]int{2: 20, 1: 10, 3: 30})
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, values.NewSortedMapSerializer(varint.Int, varint.Int),
+				return decodeBuffer(t, values.NewSortedMapSerializer(varint.Int, varint.Int, nil),
 					bs, map[int]int{2: 20, 1: 10, 3: 30})
 			},
 		},
@@ -158,19 +158,19 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 		{
 			name: "array of int32",
 			buffer: func() []byte {
-				return binco.Encode(values.NewArraySerializer[[3]int32, int32](scalar.Int32),
+				return binco.Encode(values.NewArraySerializer[[3]int32, int32](scalar.Int32, nil),
 					[3]int32{1, -2, 300})
 			},
 			stream: func() []byte {
-				return streamBytes(t, svalues.NewArraySerializer[[3]int32, int32](sscalar.Int32),
+				return streamBytes(t, svalues.NewArraySerializer[[3]int32, int32](sscalar.Int32, nil),
 					[3]int32{1, -2, 300})
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, svalues.NewArraySerializer[[3]int32, int32](sscalar.Int32),
+				return decodeStream(t, svalues.NewArraySerializer[[3]int32, int32](sscalar.Int32, nil),
 					bs, [3]int32{1, -2, 300})
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, values.NewArraySerializer[[3]int32, int32](scalar.Int32),
+				return decodeBuffer(t, values.NewArraySerializer[[3]int32, int32](scalar.Int32, nil),
 					bs, [3]int32{1, -2, 300})
 			},
 		},

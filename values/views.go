@@ -16,16 +16,16 @@ import (
 // small string keeps the whole buffer alive.
 
 // StringView serializes a string. Decoding returns a string that shares memory with the input buffer.
-var StringView = NewStringViewSerializer()
+var StringView = NewStringViewSerializer(nil)
 
-// NewStringViewSerializer returns a string serializer configured by cfgs.
+// NewStringViewSerializer returns a string serializer configured by conf.
 //
 // A StringConfig replaces the length codec and can bound a length; a nil field
 // keeps the default. The decoded string aliases the input buffer: it is only
 // valid while that buffer is, and the buffer must not be reused or modified.
 // Use String when the value outlives the buffer.
-func NewStringViewSerializer(cfgs ...StringConfig) binco.Serializer[string] {
-	cfg := applyStringConfigs(cfgs)
+func NewStringViewSerializer(conf *StringConfig) binco.Serializer[string] {
+	cfg := configOf(conf)
 	s := newViewText(cfg)
 	if cfg.LenValidator != nil {
 		return checkedViewTextCodec{s, cfg.LenValidator}
@@ -98,7 +98,7 @@ func (s checkedViewTextCodec) Unmarshal(bs []byte) (v string, n int, err error) 
 }
 
 // ByteSliceView serializes a byte slice. Decoding returns a slice that shares memory with the input buffer.
-var ByteSliceView = NewByteSliceViewSerializer()
+var ByteSliceView = NewByteSliceViewSerializer(nil)
 
 // NewByteSliceViewSerializer returns a byte slice serializer whose length codec
 // can be replaced and a length can be bounded; a nil field keeps the default.
@@ -106,8 +106,8 @@ var ByteSliceView = NewByteSliceViewSerializer()
 // The decoded slice aliases the input buffer; do not modify it and do not reuse
 // the buffer while the slice is alive. Use ByteSlice when the value outlives
 // the buffer.
-func NewByteSliceViewSerializer(cfgs ...BytesConfig) binco.Serializer[[]byte] {
-	cfg := applyBytesConfigs(cfgs)
+func NewByteSliceViewSerializer(conf *BytesConfig) binco.Serializer[[]byte] {
+	cfg := configOf(conf)
 	s := newBlobView(cfg)
 	if cfg.LenValidator != nil {
 		return checkedViewBlobCodec{s, cfg.LenValidator}

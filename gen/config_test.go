@@ -80,14 +80,14 @@ func TestGeneratorConfigValidate(t *testing.T) {
 }
 
 func TestNewGeneratorNormalizesTheConfig(t *testing.T) {
-	g, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: "example.com/app"})
+	g, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "example.com/app"})
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
 	if g == nil {
 		t.Fatal("NewGenerator returned no generator")
 	}
-	if _, err = gen.NewGenerator(gen.GeneratorConfig{PkgPath: "not a path"}); err == nil {
+	if _, err = gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "not a path"}); err == nil {
 		t.Fatal("NewGenerator accepted an invalid path")
 	}
 }

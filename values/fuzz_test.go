@@ -27,10 +27,10 @@ func TestMain(m *testing.M) {
 }
 
 var (
-	fuzzString    binco.Serializer[string]      = values.NewStringSerializer(values.StringConfig{LenValidator: lengthLimit()})
-	fuzzByteSlice binco.Serializer[[]byte]      = values.NewByteSliceSerializer(values.BytesConfig{LenValidator: lengthLimit()})
-	fuzzSlice     binco.Serializer[[]int]       = values.NewSliceSerializer(varint.Int, values.SliceConfig[int]{LenValidator: lengthLimit()})
-	fuzzMap       binco.Serializer[map[int]int] = values.NewMapSerializer(varint.Int, varint.Int, values.MapConfig[int, int]{LenValidator: lengthLimit()})
+	fuzzString    binco.Serializer[string]      = values.NewStringSerializer(&values.StringConfig{LenValidator: lengthLimit()})
+	fuzzByteSlice binco.Serializer[[]byte]      = values.NewByteSliceSerializer(&values.BytesConfig{LenValidator: lengthLimit()})
+	fuzzSlice     binco.Serializer[[]int]       = values.NewSliceSerializer(varint.Int, &values.SliceConfig[int]{LenValidator: lengthLimit()})
+	fuzzMap       binco.Serializer[map[int]int] = values.NewMapSerializer(varint.Int, varint.Int, &values.MapConfig[int, int]{LenValidator: lengthLimit()})
 	fuzzPtr       binco.Serializer[*int]        = values.NewPtrSerializer(varint.Int)
 )
 
@@ -143,7 +143,7 @@ func FuzzPointerSlice(f *testing.F) {
 		ptrMap := binco.NewPointerMap()
 		revPointerMap := binco.NewReversePointerMap()
 		element := values.NewPointerSerializer(ptrMap, revPointerMap, varint.Int)
-		serializer := values.WrapPointer(ptrMap, revPointerMap, values.NewSliceSerializer(element))
+		serializer := values.WrapPointer(ptrMap, revPointerMap, values.NewSliceSerializer(element, nil))
 
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {
@@ -225,7 +225,7 @@ func FuzzArray(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	serializer := values.NewArraySerializer[[2]int, int](scalar.Int)
+	serializer := values.NewArraySerializer[[2]int, int](scalar.Int, nil)
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		v, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {

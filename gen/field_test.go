@@ -23,7 +23,7 @@ func TestIgnoredFieldKeepsConfigsAligned(t *testing.T) {
 		{Validator: "ValidateC"},
 	}}
 
-	builder := NewBuilder(f.converter, f.gopts)
+	builder := NewBuilder(f.converter, &f.gopts)
 	structType, err := builder.BuildStructType(reflect.TypeFor[ignoredMiddleField](), sops)
 	if err != nil {
 		t.Fatalf("BuildStructType: %v", err)

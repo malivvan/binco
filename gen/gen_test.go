@@ -27,7 +27,7 @@ func newGenerator(t *testing.T, cfg gen.GeneratorConfig) *gen.Generator {
 		cfg.Package = "testdata"
 	}
 	cfg.Imports = append(cfg.Imports, gen.Import{Path: "time"})
-	g, err := gen.NewGenerator(cfg)
+	g, err := gen.NewGenerator(&cfg)
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
@@ -53,16 +53,16 @@ func mustContain(t *testing.T, src string, fragments ...string) {
 }
 
 func TestNewGeneratorErrors(t *testing.T) {
-	if _, err := gen.NewGenerator(gen.GeneratorConfig{}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{}); err == nil {
 		t.Fatal("NewGenerator without a package path returned no error")
 	}
-	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: "not a path"}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "not a path"}); err == nil {
 		t.Fatal("NewGenerator with an invalid package path returned no error")
 	}
-	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, Imports: []gen.Import{gen.Import{Path: "not a path"}}}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Imports: []gen.Import{gen.Import{Path: "not a path"}}}); err == nil {
 		t.Fatal("NewGenerator with an invalid import path returned no error")
 	}
-	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, Imports: []gen.Import{gen.Import{Path: "fmt", Alias: "a"}, gen.Import{Path: "io", Alias: "a"}}}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Imports: []gen.Import{gen.Import{Path: "fmt", Alias: "a"}, gen.Import{Path: "io", Alias: "a"}}}); err == nil {
 		t.Fatal("NewGenerator with duplicate aliases returned no error")
 	}
 }
@@ -719,13 +719,13 @@ func TestRegisterInterfaceErrors(t *testing.T) {
 // TestNewGeneratorRejectsUnnamedTypes checks that a pinned identifier or an
 // explicit serializer name needs a type that has a name.
 func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
-	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, Types: map[reflect.Type]binco.Type{reflect.TypeFor[struct{ X int }](): 1}}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Types: map[reflect.Type]binco.Type{reflect.TypeFor[struct{ X int }](): 1}}); err == nil {
 		t.Fatal("NewGenerator accepted a pinned unnamed type")
 	}
-	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, SerializerNames: map[reflect.Type]string{reflect.TypeFor[struct{ X int }](): "X"}}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, SerializerNames: map[reflect.Type]string{reflect.TypeFor[struct{ X int }](): "X"}}); err == nil {
 		t.Fatal("NewGenerator accepted a serializer name for an unnamed type")
 	}
-	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, Types: map[reflect.Type]binco.Type{reflect.TypeFor[any](): 1}}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Types: map[reflect.Type]binco.Type{reflect.TypeFor[any](): 1}}); err == nil {
 		t.Fatal("NewGenerator accepted a pinned identifier for the empty interface")
 	}
 }
@@ -733,7 +733,7 @@ func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
 // TestNewGeneratorRejectsConflictingAliases checks the conversion error when an
 // import alias shadows the generated package's own name.
 func TestNewGeneratorRejectsConflictingAliases(t *testing.T) {
-	_, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, Package: "testdata", Imports: []gen.Import{gen.Import{Path: "github.com/malivvan/binco/gen/test/other", Alias: "testdata"}}, Types: map[reflect.Type]binco.Type{reflect.TypeFor[other.SameName](): 1}})
+	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Package: "testdata", Imports: []gen.Import{gen.Import{Path: "github.com/malivvan/binco/gen/test/other", Alias: "testdata"}}, Types: map[reflect.Type]binco.Type{reflect.TypeFor[other.SameName](): 1}})
 	if err == nil {
 		t.Fatal("NewGenerator accepted an alias that shadows the package name")
 	}
@@ -859,7 +859,7 @@ func TestGeneratedCodeCompilesInEveryMode(t *testing.T) {
 }
 
 func TestGeneratorErrorBranches(t *testing.T) {
-	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: "bad path"}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "bad path"}); err == nil {
 		t.Fatal("NewGenerator accepted an invalid path")
 	}
 	g := newGenerator(t, gen.GeneratorConfig{})
@@ -893,7 +893,7 @@ func TestGeneratorMoreErrorBranches(t *testing.T) {
 	if err := g.AddVersioned(reflect.TypeFor[testdata.VerFoo](), gen.VersionConfig{Versions: []gen.Version{}}); err == nil {
 		t.Fatal("AddVersioned accepted no versions")
 	}
-	if _, err := gen.NewGenerator(gen.GeneratorConfig{Imports: []gen.Import{gen.Import{Path: "bad path", Alias: "x"}}}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{Imports: []gen.Import{gen.Import{Path: "bad path", Alias: "x"}}}); err == nil {
 		t.Fatal("NewGenerator accepted an invalid import path")
 	}
 }

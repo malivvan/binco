@@ -92,7 +92,7 @@ func TestMixedTypeIDModesFail(t *testing.T) {
 // TestNegativeTypeIsRejected covers the last D2 note: a negative identifier used
 // to be encoded as a huge unsigned value.
 func TestNegativeTypeIsRejected(t *testing.T) {
-	_, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test", Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): 0}})
+	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test", Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): 0}})
 	if err == nil {
 		t.Fatal("NewGenerator accepted a negative identifier")
 	}

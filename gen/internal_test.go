@@ -60,7 +60,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			g, err := NewGenerator(GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
+			g, err := NewGenerator(&GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
 			if err != nil {
 				t.Fatalf("NewGenerator: %v", err)
 			}
@@ -81,7 +81,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 // TestResolveTypesRejectsNonPositiveIDs checks the invariant that a stream
 // identifier must be positive, which the public options already enforce.
 func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
-	g, err := NewGenerator(GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
+	g, err := NewGenerator(&GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
 // TestTypeTypeEntryRejectsUnnamedTypes checks the name conversion of a registered
 // type: a type without a name cannot receive an identifier.
 func TestTypeTypeEntryRejectsUnnamedTypes(t *testing.T) {
-	g, err := NewGenerator(GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
+	g, err := NewGenerator(&GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
@@ -107,12 +107,12 @@ func TestTypeTypeEntryRejectsUnnamedTypes(t *testing.T) {
 // TestTypeTypeEntryReportsConversionErrors checks the second conversion of an
 // identifier: a name the converter cannot rewrite is reported.
 func TestTypeTypeEntryReportsConversionErrors(t *testing.T) {
-	g, err := NewGenerator(GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
+	g, err := NewGenerator(&GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
 	settings := conflictingAliasConfig(t)
-	g.converter = NewTypeNameConverter(settings)
+	g.converter = NewTypeNameConverter(&settings)
 
 	if _, err := g.entryFor(reflect.TypeFor[testdata.SameName]()); err != nil {
 		t.Fatalf("first entryFor: %v", err)
@@ -129,7 +129,7 @@ func TestTypeIDsForReportsConversionErrors(t *testing.T) {
 		reflect.TypeFor[testdata.SameName](): 1,
 		reflect.TypeFor[other.SameName]():    2,
 	}
-	if _, err := typeIDsFor(settings, NewTypeNameConverter(settings)); err == nil {
+	if _, err := typeIDsFor(settings, NewTypeNameConverter(&settings)); err == nil {
 		t.Fatal("typeIDsFor ignored a failing conversion")
 	}
 }

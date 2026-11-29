@@ -56,7 +56,7 @@ func main() {
 		PkgPath: {{printf "%q" .PkgPath}},
 {{range .GenOptLines}}		{{.}},
 {{end}}	}
-	g, err := gen.NewGenerator(cfg)
+	g, err := gen.NewGenerator(&cfg)
 	if err != nil {
 		log.Fatal(err)
 	}

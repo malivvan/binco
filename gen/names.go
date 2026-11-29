@@ -101,7 +101,7 @@ func (f SerializerFns) MapOpts(anonType AnonType) (string, error) {
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		fields = append(fields, "ValueValidator: "+anonType.ElemVl)
 	}
-	return fmt.Sprintf("values.MapConfig[%v, %v]{%s}", keyType, elemType,
+	return fmt.Sprintf("&values.MapConfig[%v, %v]{%s}", keyType, elemType,
 		strings.Join(fields, ", ")), nil
 }
 
@@ -124,7 +124,7 @@ func (f SerializerFns) SliceOpts(anonType AnonType) (string, error) {
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		fields = append(fields, "ElemValidator: "+anonType.ElemVl)
 	}
-	return fmt.Sprintf("values.SliceConfig[%v]{%s}", elemType, strings.Join(fields, ", ")), nil
+	return fmt.Sprintf("&values.SliceConfig[%v]{%s}", elemType, strings.Join(fields, ", ")), nil
 }
 
 // ByteSliceOpts renders the config of a byte slice serializer.
@@ -136,7 +136,7 @@ func (f SerializerFns) ByteSliceOpts(anonType AnonType) (string, error) {
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
 		fields = append(fields, "LenValidator: "+anonType.LenVl)
 	}
-	return fmt.Sprintf("values.BytesConfig{%s}", strings.Join(fields, ", ")), nil
+	return fmt.Sprintf("&values.BytesConfig{%s}", strings.Join(fields, ", ")), nil
 }
 
 // ArrayOpts renders the config of an array serializer.
@@ -155,7 +155,7 @@ func (f SerializerFns) ArrayOpts(anonType AnonType) (string, error) {
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		fields = append(fields, "ElemValidator: "+anonType.ElemVl)
 	}
-	return fmt.Sprintf("values.ArrayConfig[%v]{%s}", elemType, strings.Join(fields, ", ")), nil
+	return fmt.Sprintf("&values.ArrayConfig[%v]{%s}", elemType, strings.Join(fields, ", ")), nil
 }
 
 // StringOpts renders the config of a string serializer.
@@ -167,7 +167,7 @@ func (f SerializerFns) StringOpts(anonData AnonType) (string, error) {
 	if anonData.LenVl != "" && anonData.LenVl != "nil" {
 		fields = append(fields, "LenValidator: "+anonData.LenVl)
 	}
-	return fmt.Sprintf("values.StringConfig{%s}", strings.Join(fields, ", ")), nil
+	return fmt.Sprintf("&values.StringConfig{%s}", strings.Join(fields, ", ")), nil
 }
 
 // FieldData builds the data one field template renders.
@@ -408,9 +408,9 @@ func NewSerializerFns(converter TypeNameConverter,
 	builder TypeBuilder,
 	foreignTypes map[FullName]struct{},
 	utilFns TemplateFns,
-	gopts GeneratorConfig,
+	conf *GeneratorConfig,
 ) (SerializerFns, error) {
-	return newSerializerFns(converter, builder, foreignTypes, nil, utilFns, gopts)
+	return newSerializerFns(converter, builder, foreignTypes, nil, utilFns, configOf(conf))
 }
 
 // newSerializerFns is NewSerializerFns with the registry the generator shares

@@ -7,14 +7,14 @@ import (
 )
 
 // String serializes a string as a length-prefixed byte sequence.
-var String = NewStringSerializer()
+var String = NewStringSerializer(nil)
 
-// NewStringSerializer returns a string serializer whose length codec can be replaced through opts.
+// NewStringSerializer returns a string serializer configured by conf.
 //
 // A StringConfig replaces the length codec and can bound a length before it is
-// used; a nil field keeps the default.
-func NewStringSerializer(cfgs ...StringConfig) stream.Serializer[string] {
-	cfg := applyStringConfigs(cfgs)
+// used; a nil field keeps the default and a nil conf selects every default.
+func NewStringSerializer(conf *StringConfig) stream.Serializer[string] {
+	cfg := configOf(conf)
 	s := newTextCodec(cfg)
 	if cfg.LenValidator != nil {
 		return checkedTextCodec{s, cfg.LenValidator}
@@ -126,11 +126,11 @@ func SkipString(r stream.Reader, lenSerializer stream.Serializer[int]) (n int, e
 }
 
 // ByteSlice serializes a byte slice as a length-prefixed byte sequence.
-var ByteSlice = NewByteSliceSerializer()
+var ByteSlice = NewByteSliceSerializer(nil)
 
-// NewByteSliceSerializer returns a byte slice serializer whose length codec can be replaced.
-func NewByteSliceSerializer(cfgs ...BytesConfig) stream.Serializer[[]byte] {
-	cfg := applyBytesConfigs(cfgs)
+// NewByteSliceSerializer returns a byte slice serializer configured by conf.
+func NewByteSliceSerializer(conf *BytesConfig) stream.Serializer[[]byte] {
+	cfg := configOf(conf)
 	s := newBlobCodec(cfg)
 	if cfg.LenValidator != nil {
 		return checkedBlobCodec{s, cfg.LenValidator}

@@ -55,7 +55,7 @@ func TestRenderProgramHeader(t *testing.T) {
 		"package main",
 		"PkgPath: \"example.com/app/people\"",
 		"pkg \"example.com/app/people\"",
-		"gen.NewGenerator(cfg)",
+		"gen.NewGenerator(&cfg)",
 		"os.Stdout.Write(bs)",
 		`if err = g.AddStruct(reflect.TypeFor[pkg.Person](),`,
 	)

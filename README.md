@@ -23,6 +23,23 @@ That is the whole idea. The [Getting started](#getting-started) table maps a tas
 section that answers it; [`AGENTS.md`](./AGENTS.md) covers the architecture,
 conventions and commands if you are changing the library itself.
 
+## Install the CLI
+
+The `binco` CLI applies the code generator to your packages. Every release
+publishes an archive for each target together with a `checksums.txt`; from a
+checkout, build it with the repository's own Makefile, because `cmd/go.mod`
+replaces the library with the working tree and `go install ...@version` cannot
+build it:
+
+```bash
+make cli-build        # builds ./binco from the checkout
+binco ./...           # generate the serializers of every package
+```
+
+The [binco CLI](#711-the-binco-cli) section documents the flags and the
+read-only modes. The library needs no tooling on its own:
+[Install and requirements](#2-install-and-requirements).
+
 ## Getting started
 
 | Goal | Where to look |
@@ -273,7 +290,7 @@ type Person struct {
 the core of the codec is:
 
 ```go
-var tagsSerializer = values.NewSliceSerializer(values.String)
+var tagsSerializer = values.NewSliceSerializer(values.String, nil)
 
 func (PersonCodec) Marshal(v Person, bs []byte) (n int) {
 	n = values.String.Marshal(v.Name, bs)
@@ -317,7 +334,7 @@ and a small generator program:
 
 ```go
 // gen/main.go
-g, err := gen.NewGenerator(genGeneratorConfig{PkgPath: "example.com/app"})
+g, err := gen.NewGenerator(&genGeneratorConfig{PkgPath: "example.com/app"})
 if err != nil {
 	log.Fatal(err)
 }
@@ -404,9 +421,9 @@ codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
 
 ```go
-ints := values.NewSliceSerializer(varint.Int)                               // []int
-rows := values.NewSliceSerializer(values.NewSliceSerializer(varint.Int)) // [][]int
-byName := values.NewMapSerializer(values.String, varint.Int)             // map[string]int
+ints := values.NewSliceSerializer(varint.Int, nil)                               // []int
+rows := values.NewSliceSerializer(values.NewSliceSerializer(varint.Int, nil), nil) // [][]int
+byName := values.NewMapSerializer(values.String, varint.Int, nil)             // map[string]int
 ```
 
 ### 4.2 Buffers and streams
@@ -637,23 +654,19 @@ so `nil` and `""`/`[]byte{}` encode identically and decode to an empty value.
 after a validator accepted it.
 
 ```go
-boundedText := values.NewStringSerializer(
-	values.StringConfig{LenValidator: binco.ValidatorFn[int](func(n int) error {
+boundedText := values.NewStringSerializer(&values.StringConfig{LenValidator: binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<16 {
 			return errors.New("string too long")
 		}
 		return nil
-	})},
-)
+	})})
 
-boundedBlob := values.NewByteSliceSerializer(
-	values.BytesConfig{LenValidator: binco.ValidatorFn[int](func(n int) error {
+boundedBlob := values.NewByteSliceSerializer(&values.BytesConfig{LenValidator: binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<20 {
 			return errors.New("blob too large")
 		}
 		return nil
-	})},
-)
+	})})
 ```
 
 **Zero-copy variants.** If the buffer outlives the value, `values.StringView` and
@@ -700,7 +713,7 @@ import (
 
 var (
 	FooSerializer  = fooSerializer{}
-	intsSerializer = values.NewSliceSerializer(varint.Int)
+	intsSerializer = values.NewSliceSerializer(varint.Int, nil)
 )
 
 type fooSerializer struct{}
@@ -867,7 +880,7 @@ import (
 func main() {
 	var (
 		value      = [3]int{1, 2, 3}
-		serializer = values.NewArraySerializer[[3]int, int](varint.Int)
+		serializer = values.NewArraySerializer[[3]int, int](varint.Int, nil)
 	)
 
 	size := serializer.Size(value)
@@ -890,7 +903,7 @@ func main() {
 	}
 	fmt.Printf("skipped: %d bytes\n", n)
 
-	shorter := binco.Encode(values.NewSliceSerializer(varint.Int), []int{1, 2})
+	shorter := binco.Encode(values.NewSliceSerializer(varint.Int, nil), []int{1, 2})
 	if _, _, err = serializer.Unmarshal(shorter); err != nil {
 		fmt.Printf("shorter payload: %v\n", err)
 	}
@@ -927,9 +940,9 @@ func main() {
 	var (
 		items = []int{1, 2, 3}
 
-		serializer = values.NewSliceSerializer(varint.Int)
+		serializer = values.NewSliceSerializer(varint.Int, nil)
 
-		rawLenSerializer = values.NewSliceSerializer(varint.Int, values.SliceConfig[int]{LenSerializer: scalar.Int})
+		rawLenSerializer = values.NewSliceSerializer(varint.Int, &values.SliceConfig[int]{LenSerializer: scalar.Int})
 	)
 
 	bs := binco.Encode(serializer, items)
@@ -993,7 +1006,7 @@ func main() {
 	var (
 		counts = map[int]string{1: "one", 2: "two", 3: "three"}
 
-		serializer = values.NewMapSerializer(varint.Int, values.String)
+		serializer = values.NewMapSerializer(varint.Int, values.String, nil)
 	)
 
 	bs := make([]byte, serializer.Size(counts))
@@ -1051,14 +1064,14 @@ empty:    len=0, nil=false
 fixed-size record matters:
 
 ```go
-seekable := values.NewSliceSerializer(varint.Int, values.SliceConfig[int]{LenSerializer: scalar.Int})
+seekable := values.NewSliceSerializer(varint.Int, &values.SliceConfig[int]{LenSerializer: scalar.Int})
 ```
 
 **Canonical maps.** Use the sorted map codec when the bytes must be reproducible
 (signatures, content addressing, golden files):
 
 ```go
-canonical := values.NewSortedMapSerializer(values.String, varint.Int)
+canonical := values.NewSortedMapSerializer(values.String, varint.Int, nil)
 ```
 
 **Sets.** A set is a map with an empty value, or a sorted slice of keys.
@@ -1778,8 +1791,8 @@ func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
 	edgePtrSerializer = values.NewPointerSerializer(ptrMap, revPointerMap, edge)
 	vertexPtrSerializer = values.NewPointerSerializer(ptrMap, revPointerMap, vertex)
 
-	edgesSerializer = values.NewMapSerializer(keySerializer, edgePtrSerializer)
-	verticesSerializer = values.NewMapSerializer(keySerializer, vertexPtrSerializer)
+	edgesSerializer = values.NewMapSerializer(keySerializer, edgePtrSerializer, nil)
+	verticesSerializer = values.NewMapSerializer(keySerializer, vertexPtrSerializer, nil)
 
 	return graphSerializer[T, V]{verticesSerializer: verticesSerializer}
 }
@@ -3078,7 +3091,7 @@ func (l lengthLimit) Validate(n int) error {
 
 func main() {
 
-	serializer := values.NewStringSerializer(values.StringConfig{LenValidator: lengthLimit{max: maxLen}})
+	serializer := values.NewStringSerializer(&values.StringConfig{LenValidator: lengthLimit{max: maxLen}})
 
 	for _, value := range []string{"hello", strings.Repeat("a", maxLen+1)} {
 		bs := binco.Encode(serializer, value)
@@ -3156,10 +3169,7 @@ func main() {
 	})
 
 	serializer := values.NewSliceSerializer(
-		values.String,
-		values.SliceConfig[string]{LenValidator: lenVl},
-		values.SliceConfig[string]{ElemValidator: elemVl},
-	)
+		values.String, &values.SliceConfig[string]{LenValidator: lenVl, ElemValidator: elemVl})
 
 	values := [][]string{
 		{"hello", "world"},
@@ -3250,11 +3260,7 @@ func main() {
 
 	serializer := values.NewMapSerializer(
 		varint.Int,
-		values.String,
-		values.MapConfig[int, string]{LenValidator: lenVl},
-		values.MapConfig[int, string]{KeyValidator: keyVl},
-		values.MapConfig[int, string]{ValueValidator: valueVl},
-	)
+		values.String, &values.MapConfig[int, string]{LenValidator: lenVl, KeyValidator: keyVl, ValueValidator: valueVl})
 
 	values := []map[int]string{
 		{1: "one"},
@@ -3506,7 +3512,7 @@ func main() {
 	fmt.Printf("scalar.Uint64 round trips: %s\n", strings.Join(parts, ", "))
 
 	arr := [3]int32{7, 8, 9}
-	arrSerializer := values.NewArraySerializer[[3]int32, int32](scalar.Int32)
+	arrSerializer := values.NewArraySerializer[[3]int32, int32](scalar.Int32, nil)
 	arrBS := binco.Encode(arrSerializer, arr)
 	gotArr, _, err := arrSerializer.Unmarshal(arrBS)
 	if err != nil {
@@ -3829,7 +3835,7 @@ type treeCodec struct {
 }
 
 func (c treeCodec) childrenSerializer() binco.Serializer[[]Tree] {
-	return values.NewSliceSerializer(*c.self)
+	return values.NewSliceSerializer(*c.self, nil)
 }
 
 func (c treeCodec) Marshal(v Tree, bs []byte) (n int) {
@@ -4164,7 +4170,7 @@ import (
 
 func main() {
 
-	g, err := gen.NewGenerator(genGeneratorConfig{PkgPath: "example.com/app/pkg"})
+	g, err := gen.NewGenerator(&genGeneratorConfig{PkgPath: "example.com/app/pkg"})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -4351,7 +4357,7 @@ cfg := gen.GeneratorConfig{
 	Stream: true,             // generate for io.Writer/io.Reader
 	Mode:   gen.ModeUnsafe,   // use the zero-copy codecs; gen.ModeHybrid keeps the copying string codec
 }
-g, err := gen.NewGenerator(cfg)
+g, err := gen.NewGenerator(&cfg)
 ```
 
 | Field | Effect |
@@ -4550,8 +4556,8 @@ gen.TypeConfig{KeyValidator: "ValidateKey"}
 | map | `LenEncoding`, `LenValidator`, `KeyValidator`, `ElemValidator`, `Validator` |
 | `time.Time` | `TimeUnit`, `Validator` |
 
-Options that do not apply to a type are ignored, so a single options slice can
-be passed around. Validators are referenced by Go expression, which means the
+Fields that do not apply to a type are ignored, so one config type per call is
+enough. Validators are referenced by Go expression, which means the
 function or variable must be visible in the target package:
 
 ```go
@@ -4614,7 +4620,7 @@ import (
 )
 
 func main() {
-	g, err := gen.NewGenerator(genGeneratorConfig{PkgPath: "example.com/app/pkg", SerializerNames: map[reflect.Type]string{reflect.TypeFor[pkg.Foo](): "CustomFoo"}})
+	g, err := gen.NewGenerator(&genGeneratorConfig{PkgPath: "example.com/app/pkg", SerializerNames: map[reflect.Type]string{reflect.TypeFor[pkg.Foo](): "CustomFoo"}})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -4650,7 +4656,7 @@ import (
 )
 
 var (
-	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(values.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
+	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(&values.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
 )
 
 // CustomFooSchemaFingerprint identifies the stream layout of Foo: a hash
@@ -4857,7 +4863,7 @@ By default the generator assumes that `bar.Bar`'s serializer lives in package
 `bar` and is called `BarBinco`. If it lives elsewhere, say so:
 
 ```go
-g, _ := gen.NewGenerator(genGeneratorConfig{PkgPath: "example.com/foo", Imports: []genImport{genImport{Path: "example.com/serializers", Alias: "serializers"}}, SerializerNames: map[reflect.Type]string{reflect.TypeFor[bar.Bar](): "serializers.CustomBar"}})
+g, _ := gen.NewGenerator(&genGeneratorConfig{PkgPath: "example.com/foo", Imports: []genImport{genImport{Path: "example.com/serializers", Alias: "serializers"}}, SerializerNames: map[reflect.Type]string{reflect.TypeFor[bar.Bar](): "serializers.CustomBar"}})
 ```
 
 Generated references then use `serializers.CustomBarBinco`.
@@ -5322,23 +5328,22 @@ values.Bool
 values.String, values.StringView
 values.ByteSlice, values.ByteSliceView
 
-values.NewStringSerializer(cfgs ...values.StringConfig)         // string
-values.NewStringViewSerializer(cfgs ...values.StringConfig)     // string, aliasing
-values.NewByteSliceSerializer(cfgs ...values.BytesConfig)       // []byte
-values.NewByteSliceViewSerializer(cfgs ...values.BytesConfig)   // []byte, aliasing
+values.NewStringSerializer(conf *values.StringConfig)         // string
+values.NewStringViewSerializer(conf *values.StringConfig)     // string, aliasing
+values.NewByteSliceSerializer(conf *values.BytesConfig)       // []byte
+values.NewByteSliceViewSerializer(conf *values.BytesConfig)   // []byte, aliasing
 values.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
 
-values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], cfgs ...values.SliceConfig[T])
+values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], conf *values.SliceConfig[T])
 values.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
-	valueSerializer binco.Serializer[V], cfgs ...values.MapConfig[T, V])
-values.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
-	cfgs ...values.ArrayConfig[V])
+	valueSerializer binco.Serializer[V], conf *values.MapConfig[T, V])
+values.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V], conf *values.ArrayConfig[V])
 ```
 
 Every constructor honours the config it is given, so there is one way to build a
-codec: pass the validator in the matching config, where a nil field keeps the
-default. The constructors return `binco.Serializer[T]`, which is all a caller
-needs.
+codec: pass the validator in the matching config, where a nil conf selects every
+default and a nil field keeps the default. The constructors return
+`binco.Serializer[T]`, which is all a caller needs.
 
 A map key must be comparable at run time as well as in the type: an interface
 key whose decoded value is not comparable (a struct holding a slice, for example)
@@ -5379,7 +5384,7 @@ Rules:
 by its elements, exactly like a slice:
 
 ```go
-files := values.NewArraySerializer[[3]int, int](varint.Int) // [3]int from int elements
+files := values.NewArraySerializer[[3]int, int](varint.Int, nil) // [3]int from int elements
 ```
 
 The length is checked before any element is read, so a payload of another length
@@ -5530,15 +5535,15 @@ bs = make([]byte, serializer.Size(v))
 n := serializer.Marshal(v, bs)
 
 // Containers
-values.NewSliceSerializer(varint.Int)
-values.NewMapSerializer(values.String, varint.Int)
+values.NewSliceSerializer(varint.Int, nil)
+values.NewMapSerializer(values.String, varint.Int, nil)
 values.NewPtrSerializer(values.String)
-values.NewArraySerializer[[3]int, int](varint.Int)
+values.NewArraySerializer[[3]int, int](varint.Int, nil)
 
 // Validation
-values.NewStringSerializer(values.StringConfig{LenValidator: vl})
-values.NewSliceSerializer(elem, values.SliceConfig[int]{LenValidator: vl}, values.SliceConfig[int]{ElemValidator: evl})
-values.NewMapSerializer(k, v, values.MapConfig[K, V]{LenValidator: vl}, values.MapConfig[K, V]{KeyValidator: kvl})
+values.NewStringSerializer(&values.StringConfig{LenValidator: vl})
+values.NewSliceSerializer(elem, &values.SliceConfig[int]{LenValidator: vl, ElemValidator: evl})
+values.NewMapSerializer(k, v, &values.MapConfig[K, V]{LenValidator: vl, KeyValidator: kvl})
 
 // Type identifiers
 values.NewTypedSerializer(MyType, myCodec)
@@ -5561,7 +5566,7 @@ stream.Decode(svalues.String, r)
 stream.NewWriter(w) / stream.NewReader(r)
 
 // Generator
-g, err := gen.NewGenerator(genGeneratorConfig{PkgPath: path})
+g, err := gen.NewGenerator(&genGeneratorConfig{PkgPath: path})
 g.AddStruct(reflect.TypeFor[T](), gen.StructConfig{})
 bs, err := g.Generate()
 ```

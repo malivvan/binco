@@ -81,11 +81,11 @@ func TestParityWithBuffer(t *testing.T) {
 	checkParity(t, "ptr", encode(t, svalues.NewPtrSerializer(svarint.Int), &ptr),
 		binco.Encode(values.NewPtrSerializer(varint.Int), &ptr))
 
-	checkParity(t, "slice", encode(t, svalues.NewSliceSerializer(svarint.Int), []int{1, -1, 300}),
-		binco.Encode(values.NewSliceSerializer(varint.Int), []int{1, -1, 300}))
+	checkParity(t, "slice", encode(t, svalues.NewSliceSerializer(svarint.Int, nil), []int{1, -1, 300}),
+		binco.Encode(values.NewSliceSerializer(varint.Int, nil), []int{1, -1, 300}))
 
-	checkParity(t, "map", encode(t, svalues.NewMapSerializer(svalues.String, svarint.Int), map[string]int{"a": 1}),
-		binco.Encode(values.NewMapSerializer(values.String, varint.Int), map[string]int{"a": 1}))
+	checkParity(t, "map", encode(t, svalues.NewMapSerializer(svalues.String, svarint.Int, nil), map[string]int{"a": 1}),
+		binco.Encode(values.NewMapSerializer(values.String, varint.Int, nil), map[string]int{"a": 1}))
 
 	checkParity(t, "typed", encode(t, svalues.NewTypedSerializer(7, svarint.Int), 300),
 		binco.Encode(values.NewTypedSerializer(7, varint.Int), 300))
@@ -107,10 +107,10 @@ func TestRoundTrip(t *testing.T) {
 	if got := roundTrip(t, svarint.Float32, 1.5); got != 1.5 {
 		t.Fatalf("float32 round trip returned %v", got)
 	}
-	if got := roundTrip(t, svalues.NewSliceSerializer(svarint.Int), []int{1, 2}); !reflect.DeepEqual(got, []int{1, 2}) {
+	if got := roundTrip(t, svalues.NewSliceSerializer(svarint.Int, nil), []int{1, 2}); !reflect.DeepEqual(got, []int{1, 2}) {
 		t.Fatalf("slice round trip returned %v", got)
 	}
-	if got := roundTrip(t, svalues.NewMapSerializer(svalues.String, svarint.Int), map[string]int{"a": 1}); !reflect.DeepEqual(got, map[string]int{"a": 1}) {
+	if got := roundTrip(t, svalues.NewMapSerializer(svalues.String, svarint.Int, nil), map[string]int{"a": 1}); !reflect.DeepEqual(got, map[string]int{"a": 1}) {
 		t.Fatalf("map round trip returned %v", got)
 	}
 }
@@ -126,7 +126,7 @@ func (r onlyReader) Read(p []byte) (int, error) { return r.r.Read(p) }
 func TestAdapters(t *testing.T) {
 	var buf bytes.Buffer
 	w := stream.NewWriter(onlyWriter{w: &buf})
-	s := svalues.NewStringSerializer()
+	s := svalues.NewStringSerializer(nil)
 	if _, err := s.Marshal("abc", w); err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestPointerMapping(t *testing.T) {
 
 	var ptrSerializer = svalues.NewPointerSerializer(ptrMap, revPointerMap, svarint.Int)
 
-	var listSerializer = svalues.WrapPointer(ptrMap, revPointerMap, svalues.NewSliceSerializer(ptrSerializer))
+	var listSerializer = svalues.WrapPointer(ptrMap, revPointerMap, svalues.NewSliceSerializer(ptrSerializer, nil))
 
 	a, b := 10, 20
 	bs := encode(t, listSerializer, []*int{&a, &a, &b})
@@ -257,7 +257,7 @@ func TestReaderErrors(t *testing.T) {
 		t.Fatalf("Unmarshal of a truncated string returned %v", err)
 	}
 
-	if _, _, err := svalues.NewStringSerializer(svalues.StringConfig{LenSerializer: streamStringLenSerializer{}}).Unmarshal(
+	if _, _, err := svalues.NewStringSerializer(&svalues.StringConfig{LenSerializer: streamStringLenSerializer{}}).Unmarshal(
 		stream.NewReader(bytes.NewReader([]byte{0}))); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}

@@ -18,9 +18,9 @@ import (
 // assignment. The generator rejects map[any]T for that reason; a hand-written
 // union key codec has to make the same choice.
 func NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
-	valueSerializer binco.Serializer[V], cfgs ...MapConfig[T, V],
+	valueSerializer binco.Serializer[V], conf *MapConfig[T, V],
 ) binco.Serializer[map[T]V] {
-	cfg := applyMapConfigs(cfgs)
+	cfg := configOf(conf)
 	return newMapSerializer(newDictCodec(keySerializer, valueSerializer, cfg), cfg)
 }
 
@@ -47,9 +47,9 @@ func newMapSerializer[T comparable, V any](dict dictCodec[T, V],
 // serializer sorts the entries by their encoded key bytes before writing them;
 // the stream format is otherwise identical and decodes with any map codec.
 func NewSortedMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
-	valueSerializer binco.Serializer[V], cfgs ...MapConfig[T, V],
+	valueSerializer binco.Serializer[V], conf *MapConfig[T, V],
 ) binco.Serializer[map[T]V] {
-	cfg := applyMapConfigs(cfgs)
+	cfg := configOf(conf)
 	dict := newDictCodec(keySerializer, valueSerializer, cfg)
 	return sortedDictCodec[T, V]{
 		serializer: newMapSerializer(dict, cfg),

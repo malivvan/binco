@@ -17,9 +17,9 @@ import (
 // read or write out of bounds through unsafe. A WithElemValidator option is
 // honoured.
 func NewArraySerializer[T, V any](elemSerializer stream.Serializer[V],
-	cfgs ...ArrayConfig[V],
+	conf *ArrayConfig[V],
 ) stream.Serializer[T] {
-	return newArrayView[T, V](elemSerializer, applyArrayConfigs(cfgs))
+	return newArrayView[T, V](elemSerializer, configOf(conf))
 }
 
 func newArrayView[T, V any](elemSerializer stream.Serializer[V],

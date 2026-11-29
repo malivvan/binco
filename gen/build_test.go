@@ -17,7 +17,7 @@ func typenameFullName(s string) gen.FullName { return gen.FullName(s) }
 func newBuilder(t *testing.T) gen.Builder {
 	t.Helper()
 	cfg := gen.GeneratorConfig{PkgPath: pkgPath, Package: "testdata"}
-	return gen.NewBuilder(gen.NewTypeNameConverter(cfg), cfg)
+	return gen.NewBuilder(gen.NewTypeNameConverter(&cfg), &cfg)
 }
 
 func TestBuildDefinedType(t *testing.T) {
@@ -558,10 +558,10 @@ func (c errorConverter) ConvertToRelativeName(name gen.FullName) (gen.RelativeNa
 func newErrorBuilder(t *testing.T, full, rel string) gen.Builder {
 	t.Helper()
 	cfg := gen.GeneratorConfig{PkgPath: pkgPath, Package: "testdata"}
-	inner := gen.NewTypeNameConverter(cfg)
+	inner := gen.NewTypeNameConverter(&cfg)
 	return gen.NewBuilder(errorConverter{
 		inner: inner, full: full, rel: rel, err: errors.New("conversion failed"),
-	}, cfg)
+	}, &cfg)
 }
 
 // TestBuildDefinedTypeErrors covers the three early returns of BuildDefinedType
@@ -818,7 +818,7 @@ func TestInvalidValidatorIsRejectedByTheBuilder(t *testing.T) {
 	gopts := gen.NewGeneratorConfig()
 	gopts.PkgPath = gen.PkgPath("example.com/p")
 	gopts.Package = gen.Package("p")
-	b := gen.NewBuilder(gen.NewTypeNameConverter(gopts), gopts)
+	b := gen.NewBuilder(gen.NewTypeNameConverter(&gopts), &gopts)
 
 	_, err := b.BuildStructType(reflect.TypeFor[field](), gen.StructConfig{
 		Validator: "NotAValidator(",

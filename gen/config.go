@@ -59,6 +59,16 @@ type GeneratorConfig struct {
 	importAliases map[ImportPath]Alias
 }
 
+// configOf returns the config a constructor applies; a nil pointer selects the
+// zero config, which is every default.
+func configOf[C any](conf *C) C {
+	if conf == nil {
+		var zero C
+		return zero
+	}
+	return *conf
+}
+
 // NewGeneratorConfig returns a GeneratorConfig with its maps initialized and its
 // logger discarding output.
 func NewGeneratorConfig() GeneratorConfig {

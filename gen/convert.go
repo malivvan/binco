@@ -76,8 +76,10 @@ func (c TypeNameConverter) ConvertToFullName(cname CompleteName) (
 	return op.FullName(), nil
 }
 
-// NewTypeNameConverter returns a converter that knows the package of the generated file.
-func NewTypeNameConverter(gopts GeneratorConfig) TypeNameConverter {
+// NewTypeNameConverter returns a converter that knows the package of the
+// generated file; a nil conf selects every default.
+func NewTypeNameConverter(conf *GeneratorConfig) TypeNameConverter {
+	gopts := configOf(conf)
 	if gopts.importAliases == nil {
 		if normalized, err := gopts.normalize(); err == nil {
 			gopts = normalized

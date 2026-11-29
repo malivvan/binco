@@ -22,7 +22,7 @@ type ScanConfig struct {
 // Scan walks name and reports every type it contains to op.
 func Scan[T QualifiedName](cfg ScanConfig, name T, op Op[T], tops TypeConfig) (
 	err error) {
-	return NewScanner(cfg, op, tops).Scan(name)
+	return NewScanner(&cfg, op, &tops).Scan(name)
 }
 
 // Scanner decomposes type names, outermost type first.
@@ -119,9 +119,9 @@ func (s Scanner[T]) Scan(name T) error {
 	return s.scan(name, 0)
 }
 
-// NewScanner returns a Scanner for one call.
-func NewScanner[T QualifiedName](cfg ScanConfig, op Op[T], opts TypeConfig) Scanner[T] {
-	return Scanner[T]{cfg, op, opts}
+// NewScanner returns a Scanner for one call; a nil config selects every default.
+func NewScanner[T QualifiedName](conf *ScanConfig, op Op[T], tconf *TypeConfig) Scanner[T] {
+	return Scanner[T]{configOf(conf), op, configOf(tconf)}
 }
 
 // joinParamPath repairs the package path of a type parameter, which reflect reports without the package name.

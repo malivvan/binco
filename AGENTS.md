@@ -202,12 +202,12 @@ the union before it can render a type that holds `any`.
 
 `values` holds the config structs of its container codecs - `SliceConfig`,
 `ArrayConfig`, `BytesConfig`, `MapConfig` and `StringConfig`. A constructor takes
-at most one config of its own kind; a nil field keeps the default, so the zero
-config selects every default and there is no second constructor family. The
+a pointer to the one config of its own kind; a nil conf selects every default and
+a nil field keeps the default, so there is no second constructor family. The
 constructors return `binco.Serializer[T]` (stream: `stream.Serializer[T]`), which
 is all a caller needs.
 
-Generated code spells them `values.SliceConfig{LenValidator: ...}` and so on; it
+Generated code spells them `&values.SliceConfig{LenValidator: ...}` and so on; it
 never names an option package of its own. Hand-written code aliases the stream
 libraries `svalues`, `sscalar`, ... Keep those spellings.
 
@@ -331,7 +331,7 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
 | `res/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `type_ids`, `anon_serializers` for the parts of the file itself |
-| `options.go` | the six option groups and the types they set (`GeneratorConfig`, `TypeConfig`, ...) |
+| `config.go` | the six config groups and the types they set (`GeneratorConfig`, `TypeConfig`, ...) |
 | `spec.go` | the specifications the templates render |
 | `build.go` | reflect type → specification, registration errors, validators, anonymous collections, keyword encoding |
 | `convert.go` | complete name ⇄ full name ⇄ relative name; records referenced packages |
@@ -354,7 +354,7 @@ no type to derive it from and must be listed in
 
 ### Adding a generator feature
 
-1. Add the field to its config in `options.go`, with a doc comment and a test in
+1. Add the field to its config in `config.go`, with a doc comment and a test in
    the matching `_test.go` file.
 2. Carry it through the specification and the builder; validate expressions with
    `ValidateExpr`/`ValidateIdent` wherever user text is pasted into source.
@@ -389,14 +389,15 @@ first (`gen.ErrNoAnySerializer`).
 5. Docs: a package guide entry in the README, and a sentence here if it introduces
    a new mechanism.
 
-### A new validator or option
+### A new validator or config
 
 The generator configuration lives in `gen` as one config per call
 (`GeneratorConfig`, `TypeConfig`, `FieldConfig`, `StructConfig`,
 `InterfaceConfig`, `InterfaceRegisterConfig`, `VersionConfig`); the runtime
 configuration of a container codec lives in `values` as the matching `…Config`
-struct. A constructor reads its config in one place and the stream twin does the
-same. Never silently ignore a field: honour it or reject it.
+struct. A constructor takes its config by pointer - `nil` selects every default -
+and reads it in one place, and the stream twin does the same. Never silently
+ignore a field: honour it or reject it.
 
 ### New shared helper
 
