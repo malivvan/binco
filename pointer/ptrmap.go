@@ -13,4 +13,4 @@
 // that share an address (a struct and its first field, or two zero-size values)
 // receive different identifiers. Recursion stops at binco.MaxDepth with
 // binco.ErrTooDeep.
-package ptrmap
+package pointer

@@ -213,7 +213,7 @@ import (
 	"github.com/malivvan/binco/scalar"     // fixed-width numbers and time
 	"github.com/malivvan/binco/values"  // bool, string, []byte, pointers, slices, maps
 	"github.com/malivvan/binco/direct"    // zero-copy scalars and containers
-	"github.com/malivvan/binco/ptrmap"     // pointer mapping
+	"github.com/malivvan/binco/pointer"     // pointer mapping
 	"github.com/malivvan/binco/typeid"     // type identifiers
 	"github.com/malivvan/binco/stream"    // streaming API
 )
@@ -408,7 +408,7 @@ type Serializer[T any] interface {
 
 Codecs are values, not functions with hidden state. The exported ones are
 package-level variables (`varnum.Int`, `values.String`, `scalar.Uint64`,
-`direct.Int32`, ...) and constructors (`values.NewSliceSerializer`, `ptrmap.NewPtrSerializer`,
+`direct.Int32`, ...) and constructors (`values.NewSliceSerializer`, `pointer.NewPtrSerializer`,
 `typeid.NewSerializer`, ...). Because the interface is generic, codecs combine: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
@@ -1144,28 +1144,28 @@ package main
 import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/ptrmap"
+	"github.com/malivvan/binco/pointer"
 )
 
 func MakeTwoPtrsSerializer() binco.Serializer[TwoPtrs] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return ptrmap.Wrap(ptrMap, revPointerMap, newTwoPtrsSerializer(ptrMap, revPointerMap))
+	return pointer.Wrap(ptrMap, revPointerMap, newTwoPtrsSerializer(ptrMap, revPointerMap))
 }
 
 func MakeEmbeddedPtrsSerializer() binco.Serializer[EmbeddedPtrs] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return ptrmap.Wrap(ptrMap, revPointerMap, newEmbeddedPtrsSerializer(ptrMap, revPointerMap))
+	return pointer.Wrap(ptrMap, revPointerMap, newEmbeddedPtrsSerializer(ptrMap, revPointerMap))
 }
 
 func newTwoPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) twoPtrsSerializer {
-	return twoPtrsSerializer{strPtrSerializer: ptrmap.NewPtrSerializer(ptrMap, revPointerMap, values.String)}
+	return twoPtrsSerializer{strPtrSerializer: pointer.NewPtrSerializer(ptrMap, revPointerMap, values.String)}
 }
 
 func newEmbeddedPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) embeddedPtrsSerializer {
 	return embeddedPtrsSerializer{
 
 		twoSerializer:  newTwoPtrsSerializer(ptrMap, revPointerMap),
-		ptr3Serializer: ptrmap.NewPtrSerializer(ptrMap, revPointerMap, values.String),
+		ptr3Serializer: pointer.NewPtrSerializer(ptrMap, revPointerMap, values.String),
 	}
 }
 
@@ -1331,7 +1331,7 @@ The wiring rules:
 
 1. Every `ptrmap` codec of one value shares the same `PointerMap` and
    `ReversePointerMap`, or the ids will not match.
-2. Wrap the outermost codec with `ptrmap.Wrap`, which clears both maps around
+2. Wrap the outermost codec with `pointer.Wrap`, which clears both maps around
    every operation (including `Size`, which assigns ids). A wrapped codec is
    stateful: give each goroutine its own maps.
 3. Ids start at zero in encounter order and remember the type they were defined
@@ -1459,13 +1459,13 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/ptrmap"
+	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/varnum"
 )
 
 func MakeLinkedListSerializer[T any](valSerializer binco.Serializer[T]) binco.Serializer[LinkedList[T]] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return ptrmap.Wrap(ptrMap, revPointerMap, newLinkedListSerializer(ptrMap, revPointerMap, valSerializer))
+	return pointer.Wrap(ptrMap, revPointerMap, newLinkedListSerializer(ptrMap, revPointerMap, valSerializer))
 }
 
 func newLinkedListSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
@@ -1477,7 +1477,7 @@ func newLinkedListSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *bin
 	)
 
 	elem = elemSerializer[T]{valSerializer: valSerializer, elemPtrSerializer: &elemPtrSerializer}
-	elemPtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, elem)
+	elemPtrSerializer = pointer.NewPtrSerializer(ptrMap, revPointerMap, elem)
 
 	return linkedListSerializer[T]{elemPtrSerializer: elemPtrSerializer}
 }
@@ -1759,7 +1759,7 @@ package main
 import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/ptrmap"
+	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -1767,7 +1767,7 @@ func MakeGraphSerializer[T comparable, V any](keySerializer binco.Serializer[T],
 	valSerializer binco.Serializer[V],
 ) binco.Serializer[Graph[T, V]] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return ptrmap.Wrap(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap, keySerializer, valSerializer))
+	return pointer.Wrap(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap, keySerializer, valSerializer))
 }
 
 func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
@@ -1783,8 +1783,8 @@ func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
 		edge   = edgeSerializer[T, V]{vertexPtrSerializer: &vertexPtrSerializer}
 		vertex = vertexSerializer[T, V]{valSerializer: valSerializer, edgesSerializer: &edgesSerializer}
 	)
-	edgePtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, edge)
-	vertexPtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, vertex)
+	edgePtrSerializer = pointer.NewPtrSerializer(ptrMap, revPointerMap, edge)
+	vertexPtrSerializer = pointer.NewPtrSerializer(ptrMap, revPointerMap, vertex)
 
 	edgesSerializer = values.NewMapSerializer(keySerializer, edgePtrSerializer)
 	verticesSerializer = values.NewMapSerializer(keySerializer, vertexPtrSerializer)
@@ -1963,7 +1963,7 @@ skipped: 45 bytes
 ```
 
 **Trees.** A tree with parent pointers has the same shape: use
-`ptrmap.NewPtrSerializer` for the parent and child pointers, and leave the root's
+`pointer.NewPtrSerializer` for the parent and child pointers, and leave the root's
 parent nil.
 
 **Depth.** `ptrmap` writes data the first time it meets a pointer, so a value is
@@ -3999,7 +3999,7 @@ allocates a new slice each time).
   ```go
   func perRequest() binco.Serializer[Graph] {
       ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-      return ptrmap.Wrap(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap))
+      return pointer.Wrap(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap))
   }
   ```
 
@@ -5421,14 +5421,14 @@ Pointer mapping: pointer identity, shared references and cycles.
 ```go
 ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 
-ptrCodec := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, baseCodec) // *Base
-wrapped := ptrmap.Wrap(ptrMap, revPointerMap, anyCodec)       // resets the maps per call
+ptrCodec := pointer.NewPtrSerializer(ptrMap, revPointerMap, baseCodec) // *Base
+wrapped := pointer.Wrap(ptrMap, revPointerMap, anyCodec)       // resets the maps per call
 ```
 
 Wiring rules:
 
 1. Every `ptrmap` codec of one value shares the same pair of maps.
-2. The outermost codec is wrapped with `ptrmap.Wrap`, which clears both maps
+2. The outermost codec is wrapped with `pointer.Wrap`, which clears both maps
    around every operation (including `Size`, which assigns ids). Calling `Size` or
    `Marshal` on an inner codec directly leaves ids behind and breaks the
    `Size`/`Marshal` invariant.
@@ -5598,8 +5598,8 @@ serializer.UnmarshalData(bs) / serializer.SkipData(bs)
 
 // Pointer mapping
 ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-ptrmap.NewPtrSerializer(ptrMap, revPointerMap, base)
-ptrmap.Wrap(ptrMap, revPointerMap, outer)
+pointer.NewPtrSerializer(ptrMap, revPointerMap, base)
+pointer.Wrap(ptrMap, revPointerMap, outer)
 
 // Zero copy
 direct.String.Unmarshal(bs)      // aliases bs

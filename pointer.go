@@ -40,7 +40,7 @@ func NewPointerMap() *PointerMap {
 
 // PointerMap hands out increasing identifiers for pointers while a value is encoded.
 //
-// A PointerMap is stateful: it is reset by PointerMap.Clear (or by ptrmap.Wrap) between
+// A PointerMap is stateful: it is reset by PointerMap.Clear (or by pointer.Wrap) between
 // values and is not safe for concurrent use.
 type PointerMap struct {
 	next int

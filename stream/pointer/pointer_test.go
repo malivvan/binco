@@ -1,4 +1,4 @@
-package ptrmap_test
+package pointer_test
 
 import (
 	"bytes"
@@ -8,7 +8,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	wptrmap "github.com/malivvan/binco/stream/ptrmap"
+	wpointer "github.com/malivvan/binco/stream/pointer"
 	"github.com/malivvan/binco/stream/values"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
 )
@@ -35,9 +35,9 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrCodec = wptrmap.NewPtrSerializer(ptrMap, revPointerMap, wvarnum.Int)
+	var ptrCodec = wpointer.NewPtrSerializer(ptrMap, revPointerMap, wvarnum.Int)
 
-	var listSerializer = wptrmap.Wrap(ptrMap, revPointerMap, values.NewSliceSerializer(ptrCodec))
+	var listSerializer = wpointer.Wrap(ptrMap, revPointerMap, values.NewSliceSerializer(ptrCodec))
 
 	a, b := 10, 20
 	v := []*int{&a, &a, &b}
@@ -128,8 +128,8 @@ func TestCyclicGraph(t *testing.T) {
 
 	var ns = &nodeSerializer{}
 
-	ns.next = wptrmap.NewPtrSerializer(ptrMap, revPointerMap, ns)
-	serializer := wptrmap.Wrap(ptrMap, revPointerMap, ns.next)
+	ns.next = wpointer.NewPtrSerializer(ptrMap, revPointerMap, ns)
+	serializer := wpointer.Wrap(ptrMap, revPointerMap, ns.next)
 
 	a := &node{Value: 1}
 	b := &node{Value: 2, Next: a}
@@ -155,7 +155,7 @@ func TestCyclicGraph(t *testing.T) {
 }
 
 func TestPtrErrors(t *testing.T) {
-	serializer := wptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarnum.Int)
+	serializer := wpointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarnum.Int)
 	if _, _, err := serializer.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream returned %v", err)
 	}
@@ -178,8 +178,8 @@ func TestPtrErrors(t *testing.T) {
 
 func TestWriterErrors(t *testing.T) {
 	want := errors.New("write failed")
-	serializer := wptrmap.Wrap(binco.NewPointerMap(), binco.NewReversePointerMap(),
-		wptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarnum.Int))
+	serializer := wpointer.Wrap(binco.NewPointerMap(), binco.NewReversePointerMap(),
+		wpointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarnum.Int))
 	v := 1
 	if _, err := serializer.Marshal(&v, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)

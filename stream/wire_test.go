@@ -14,7 +14,7 @@ import (
 	"github.com/malivvan/binco/stream"
 	sstropts "github.com/malivvan/binco/stream/config/string"
 	snative "github.com/malivvan/binco/stream/direct"
-	wptrmap "github.com/malivvan/binco/stream/ptrmap"
+	wpointer "github.com/malivvan/binco/stream/pointer"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
 	wvalues "github.com/malivvan/binco/stream/values"
@@ -175,9 +175,9 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrSerializer = wptrmap.NewPtrSerializer(ptrMap, revPointerMap, wvarnum.Int)
+	var ptrSerializer = wpointer.NewPtrSerializer(ptrMap, revPointerMap, wvarnum.Int)
 
-	var listSerializer = wptrmap.Wrap(ptrMap, revPointerMap, wvalues.NewSliceSerializer(ptrSerializer))
+	var listSerializer = wpointer.Wrap(ptrMap, revPointerMap, wvalues.NewSliceSerializer(ptrSerializer))
 
 	a, b := 10, 20
 	bs := encode(t, listSerializer, []*int{&a, &a, &b})

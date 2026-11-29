@@ -1,12 +1,12 @@
 //go:build fuzz
 
-package ptrmap_test
+package pointer_test
 
 import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/ptrmap"
+	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
@@ -24,8 +24,8 @@ func FuzzPointer(f *testing.F) {
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		ptrMap := binco.NewPointerMap()
 		revPointerMap := binco.NewReversePointerMap()
-		serializer := ptrmap.Wrap(ptrMap, revPointerMap,
-			ptrmap.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int))
+		serializer := pointer.Wrap(ptrMap, revPointerMap,
+			pointer.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int))
 
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {
@@ -50,8 +50,8 @@ func FuzzPointerSlice(f *testing.F) {
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		ptrMap := binco.NewPointerMap()
 		revPointerMap := binco.NewReversePointerMap()
-		element := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
-		serializer := ptrmap.Wrap(ptrMap, revPointerMap, values.NewSliceSerializer(element))
+		element := pointer.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
+		serializer := pointer.Wrap(ptrMap, revPointerMap, values.NewSliceSerializer(element))
 
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {

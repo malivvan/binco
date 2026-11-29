@@ -359,7 +359,7 @@ The format is specified in README §13 (The wire format). Repository-side rules:
   format.
 * **Maps are unordered** unless `NewSortedMapSerializer` is used; do not make a
   test depend on map order.
-* **Pointer ids start at zero per value** and are reset by `ptrmap.Wrap`.
+* **Pointer ids start at zero per value** and are reset by `pointer.Wrap`.
 * **DTM ids must be pinned** (`genopts.WithDTM`) for anything that outlives a
   build; `Generator.DTMRegistry` returns the mapping for a golden file.
 * **Every generated struct carries a `SchemaFingerprint`** constant (SHA-256 of
@@ -590,7 +590,7 @@ README does not exist, so it cannot drift.
 * **Aliases** in imports: `genopts` (generator), `tpopts`, `stopts`, `fldopts`,
   `veropts`, `intropts`, `arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`,
   and `w…` for the streaming packages in hand-written code (`wvalues`,
-  `wdirect`, `wscalar`, `wvarnum`, `wptrmap`, `wtypeid`).
+  `wdirect`, `wscalar`, `wvarnum`, `wpointer`, `wtypeid`).
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named
   after it with the package doc.

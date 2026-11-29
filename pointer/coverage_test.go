@@ -1,11 +1,11 @@
-package ptrmap_test
+package pointer_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/ptrmap"
+	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -33,7 +33,7 @@ func (c *chainCodec) Skip(bs []byte) (n int, err error) { return c.ptr.Skip(bs) 
 func TestSkipBoundsTheReferenceDepth(t *testing.T) {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 	c := &chainCodec{}
-	c.ptr = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, c)
+	c.ptr = pointer.NewPtrSerializer(ptrMap, revPointerMap, c)
 
 	// Each level is a mapping reference with a fresh identifier, which makes the
 	// base serializer decode (and therefore recurse) at every level.

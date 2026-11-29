@@ -1,4 +1,4 @@
-package ptrmap_test
+package pointer_test
 
 import (
 	"errors"
@@ -7,13 +7,13 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/ptrmap"
+	"github.com/malivvan/binco/stream/pointer"
 	"github.com/malivvan/binco/stream/varnum"
 )
 
 func TestPointerCodecStreamErrors(t *testing.T) {
 	newSerializer := func() stream.Serializer[*int] {
-		return ptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
+		return pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
 	}
 
 	tests := []struct {
@@ -66,7 +66,7 @@ func TestPointerCodecStreamErrors(t *testing.T) {
 
 func TestPointerCodecWriterErrors(t *testing.T) {
 	want := errors.New("write failed")
-	serializer := ptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
+	serializer := pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
 	v := 5
 
 	if _, err := serializer.Marshal(nil, failingWriter{err: want}); !errors.Is(err, want) {

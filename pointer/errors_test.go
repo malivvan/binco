@@ -1,16 +1,16 @@
-package ptrmap_test
+package pointer_test
 
 import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/ptrmap"
+	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/varnum"
 )
 
 func TestPointerCodecErrors(t *testing.T) {
 	newSerializer := func() binco.Serializer[*int] {
-		return ptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
+		return pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
 	}
 
 	tests := []struct {
@@ -62,7 +62,7 @@ func TestPointerCodecErrors(t *testing.T) {
 }
 
 func TestPointerCodecNil(t *testing.T) {
-	serializer := ptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
+	serializer := pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
 
 	bs := binco.Encode(serializer, (*int)(nil))
 	if len(bs) != 1 || bs[0] != byte(binco.PointerNil) {

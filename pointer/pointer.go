@@ -1,4 +1,4 @@
-package ptrmap
+package pointer
 
 import (
 	"reflect"
@@ -22,7 +22,7 @@ func NewPtrSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.Reve
 
 type ptrCodec[T any] struct {
 	ptrMap         *binco.PointerMap
-	revPointerMap      *binco.ReversePointerMap
+	revPointerMap  *binco.ReversePointerMap
 	baseSerializer binco.Serializer[T]
 	typ            reflect.Type
 }

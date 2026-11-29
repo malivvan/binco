@@ -1,11 +1,11 @@
-package ptrmap_test
+package pointer_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/ptrmap"
+	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
@@ -16,8 +16,8 @@ func TestTypeConfusionIsRejected(t *testing.T) {
 	ptrMap := binco.NewPointerMap()
 	revPointerMap := binco.NewReversePointerMap()
 
-	intSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
-	stringSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, values.String)
+	intSerializer := pointer.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
+	stringSerializer := pointer.NewPtrSerializer(ptrMap, revPointerMap, values.String)
 
 	// Define identifier 0 as an *int.
 	v, _, err := intSerializer.Unmarshal([]byte{byte(binco.PointerMapping), 0, 10})
@@ -63,8 +63,8 @@ func TestSameAddressDifferentTypes(t *testing.T) {
 	ptrMap := binco.NewPointerMap()
 	revPointerMap := binco.NewReversePointerMap()
 
-	innerSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, innerValueSer{})
-	intSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int64)
+	innerSerializer := pointer.NewPtrSerializer(ptrMap, revPointerMap, innerValueSer{})
+	intSerializer := pointer.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int64)
 
 	o := &inner{Value: 7}
 	bs := make([]byte, innerSerializer.Size(o))
@@ -102,7 +102,7 @@ func TestReferenceDepthIsBounded(t *testing.T) {
 	revPointerMap := binco.NewReversePointerMap()
 
 	ns := &nodeSerializer{}
-	ns.next = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, ns)
+	ns.next = pointer.NewPtrSerializer(ptrMap, revPointerMap, ns)
 
 	// Each level is a PointerMapping flag, a fresh identifier and a value byte.
 	depth := binco.MaxDepth + 2

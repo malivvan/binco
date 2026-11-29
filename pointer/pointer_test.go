@@ -1,11 +1,11 @@
-package ptrmap_test
+package pointer_test
 
 import (
 	"reflect"
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/ptrmap"
+	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
@@ -15,9 +15,9 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrCodec = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
+	var ptrCodec = pointer.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
 
-	var listSerializer = ptrmap.Wrap(ptrMap, revPointerMap, values.NewSliceSerializer(ptrCodec))
+	var listSerializer = pointer.Wrap(ptrMap, revPointerMap, values.NewSliceSerializer(ptrCodec))
 
 	a, b := 10, 20
 	v := []*int{&a, &a, &b}
@@ -107,8 +107,8 @@ func TestCyclicGraph(t *testing.T) {
 
 	var ns = &nodeSerializer{}
 
-	ns.next = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, ns)
-	serializer := ptrmap.Wrap(ptrMap, revPointerMap, ns.next)
+	ns.next = pointer.NewPtrSerializer(ptrMap, revPointerMap, ns)
+	serializer := pointer.Wrap(ptrMap, revPointerMap, ns.next)
 
 	a := &node{Value: 1}
 	b := &node{Value: 2, Next: a}
@@ -134,7 +134,7 @@ func TestCyclicGraph(t *testing.T) {
 }
 
 func TestPtrErrors(t *testing.T) {
-	serializer := ptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
+	serializer := pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
 	if _, _, err := serializer.Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v", err)
 	}

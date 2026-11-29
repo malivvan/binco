@@ -1,6 +1,6 @@
 //go:build fuzz
 
-package ptrmap_test
+package pointer_test
 
 import (
 	"bytes"
@@ -8,7 +8,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/ptrmap"
+	"github.com/malivvan/binco/stream/pointer"
 	"github.com/malivvan/binco/stream/values"
 	"github.com/malivvan/binco/stream/varnum"
 )
@@ -19,7 +19,7 @@ func FuzzPointer(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
-		ser := ptrmap.Wrap(pm, rpm, ptrmap.NewPtrSerializer(pm, rpm, varnum.Int))
+		ser := pointer.Wrap(pm, rpm, pointer.NewPtrSerializer(pm, rpm, varnum.Int))
 		_, n, err := ser.Unmarshal(stream.NewReader(bytes.NewReader(bs)))
 		if n < 0 || n > len(bs) {
 			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
@@ -39,8 +39,8 @@ func FuzzPointerSlice(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
-		el := ptrmap.NewPtrSerializer(pm, rpm, varnum.Int)
-		ser := ptrmap.Wrap(pm, rpm, values.NewSliceSerializer(el))
+		el := pointer.NewPtrSerializer(pm, rpm, varnum.Int)
+		ser := pointer.Wrap(pm, rpm, values.NewSliceSerializer(el))
 		_, n, err := ser.Unmarshal(stream.NewReader(bytes.NewReader(bs)))
 		if n < 0 || n > len(bs) {
 			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))

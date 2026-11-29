@@ -1,4 +1,4 @@
-package ptrmap
+package pointer
 
 import "github.com/malivvan/binco"
 
@@ -14,9 +14,9 @@ func Wrap[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMa
 }
 
 type scope[T any] struct {
-	ptrMap     *binco.PointerMap
-	revPointerMap  *binco.ReversePointerMap
-	serializer binco.Serializer[T]
+	ptrMap        *binco.PointerMap
+	revPointerMap *binco.ReversePointerMap
+	serializer    binco.Serializer[T]
 }
 
 func (p scope[T]) Marshal(v T, bs []byte) (n int) {

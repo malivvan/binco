@@ -89,7 +89,7 @@ func TestPointerMaps(t *testing.T) {
 		t.Fatalf("Get returned (%d, %v), want (0, true)", id, ok)
 	}
 	// The type is part of the key: the same address with another type is a
-	// different pointer, which is what stops type confusion in ptrmap.
+	// different pointer, which is what stops type confusion in pointer.
 	if _, ok := m.Get(unsafe.Pointer(a), reflect.TypeFor[string]()); ok {
 		t.Fatal("Get of the same address with another type returned ok")
 	}

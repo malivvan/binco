@@ -1,4 +1,4 @@
-package ptrmap_test
+package pointer_test
 
 import (
 	"bytes"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/ptrmap"
+	"github.com/malivvan/binco/stream/pointer"
 	"github.com/malivvan/binco/stream/values"
 	"github.com/malivvan/binco/stream/varnum"
 )
@@ -41,7 +41,7 @@ func (w *failAfterWriter) WriteString(s string) (int, error) { return w.Write([]
 // writer refuses.
 func TestSkipNilAndWriteErrors(t *testing.T) {
 	pm, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	ints := ptrmap.NewPtrSerializer(pm, revPointerMap, varnum.Int)
+	ints := pointer.NewPtrSerializer(pm, revPointerMap, varnum.Int)
 	boom := errors.New("boom")
 
 	// Skipping a nil pointer consumes just the flag byte.
@@ -60,8 +60,8 @@ func TestSkipNilAndWriteErrors(t *testing.T) {
 // type it was defined with.
 func TestTypeConfusionOnTheStream(t *testing.T) {
 	pm, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	ints := ptrmap.NewPtrSerializer(pm, revPointerMap, varnum.Int)
-	strs := ptrmap.NewPtrSerializer(pm, revPointerMap, values.String)
+	ints := pointer.NewPtrSerializer(pm, revPointerMap, varnum.Int)
+	strs := pointer.NewPtrSerializer(pm, revPointerMap, values.String)
 
 	value := 1
 	var buf bytes.Buffer
@@ -103,7 +103,7 @@ func (c *deepLinkCodec) Skip(r stream.Reader) (n int, err error) { return c.ptr.
 func TestReferenceDepthIsBounded(t *testing.T) {
 	pm, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 	c := &deepLinkCodec{}
-	c.ptr = ptrmap.NewPtrSerializer(pm, revPointerMap, c)
+	c.ptr = pointer.NewPtrSerializer(pm, revPointerMap, c)
 
 	// Each level is a mapping reference with a fresh identifier, so the base
 	// serializer decodes (and recurses) at every level.
