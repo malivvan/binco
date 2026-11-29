@@ -34,7 +34,7 @@ with a generator that writes the serializers.
 
 The tool scans the selected packages for //binco: directives attached to the
 package clause, type declarations and struct fields, renders the usual
-codegen.Generator program, runs it, and writes the generated serializers to
+emitter.Generator program, runs it, and writes the generated serializers to
 binco.gen.go in each package.
 
 The selector has the same meaning as the argument of "go test": ".", "./...",

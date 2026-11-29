@@ -27,7 +27,7 @@ from it.
   terminal, and long flags accept both `-flag` and `--flag`.
 - The `binco` CLI, implemented by the `cmd` main package, generates serializers
   from `//binco:` comments attached to the package clause, type declarations
-  and struct fields. It renders the usual `codegen.Generator` program, runs it,
+  and struct fields. It renders the usual `emitter.Generator` program, runs it,
   and writes `binco.gen.go` in each package; `--debug` keeps the temporary
   program for inspection. Build it with `go build -o binco ./cmd/` (or
   `make cli-build`) and run `go run ./cmd`. CI tests the CLI and publishes
@@ -35,6 +35,10 @@ from it.
 
 ### Changed
 
+- The generator package moved from `codegen` to `emitter`: import
+  `github.com/malivvan/binco/emitter`, and its option and helper packages live
+  under `emitter/...`. `codegen.Generator` and the other exported identifiers
+  are now `emitter.*`.
 - The CLI is no longer a nested module: `cmd` is a main package in the root
   module. cobra and zerolog are now dependencies of the module, imported by
   `cmd` alone.
@@ -51,7 +55,7 @@ from it.
 
 ### Fixed
 
-- `codegen.AddTyped` declares the `<Type>DTM` constant its generated code
+- `emitter.AddTyped` declares the `<Type>DTM` constant its generated code
   reads. `AddStruct` + `AddTyped` and `AddStruct` + `AddTyped` +
   `AddInterface` now produce compiling code without an interface or versioned
   registration; a type registered twice still fails with

@@ -208,13 +208,13 @@ jobs:
             target: FuzzSlice
           - package: ./wirefmt/composite
             target: FuzzMap
-          - package: ./codegen/scanner
+          - package: ./emitter/scanner
             target: FuzzParseDefinedType
-          - package: ./codegen/scanner
+          - package: ./emitter/scanner
             target: FuzzParseContainerType
-          - package: ./codegen/scanner
+          - package: ./emitter/scanner
             target: FuzzParsePrimitive
-          - package: ./codegen/scanner
+          - package: ./emitter/scanner
             target: FuzzScan
     steps:
       - name: Check out the repository

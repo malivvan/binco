@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tpopts "github.com/malivvan/binco/codegen/config/type"
+	tpopts "github.com/malivvan/binco/emitter/config/type"
 )
 
 // renderString renders a package and fails the test on error.
@@ -52,7 +52,7 @@ func TestRenderProgramHeader(t *testing.T) {
 		"package main",
 		"genopts.WithPath(\"example.com/app/people\")",
 		"pkg \"example.com/app/people\"",
-		"codegen.NewGenerator(opts...)",
+		"emitter.NewGenerator(opts...)",
 		"os.Stdout.Write(bs)",
 		`if err = g.AddStruct(reflect.TypeFor[pkg.Person]()); err != nil {`,
 	)

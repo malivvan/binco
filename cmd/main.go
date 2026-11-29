@@ -2,7 +2,7 @@
 //
 // The command scans the selected Go packages for //binco: directives attached
 // to the package clause, type declarations and struct fields, renders the usual
-// codegen.Generator program, runs it, and writes the generated source to
+// emitter.Generator program, runs it, and writes the generated source to
 // binco.gen.go in each package. See the repository README for the directive
 // language and "binco --help" for the complete comment format.
 package main

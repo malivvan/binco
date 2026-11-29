@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tpopts "github.com/malivvan/binco/codegen/config/type"
+	tpopts "github.com/malivvan/binco/emitter/config/type"
 )
 
 func TestParseTypeRef(t *testing.T) {

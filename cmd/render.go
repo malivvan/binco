@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/template"
 
-	tpopts "github.com/malivvan/binco/codegen/config/type"
+	tpopts "github.com/malivvan/binco/emitter/config/type"
 )
 
 // genImport is one foreign import of the temporary generator program.
@@ -47,13 +47,13 @@ import (
 	"os"
 	"reflect"
 
-	"github.com/malivvan/binco/codegen"
-	genopts "github.com/malivvan/binco/codegen/config/gen"
-{{if .NeedIntropts}}	intropts "github.com/malivvan/binco/codegen/config/interface"
-{{end}}{{if .NeedStopts}}	stopts "github.com/malivvan/binco/codegen/config/struct"
-{{end}}{{if .NeedTpopts}}	tpopts "github.com/malivvan/binco/codegen/config/type"
-{{end}}{{if .NeedVeropts}}	veropts "github.com/malivvan/binco/codegen/config/versioned"
-{{end}}{{if .NeedFldopts}}	fldopts "github.com/malivvan/binco/codegen/config/field"
+	"github.com/malivvan/binco/emitter"
+	genopts "github.com/malivvan/binco/emitter/config/gen"
+{{if .NeedIntropts}}	intropts "github.com/malivvan/binco/emitter/config/interface"
+{{end}}{{if .NeedStopts}}	stopts "github.com/malivvan/binco/emitter/config/struct"
+{{end}}{{if .NeedTpopts}}	tpopts "github.com/malivvan/binco/emitter/config/type"
+{{end}}{{if .NeedVeropts}}	veropts "github.com/malivvan/binco/emitter/config/versioned"
+{{end}}{{if .NeedFldopts}}	fldopts "github.com/malivvan/binco/emitter/config/field"
 {{end}}{{if .NeedPkg}}
 	pkg {{printf "%q" .PkgPath}}
 {{end}}{{range .ForeignImports}}	{{.Alias}} {{printf "%q" .Path}}
@@ -64,7 +64,7 @@ func main() {
 		genopts.WithPath({{printf "%q" .PkgPath}}),
 {{range .GenOptLines}}		{{.}},
 {{end}}	}
-	g, err := codegen.NewGenerator(opts...)
+	g, err := emitter.NewGenerator(opts...)
 	if err != nil {
 		log.Fatal(err)
 	}

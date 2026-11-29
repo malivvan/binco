@@ -128,7 +128,7 @@ it, and delete it if a stray copy is left behind.
 ├── typeid/             DTM meta-codec and typed serializers
 ├── config/             option types: array, byte_slice, map, slice, string
 ├── wirefmt/            the streaming mirror of everything above, package by package
-├── codegen/            the generator: API, spec model, builder, templates, scanner
+├── emitter/            the generator: API, spec model, builder, templates, scanner
 ├── cmd/                main package: the binco CLI
 ├── internal/           shared implementation details (see §4.6)
 ├── Makefile            build/test/cover/lint entry points
@@ -204,7 +204,7 @@ Four invariants hold for every codec, including generated ones:
 ### 4.2 Layering
 
 ```
-codegen ──► templates ──► internal/importfix
+emitter ──► templates ──► internal/importfix
    │
    ├─► spec ◄── spec/builder ◄── scanner, classifier, typename
    └─► spec/converter
@@ -219,7 +219,7 @@ user code ──► ptrmap, typeid ──► composite, zerocopy ──► varnu
   each other where a container needs an element codec.
 * `ptrmap` and `typeid` compose codecs; they do not add wire types of their own.
 * `wirefmt/*` mirrors the same layering for streams.
-* `codegen` consumes the library and never the reverse.
+* `emitter` consumes the library and never the reverse.
 
 ### 4.3 Codec families
 
@@ -280,10 +280,10 @@ import it.
 | `lew` | the same over an `io.Reader`/`io.Writer` | `wirefmt/scalar`, `wirefmt/zerocopy` |
 | `fixedwidth` | decides whether a slice can be copied in bulk | both `composite` trees |
 | `wireio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
-| `importfix` | prunes unused imports, dedupes, groups, gofmts | `codegen` |
-| `modpath` | module and import path validation | `codegen/typename`, `codegen/config/gen` |
+| `importfix` | prunes unused imports, dedupes, groups, gofmts | `emitter` |
+| `modpath` | module and import path validation | `emitter/typename`, `emitter/config/gen` |
 | `doccheck` | the README/AGENTS consistency checks behind `make doc-check` | the docs test |
-| `testdata` | fixture types used by the generator and codec tests | `codegen` tests |
+| `testdata` | fixture types used by the generator and codec tests | `emitter` tests |
 
 ## 5. Errors and panics
 
@@ -301,8 +301,8 @@ import it.
 | `binco.ErrTrailingBytes` | `DecodeExact` found data after the value |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` got mismatched type parameters (panic) |
 | `binco.ErrDuplicateDTM` | the generator assigned one id twice |
-| `codegen.ErrCodeGenFailed`, `codegen.ErrNameCollision` | generator failures; `Generate` wraps the cause, including a name collision, with `%w` |
-| `codegen.ErrNoAnySerializer` | a struct or defined type holds `any` before `RegisterInterface(reflect.TypeFor[any](), ...)` registered its implementations |
+| `emitter.ErrCodeGenFailed`, `emitter.ErrNameCollision` | generator failures; `Generate` wraps the cause, including a name collision, with `%w` |
+| `emitter.ErrNoAnySerializer` | a struct or defined type holds `any` before `RegisterInterface(reflect.TypeFor[any](), ...)` registered its implementations |
 
 `binco.ErrNilInterface`, `ErrSchemaMismatch`, `ErrUnsupportedArch` and
 `ErrUnsupportedIntSize` are reserved: no code path raises them today, but the
@@ -390,7 +390,7 @@ expression** has no type to derive it from and must be named with
 
 ### Adding a generator feature
 
-1. Add the option in `codegen/config/...` (with a doc comment and a test).
+1. Add the option in `emitter/config/...` (with a doc comment and a test).
 2. Carry it through `spec` and `spec/builder`; validate expressions with
    `builder.ValidateExpr`/`ValidateIdent` where user text is pasted into source.
 3. Teach the relevant template(s), both `Stream` and non-`Stream` branches.
@@ -406,7 +406,7 @@ tests for every mode (safe, unsafe, stream) and for the foreign/local cases.
 `scanner.KindAny` is the exception that proves the rule: it has no anonymous
 serializer and no runtime codec. `SerializerFns.Of` returns the generated union
 (`anyBinco`) for it, and `AddStruct`/`AddDefinedType` require that union to exist
-first (`codegen.ErrNoAnySerializer`).
+first (`emitter.ErrNoAnySerializer`).
 
 ## 8. Adding to the library
 
@@ -426,7 +426,7 @@ first (`codegen.ErrNoAnySerializer`).
 
 ### A new validator or option
 
-Options live in `codegen/config` for the generator and in `config/…` for the
+Options live in `emitter/config` for the generator and in `config/…` for the
 runtime. A runtime option is a field on the option struct plus a `With…`
 function; the constructor reads it in one place and the streaming twin does the
 same. Never silently ignore an option: either honour it or reject it.
@@ -465,7 +465,7 @@ The suite is table-driven and lives next to the code. What it covers:
 | `wirefmt` | `FuzzStreamDecode` (one value per streaming family: no panic, no over-read, `Skip` agreement) |
 | `wirefmt/varnum` | `FuzzUnmarshal`, `FuzzSkip` |
 | `wirefmt/composite` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
-| `codegen/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
+| `emitter/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the
 consumed count stays inside the input, `Skip` matches `Unmarshal`, and a decoded
@@ -610,7 +610,7 @@ Release checklist:
 * **`any` registration order.** `RegisterInterface(reflect.TypeFor[any](), ...)`
   must run before `AddStruct`/`AddDefinedType` for a type that holds `any`;
   otherwise the generator cannot name the codec the field refers to and returns
-  `codegen.ErrNoAnySerializer`.
+  `emitter.ErrNoAnySerializer`.
 * **`any` map keys.** `map[any]T` is rejected because a decoded key may hold a
   dynamic type that is not comparable, which would panic inside the map
   assignment; use a concrete key type (`map[string]any` and friends).

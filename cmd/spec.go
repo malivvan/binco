@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	tpopts "github.com/malivvan/binco/codegen/config/type"
+	tpopts "github.com/malivvan/binco/emitter/config/type"
 )
 
 // Mode is the generator-wide codec family selected by the mode flags.
