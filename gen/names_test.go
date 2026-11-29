@@ -53,7 +53,7 @@ func TestSerializerFnsNames(t *testing.T) {
 	if got := must(f.TypedSerializerVar(name)); got != "FooTypedBinco" {
 		t.Fatalf("TypedVar = %q", got)
 	}
-	if got := must(f.TypeIDVar(name)); got != "FooType" {
+	if got := must(f.TypeVar(name)); got != "FooType" {
 		t.Fatalf("TypeVar = %q", got)
 	}
 	if got := must(f.SerializerType(name)); got != "fooBinco" {
@@ -465,7 +465,7 @@ func TestNamingHelpersReportConversionErrors(t *testing.T) {
 	}{
 		{"Var", func() (string, error) { return f.SerializerVar(badName) }},
 		{"TypedVar", func() (string, error) { return f.TypedSerializerVar(badName) }},
-		{"TypeVar", func() (string, error) { return f.TypeIDVar(badName) }},
+		{"TypeVar", func() (string, error) { return f.TypeVar(badName) }},
 		{"SchemaVar", func() (string, error) { return f.SchemaVar(badName) }},
 		{"Type", func() (string, error) { return f.SerializerType(badName) }},
 		{"RelName", func() (string, error) { return f.RelativeName(badName) }},

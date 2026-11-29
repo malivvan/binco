@@ -244,11 +244,11 @@ func (r *renderer) genOptLines() []string {
 	}
 	var pinned []string
 	for _, ty := range r.pkg.Types {
-		if len(ty.Instances) > 0 || len(ty.TypeID) == 0 {
+		if len(ty.Instances) > 0 || len(ty.Type) == 0 {
 			continue
 		}
 		pinned = append(pinned, fmt.Sprintf("reflect.TypeFor[%s](): %s",
-			r.typeExpr(ty.Ref), ty.TypeID.GoLiteral()))
+			r.typeExpr(ty.Ref), ty.Type.GoLiteral()))
 	}
 	if len(pinned) > 0 {
 		r.needBinco = true

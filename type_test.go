@@ -16,7 +16,7 @@ func TestTypeFromHex(t *testing.T) {
 		{"0x01", binco.Type{0x01}},
 		{"0X01", binco.Type{0x01}},
 		{"0A0b", binco.Type{0x0a, 0x0b}},
-		{strings.Repeat("ab", binco.MaxTypeIDSize), make(binco.Type, binco.MaxTypeIDSize)},
+		{strings.Repeat("ab", binco.MaxTypeSize), make(binco.Type, binco.MaxTypeSize)},
 	}
 	for _, tc := range valid {
 		got, err := binco.TypeFromHex(tc.in)
@@ -39,7 +39,7 @@ func TestTypeFromHex(t *testing.T) {
 		{"0x", binco.ErrWrongFormat},
 		{"123", binco.ErrWrongFormat},
 		{"zz", binco.ErrWrongFormat},
-		{strings.Repeat("ab", binco.MaxTypeIDSize+1), binco.ErrTooLargeLength},
+		{strings.Repeat("ab", binco.MaxTypeSize+1), binco.ErrTooLargeLength},
 	}
 	for _, tc := range invalid {
 		if _, err := binco.TypeFromHex(tc.in); !errors.Is(err, tc.want) {
@@ -110,7 +110,7 @@ func TestTypeStringAndLiteral(t *testing.T) {
 }
 
 func TestMustTypeFromHexPanics(t *testing.T) {
-	for _, in := range []string{"", "zz", strings.Repeat("ab", binco.MaxTypeIDSize+1)} {
+	for _, in := range []string{"", "zz", strings.Repeat("ab", binco.MaxTypeSize+1)} {
 		func() {
 			defer func() {
 				r := recover()

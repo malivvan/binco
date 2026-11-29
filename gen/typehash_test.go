@@ -118,22 +118,22 @@ func TestTypeIdentity(t *testing.T) {
 	}
 }
 
-func TestTypeIDFor(t *testing.T) {
+func TestTypeFor(t *testing.T) {
 	typ := reflect.TypeFor[testdata.SimpleStruct]()
 	for _, h := range []gen.TypeHash{gen.TypeHashDefault, gen.TypeHash32, gen.TypeHash64, gen.TypeHash128, gen.TypeHash256} {
-		first, err := gen.TypeIDFor(typ, h)
+		first, err := gen.TypeFor(typ, h)
 		if err != nil {
-			t.Fatalf("TypeIDFor(%v): %v", h, err)
+			t.Fatalf("TypeFor(%v): %v", h, err)
 		}
-		second, err := gen.TypeIDFor(typ, h)
+		second, err := gen.TypeFor(typ, h)
 		if err != nil {
-			t.Fatalf("TypeIDFor(%v): %v", h, err)
+			t.Fatalf("TypeFor(%v): %v", h, err)
 		}
 		if !first.Equal(second) {
-			t.Fatalf("TypeIDFor(%v) is not stable", h)
+			t.Fatalf("TypeFor(%v) is not stable", h)
 		}
 		if len(first) != h.Size() {
-			t.Fatalf("TypeIDFor(%v) length = %d, want %d", h, len(first), h.Size())
+			t.Fatalf("TypeFor(%v) length = %d, want %d", h, len(first), h.Size())
 		}
 	}
 }

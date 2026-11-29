@@ -254,27 +254,27 @@ func FuzzArray(f *testing.F) {
 // round-trips exactly. It also checks the optional serializer, which accepts
 // the empty identifier as nil.
 func FuzzType(f *testing.F) {
-	seed32 := make([]byte, binco.MaxTypeIDSize)
+	seed32 := make([]byte, binco.MaxTypeSize)
 	seed32[0] = 0xaa
 	for _, seed := range [][]byte{
 		{}, {0}, {1}, {1, 0}, {4, 1, 2, 3, 4},
 		{8, 1, 2, 3, 4, 5, 6, 7, 8},
-		append([]byte{byte(binco.MaxTypeIDSize)}, seed32...),
-		{binco.MaxTypeIDSize + 1}, {4, 1, 2}, {0x80, 0x00},
+		append([]byte{byte(binco.MaxTypeSize)}, seed32...),
+		{binco.MaxTypeSize + 1}, {4, 1, 2}, {0x80, 0x00},
 	} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		typeidCheckType(t, bs)
-		typeidCheckOptionalType(t, bs)
+		typeCheckType(t, bs)
+		typeCheckOptionalType(t, bs)
 	})
 }
 
-// typeidCheckType checks the plain identifier: non-empty, bounded, Skip agrees
+// typeCheckType checks the plain identifier: non-empty, bounded, Skip agrees
 // with Unmarshal, and Marshal/Unmarshal round-trip exactly.
-func typeidCheckType(t *testing.T, bs []byte) {
+func typeCheckType(t *testing.T, bs []byte) {
 	t.Helper()
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := values.Type.Unmarshal(bs)
 	if n < 0 || n > len(bs) {
 		t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
 	}
@@ -284,47 +284,47 @@ func typeidCheckType(t *testing.T, bs []byte) {
 	if err != nil {
 		return
 	}
-	if len(typ) > binco.MaxTypeIDSize {
+	if len(typ) > binco.MaxTypeSize {
 		t.Fatalf("Unmarshal returned a %d-byte identifier", len(typ))
 	}
-	if skipN, skipErr := values.TypeID.Skip(bs); skipErr != nil || skipN != n {
+	if skipN, skipErr := values.Type.Skip(bs); skipErr != nil || skipN != n {
 		t.Fatalf("Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
 	}
-	size := values.TypeID.Size(typ)
+	size := values.Type.Size(typ)
 	out := make([]byte, size)
-	if written := values.TypeID.Marshal(typ, out); written != size {
+	if written := values.Type.Marshal(typ, out); written != size {
 		t.Fatalf("Marshal wrote %d, Size reported %d", written, size)
 	}
-	got, _, err := values.TypeID.Unmarshal(out)
+	got, _, err := values.Type.Unmarshal(out)
 	if err != nil || !got.Equal(typ) {
 		t.Fatalf("round trip = (%v, %v), want %v", got, err, typ)
 	}
 }
 
-// typeidCheckOptionalType checks the optional identifier: the empty identifier
+// typeCheckOptionalType checks the optional identifier: the empty identifier
 // is the reserved nil marker, Skip agrees with Unmarshal, and Marshal/Unmarshal
 // round-trip exactly.
-func typeidCheckOptionalType(t *testing.T, bs []byte) {
+func typeCheckOptionalType(t *testing.T, bs []byte) {
 	t.Helper()
-	typ, n, err := values.OptionalTypeID.Unmarshal(bs)
+	typ, n, err := values.OptionalType.Unmarshal(bs)
 	if n < 0 || n > len(bs) {
 		t.Fatalf("optional Unmarshal consumed %d of %d bytes", n, len(bs))
 	}
 	if err != nil {
 		return
 	}
-	if len(typ) > binco.MaxTypeIDSize {
+	if len(typ) > binco.MaxTypeSize {
 		t.Fatalf("optional Unmarshal returned a %d-byte identifier", len(typ))
 	}
-	if skipN, skipErr := values.OptionalTypeID.Skip(bs); skipErr != nil || skipN != n {
+	if skipN, skipErr := values.OptionalType.Skip(bs); skipErr != nil || skipN != n {
 		t.Fatalf("optional Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
 	}
-	size := values.OptionalTypeID.Size(typ)
+	size := values.OptionalType.Size(typ)
 	out := make([]byte, size)
-	if written := values.OptionalTypeID.Marshal(typ, out); written != size {
+	if written := values.OptionalType.Marshal(typ, out); written != size {
 		t.Fatalf("optional Marshal wrote %d, Size reported %d", written, size)
 	}
-	got, _, err := values.OptionalTypeID.Unmarshal(out)
+	got, _, err := values.OptionalType.Unmarshal(out)
 	if err != nil || !got.Equal(typ) {
 		t.Fatalf("optional round trip = (%v, %v), want %v", got, err, typ)
 	}
@@ -338,7 +338,7 @@ func FuzzTyped(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	serializer := values.NewTypedSerializer[binco.Type](binco.Type{0x07}, values.TypeID)
+	serializer := values.NewTypedSerializer[binco.Type](binco.Type{0x07}, values.Type)
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {

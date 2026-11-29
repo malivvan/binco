@@ -18,21 +18,21 @@ func NewTypedSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) T
 	return TypedSerializer[T]{typ: typ.Clone(), serializer: serializer}
 }
 
-// TypeID returns the identifier the serializer writes.
-func (d TypedSerializer[T]) TypeID() binco.Type {
+// Type returns the identifier the serializer writes.
+func (d TypedSerializer[T]) Type() binco.Type {
 	return d.typ.Clone()
 }
 
 // Marshal writes the identifier followed by the value.
 func (d TypedSerializer[T]) Marshal(t T, bs []byte) (n int) {
-	n = TypeID.Marshal(d.typ, bs)
+	n = Type.Marshal(d.typ, bs)
 	n += d.serializer.Marshal(t, bs[n:])
 	return
 }
 
 // Unmarshal reads the identifier, checks it and decodes the value.
 func (d TypedSerializer[T]) Unmarshal(bs []byte) (t T, n int, err error) {
-	typ, n, err := TypeID.Unmarshal(bs)
+	typ, n, err := Type.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -48,13 +48,13 @@ func (d TypedSerializer[T]) Unmarshal(bs []byte) (t T, n int, err error) {
 
 // Size reports the encoded size of the identifier plus the value.
 func (d TypedSerializer[T]) Size(t T) (size int) {
-	size = TypeID.Size(d.typ)
+	size = Type.Size(d.typ)
 	return size + d.serializer.Size(t)
 }
 
 // Skip advances over the identifier and the value.
 func (d TypedSerializer[T]) Skip(bs []byte) (n int, err error) {
-	typ, n, err := TypeID.Unmarshal(bs)
+	typ, n, err := Type.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -78,30 +78,30 @@ func (d TypedSerializer[T]) SkipData(bs []byte) (n int, err error) {
 	return d.serializer.Skip(bs)
 }
 
-// TypeID encodes and decodes type identifiers.
+// Type encodes and decodes type identifiers.
 //
 // Identifiers are byte strings: Marshal panics with binco.ErrOverflow for the
 // reserved empty identifier, and with binco.ErrTooLargeLength above
-// binco.MaxTypeIDSize.
-var TypeID = typeIDCodec{}
+// binco.MaxTypeSize.
+var Type = typeCodec{}
 
-type typeIDCodec struct{}
+type typeCodec struct{}
 
-func checkTypeIDLength(length int) error {
+func checkTypeLength(length int) error {
 	switch {
 	case length <= 0:
 		return binco.ErrOverflow
-	case length > binco.MaxTypeIDSize:
+	case length > binco.MaxTypeSize:
 		return fmt.Errorf("%w: type identifier is %d bytes, maximum is %d",
-			binco.ErrTooLargeLength, length, binco.MaxTypeIDSize)
+			binco.ErrTooLargeLength, length, binco.MaxTypeSize)
 	}
 	return nil
 }
 
-func checkTypeID(typ binco.Type) error { return checkTypeIDLength(len(typ)) }
+func checkType(typ binco.Type) error { return checkTypeLength(len(typ)) }
 
-func (s typeIDCodec) Marshal(typ binco.Type, bs []byte) (n int) {
-	if err := checkTypeID(typ); err != nil {
+func (s typeCodec) Marshal(typ binco.Type, bs []byte) (n int) {
+	if err := checkType(typ); err != nil {
 		panic(err)
 	}
 	n = varint.PositiveInt.Marshal(len(typ), bs)
@@ -109,12 +109,12 @@ func (s typeIDCodec) Marshal(typ binco.Type, bs []byte) (n int) {
 	return n + copy(bs[n:], typ)
 }
 
-func (s typeIDCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
+func (s typeCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
 	length, n, err := varint.PositiveInt.Unmarshal(bs)
 	if err != nil {
 		return nil, n, err
 	}
-	if err = checkTypeIDLength(length); err != nil {
+	if err = checkTypeLength(length); err != nil {
 		return nil, n, err
 	}
 	if err = binco.CheckLength(bs, n, length); err != nil {
@@ -125,19 +125,19 @@ func (s typeIDCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
 	return typ, n + length, nil
 }
 
-func (s typeIDCodec) Size(typ binco.Type) (size int) {
-	if err := checkTypeID(typ); err != nil {
+func (s typeCodec) Size(typ binco.Type) (size int) {
+	if err := checkType(typ); err != nil {
 		panic(err)
 	}
 	return varint.PositiveInt.Size(len(typ)) + len(typ)
 }
 
-func (s typeIDCodec) Skip(bs []byte) (n int, err error) {
+func (s typeCodec) Skip(bs []byte) (n int, err error) {
 	length, n, err := varint.PositiveInt.Unmarshal(bs)
 	if err != nil {
 		return n, err
 	}
-	if err = checkTypeIDLength(length); err != nil {
+	if err = checkTypeLength(length); err != nil {
 		return n, err
 	}
 	if err = binco.CheckLength(bs, n, length); err != nil {
@@ -146,25 +146,25 @@ func (s typeIDCodec) Skip(bs []byte) (n int, err error) {
 	return n + length, nil
 }
 
-// OptionalTypeID reads and writes the identifier an interface payload
+// OptionalType reads and writes the identifier an interface payload
 // carries.
 //
-// It is TypeID with one difference: the empty identifier is reserved for a nil
+// It is Type with one difference: the empty identifier is reserved for a nil
 // interface value, so it is written and decoded instead of being rejected. Every
-// non-empty identifier behaves exactly like TypeID and produces the same
+// non-empty identifier behaves exactly like Type and produces the same
 // bytes.
-var OptionalTypeID = optionalTypeIDCodec{}
+var OptionalType = optionalTypeCodec{}
 
-type optionalTypeIDCodec struct{}
+type optionalTypeCodec struct{}
 
-func (s optionalTypeIDCodec) Marshal(typ binco.Type, bs []byte) (n int) {
+func (s optionalTypeCodec) Marshal(typ binco.Type, bs []byte) (n int) {
 	if len(typ) == 0 {
 		return varint.PositiveInt.Marshal(0, bs)
 	}
-	return TypeID.Marshal(typ, bs)
+	return Type.Marshal(typ, bs)
 }
 
-func (s optionalTypeIDCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
+func (s optionalTypeCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
 	length, n, err := varint.PositiveInt.Unmarshal(bs)
 	if err != nil {
 		return nil, n, err
@@ -172,7 +172,7 @@ func (s optionalTypeIDCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err er
 	if length == 0 {
 		return nil, n, nil
 	}
-	if err = checkTypeIDLength(length); err != nil {
+	if err = checkTypeLength(length); err != nil {
 		return nil, n, err
 	}
 	if err = binco.CheckLength(bs, n, length); err != nil {
@@ -183,14 +183,14 @@ func (s optionalTypeIDCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err er
 	return typ, n + length, nil
 }
 
-func (s optionalTypeIDCodec) Size(typ binco.Type) (size int) {
+func (s optionalTypeCodec) Size(typ binco.Type) (size int) {
 	if len(typ) == 0 {
 		return varint.PositiveInt.Size(0)
 	}
-	return TypeID.Size(typ)
+	return Type.Size(typ)
 }
 
-func (s optionalTypeIDCodec) Skip(bs []byte) (n int, err error) {
+func (s optionalTypeCodec) Skip(bs []byte) (n int, err error) {
 	length, n, err := varint.PositiveInt.Unmarshal(bs)
 	if err != nil {
 		return n, err
@@ -198,7 +198,7 @@ func (s optionalTypeIDCodec) Skip(bs []byte) (n int, err error) {
 	if length == 0 {
 		return n, nil
 	}
-	if err = checkTypeIDLength(length); err != nil {
+	if err = checkTypeLength(length); err != nil {
 		return n, err
 	}
 	if err = binco.CheckLength(bs, n, length); err != nil {

@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	typeidTyp   = binco.Type{0x07}
-	typeidOther = binco.Type{0x08}
+	typValue   = binco.Type{0x07}
+	otherValue = binco.Type{0x08}
 )
 
 // TestTypeSerializerRejectsEmptyIdentifiers checks the write-side rule: the
@@ -22,8 +22,8 @@ func TestTypeSerializerRejectsEmptyIdentifiers(t *testing.T) {
 		name string
 		call func()
 	}{
-		{"Marshal nil", func() { values.TypeID.Marshal(nil, make([]byte, 8)) }},
-		{"Size nil", func() { values.TypeID.Size(nil) }},
+		{"Marshal nil", func() { values.Type.Marshal(nil, make([]byte, 8)) }},
+		{"Size nil", func() { values.Type.Size(nil) }},
 	}
 	for _, tc := range calls {
 		t.Run(tc.name, func(t *testing.T) {
@@ -48,16 +48,16 @@ func TestTypeSerializerRejectsBadInput(t *testing.T) {
 	}{
 		{"empty", nil, binco.ErrTruncated},
 		{"zero length", []byte{0}, binco.ErrOverflow},
-		{"oversized", []byte{binco.MaxTypeIDSize + 1}, binco.ErrTooLargeLength},
+		{"oversized", []byte{binco.MaxTypeSize + 1}, binco.ErrTooLargeLength},
 		{"non-canonical", []byte{0x80, 0x00}, binco.ErrNonCanonical},
 		{"truncated body", []byte{0x04, 0x01, 0x02}, binco.ErrTruncated},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, _, err := values.TypeID.Unmarshal(tc.in); !errors.Is(err, tc.want) {
+			if _, _, err := values.Type.Unmarshal(tc.in); !errors.Is(err, tc.want) {
 				t.Fatalf("Unmarshal(%v) = %v, want %v", tc.in, err, tc.want)
 			}
-			if _, err := values.TypeID.Skip(tc.in); !errors.Is(err, tc.want) {
+			if _, err := values.Type.Skip(tc.in); !errors.Is(err, tc.want) {
 				t.Fatalf("Skip(%v) = %v, want %v", tc.in, err, tc.want)
 			}
 		})
@@ -72,15 +72,15 @@ func TestTypeSerializerMarshalPanicsOnShortBuffer(t *testing.T) {
 			t.Fatalf("panic value %v, want ErrBufferTooSmall", err)
 		}
 	}()
-	values.TypeID.Marshal(typeidTyp, make([]byte, values.TypeID.Size(typeidTyp)-1))
+	values.Type.Marshal(typValue, make([]byte, values.Type.Size(typValue)-1))
 }
 
 // TestTypeSerializerRejectsOversizedIdentifier checks the write-side size cap.
 func TestTypeSerializerRejectsOversizedIdentifier(t *testing.T) {
-	typ := make(binco.Type, binco.MaxTypeIDSize+1)
+	typ := make(binco.Type, binco.MaxTypeSize+1)
 	for _, call := range []func(){
-		func() { values.TypeID.Marshal(typ, make([]byte, 64)) },
-		func() { values.TypeID.Size(typ) },
+		func() { values.Type.Marshal(typ, make([]byte, 64)) },
+		func() { values.Type.Size(typ) },
 	} {
 		func() {
 			defer func() {
@@ -97,7 +97,7 @@ func TestTypeSerializerRejectsOversizedIdentifier(t *testing.T) {
 // TestTypedSkipReportsATruncatedIdentifier checks the typed serializer's skip of
 // an input that ends before the identifier.
 func TestTypedSkipReportsATruncatedIdentifier(t *testing.T) {
-	typed := values.NewTypedSerializer(typeidTyp, varint.Int)
+	typed := values.NewTypedSerializer(typValue, varint.Int)
 	if _, err := typed.Skip(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Skip(nil) = %v, want ErrTruncated", err)
 	}
@@ -107,19 +107,19 @@ func TestTypedSkipReportsATruncatedIdentifier(t *testing.T) {
 // payload writes for a nil value: one zero byte, on the way in and on the way
 // out.
 func TestOptionalTypeSerializerNilMarker(t *testing.T) {
-	bs := binco.Encode(values.OptionalTypeID, nil)
+	bs := binco.Encode(values.OptionalType, nil)
 	if len(bs) != 1 || bs[0] != 0 {
 		t.Fatalf("Marshal(nil) = %v, want [0]", bs)
 	}
-	if got := values.OptionalTypeID.Size(nil); got != 1 {
+	if got := values.OptionalType.Size(nil); got != 1 {
 		t.Fatalf("Size(nil) = %d, want 1", got)
 	}
 
-	typ, n, err := values.OptionalTypeID.Unmarshal(bs)
+	typ, n, err := values.OptionalType.Unmarshal(bs)
 	if err != nil || n != 1 || !typ.IsZero() {
 		t.Fatalf("Unmarshal([0]) = (%v, %d, %v)", typ, n, err)
 	}
-	if n, err = values.OptionalTypeID.Skip(bs); err != nil || n != 1 {
+	if n, err = values.OptionalType.Skip(bs); err != nil || n != 1 {
 		t.Fatalf("Skip([0]) = (%d, %v)", n, err)
 	}
 }
@@ -137,19 +137,19 @@ func TestOptionalTypeSerializerMatchesTypeSerializer(t *testing.T) {
 		binco.MustTypeFromHex("0e8f4f451de831cfee3f9354d8fb932dd4e1d20a952e6d5f2390fc4ee0787aec"),
 	}
 	for _, v := range ids {
-		want := binco.Encode(values.TypeID, v)
-		got := binco.Encode(values.OptionalTypeID, v)
+		want := binco.Encode(values.Type, v)
+		got := binco.Encode(values.OptionalType, v)
 		if !bytes.Equal(got, want) {
 			t.Fatalf("identifier %v: %v, want %v", v, got, want)
 		}
-		if values.OptionalTypeID.Size(v) != values.TypeID.Size(v) {
+		if values.OptionalType.Size(v) != values.Type.Size(v) {
 			t.Fatalf("identifier %v: Size differs", v)
 		}
-		typ, n, err := values.OptionalTypeID.Unmarshal(got)
+		typ, n, err := values.OptionalType.Unmarshal(got)
 		if err != nil || n != len(got) || !typ.Equal(v) {
 			t.Fatalf("identifier %v: Unmarshal = (%v, %d, %v)", v, typ, n, err)
 		}
-		if n, err = values.OptionalTypeID.Skip(got); err != nil || n != len(want) {
+		if n, err = values.OptionalType.Skip(got); err != nil || n != len(want) {
 			t.Fatalf("identifier %v: Skip = (%d, %v)", v, n, err)
 		}
 	}
@@ -165,15 +165,15 @@ func TestOptionalTypeSerializerRejectsBadInput(t *testing.T) {
 	}{
 		{"empty", nil, binco.ErrTruncated},
 		{"non-canonical", []byte{0x80, 0x00}, binco.ErrNonCanonical},
-		{"oversized", []byte{binco.MaxTypeIDSize + 1}, binco.ErrTooLargeLength},
+		{"oversized", []byte{binco.MaxTypeSize + 1}, binco.ErrTooLargeLength},
 		{"truncated body", []byte{0x04, 0x01, 0x02}, binco.ErrTruncated},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, _, err := values.OptionalTypeID.Unmarshal(tc.in); !errors.Is(err, tc.want) {
+			if _, _, err := values.OptionalType.Unmarshal(tc.in); !errors.Is(err, tc.want) {
 				t.Fatalf("Unmarshal(%v) = %v, want %v", tc.in, err, tc.want)
 			}
-			if _, err := values.OptionalTypeID.Skip(tc.in); !errors.Is(err, tc.want) {
+			if _, err := values.OptionalType.Skip(tc.in); !errors.Is(err, tc.want) {
 				t.Fatalf("Skip(%v) = %v, want %v", tc.in, err, tc.want)
 			}
 		})
@@ -184,7 +184,7 @@ func TestOptionalTypeSerializerRejectsBadInput(t *testing.T) {
 // the input buffer.
 func TestTypeSerializerCopiesOnDecode(t *testing.T) {
 	in := []byte{0x04, 0x01, 0x02, 0x03, 0x04}
-	got, _, err := values.TypeID.Unmarshal(in)
+	got, _, err := values.Type.Unmarshal(in)
 	if err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
@@ -199,25 +199,25 @@ func TestNewTypedSerializerCopies(t *testing.T) {
 	typ := binco.Type{0x07}
 	serializer := values.NewTypedSerializer(typ, varint.Int)
 	typ[0] = 0xff
-	if !serializer.TypeID().Equal(binco.Type{0x07}) {
-		t.Fatalf("NewTypedSerializer aliased its id: %v", serializer.TypeID())
+	if !serializer.Type().Equal(binco.Type{0x07}) {
+		t.Fatalf("NewTypedSerializer aliased its id: %v", serializer.Type())
 	}
 }
 
-// TestTypedSerializerTypeIDReturnsCopy checks the accessor's defensive copy.
-func TestTypedSerializerTypeIDReturnsCopy(t *testing.T) {
-	serializer := values.NewTypedSerializer(typeidTyp, varint.Int)
-	got := serializer.TypeID()
+// TestTypedSerializerTypeReturnsCopy checks the accessor's defensive copy.
+func TestTypedSerializerTypeReturnsCopy(t *testing.T) {
+	serializer := values.NewTypedSerializer(typValue, varint.Int)
+	got := serializer.Type()
 	got[0] = 0xff
-	if !serializer.TypeID().Equal(typeidTyp) {
-		t.Fatalf("TypeID returned an aliased id: %v", serializer.TypeID())
+	if !serializer.Type().Equal(typValue) {
+		t.Fatalf("Type returned an aliased id: %v", serializer.Type())
 	}
 }
 
 func TestSerializer(t *testing.T) {
-	serializer := values.NewTypedSerializer(typeidTyp, varint.Int)
-	if !serializer.TypeID().Equal(typeidTyp) {
-		t.Fatalf("TypeID returned %v", serializer.TypeID())
+	serializer := values.NewTypedSerializer(typValue, varint.Int)
+	if !serializer.Type().Equal(typValue) {
+		t.Fatalf("Type returned %v", serializer.Type())
 	}
 	bs := binco.Encode(serializer, 300)
 	if want := []byte{1, 7, 216, 4}; !bytes.Equal(bs, want) {
@@ -244,8 +244,8 @@ func TestSerializer(t *testing.T) {
 }
 
 func TestWrongType(t *testing.T) {
-	serializer := values.NewTypedSerializer(typeidTyp, varint.Int)
-	bs := binco.Encode(values.NewTypedSerializer(typeidOther, varint.Int), 1)
+	serializer := values.NewTypedSerializer(typValue, varint.Int)
+	bs := binco.Encode(values.NewTypedSerializer(otherValue, varint.Int), 1)
 
 	_, n, err := serializer.Unmarshal(bs)
 	if err == nil {
@@ -255,7 +255,7 @@ func TestWrongType(t *testing.T) {
 	if !ok {
 		t.Fatalf("Unmarshal returned %v, want WrongTypeError", err)
 	}
-	if !wrong.Expected().Equal(typeidTyp) || !wrong.Actual().Equal(typeidOther) {
+	if !wrong.Expected().Equal(typValue) || !wrong.Actual().Equal(otherValue) {
 		t.Fatalf("WrongTypeError carries (%v, %v)", wrong.Expected(), wrong.Actual())
 	}
 	if n != 2 {
@@ -280,15 +280,15 @@ func TestTypeSerializer(t *testing.T) {
 		binco.MustTypeFromHex("0e8f4f451de831cfee3f9354d8fb932dd4e1d20a952e6d5f2390fc4ee0787aec"),
 	}
 	for _, v := range ids {
-		bs := binco.Encode(values.TypeID, v)
-		if len(bs) != values.TypeID.Size(v) {
-			t.Fatalf("Size = %d, Marshal wrote %d", values.TypeID.Size(v), len(bs))
+		bs := binco.Encode(values.Type, v)
+		if len(bs) != values.Type.Size(v) {
+			t.Fatalf("Size = %d, Marshal wrote %d", values.Type.Size(v), len(bs))
 		}
-		got, n, err := values.TypeID.Unmarshal(bs)
+		got, n, err := values.Type.Unmarshal(bs)
 		if err != nil || n != len(bs) || !got.Equal(v) {
 			t.Fatalf("Unmarshal(%v) = (%v, %d, %v)", bs, got, n, err)
 		}
-		if n, err = values.TypeID.Skip(bs); err != nil || n != len(bs) {
+		if n, err = values.Type.Skip(bs); err != nil || n != len(bs) {
 			t.Fatalf("Skip = (%d, %v)", n, err)
 		}
 	}

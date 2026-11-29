@@ -20,9 +20,9 @@ func mustContainTypeVar(t *testing.T, src, name string, id binco.Type) {
 	}
 }
 
-// TestComputedTypeIDs checks that a type without an explicit override gets the
+// TestComputedTypes checks that a type without an explicit override gets the
 // digest of its canonical identity.
-func TestComputedTypeIDs(t *testing.T) {
+func TestComputedTypes(t *testing.T) {
 	g := newGenerator(t, gen.GeneratorConfig{})
 	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
@@ -30,9 +30,9 @@ func TestComputedTypeIDs(t *testing.T) {
 	if err := g.AddTyped(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
 		t.Fatalf("AddTyped: %v", err)
 	}
-	want, err := gen.TypeIDFor(reflect.TypeFor[testdata.SimpleStruct](), gen.TypeHashDefault)
+	want, err := gen.TypeFor(reflect.TypeFor[testdata.SimpleStruct](), gen.TypeHashDefault)
 	if err != nil {
-		t.Fatalf("TypeIDFor: %v", err)
+		t.Fatalf("TypeFor: %v", err)
 	}
 	src := generate(t, g)
 	mustContainTypeVar(t, src, "SimpleStructType", want)
@@ -49,8 +49,8 @@ func TestComputedTypeIDs(t *testing.T) {
 	}
 }
 
-// TestExplicitTypeIDs checks that an explicit override is emitted literally.
-func TestExplicitTypeIDs(t *testing.T) {
+// TestExplicitTypes checks that an explicit override is emitted literally.
+func TestExplicitTypes(t *testing.T) {
 	explicit := map[reflect.Type]binco.Type{
 		reflect.TypeFor[testdata.StructImpl]():  {0x2a},
 		reflect.TypeFor[testdata.DefinedImpl](): {0x07},
@@ -83,9 +83,9 @@ func TestExplicitAndComputedIDsCoexist(t *testing.T) {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)
-	want, err := gen.TypeIDFor(reflect.TypeFor[testdata.DefinedImpl](), gen.TypeHashDefault)
+	want, err := gen.TypeFor(reflect.TypeFor[testdata.DefinedImpl](), gen.TypeHashDefault)
 	if err != nil {
-		t.Fatalf("TypeIDFor: %v", err)
+		t.Fatalf("TypeFor: %v", err)
 	}
 	mustContainTypeVar(t, src, "StructImplType", binco.Type{0x2a})
 	mustContainTypeVar(t, src, "DefinedImplType", want)
@@ -115,8 +115,8 @@ func TestTypeRegistryIsOrderIndependent(t *testing.T) {
 	}
 }
 
-// TestDuplicateExplicitTypeIDFails checks the explicit-vs-explicit collision.
-func TestDuplicateExplicitTypeIDFails(t *testing.T) {
+// TestDuplicateExplicitTypeFails checks the explicit-vs-explicit collision.
+func TestDuplicateExplicitTypeFails(t *testing.T) {
 	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{
 		reflect.TypeFor[testdata.StructImpl]():  {0x05},
 		reflect.TypeFor[testdata.DefinedImpl](): {0x05},
@@ -136,9 +136,9 @@ func TestDuplicateExplicitTypeIDFails(t *testing.T) {
 // TestExplicitCollidesWithComputedIDFails checks the explicit-vs-computed
 // collision.
 func TestExplicitCollidesWithComputedIDFails(t *testing.T) {
-	computed, err := gen.TypeIDFor(reflect.TypeFor[testdata.DefinedImpl](), gen.TypeHashDefault)
+	computed, err := gen.TypeFor(reflect.TypeFor[testdata.DefinedImpl](), gen.TypeHashDefault)
 	if err != nil {
-		t.Fatalf("TypeIDFor: %v", err)
+		t.Fatalf("TypeFor: %v", err)
 	}
 	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{
 		reflect.TypeFor[testdata.StructImpl](): computed,
@@ -155,17 +155,17 @@ func TestExplicitCollidesWithComputedIDFails(t *testing.T) {
 	}
 }
 
-// TestEmptyTypeIDIsRejected checks the empty override.
-func TestEmptyTypeIDIsRejected(t *testing.T) {
+// TestEmptyTypeIsRejected checks the empty override.
+func TestEmptyTypeIsRejected(t *testing.T) {
 	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test", Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): nil}})
 	if !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("NewGenerator returned %v, want ErrOverflow", err)
 	}
 }
 
-// TestOversizedTypeIDIsRejected checks the size cap for an override.
-func TestOversizedTypeIDIsRejected(t *testing.T) {
-	id := make(binco.Type, binco.MaxTypeIDSize+1)
+// TestOversizedTypeIsRejected checks the size cap for an override.
+func TestOversizedTypeIsRejected(t *testing.T) {
+	id := make(binco.Type, binco.MaxTypeSize+1)
 	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test", Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): id}})
 	if !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("NewGenerator returned %v, want ErrTooLargeLength", err)
@@ -197,8 +197,8 @@ func TestTypeRegistryClonesValues(t *testing.T) {
 	}
 }
 
-// TestGenerateTypeIDsAreDeterministic checks that two runs emit identical bytes.
-func TestGenerateTypeIDsAreDeterministic(t *testing.T) {
+// TestGenerateTypesAreDeterministic checks that two runs emit identical bytes.
+func TestGenerateTypesAreDeterministic(t *testing.T) {
 	build := func() []byte {
 		g := newGenerator(t, gen.GeneratorConfig{})
 		if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
@@ -214,8 +214,8 @@ func TestGenerateTypeIDsAreDeterministic(t *testing.T) {
 	}
 }
 
-// TestGeneratedTypeIDsForAllWidths checks the literal length for each digest.
-func TestGeneratedTypeIDsForAllWidths(t *testing.T) {
+// TestGeneratedTypesForAllWidths checks the literal length for each digest.
+func TestGeneratedTypesForAllWidths(t *testing.T) {
 	for _, h := range []gen.TypeHash{gen.TypeHash32, gen.TypeHash64, gen.TypeHash128, gen.TypeHash256} {
 		t.Run(h.String(), func(t *testing.T) {
 			g := newGenerator(t, gen.GeneratorConfig{TypeHash: h})
@@ -225,9 +225,9 @@ func TestGeneratedTypeIDsForAllWidths(t *testing.T) {
 			if err := g.AddTyped(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
 				t.Fatalf("AddTyped: %v", err)
 			}
-			id, err := gen.TypeIDFor(reflect.TypeFor[testdata.SimpleStruct](), h)
+			id, err := gen.TypeFor(reflect.TypeFor[testdata.SimpleStruct](), h)
 			if err != nil {
-				t.Fatalf("TypeIDFor: %v", err)
+				t.Fatalf("TypeFor: %v", err)
 			}
 			if len(id) != h.Size() {
 				t.Fatalf("id length = %d, want %d", len(id), h.Size())
@@ -246,9 +246,9 @@ func TestAddTypedDeclaresType(t *testing.T) {
 	if err := g.AddTyped(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
 		t.Fatalf("AddTyped: %v", err)
 	}
-	want, err := gen.TypeIDFor(reflect.TypeFor[testdata.SimpleStruct](), gen.TypeHashDefault)
+	want, err := gen.TypeFor(reflect.TypeFor[testdata.SimpleStruct](), gen.TypeHashDefault)
 	if err != nil {
-		t.Fatalf("TypeIDFor: %v", err)
+		t.Fatalf("TypeFor: %v", err)
 	}
 	src := generate(t, g)
 	mustContainTypeVar(t, src, "SimpleStructType", want)

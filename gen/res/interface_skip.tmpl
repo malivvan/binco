@@ -6,7 +6,7 @@ if err = s.depth.Enter(); err != nil {
 	return
 }
 defer s.depth.Leave()
-typ, n, err := values.OptionalTypeID.Unmarshal({{ $fulp }})
+typ, n, err := values.OptionalType.Unmarshal({{ $fulp }})
 if err != nil {
 	return
 }
@@ -15,7 +15,7 @@ switch string(typ) {
 	case "":
 		return n, nil
 {{- range $e := .Impls }}
-	case string({{ Serializer.TypeIDVar $e }}):
+	case string({{ Serializer.TypeVar $e }}):
 		n1, err = {{ Serializer.TypedSerializerVar $e }}.SkipData({{ $ulp }})
 {{- end }}
 	default:

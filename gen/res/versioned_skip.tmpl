@@ -1,14 +1,14 @@
 {{/* gen.VersionedType */}}
 {{- $fulp := Tmpl.UnmarshalLastParam true .Gops }}
 {{- $ulp := Tmpl.UnmarshalLastParam false .Gops }}
-typ, n, err := values.TypeID.Unmarshal({{ $fulp }})
+typ, n, err := values.Type.Unmarshal({{ $fulp }})
 if err != nil {
 	return
 }
 var n1 int
 switch string(typ) {
 {{- range $i, $e := .Versions }}
-	case string({{ Serializer.TypeIDVar $e }}):
+	case string({{ Serializer.TypeVar $e }}):
 		n1, err = {{ Serializer.TypedSerializerVar $e }}.SkipData({{ $ulp }})
 {{- end }}
 	default:

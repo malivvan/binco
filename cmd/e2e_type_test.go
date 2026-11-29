@@ -52,10 +52,10 @@ func TestEndToEndTypeCollision(t *testing.T) {
 	moduleDir := newTestModule(t)
 	pkgDir := writeDirectedPackage(t, moduleDir, "clash", `package clash
 
-//binco:typeid=00112233;typed
+//binco:type=00112233;typed
 type A struct{ V int }
 
-//binco:typeid=00112233;typed
+//binco:type=00112233;typed
 type B struct{ V int }
 `)
 	t.Setenv("TMPDIR", t.TempDir())

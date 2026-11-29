@@ -130,12 +130,12 @@ func (s SelfSerialized) SizeBinco() (size int) {
 }
 
 func (s SelfSerialized) MarshalTypedBinco(bs []byte) (n int) {
-	n = values.TypeID.Marshal(SelfSerializedType, bs)
+	n = values.Type.Marshal(SelfSerializedType, bs)
 	return n + s.MarshalBinco(bs[n:])
 }
 
 func (s SelfSerialized) SizeTypedBinco() (size int) {
-	return values.TypeID.Size(SelfSerializedType) + s.SizeBinco()
+	return values.Type.Size(SelfSerializedType) + s.SizeBinco()
 }
 
 // StreamSelfSerialized implements the stream marshaller interfaces.
@@ -149,7 +149,7 @@ var StreamSelfSerializedType = binco.Type{0x2b}
 func (StreamSelfSerialized) Describe() string { return "stream-self" }
 
 func (s StreamSelfSerialized) MarshalTypedBinco(w stream.Writer) (n int, err error) {
-	n, err = svalues.TypeID.Marshal(StreamSelfSerializedType, w)
+	n, err = svalues.Type.Marshal(StreamSelfSerializedType, w)
 	if err != nil {
 		return
 	}
@@ -159,7 +159,7 @@ func (s StreamSelfSerialized) MarshalTypedBinco(w stream.Writer) (n int, err err
 }
 
 func (s StreamSelfSerialized) SizeTypedBinco() (size int) {
-	return svalues.TypeID.Size(StreamSelfSerializedType) +
+	return svalues.Type.Size(StreamSelfSerializedType) +
 		svarint.PositiveInt.Size(s.V)
 }
 

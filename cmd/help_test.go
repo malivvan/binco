@@ -37,7 +37,7 @@ func TestHelpDocumentsCommentFormat(t *testing.T) {
 		"underlyingtime=<unit>",
 		"versions=<ref[:migration],...>",
 		"typehash=<bits>",
-		"typeid=<hex>",
+		"type=<hex>",
 		"deterministic",
 		"varintpositive",
 		"secutc",

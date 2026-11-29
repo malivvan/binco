@@ -103,7 +103,7 @@ func streamCases() []streamCase {
 			skip: func(r stream.Reader) (int, error) { return svalues.String.Skip(r) },
 		},
 		{
-			name:           "typeid typed int32",
+			name:           "type typed int32",
 			lengthPrefixed: true,
 			encode:         func(w stream.Writer) (int, error) { return typed.Marshal(int32(1), w) },
 			decode: func(r stream.Reader) (int, error) {
@@ -113,16 +113,16 @@ func streamCases() []streamCase {
 			skip: func(r stream.Reader) (int, error) { return typed.Skip(r) },
 		},
 		{
-			name: "typeid optional typ",
+			name: "type optional typ",
 			encode: func(w stream.Writer) (int, error) {
-				return svalues.OptionalTypeID.Marshal(nil, w)
+				return svalues.OptionalType.Marshal(nil, w)
 			},
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := svalues.OptionalTypeID.Unmarshal(r)
+				_, n, err := svalues.OptionalType.Unmarshal(r)
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) {
-				return svalues.OptionalTypeID.Skip(r)
+				return svalues.OptionalType.Skip(r)
 			},
 		},
 		{

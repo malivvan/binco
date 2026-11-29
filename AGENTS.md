@@ -9,9 +9,9 @@ it promises, where a change belongs, and how to verify it.
 The repository is on the v1 series (`v1.0.4` at the time of the deterministic
 type-identifier change). That change is a breaking API and stream-format change:
 type identifiers are now byte-slice digests, generated identifiers are variables,
-and the `//binco:type=` directive is replaced by `typeid=`/`typehash=`. Treat the
-stream format in README §13 as frozen per major series, and move documentation,
-tests and generated files with any change.
+and an explicit identifier uses `//binco:type=<hex>` while `typehash=` selects
+the digest width. Treat the stream format in README §13 as frozen per major
+series, and move documentation, tests and generated files with any change.
 
 ## Start here
 
@@ -236,7 +236,7 @@ libraries `svalues`, `sscalar`, ... Keep those spellings.
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
 | canonical varints | `varint` | `ErrNonCanonical` for a non-shortest encoding |
 | typed pointer ids | `binco.PointerMap` / `ReversePointerMap` | keyed by `(address, reflect.Type)`, mismatch is `ErrPointerTypeMismatch` |
-| `binco.MaxTypeIDSize` | `values.TypeID`, `stream/values.TypeID`, `gen` | type identifiers are length-prefixed digests of 1..32 bytes; above the cap is `ErrTooLargeLength` |
+| `binco.MaxTypeSize` | `values.Type`, `stream/values.Type`, `gen` | type identifiers are length-prefixed digests of 1..32 bytes; above the cap is `ErrTooLargeLength` |
 
 Call `binco.CheckWrite` before writing, or panic with `binco.ErrBufferTooSmall`
 where a length is already known; never index the slice and let the runtime panic.
@@ -329,7 +329,7 @@ The format is specified in README §13. Repository-side rules:
   the early warning the README promises.
 * **An interface payload writes the concrete type's identifier then its payload**,
   and nil is the zero-length identifier (`0x00`). The identifier is read through
-  `values.OptionalTypeID`, which accepts the empty marker; `values.TypeID` keeps
+  `values.OptionalType`, which accepts the empty marker; `values.Type` keeps
   rejecting it. `any` adds no bytes of its own and no new stream type.
 
 ## 7. The code generator
@@ -347,10 +347,10 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 |----------------|----------------|
 | `gen.go` | package doc, public API, queue, identifier resolution, rendering, `Generate` |
 | `names.go` | naming (`FooBinco`, `FooTypedBinco`, `FooType`, schema constant), type→codec mapping (`SerializerOf`), name-collision detection |
-| `typeid.go` | canonical identity (`TypeIdentity`), hash widths (`TypeHash`), `TypeIDFor`, `ParseTypeHash` |
+| `typehash.go` | canonical identity (`TypeIdentity`), hash widths (`TypeHash`), `TypeFor`, `ParseTypeHash` |
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
-| `res/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `type_ids`, `anon_serializers` for the parts of the file itself |
+| `res/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `types`, `anon_serializers` for the parts of the file itself |
 | `config.go` | the six config groups and the types they set (`GeneratorConfig`, `TypeConfig`, ...) |
 | `spec.go` | the specifications the templates render |
 | `build.go` | reflect type → specification, registration errors, validators, anonymous collections, keyword encoding |
@@ -610,8 +610,9 @@ drift.
   `github.com/malivvan/xxhash` in `go.sum`; the CLI prints a `go mod tidy` hint
   when it is missing.
 * Type ids are deterministic: package-scope `typehash=32|64|128|256` selects the
-  digest, type-scope `typeid=<hex>` overrides one. `type=` no longer exists.
-  Generated `<Type>Type` declarations are `var`, not `const`, and dispatchers use
+  digest, type-scope `type=<hex>` overrides one. The old numeric `type=<int>`
+  form is gone; `type` now takes hexadecimal identifier bytes. Generated
+  `<Type>Type` declarations are `var`, not `const`, and dispatchers use
   `switch string(typ)` with `case ""` for nil.
 * Import paths use slash-separated `path` operations, not `filepath`, which
   produces Windows separators. A package used only by an expression must be

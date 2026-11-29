@@ -31,8 +31,8 @@ func TestGenerateAnyInterface(t *testing.T) {
 		"var anyBinco = anyBincoImpl{depth: new(binco.DepthCounter)}",
 		"func (s anyBincoImpl) Marshal(v any, bs []byte) (n int)",
 		"func (s anyBincoImpl) Unmarshal(bs []byte) (v any, n int, err error)",
-		"return values.OptionalTypeID.Marshal(nil, bs)",
-		"typ, n, err := values.OptionalTypeID.Unmarshal(bs)",
+		"return values.OptionalType.Marshal(nil, bs)",
+		"typ, n, err := values.OptionalType.Unmarshal(bs)",
 		"case \"\":\n\t\t// The writer stored a nil interface value.\n\t\treturn nil, n, nil",
 		"case string(AnyRecordType):",
 		"case string(AnyNumberType):",
@@ -145,7 +145,7 @@ func TestGenerateStreamAny(t *testing.T) {
 	mustContain(t, src,
 		"func (s anyBincoImpl) Marshal(v any, w stream.Writer) (n int, err error)",
 		"func (s anyBincoImpl) Unmarshal(r stream.Reader) (v any, n int, err error)",
-		"return values.OptionalTypeID.Marshal(nil, w)",
+		"return values.OptionalType.Marshal(nil, w)",
 		"anyBinco.Marshal(v.Payload, w)",
 		"\"github.com/malivvan/binco/stream/values\"",
 	)
@@ -182,9 +182,9 @@ func TestAnyTypeNumberingAndRegistry(t *testing.T) {
 		{"AnyRecordType", reflect.TypeFor[testdata.AnyRecord]()},
 		{"AnyNumberType", reflect.TypeFor[testdata.AnyNumber]()},
 	} {
-		id, err := gen.TypeIDFor(tc.typ, gen.TypeHashDefault)
+		id, err := gen.TypeFor(tc.typ, gen.TypeHashDefault)
 		if err != nil {
-			t.Fatalf("TypeIDFor(%v): %v", tc.typ, err)
+			t.Fatalf("TypeFor(%v): %v", tc.typ, err)
 		}
 		mustContainTypeVar(t, src, tc.name, id)
 	}
@@ -206,7 +206,7 @@ func TestAnyTypeNumberingAndRegistry(t *testing.T) {
 }
 
 // TestAnySharesAnImplementationIsRejected documents the existing rule: an
-// implementation belongs to one union because its identifier constant is named
+// implementation belongs to one union because its identifier variable is named
 // after the type.
 func TestAnySharesAnImplementationIsRejected(t *testing.T) {
 	g := newGenerator(t, gen.GeneratorConfig{})

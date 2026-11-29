@@ -67,7 +67,7 @@ type Generator struct {
 	// registration group has claimed yet.
 	typedTypes    map[string]typeEntry
 	typedOrder    []string
-	typeIDs       map[string]binco.Type
+	types         map[string]binco.Type
 	resolvedTypes map[string]binco.Type
 	opts          GeneratorConfig
 	// anyRegistered is set once the empty interface has a generated serializer.
@@ -116,7 +116,7 @@ func (g *Generator) resolveTypes() ([][]typeValue, error) {
 	}
 
 	groups := make([][]typeValue, 0, len(allGroups))
-	resolved := make(map[string]binco.Type, len(g.typeIDs))
+	resolved := make(map[string]binco.Type, len(g.types))
 	for _, group := range allGroups {
 		values := make([]typeValue, 0, len(group))
 		for _, e := range group {
@@ -126,7 +126,7 @@ func (g *Generator) resolveTypes() ([][]typeValue, error) {
 			}
 			seenNames[e.Name] = string(e.FullName)
 
-			id, pinned := g.typeIDs[string(e.FullName)]
+			id, pinned := g.types[string(e.FullName)]
 			if !pinned {
 				if e.Identity == "" {
 					return nil, fmt.Errorf("%w: %s has no type identity", binco.ErrDuplicateType, e.FullName)
@@ -140,9 +140,9 @@ func (g *Generator) resolveTypes() ([][]typeValue, error) {
 			if len(id) == 0 {
 				return nil, fmt.Errorf("%w: %s has an empty identifier", binco.ErrDuplicateType, e.FullName)
 			}
-			if len(id) > binco.MaxTypeIDSize {
+			if len(id) > binco.MaxTypeSize {
 				return nil, fmt.Errorf("%w: %s has a %d-byte identifier, maximum is %d",
-					binco.ErrDuplicateType, e.FullName, len(id), binco.MaxTypeIDSize)
+					binco.ErrDuplicateType, e.FullName, len(id), binco.MaxTypeSize)
 			}
 
 			key := string(id)
@@ -157,7 +157,7 @@ func (g *Generator) resolveTypes() ([][]typeValue, error) {
 
 			id = id.Clone()
 			resolved[string(e.FullName)] = id
-			values = append(values, typeValue{Name: e.Name, ID: id})
+			values = append(values, typeValue{Name: e.Name, Type: id})
 		}
 		groups = append(groups, values)
 	}
@@ -199,7 +199,7 @@ func (g *Generator) renderAll(buf *bytes.Buffer) (err error) {
 		return fmt.Errorf("type identifiers: %w", err)
 	}
 	for _, values := range groups {
-		if err = g.rootTmpl.ExecuteTemplate(buf, typeIDsTmpl, values); err != nil {
+		if err = g.rootTmpl.ExecuteTemplate(buf, typesTmpl, values); err != nil {
 			return fmt.Errorf("type identifiers: %w", err)
 		}
 	}
@@ -420,7 +420,7 @@ func (g *Generator) AddInterface(t reflect.Type, iops InterfaceConfig) (err erro
 }
 
 // AddTyped generates the typed serializer for t: the stream identifier followed by
-// the payload, and declares the identifier constant it refers to.
+// the payload, and declares the identifier variable it refers to.
 //
 // The serializer for the type itself must already be registered.
 func (g *Generator) AddTyped(t reflect.Type) (err error) {
@@ -432,7 +432,7 @@ func (g *Generator) AddTyped(t reflect.Type) (err error) {
 	if err != nil {
 		return
 	}
-	// The typed serializer reads the identifier constant. Record it as pending:
+	// The typed serializer reads the identifier variable. Record it as pending:
 	// an interface or versioned registration that adds t declares it as part of
 	// its group, and whatever is left over becomes its own group when the file
 	// is resolved.
@@ -536,7 +536,7 @@ func NewGenerator(conf *GeneratorConfig) (g *Generator, err error) {
 		converter    = NewTypeNameConverter(&cfg)
 		builder      = NewBuilder(converter, &cfg)
 	)
-	typeIDs, err := typeIDsFor(cfg, converter)
+	types, err := typesFor(cfg, converter)
 	if err != nil {
 		return nil, err
 	}
@@ -559,24 +559,24 @@ func NewGenerator(conf *GeneratorConfig) (g *Generator, err error) {
 		anonTypes:    map[AnonSerializerName]AnonType{},
 		queue:        []queuedTemplate{},
 		typedTypes:   map[string]typeEntry{},
-		typeIDs:      typeIDs,
+		types:        types,
 		opts:         cfg,
 	}
 	return
 }
 
-// typeIDsFor resolves the explicit identifiers to the full names the templates use.
-func typeIDsFor(settings GeneratorConfig, converter TypeNameConverter) (
-	typeIDs map[string]binco.Type, err error,
+// typesFor resolves the explicit identifiers to the full names the templates use.
+func typesFor(settings GeneratorConfig, converter TypeNameConverter) (
+	types map[string]binco.Type, err error,
 ) {
-	typeIDs = make(map[string]binco.Type, len(settings.Types))
+	types = make(map[string]binco.Type, len(settings.Types))
 	for t, id := range settings.Types {
 		if len(id) == 0 {
 			return nil, binco.ErrOverflow
 		}
-		if len(id) > binco.MaxTypeIDSize {
+		if len(id) > binco.MaxTypeSize {
 			return nil, fmt.Errorf("%w: identifier of %v is %d bytes, maximum is %d",
-				binco.ErrTooLargeLength, t, len(id), binco.MaxTypeIDSize)
+				binco.ErrTooLargeLength, t, len(id), binco.MaxTypeSize)
 		}
 		cname, cerr := TypeCompleteName(t)
 		if cerr != nil {
@@ -586,9 +586,9 @@ func typeIDsFor(settings GeneratorConfig, converter TypeNameConverter) (
 		if ferr != nil {
 			return nil, ferr
 		}
-		typeIDs[string(fullName)] = id.Clone()
+		types[string(fullName)] = id.Clone()
 	}
-	return typeIDs, nil
+	return types, nil
 }
 
 // queuedTemplate is one planned template execution: a template name and its data.
@@ -604,10 +604,10 @@ type typeEntry struct {
 	Identity string
 }
 
-// typeValue is one rendered identifier: the constant name and its literal value.
+// typeValue is one rendered identifier: the variable name and its literal value.
 type typeValue struct {
 	Name string
-	ID   binco.Type
+	Type binco.Type
 }
 
 // templatesFS holds the template files compiled into the binary.

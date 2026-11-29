@@ -376,8 +376,8 @@ func (f SerializerFns) SchemaVar(fullName FullName) (string, error) {
 	return name + "SchemaFingerprint", nil
 }
 
-// TypeVar returns the name of the generated identifier constant.
-func (f SerializerFns) TypeIDVar(fullName FullName) (string, error) {
+// TypeVar returns the name of the generated identifier variable.
+func (f SerializerFns) TypeVar(fullName FullName) (string, error) {
 	name, err := f.codecName(fullName)
 	if err != nil {
 		return "", err

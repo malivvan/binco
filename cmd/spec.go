@@ -79,9 +79,9 @@ type Type struct {
 
 	// Serializer is the WithSerializer name ("" means none).
 	Serializer string
-	// TypeID is the explicit identifier from typeid=; nil means "hash the
+	// Type is the explicit identifier from type=; nil means "hash the
 	// canonical identity".
-	TypeID binco.Type
+	Type binco.Type
 	// Typed adds the typed serializer after the base one.
 	Typed bool
 
@@ -507,12 +507,12 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 		}
 		t.Serializer = v
 	}
-	if v, ok := ps.get("typeid"); ok {
+	if v, ok := ps.get("type"); ok {
 		id, idErr := binco.TypeFromHex(v)
 		if idErr != nil {
-			return false, false, false, fmt.Errorf("typeid: %w", idErr)
+			return false, false, false, fmt.Errorf("type: %w", idErr)
 		}
-		t.TypeID = id
+		t.Type = id
 	}
 	if v, ok := ps.get("underlyingtime"); ok {
 		unit, unitErr := parseTimeUnit(v)
@@ -598,14 +598,14 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 			return false, false, false, fmt.Errorf("versions: exactly one current version is required, got %d", current)
 		}
 	}
-	if len(t.TypeID) > 0 {
+	if len(t.Type) > 0 {
 		switch {
 		case t.Interface:
-			return false, false, false, fmt.Errorf("typeid does not apply to an interface declaration")
+			return false, false, false, fmt.Errorf("type does not apply to an interface declaration")
 		case t.Versioned:
-			return false, false, false, fmt.Errorf("typeid does not apply to a versioned declaration")
+			return false, false, false, fmt.Errorf("type does not apply to a versioned declaration")
 		case len(t.Instances) > 0:
-			return false, false, false, fmt.Errorf("typeid cannot be combined with instances")
+			return false, false, false, fmt.Errorf("type cannot be combined with instances")
 		}
 	}
 	return stream, unsafe, notUnsafe, nil

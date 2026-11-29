@@ -35,7 +35,7 @@ func brokenTemplates(t *testing.T, failName string) *template.Template {
 		"fail": func() (string, error) { return "", errors.New("template failure") },
 	})
 	for _, name := range []string{
-		packageTmpl, importsTmpl, anonSerializersTmpl, typeIDsTmpl,
+		packageTmpl, importsTmpl, anonSerializersTmpl, typesTmpl,
 		structSerializerTmpl, definedSerializerTmpl, typedSerializerTmpl,
 		interfaceSerializerTmpl, versionedSerializerTmpl,
 	} {
@@ -54,7 +54,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 	cases := []struct{ name, want string }{
 		{packageTmpl, "package"},
 		{importsTmpl, "imports"},
-		{typeIDsTmpl, "type identifiers"},
+		{typesTmpl, "type identifiers"},
 		{anonSerializersTmpl, "anonymous serializers"},
 		{structSerializerTmpl, "serializers"},
 	}
@@ -86,7 +86,7 @@ func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
 		t.Fatalf("NewGenerator: %v", err)
 	}
 	g.typeGroups = [][]typeEntry{{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct", Identity: "testdata.SimpleStruct"}}}
-	g.typeIDs = map[string]binco.Type{"testdata.SimpleStruct": nil}
+	g.types = map[string]binco.Type{"testdata.SimpleStruct": nil}
 	if _, err := g.resolveTypes(); !errors.Is(err, binco.ErrDuplicateType) {
 		t.Fatalf("resolveTypes with identifier 0 = %v, want ErrDuplicateType", err)
 	}
@@ -122,15 +122,15 @@ func TestTypeTypeEntryReportsConversionErrors(t *testing.T) {
 	}
 }
 
-// TestTypeIDsForReportsConversionErrors checks the pinned-identifier resolution.
-func TestTypeIDsForReportsConversionErrors(t *testing.T) {
+// TestTypesForReportsConversionErrors checks the pinned-identifier resolution.
+func TestTypesForReportsConversionErrors(t *testing.T) {
 	settings := conflictingAliasConfig(t)
 	settings.Types = map[reflect.Type]binco.Type{
 		reflect.TypeFor[testdata.SameName](): {0x01},
 		reflect.TypeFor[other.SameName]():    {0x02},
 	}
-	if _, err := typeIDsFor(settings, NewTypeNameConverter(&settings)); err == nil {
-		t.Fatal("typeIDsFor ignored a failing conversion")
+	if _, err := typesFor(settings, NewTypeNameConverter(&settings)); err == nil {
+		t.Fatal("typesFor ignored a failing conversion")
 	}
 }
 

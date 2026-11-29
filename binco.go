@@ -131,8 +131,8 @@ func NewUnexpectedTypeError(typ Type) UnexpectedTypeError {
 	return UnexpectedTypeError{typ: typ.Clone()}
 }
 
-// TypeID returns the identifier that was read.
-func (e UnexpectedTypeError) TypeID() Type {
+// Type returns the identifier that was read.
+func (e UnexpectedTypeError) Type() Type {
 	return e.typ.Clone()
 }
 

@@ -55,7 +55,7 @@ func TestGeneratorConfigValidate(t *testing.T) {
 		}, gen.ErrInvalidTypeHash},
 		{"oversized type id", gen.GeneratorConfig{
 			PkgPath: "example.com/app",
-			Types:   map[reflect.Type]binco.Type{intType: make(binco.Type, binco.MaxTypeIDSize+1)},
+			Types:   map[reflect.Type]binco.Type{intType: make(binco.Type, binco.MaxTypeSize+1)},
 		}, binco.ErrTooLargeLength},
 		{"valid", gen.GeneratorConfig{
 			PkgPath:         "example.com/app",

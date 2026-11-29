@@ -2116,7 +2116,7 @@ func main() {
 			wrong.Expected(), wrong.Actual())
 	}
 
-	typ, n, err := values.TypeID.Unmarshal(fooBS)
+	typ, n, err := values.Type.Unmarshal(fooBS)
 	if err != nil {
 		panic(err)
 	}
@@ -2125,7 +2125,7 @@ func main() {
 
 func receive(bs []byte) (err error) {
 
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := values.Type.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2313,7 +2313,7 @@ func (instructionSerializer) Size(v Instruction) (size int) {
 }
 
 func (instructionSerializer) Unmarshal(bs []byte) (v Instruction, n int, err error) {
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := values.Type.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2331,7 +2331,7 @@ func (instructionSerializer) Unmarshal(bs []byte) (v Instruction, n int, err err
 }
 
 func (instructionSerializer) Skip(bs []byte) (n int, err error) {
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := values.Type.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2566,7 +2566,7 @@ func (fooSerializer) Size(v Foo) (size int) {
 }
 
 func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := values.Type.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2591,7 +2591,7 @@ func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
 }
 
 func (fooSerializer) Skip(bs []byte) (n int, err error) {
-	typ, n, err := values.TypeID.Unmarshal(bs)
+	typ, n, err := values.Type.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2911,7 +2911,7 @@ func main() {
 	fmt.Println("\n2. an unknown message type stops the reader")
 	stats, err = transfer([]typedMessage{unknownMessage{}})
 	if unexpected, ok := errors.AsType[binco.UnexpectedTypeError](err); ok {
-		fmt.Printf("   stopped with %v (Type %d)\n", err, unexpected.TypeID())
+		fmt.Printf("   stopped with %v (Type %s)\n", err, unexpected.Type())
 	} else {
 		fmt.Printf("   stopped with %v\n", err)
 	}
@@ -2957,7 +2957,7 @@ func receive(r stream.Reader) (stats, error) {
 	var st stats
 	for {
 
-		typ, n, err := svalues.TypeID.Unmarshal(r)
+		typ, n, err := svalues.Type.Unmarshal(r)
 		if errors.Is(err, io.EOF) {
 			return st, nil
 		}
@@ -3017,7 +3017,7 @@ type unknownMessage struct{}
 
 func (unknownMessage) writeTo(w stream.Writer) (n int, err error) {
 
-	if n, err = svalues.TypeID.Marshal(binco.MustTypeFromHex("63"), w); err != nil {
+	if n, err = svalues.Type.Marshal(binco.MustTypeFromHex("63"), w); err != nil {
 		return
 	}
 	var n1 int
@@ -4929,7 +4929,7 @@ package.
 | `... is not a Go expression` | a validator or migration option contains a typo |
 | `... has the unexported field ...` | a struct from another package must export every field to be generated |
 | `missing go.sum entry for .../xxhash` | run `go mod tidy` once; the generator imports xxhash |
-| `duplicate type` / `share identifier` | two types resolve to the same id; change `typeid=`/`TypeHash` or rename/relocate a type |
+| `duplicate type` / `share identifier` | two types resolve to the same id; change `type=`/`TypeHash` or rename/relocate a type |
 
 
 ### 7.11 The binco CLI
@@ -5029,7 +5029,7 @@ the defaults of every directed type.
 | `versioned` | a versioned dispatcher |
 | `typed` | an additional `g.AddTyped(...)` |
 | `serializer=<name>` | `SerializerNames: map[reflect.Type]string{...}` |
-| `typeid=<hex>` | `Types: map[reflect.Type]binco.Type{...}` (an explicit override) |
+| `type=<hex>` | `Types: map[reflect.Type]binco.Type{...}` (an explicit override) |
 | `validator=<name>` | `Validator: ...` on the struct or type config |
 | `num=<enc>` | `NumEncoding: ...` |
 | `lenenc=<enc>` | `LenEncoding: ...` |
@@ -5242,7 +5242,7 @@ width equals `unsafe.Sizeof(*new(T))`.
 ```go
 type Type []byte
 
-const MaxTypeIDSize = 32
+const MaxTypeSize = 32
 
 func NewType(b []byte) Type
 func TypeFromHex(s string) (Type, error)
@@ -5309,7 +5309,7 @@ adds no bytes to an existing codec;
 `stream.NewSchemaSerializer` is the stream twin.
 
 **Errors**: see the [error reference](#10-error-reference), plus
-`UnexpectedTypeError` (`TypeID()`) and `WrongTypeError` (`Expected()`, `Actual()`).
+`UnexpectedTypeError` (`Type()`) and `WrongTypeError` (`Expected()`, `Actual()`).
 
 ### 8.2 varint
 
@@ -5462,11 +5462,11 @@ being cast with `unsafe.Pointer`. Recursive references stop at
 Type identifiers in front of payloads.
 
 ```go
-values.TypeID                                 // binco.Serializer[binco.Type]
-values.OptionalTypeID                         // the same, with the empty identifier reserved for nil
+values.Type                                 // binco.Serializer[binco.Type]
+values.OptionalType                         // the same, with the empty identifier reserved for nil
 values.NewTypedSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) values.TypedSerializer[T]
 
-serializer.TypeID() binco.Type
+serializer.Type() binco.Type
 serializer.UnmarshalData(bs []byte) (T, int, error)  // data only
 serializer.SkipData(bs []byte) (int, error)
 ```
@@ -5474,12 +5474,12 @@ serializer.SkipData(bs []byte) (int, error)
 `values.TypedSerializer[T]` itself implements `binco.Serializer[T]`, so it drops into any position
 where a codec is expected, including inside slices and maps.
 
-`values.TypeID` rejects the empty identifier with `binco.ErrOverflow` and an
-identifier longer than `binco.MaxTypeIDSize` with `binco.ErrTooLargeLength`.
-`values.OptionalTypeID` has the same encoding and accepts the empty identifier,
+`values.Type` rejects the empty identifier with `binco.ErrOverflow` and an
+identifier longer than `binco.MaxTypeSize` with `binco.ErrTooLargeLength`.
+`values.OptionalType` has the same encoding and accepts the empty identifier,
 which is the reserved marker for a nil interface value; the generated interface
 codecs use it, so a nil value round-trips. The two agree on every non-empty
-identifier. `NewTypedSerializer`, `TypeID()`, and the error accessors copy the
+identifier. `NewTypedSerializer`, `Type()`, and the error accessors copy the
 slice, so callers cannot mutate a serializer through a returned identifier.
 
 ### 8.6 stream
@@ -5585,7 +5585,7 @@ values.NewMapSerializer(k, v, &values.MapConfig[K, V]{LenValidator: vl, KeyValid
 
 // Type identifiers
 values.NewTypedSerializer(MyType, myCodec)
-values.TypeID.Unmarshal(bs)
+values.Type.Unmarshal(bs)
 serializer.UnmarshalData(bs) / serializer.SkipData(bs)
 
 // Pointer identity
@@ -5622,7 +5622,7 @@ bs, err := g.Generate()
 | `binco.ErrTruncated` | the input ends inside a value |
 | `binco.ErrBufferTooSmall` | Marshal would write past the output buffer |
 | `binco.ErrWrongSize` | a codec writes a different number of bytes than `Size` reported |
-| `binco.ErrTooLargeLength` | a length exceeds a fixed maximum (zero-size elements, array overflow), or a type identifier is longer than `binco.MaxTypeIDSize` |
+| `binco.ErrTooLargeLength` | a length exceeds a fixed maximum (zero-size elements, array overflow), or a type identifier is longer than `binco.MaxTypeSize` |
 | `binco.ErrWrongLength` | a length does not match the type (array shorter or longer than its type) |
 | `binco.ErrTooDeep` | a value nests deeper than `binco.MaxDepth` / `binco.MaxPointerDepth` |
 | `binco.ErrPointerTypeMismatch` | a pointer identifier was defined by another type |
@@ -5973,7 +5973,7 @@ The width is selected by `gen.GeneratorConfig.TypeHash` or the package-scope
 receiver reads the identifier first and dispatches on its bytes:
 
 ```go
-typ, n, err := values.TypeID.Unmarshal(bs)
+typ, n, err := values.Type.Unmarshal(bs)
 switch string(typ) {
 case string(LoginType):
 	// decode the rest with the Login codec
@@ -5993,11 +5993,11 @@ identifier of the concrete type followed by that type's payload, and the
 zero-length identifier means nil. The bytes are identical to a named interface,
 and a reader that does not know the concrete type reports
 `binco.UnexpectedTypeError`. Interface codecs read and write the identifier
-through `values.OptionalTypeID`, which accepts the empty marker;
-`values.TypeID` keeps rejecting it.
+through `values.OptionalType`, which accepts the empty marker;
+`values.Type` keeps rejecting it.
 
 Identifiers are deterministic. `gen.GeneratorConfig.Types` and the type-scope
-`//binco:typeid=<hex>` directive are explicit overrides; they may coexist with
+`//binco:type=<hex>` directive are explicit overrides; they may coexist with
 computed identifiers. Changing the package path, type name, hash width, or hash
 algorithm changes the identifier and is a stream-format change. Two registered
 types that resolve to the same bytes fail generation with
@@ -6053,7 +6053,7 @@ sequence with the same codecs. In practice:
 * Changing the hash width (`typehash=`/`TypeHash`) or the hash algorithm.
 * Moving a type to another package or renaming the type or its package, because
   the canonical identity and therefore its identifier change.
-* Replacing an explicit `typeid=` with a computed id, or vice versa, for data
+* Replacing an explicit `type=` with a computed id, or vice versa, for data
   that already exists.
 
 When a break is unavoidable, introduce a new version and keep the reader able to

@@ -138,7 +138,7 @@ TYPE SCOPE
   versioned                  AddVersioned(t, gen.VersionConfig{Versions: ...})
   typed                      an additional g.AddTyped(t)
   serializer=<name>          gen.GeneratorConfig.SerializerNames
-  typeid=<hex>               gen.GeneratorConfig.Types: an explicit identifier
+  type=<hex>                 gen.GeneratorConfig.Types: an explicit identifier
                              instead of the hash of the type's canonical name;
                              1 to 32 bytes, even number of hex digits, optional
                              0x prefix
@@ -193,7 +193,7 @@ Type identifiers are deterministic. The generator hashes the type's canonical
 identity, "package import path + '.' + type name", with XXH32 (32 bits),
 XXH3-64 (64 bits, the default), XXH3-128 (128 bits) or HighwayHash-256
 (256 bits). Use package-scope typehash=<bits> to select a width. Use
-typeid=<hex> on a type to override the computed identifier. Two types in one
+type=<hex> on a type to override the computed identifier. Two types in one
 run that resolve to the same identifier fail generation with
 binco.ErrDuplicateType; generation also fails when an explicit identifier is
 empty, longer than 32 bytes, or collides with a computed one.

@@ -46,7 +46,7 @@ type GeneratorConfig struct {
 	// Types overrides the identifier of a type that is registered as a versioned
 	// type or as an interface implementation. An entry is optional: every type
 	// without one gets the digest of its canonical identity. Values must be 1 to
-	// binco.MaxTypeIDSize bytes and are not required to match TypeHash.Size.
+	// binco.MaxTypeSize bytes and are not required to match TypeHash.Size.
 	Types map[reflect.Type]binco.Type
 	// TypeHash selects the digest of the generated type identifiers. The zero
 	// value selects the 64-bit XXH3 digest. Changing it changes every generated
@@ -150,9 +150,9 @@ func (o GeneratorConfig) normalize() (GeneratorConfig, error) {
 		if len(id) == 0 {
 			return o, binco.ErrOverflow
 		}
-		if len(id) > binco.MaxTypeIDSize {
+		if len(id) > binco.MaxTypeSize {
 			return o, fmt.Errorf("%w: identifier of %v is %d bytes, maximum is %d",
-				binco.ErrTooLargeLength, t, len(id), binco.MaxTypeIDSize)
+				binco.ErrTooLargeLength, t, len(id), binco.MaxTypeSize)
 		}
 	}
 	o.importAliases = aliases

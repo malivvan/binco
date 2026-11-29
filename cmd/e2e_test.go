@@ -84,7 +84,7 @@ package people
 
 import "time"
 
-//binco:typeid=01;typed;validator=validatePerson
+//binco:type=01;typed;validator=validatePerson
 type Person struct {
 	internalID uint64    //binco:ignore
 	Born       time.Time //binco:time=secutc
@@ -95,7 +95,7 @@ func (Person) kind() string { return "person" }
 
 func validatePerson(p Person) error { return nil }
 
-//binco:typeid=02;num=fixed
+//binco:type=02;num=fixed
 type Count int
 
 //binco:interface;impls=Person;marshaller

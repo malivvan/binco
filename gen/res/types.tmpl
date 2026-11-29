@@ -1,6 +1,6 @@
 {{/* []gen.typeValue */}}
 var (
   {{- range . }}
-    {{ .Name }}Type = {{ .ID.GoLiteral }}
+    {{ .Name }}Type = {{ .Type.GoLiteral }}
   {{- end }}
 )

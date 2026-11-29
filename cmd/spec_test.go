@@ -199,8 +199,8 @@ func TestApplyTypeParamsErrors(t *testing.T) {
 		{"versions=A,B", KindStruct, "versions requires versioned"},
 		{"versioned;versions=A,B", KindStruct, "exactly one current version"},
 		{"versioned;versions=A:a,B:b", KindStruct, "exactly one current version"},
-		{"typeid=123", KindStruct, "typeid"},
-		{"typeid=zz", KindStruct, "typeid"},
+		{"type=123", KindStruct, "type"},
+		{"type=zz", KindStruct, "type"},
 		{"num=binary", KindStruct, "number encoding"},
 		{"time=hour", KindStruct, "time unit"},
 		{"serializer=1x", KindStruct, "not an identifier"},
@@ -299,24 +299,24 @@ func TestApplyGenParamsTypeHash(t *testing.T) {
 	}
 }
 
-func TestApplyTypeParamsTypeID(t *testing.T) {
+func TestApplyTypeParamsType(t *testing.T) {
 	t.Parallel()
-	ps := mustParse(t, "typeid=0x00112233;typed")
+	ps := mustParse(t, "type=0x00112233;typed")
 	ty := &Type{Name: "X", Kind: KindStruct}
 	if _, _, _, err := applyTypeParams(ty, ps); err != nil {
 		t.Fatalf("applyTypeParams: %v", err)
 	}
-	if !ty.TypeID.Equal(binco.MustTypeFromHex("00112233")) {
-		t.Fatalf("TypeID = %v", ty.TypeID)
+	if !ty.Type.Equal(binco.MustTypeFromHex("00112233")) {
+		t.Fatalf("Type = %v", ty.Type)
 	}
 
 	for _, text := range []string{
-		"interface;impls=A;typeid=01",
-		"versioned;versions=A,B;typeid=01",
+		"interface;impls=A;type=01",
+		"versioned;versions=A,B;type=01",
 	} {
 		ty := &Type{Name: "X", Kind: KindInterface}
 		if _, _, _, err := applyTypeParams(ty, mustParse(t, text)); err == nil {
-			t.Fatalf("applyTypeParams(%q) accepted typeid", text)
+			t.Fatalf("applyTypeParams(%q) accepted type", text)
 		}
 	}
 }

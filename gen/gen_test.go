@@ -160,13 +160,13 @@ func TestGenerateInterface(t *testing.T) {
 	}
 	src := generate(t, g)
 
-	structID, err := gen.TypeIDFor(reflect.TypeFor[testdata.StructImpl](), gen.TypeHashDefault)
+	structID, err := gen.TypeFor(reflect.TypeFor[testdata.StructImpl](), gen.TypeHashDefault)
 	if err != nil {
-		t.Fatalf("TypeIDFor: %v", err)
+		t.Fatalf("TypeFor: %v", err)
 	}
-	definedID, err := gen.TypeIDFor(reflect.TypeFor[testdata.DefinedImpl](), gen.TypeHashDefault)
+	definedID, err := gen.TypeFor(reflect.TypeFor[testdata.DefinedImpl](), gen.TypeHashDefault)
 	if err != nil {
-		t.Fatalf("TypeIDFor: %v", err)
+		t.Fatalf("TypeFor: %v", err)
 	}
 	mustContainTypeVar(t, src, "StructImplType", structID)
 	mustContainTypeVar(t, src, "DefinedImplType", definedID)
@@ -597,7 +597,7 @@ func TestGenerateStreamMarshallerInterface(t *testing.T) {
 	)
 }
 
-func TestGenerateTypeIDs(t *testing.T) {
+func TestGenerateTypes(t *testing.T) {
 	g := newGenerator(t, gen.GeneratorConfig{})
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
@@ -615,9 +615,9 @@ func TestGenerateTypeIDs(t *testing.T) {
 		{"NamedAType", reflect.TypeFor[testdata.NamedA]()},
 		{"NamedBType", reflect.TypeFor[testdata.NamedB]()},
 	} {
-		id, err := gen.TypeIDFor(tc.typ, gen.TypeHashDefault)
+		id, err := gen.TypeFor(tc.typ, gen.TypeHashDefault)
 		if err != nil {
-			t.Fatalf("TypeIDFor(%v): %v", tc.typ, err)
+			t.Fatalf("TypeFor(%v): %v", tc.typ, err)
 		}
 		mustContainTypeVar(t, src, tc.name, id)
 	}
@@ -647,7 +647,7 @@ func TestGeneratedBudgetMethods(t *testing.T) {
 }
 
 // TestDuplicateTypeNamesAreRejected checks that two registered types with the
-// same bare name cannot both declare an identifier constant.
+// same bare name cannot both declare an identifier variable.
 func TestDuplicateTypeNamesAreRejected(t *testing.T) {
 	g := newGenerator(t, gen.GeneratorConfig{})
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.SameName]()}, gen.StructImpl{Type: reflect.TypeFor[other.SameName]()}}}); err != nil {

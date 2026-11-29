@@ -267,7 +267,7 @@ func TestRenderGeneratorConfig(t *testing.T) {
 			Kind:       KindStruct,
 			Ref:        TypeRef{Name: "Person"},
 			Serializer: "PersonCodec",
-			TypeID:     binco.MustTypeFromHex("03"),
+			Type:       binco.MustTypeFromHex("03"),
 		}},
 	})
 	wantFragments(t, src,

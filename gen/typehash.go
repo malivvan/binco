@@ -123,8 +123,8 @@ func TypeIdentity(t reflect.Type) (string, error) {
 	return name, nil
 }
 
-// TypeIDFor returns the identifier of t under h.
-func TypeIDFor(t reflect.Type, h TypeHash) (binco.Type, error) {
+// TypeFor returns the identifier of t under h.
+func TypeFor(t reflect.Type, h TypeHash) (binco.Type, error) {
 	if !h.Valid() {
 		return nil, NewInvalidTypeHashError(h)
 	}

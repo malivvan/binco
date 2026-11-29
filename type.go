@@ -7,19 +7,19 @@ import (
 	"strings"
 )
 
-// MaxTypeIDSize is the widest type identifier the codecs accept.
+// MaxTypeSize is the widest type identifier the codecs accept.
 //
 // The generator emits 4 (XXH32), 8 (XXH3-64), 16 (XXH3-128) or 32
 // (HighwayHash-256) byte identifiers. Widening this constant is a
 // stream-format change.
-const MaxTypeIDSize = 32
+const MaxTypeSize = 32
 
 // Type identifies the type of a payload.
 //
 // It is the digest of the type's canonical identity, written as a
 // length-prefixed byte string in front of the data. The zero value (nil or an
 // empty slice) is reserved for a nil interface value and is not a valid
-// identifier for values.TypeID.
+// identifier for values.Type.
 //
 // A Type is a byte slice, so it is not comparable with == and cannot be a map
 // key. Use Equal, and key maps by Hex() or string(t) when one is needed. Treat
@@ -36,7 +36,7 @@ func NewType(b []byte) Type {
 
 // TypeFromHex parses a hexadecimal type identifier. It accepts an optional 0x
 // or 0X prefix, requires an even number of digits and at least one byte, and
-// rejects identifiers longer than MaxTypeIDSize.
+// rejects identifiers longer than MaxTypeSize.
 func TypeFromHex(s string) (Type, error) {
 	s = strings.TrimPrefix(s, "0x")
 	s = strings.TrimPrefix(s, "0X")
@@ -50,9 +50,9 @@ func TypeFromHex(s string) (Type, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrWrongFormat, err)
 	}
-	if len(b) > MaxTypeIDSize {
+	if len(b) > MaxTypeSize {
 		return nil, fmt.Errorf("%w: type identifier is %d bytes, maximum is %d",
-			ErrTooLargeLength, len(b), MaxTypeIDSize)
+			ErrTooLargeLength, len(b), MaxTypeSize)
 	}
 	return Type(b), nil
 }
