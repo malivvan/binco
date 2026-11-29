@@ -1,6 +1,6 @@
 # binco [![Go Reference](https://pkg.go.dev/badge/github.com/malivvan/binco.svg)](https://pkg.go.dev/github.com/malivvan/binco) [![Release](https://img.shields.io/github/v/release/malivvan/binco.svg?sort=semver)](https://github.com/malivvan/binco/releases/latest) [![CI](https://github.com/malivvan/binco/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/malivvan/binco/actions/workflows/ci.yml) [![codecov](https://codecov.io/gh/malivvan/binco/branch/master/graph/badge.svg)](https://codecov.io/gh/malivvan/binco) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-`binco` — short for **BIN**ary **CO**dec — is a binary codec toolkit for Go.
+`binco` - short for **bin**ary **co**dec - is a binary codec toolkit for Go.
 It gives you codecs for every built-in type, a zero-copy fast path, pointer
 mapping for graphs, type identifiers for polymorphic data, a streaming API, and
 a code generator that writes serializers for your own types.
@@ -5093,7 +5093,7 @@ $ binco -scan ./...
 binco devel · encoding scan
 selector ./... · 12 package(s), 84 file(s), 3 already import binco
 
-JSON — 4 import(s), 31 use(s)
+JSON - 4 import(s), 31 use(s)
 PACKAGE                  LOCATION             ALIAS  USES  FIRST USE             IMPORT
 example.com/app/client   client/client.go:9   json      18  client/client.go:41   encoding/json
 example.com/app/store    store/state.go:6     json       7  store/state.go:20     encoding/json

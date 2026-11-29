@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Working notes for anyone — human or coding agent — changing `binco`.
+Working notes for anyone - human or coding agent - changing `binco`.
 
 `README.md` is the user manual: how to encode data, what the bytes mean, and how
 to use each package. This file is the other half: how the repository is built,
@@ -343,7 +343,7 @@ The format is specified in README §13 (The wire format). Repository-side rules:
   through `encoding/binary`'s explicit `LittleEndian` (or shifts); no codec
   reinterprets host memory. The only raw-memory path is the fixed-width slice
   copy, gated by `internal.Of` on `binco.HostLittleEndian`, which
-  comes from `binary.NativeEndian` — never from a pointer probe.
+  comes from `binary.NativeEndian` - never from a pointer probe.
   `endianness_test.go` pins the golden bytes on any host;
   `TestBigEndianHost` in `endianness_test.go` skips on little-endian hosts and
   asserts that the fast path is disabled on ppc64, s390x, mips and mips64.

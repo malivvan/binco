@@ -315,7 +315,7 @@ func reportEncodings(w io.Writer, scan *encodingScan) {
 				f.Import,
 			})
 		}
-		p.section("%s — %d import(s), %d use(s)", format, len(findings), uses)
+		p.section("%s - %d import(s), %d use(s)", format, len(findings), uses)
 		p.table([]string{"PACKAGE", "LOCATION", "ALIAS", "USES", "FIRST USE", "IMPORT"}, rows)
 		p.hint("%s", findings[0].Advice)
 	}

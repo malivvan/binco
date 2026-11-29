@@ -142,7 +142,7 @@ func TestReportEncodings(t *testing.T) {
 	out := buf.String()
 	for _, want := range []string{
 		"encoding scan", "./...", "2 package(s)", "6 file(s)", "1 already import binco",
-		"JSON — 1 import(s), 4 use(s)", "Gob — 1 import(s), 2 use(s)",
+		"JSON - 1 import(s), 4 use(s)", "Gob - 1 import(s), 2 use(s)",
 		"PACKAGE", "LOCATION", "ALIAS", "USES", "FIRST USE", "IMPORT",
 		"example.com/app/a", "a/client.go:7", "a/client.go:20", "encoding/json",
 		"Summary", "FORMAT", "IMPORTS", "2 import(s)",

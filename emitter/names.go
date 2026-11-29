@@ -376,7 +376,7 @@ func (f SerializerFns) Val(tp any) string {
 //
 // An unexported type breaks that rule, because its variable is already
 // lower-case: statsRecord's serializer variable is statsRecordBinco, and the
-// lower-cased type name would be statsRecordBinco again — two declarations of
+// lower-cased type name would be statsRecordBinco again - two declarations of
 // one identifier, which does not compile. The type takes SuffixImpl in that
 // case, so a package can generate serializers for its own unexported records
 // without renaming them or supplying a name for each one.
