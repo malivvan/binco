@@ -29,13 +29,15 @@ from it.
   from `//binco:` comments attached to the package clause, type declarations
   and struct fields. It renders the usual `emitter.Generator` program, runs it,
   and writes `binco.gen.go` in each package; `--debug` keeps the temporary
-  program for inspection. Build it with `make cli-build` (or
-  `cd cmd && go build -o ../binco .`) or install it with
-  `go install github.com/malivvan/binco/cmd@latest`. CI tests the CLI and
-  publishes static binaries with every release.
+  program for inspection. Build it from a checkout with `make cli-build` (or
+  `cd cmd && go build -o ../binco .`), or use a release binary. CI tests the
+  CLI and publishes static binaries with every release.
 
 ### Changed
 
+- The CLI uses the standard library `flag` package instead of cobra and pflag.
+  It accepts the same single- and double-dash flags, `-h`/`--help` and
+  `-version`, and no longer needs the pflag-specific spelling normalization.
 - The runtime option packages moved from `config/` to `conf/` (and
   `stream/config/` to `stream/conf/`): import
   `github.com/malivvan/binco/conf/{array,byte_slice,map,slice,string}`. The
@@ -75,10 +77,10 @@ from it.
   under `emitter/...`. `codegen.Generator` and the other exported identifiers
   are now `emitter.*`.
 - The CLI is a nested module again (`cmd/go.mod`, module
-  `github.com/malivvan/binco/cmd`). It carries cobra and zerolog, so the
-  library's `go.mod` stays dependency-free and has no `go.sum`. Build it with
-  `make cli-build` or `cd cmd && go build -o ../binco .`; the committed
-  `go.work` supplies local resolution.
+  `github.com/malivvan/binco/cmd`). It carries its own dependencies and
+  replaces the library with `../`, so the library's `go.mod` stays
+  dependency-free and has no `go.sum`. Build it with `make cli-build` or
+  `cd cmd && go build -o ../binco .`.
 - The generator fixtures moved from `testdata/` to `internal/testdata/`, so
   every package outside `internal/` belongs to the public API.
 - The README and `binco --help` note that "binco" is short for BINary COdec.
@@ -92,20 +94,14 @@ from it.
 
 ### Fixed
 
-- A binary built with `go install github.com/malivvan/binco/cmd@vX.Y.Z` now
-  reports the module version from its build info instead of `devel`; the
-  release binaries keep the explicit `-ldflags` value.
+- The CLI reports the module version from its build info when no `-ldflags`
+  version is set; release binaries keep the explicit tag.
 - CI now runs the race detector and `golangci-lint` on the nested CLI module
   too (`make cli-race`, `make cli-lint`); previously only its build, vet and
   tests ran.
 - Release binaries report the release tag instead of `devel`: `CLI_VERSION`
   feeds `-X main.version` into the stripped `-trimpath` build, and the release
   job passes the tag. Local builds default to `git describe`.
-- The CLI module no longer carries a relative `replace` directive (Go rejects
-  modules with one when they are installed by version). A committed `go.work`
-  maps the library to the working tree for local builds, so
-  `go install github.com/malivvan/binco/cmd@vX.Y.Z` works; the CLI is tagged
-  `cmd/vX.Y.Z` alongside the library's `vX.Y.Z`.
 - `FuzzDTM` registered two fuzz functions, so the `Fuzz FuzzDTM` CI job
   panicked with `F.Fuzz called more than once` as soon as it started. It now
   registers one target that checks both the plain and the optional identifier.

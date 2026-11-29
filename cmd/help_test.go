@@ -10,16 +10,11 @@ import (
 // reference for the directive language, not just a pointer to the README.
 func TestHelpDocumentsCommentFormat(t *testing.T) {
 	t.Parallel()
-	cmd := newRootCmd()
 	var buf bytes.Buffer
-	cmd.SetOut(&buf)
-	cmd.SetErr(&buf)
-	cmd.SetArgs([]string{"--help"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("help: %v", err)
-	}
+	printUsage(&buf)
 	out := buf.String()
 	for _, want := range []string{
+		"Usage: binco [flags] [selector]",
 		"BINary COdec",
 		"COMMENT FORMAT",
 		"semicolon-separated",
@@ -46,9 +41,6 @@ func TestHelpDocumentsCommentFormat(t *testing.T) {
 		"example.com/app/pair.Pair[A,B]",
 		"WithField is positional",
 		"binco.ErrDuplicateDTM",
-		"-verbose",
-		"-dry-run",
-		"-scan",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help output does not contain %q", want)
@@ -56,18 +48,16 @@ func TestHelpDocumentsCommentFormat(t *testing.T) {
 	}
 }
 
-// TestHelpMentionsModes ensures the three modes are discoverable in the help.
-func TestHelpMentionsModes(t *testing.T) {
+// TestHelpListsFlags ensures every flag is discoverable in the help output.
+func TestHelpListsFlags(t *testing.T) {
 	t.Parallel()
-	cmd := newRootCmd()
 	var buf bytes.Buffer
-	cmd.SetOut(&buf)
-	cmd.SetArgs([]string{"-h"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("help: %v", err)
-	}
+	printUsage(&buf)
 	out := buf.String()
-	for _, want := range []string{"--scan", "--dry-run", "--logfile", "--loglevel", "--debug", "--verbose"} {
+	for _, want := range []string{
+		"-debug", "-dry-run", "-scan", "-verbose", "-version",
+		"-logfile", "-loglevel", "-o", "-output",
+	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help output does not document %s", want)
 		}

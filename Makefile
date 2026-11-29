@@ -4,7 +4,7 @@ GO        ?= go
 PKGS      := $(shell $(GO) list ./...)
 COVEROUT  ?= coverage.out
 
-.PHONY: build test race vet fmt lint cover doc-check portable portable-quick cli-build cli-release cli-test cli-vet cli-race cli-lint
+.PHONY: build test race vet fmt lint cover clean doc-check portable portable-quick cli-build cli-release cli-test cli-vet cli-race cli-lint
 
 build:
 	$(GO) build ./...
@@ -23,6 +23,9 @@ fmt:
 
 lint:
 	golangci-lint run --timeout=5m --build-tags=fuzz
+
+clean:
+	rm -f binco cmd/cmd coverage.out coverage.html
 
 # Coverage of every package in the module.
 cover:

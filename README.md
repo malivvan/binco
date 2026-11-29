@@ -4951,12 +4951,10 @@ comments out of your types, renders the usual `emitter.Generator` program,
 runs it, and writes `binco.gen.go` next to the package. The implementation is
 the main package `./cmd`, a nested module (`cmd/go.mod`, module
 `github.com/malivvan/binco/cmd`) so the library stays dependency-free. The
-repository commits a `go.work` so a checkout builds the CLI against the working
-tree; the CLI module itself has no `replace` directive, so `go install` uses the
-released library. Its release tags are `cmd/vX.Y.Z`.
+module replaces the library with the working tree, so build it from a checkout
+or use a release binary.
 
 ```bash
-go install github.com/malivvan/binco/cmd@latest
 make cli-build                  # or: cd cmd && go build -o ../binco .
 cd cmd && go run . ./...        # run from a checkout without installing
 binco ./...                     # every package in the module
@@ -5178,8 +5176,8 @@ commit it and run the CLI in CI to fail when it drifts.
 Release binaries are built with `-trimpath -ldflags='-s -w'` and report the
 release tag (`-X main.version=<tag>`): `make cli-build` and
 `make cli-release GOOS=… GOARCH=… OUT=… CLI_VERSION=…` always pass them, and the
-release job builds every target through `cli-release`. A `go install` build
-reports the module version recorded in its build info instead.
+release job builds every target through `cli-release`. Local builds report the
+nearest git tag (via `git describe`), and a `-ldflags` value always wins.
 
 ## 8. Package guide
 

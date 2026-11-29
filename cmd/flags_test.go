@@ -1,58 +1,109 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"testing"
 )
 
-func TestNormalizeFlagSpelling(t *testing.T) {
+func TestParseOptionsDefaults(t *testing.T) {
 	t.Parallel()
-	cmd := newRootCmd()
+	got, err := parseOptions(nil)
+	if err != nil {
+		t.Fatalf("parseOptions: %v", err)
+	}
+	want := cliOptions{logLevel: "info", outName: "binco.gen.go", selector: "."}
+	if *got != want {
+		t.Fatalf("options = %+v; want %+v", *got, want)
+	}
+}
+
+func TestParseOptions(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
-		in   []string
-		want []string
+		name string
+		args []string
+		want cliOptions
 	}{
-		{[]string{}, nil},
-		{[]string{"./..."}, []string{"./..."}},
-		{[]string{"-debug"}, []string{"--debug"}},
-		{[]string{"-dry-run"}, []string{"--dry-run"}},
-		{[]string{"-verbose"}, []string{"--verbose"}},
-		{[]string{"-scan"}, []string{"--scan"}},
-		{[]string{"-logfile", "x.log"}, []string{"--logfile", "x.log"}},
-		{[]string{"-loglevel=warn"}, []string{"--loglevel=warn"}},
-		{[]string{"-output", "out.go"}, []string{"--output", "out.go"}},
-		{[]string{"-o", "out.go"}, []string{"-o", "out.go"}},
-		{[]string{"-o=out.go"}, []string{"-o=out.go"}},
-		{[]string{"--debug"}, []string{"--debug"}},
-		{[]string{"-unknown"}, []string{"-unknown"}},
-		{[]string{"-"}, []string{"-"}},
+		{
+			name: "single dash long flags",
+			args: []string{
+				"-debug", "-dry-run", "-scan", "-verbose",
+				"-logfile=x.log", "-loglevel=warn", "-o=out.go", "./...",
+			},
+			want: cliOptions{
+				debug: true, dryRun: true, scan: true, verbose: true,
+				logFile: "x.log", logLevel: "warn", outName: "out.go",
+				selector: "./...", levelExplicit: true,
+			},
+		},
+		{
+			name: "double dash flags",
+			args: []string{
+				"--debug", "--dry-run", "--scan", "--verbose",
+				"--logfile", "x.log", "--loglevel", "warn",
+				"--output", "out.go", ".",
+			},
+			want: cliOptions{
+				debug: true, dryRun: true, scan: true, verbose: true,
+				logFile: "x.log", logLevel: "warn", outName: "out.go",
+				selector: ".", levelExplicit: true,
+			},
+		},
+		{
+			name: "output long name",
+			args: []string{"-output=generated.go"},
+			want: cliOptions{logLevel: "info", outName: "generated.go", selector: "."},
+		},
+		{
+			name: "version",
+			args: []string{"-version"},
+			want: cliOptions{logLevel: "info", outName: "binco.gen.go", selector: ".", version: true},
+		},
+		{
+			name: "double dash terminator",
+			args: []string{"--", "./..."},
+			want: cliOptions{logLevel: "info", outName: "binco.gen.go", selector: "./..."},
+		},
+		{
+			name: "explicit log level",
+			args: []string{"-loglevel=debug"},
+			want: cliOptions{logLevel: "debug", outName: "binco.gen.go", selector: ".", levelExplicit: true},
+		},
 	}
 	for _, tt := range tests {
-		got := normalizeFlagSpelling(tt.in, cmd)
-		if len(got) != len(tt.want) {
-			t.Errorf("normalizeFlagSpelling(%v) = %v; want %v", tt.in, got, tt.want)
-			continue
-		}
-		for i := range tt.want {
-			if got[i] != tt.want[i] {
-				t.Errorf("normalizeFlagSpelling(%v)[%d] = %q; want %q", tt.in, i, got[i], tt.want[i])
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := parseOptions(tt.args)
+			if err != nil {
+				t.Fatalf("parseOptions(%v): %v", tt.args, err)
 			}
+			if *got != tt.want {
+				t.Errorf("parseOptions(%v) = %+v; want %+v", tt.args, *got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseOptionsErrors(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{
+		{"-unknown"},
+		{"a", "b"},
+		{"-o"},
+	} {
+		if _, err := parseOptions(args); err == nil {
+			t.Errorf("parseOptions(%v) = nil error", args)
 		}
 	}
 }
 
-func TestRootCommandFlags(t *testing.T) {
+func TestParseOptionsHelp(t *testing.T) {
 	t.Parallel()
-	cmd := newRootCmd()
-	flags := []string{"debug", "verbose", "logfile", "loglevel"}
-	for _, name := range flags {
-		if cmd.PersistentFlags().Lookup(name) == nil {
-			t.Errorf("persistent flag %q is not registered", name)
+	for _, arg := range []string{"-h", "-help", "--help"} {
+		if _, err := parseOptions([]string{arg}); !errors.Is(err, flag.ErrHelp) {
+			t.Errorf("parseOptions(%q) = %v; want flag.ErrHelp", arg, err)
 		}
-	}
-	if cmd.Flags().Lookup("output") == nil {
-		t.Error("flag \"output\" is not registered")
-	}
-	if cmd.Flags().ShorthandLookup("o") == nil {
-		t.Error("shorthand -o is not registered")
 	}
 }

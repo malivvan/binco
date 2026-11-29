@@ -28,7 +28,7 @@ documentation, tests and generated files are updated with it.
 
 1. **No third-party dependencies in the library.** `go.mod` requires nothing;
    there is no `go.sum` and no `vendor/` directory. The CLI is a nested module
-   (`cmd/go.mod`) and is the only place cobra and zerolog appear. The few
+   (`cmd/go.mod`) and carries its own dependencies. The few
    helpers the generator used to take from `golang.org/x/{mod,tools}` live in
    `internal/`. `GOPROXY=off go build ./...` and `go test ./...` must pass.
 2. **Two codec trees, one format.** Every codec exists for a `[]byte` and for an
@@ -97,8 +97,9 @@ go test -tags=fuzz -run='^$' ./...                                  # compile th
 go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./value
 go test -tags=fuzz -run='^$' -fuzz=FuzzUnmarshal -fuzztime=30s ./varnum
 
-# Offline check: the module must need no network.
-GOPROXY=off GOFLAGS=-mod=mod go build ./... && GOPROXY=off GOFLAGS=-mod=mod go test ./...
+# Offline check: the library must need no network.
+GOPROXY=off go build ./... && GOPROXY=off go test ./...
+(cd cmd && GOPROXY=off go build ./... && GOPROXY=off go test ./...)
 ```
 
 `golangci-lint run --build-tags=fuzz` is what the lint job uses (`make lint`).
@@ -140,13 +141,12 @@ without an error, so `make test`, `go vet ./...` and `make portable` keep
 covering the library only; `make cli-test`/`cli-vet` and the `test-cli` CI job
 cover the CLI.
 
-The repository commits a `go.work` that uses both modules and maps
-`github.com/malivvan/binco v1.0.0` to `.`, so in-repo builds and tests use the
-working tree. `cmd/go.mod` itself has **no** `replace` directive: Go rejects a
-module whose go.mod contains one when it is installed by version, so
-`go install github.com/malivvan/binco/cmd@vX.Y.Z` builds against the released
-library. Bump the `require` line and the `go.work` replacement together. The
-CLI is a nested module, so its release tags are `cmd/vX.Y.Z`.
+The CLI is a nested module. It carries its own dependencies and consumes the
+library through `replace github.com/malivvan/binco => ..`, so in-repo builds
+and tests use the working tree. Because a replace directive makes
+`go install pkg@version` reject the module, build the CLI from a checkout
+(`make cli-build`, `cd cmd && go build -o ../binco .`, or `cd cmd && go install .`)
+or download a release binary.
 
 ### The two trees
 
@@ -603,13 +603,11 @@ A change is ready when all of these hold:
 Release checklist:
 
 1. Update `CHANGELOG.md`: move `Unreleased` into the new version and date it.
-2. Bump the library `require` in `cmd/go.mod` and the matching replacement in
-   `go.work` to the new version.
+2. Bump the library `require` in `cmd/go.mod` to the new version.
 3. `gofmt -l .`, `go vet ./...`, `go test ./...`, `go test -race ./...`,
-   `GOARCH=386 go test ./...`, and `make cli-vet cli-test`.
-4. Tag the library `vX.Y.Z` and the CLI module `cmd/vX.Y.Z`, and push both.
-   CI publishes the release and its binaries from the `vX.Y.Z` tag; the
-   `cmd/vX.Y.Z` tag makes the CLI installable with `go install`.
+   `GOARCH=386 go test ./...`, and `make cli-vet cli-test cli-race cli-lint`.
+4. Tag `vX.Y.Z` and push the tag; CI publishes the release and the CLI
+   binaries.
 
 ## 13. Traps to know about
 
@@ -651,11 +649,10 @@ Release checklist:
 * **Nested CLI module.** `go build ./...` and `go test ./...` from the root do
   not include `cmd/`; that is the module boundary, not a missing package. Use
   the `cli-*` Makefile entries or run the commands inside `cmd/`.
-* **CLI workspace, not a replace.** `go.work` maps
-  `github.com/malivvan/binco v1.0.0` to `.` for local builds. `cmd/go.mod` must
-  not contain a `replace` directive, or `go install pkg@version` rejects the
-  module; bump the `require` line and the `go.work` replacement with every
-  release. The CLI's module tags are `cmd/vX.Y.Z`.
+* **`cmd/go.mod` replace.** The CLI requires `github.com/malivvan/binco
+  v1.0.0` and replaces it with `..`; bump the `require` line with every tag.
+  A replace directive makes `go install pkg@version` reject the module, so
+  install from a checkout (`cd cmd && go install .`) or use a release binary.
 * **Directive field options are positional.** The CLI emits one
   `stopts.WithField` per struct field, in declaration order, including ignored
   fields. Field directives are trailing comments on the field's line (a

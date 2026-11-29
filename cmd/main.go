@@ -8,6 +8,10 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
 	"os"
 
 	"github.com/rs/zerolog/log"
@@ -20,13 +24,44 @@ func main() {
 // run executes the command with the given arguments (without the program name)
 // and returns the process exit code.
 func run(args []string) int {
-	root := newRootCmd()
-	root.SetArgs(normalizeFlagSpelling(args, root))
-	code := 0
-	if err := root.Execute(); err != nil {
-		log.Error().Err(err).Msg("binco failed")
-		code = 1
+	opts, err := parseOptions(args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			printUsage(os.Stdout)
+			return 0
+		}
+		fmt.Fprintf(os.Stderr, "binco: %v\n", err)
+		printUsage(os.Stderr)
+		return 2
 	}
-	logClose()
-	return code
+	if opts.version {
+		fmt.Printf("binco version %s\n", version)
+		return 0
+	}
+	closeFile, err := setupLogging(logOptions{
+		Level:         opts.logLevel,
+		LevelExplicit: opts.levelExplicit,
+		File:          opts.logFile,
+		Verbose:       opts.verbose,
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "binco: %v\n", err)
+		return 1
+	}
+	defer closeFile()
+
+	ctx := context.Background()
+	if opts.scan {
+		err = runScan(ctx, opts.selector)
+	} else {
+		err = runGenerate(ctx, opts.selector, opts.outName, generateOptions{
+			Debug: opts.debug,
+			Dry:   opts.dryRun,
+		})
+	}
+	if err != nil {
+		log.Error().Err(err).Msg("binco failed")
+		return 1
+	}
+	return 0
 }

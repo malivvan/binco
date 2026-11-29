@@ -1,9 +1,10 @@
 package main
 
 import (
+	"flag"
+	"fmt"
+	"io"
 	"runtime/debug"
-
-	"github.com/spf13/cobra"
 )
 
 // version is the reported CLI version; a release build overrides it with
@@ -28,27 +29,25 @@ func moduleVersion(info *debug.BuildInfo, fallback string) string {
 	return info.Main.Version
 }
 
-// logClose closes the JSON log file, when one was opened.
-var logClose = func() {}
-
-// cliOptions holds the flags of the root command.
+// cliOptions holds the parsed command line.
 type cliOptions struct {
 	debug    bool
 	dryRun   bool
 	scan     bool
 	verbose  bool
+	version  bool
 	logFile  string
 	logLevel string
 	outName  string
+	selector string
+	// levelExplicit reports whether -loglevel was given, so -verbose does not
+	// override it.
+	levelExplicit bool
 }
 
-// newRootCmd builds the `binco` command.
-func newRootCmd() *cobra.Command {
-	opts := &cliOptions{}
-	cmd := &cobra.Command{
-		Use:   "binco [flags] [selector]",
-		Short: "Generate binco serializers from //binco: comments",
-		Long: `Generate binco serializers from //binco: comments.
+// Usage is printed by -h and --help.
+const usageText = `Usage: binco [flags] [selector]
+Generate binco serializers from //binco: comments.
 
 binco is short for BINary COdec: a schema-driven binary format for Go values,
 with a generator that writes the serializers.
@@ -222,54 +221,63 @@ EXAMPLES
 Run "binco -scan <selector>" to audit a codebase for other encodings that
 binco could replace, and "binco -dry-run <selector>" to validate the comments
 without writing any file.
-`,
-		Args:    cobra.MaximumNArgs(1),
-		Version: version,
-		CompletionOptions: cobra.CompletionOptions{
-			DisableDefaultCmd: true,
-		},
-		SilenceUsage:  true,
-		SilenceErrors: true,
-		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-			closeFile, err := setupLogging(logOptions{
-				Level:         opts.logLevel,
-				LevelExplicit: flagChanged(cmd, "loglevel"),
-				File:          opts.logFile,
-				Verbose:       opts.verbose,
-			})
-			if err != nil {
-				return err
-			}
-			logClose = closeFile
-			return nil
-		},
-		RunE: func(cmd *cobra.Command, args []string) error {
-			selector := "."
-			if len(args) == 1 {
-				selector = args[0]
-			}
-			if opts.scan {
-				return runScan(cmd.Context(), selector)
-			}
-			return runGenerate(cmd.Context(), selector, opts.outName, generateOptions{
-				Debug: opts.debug,
-				Dry:   opts.dryRun,
-			})
-		},
-	}
-	cmd.PersistentFlags().BoolVar(&opts.debug, "debug", false,
+`
+
+// newFlagSet registers the flags on opts. The standard flag package accepts
+// both -flag and --flag, so the documented single-dash spellings need no
+// normalization.
+func newFlagSet(opts *cliOptions) *flag.FlagSet {
+	fs := flag.NewFlagSet("binco", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.Usage = func() {}
+	fs.BoolVar(&opts.debug, "debug", false,
 		"keep the temporary generator program; continue after a failing package")
-	cmd.PersistentFlags().BoolVar(&opts.verbose, "verbose", false,
-		"verbose logging: set the level to debug unless -loglevel is given")
-	cmd.PersistentFlags().BoolVar(&opts.dryRun, "dry-run", false,
+	fs.BoolVar(&opts.dryRun, "dry-run", false,
 		"report what would be generated without writing any file")
-	cmd.PersistentFlags().BoolVar(&opts.scan, "scan", false,
+	fs.BoolVar(&opts.scan, "scan", false,
 		"scan for encodings binco could replace instead of generating")
-	cmd.PersistentFlags().StringVar(&opts.logFile, "logfile", "",
+	fs.BoolVar(&opts.verbose, "verbose", false,
+		"verbose logging: set the level to debug unless -loglevel is given")
+	fs.BoolVar(&opts.version, "version", false, "print the version and exit")
+	fs.StringVar(&opts.logFile, "logfile", "",
 		"write a JSON log to this file, in addition to the console")
-	cmd.PersistentFlags().StringVar(&opts.logLevel, "loglevel", "info",
+	fs.StringVar(&opts.logLevel, "loglevel", "info",
 		"minimum log level: trace, debug, info, warn, error, fatal, panic or disabled")
-	cmd.Flags().StringVarP(&opts.outName, "output", "o", "binco.gen.go",
+	fs.StringVar(&opts.outName, "o", "binco.gen.go",
 		"generated file name, relative to each package directory")
-	return cmd
+	fs.StringVar(&opts.outName, "output", "binco.gen.go",
+		"generated file name, relative to each package directory")
+	return fs
+}
+
+// parseOptions parses args (without the program name). "-h" and "--help" return
+// flag.ErrHelp.
+func parseOptions(args []string) (*cliOptions, error) {
+	opts := &cliOptions{logLevel: "info", outName: "binco.gen.go", selector: "."}
+	fs := newFlagSet(opts)
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "loglevel" {
+			opts.levelExplicit = true
+		}
+	})
+	switch fs.NArg() {
+	case 0:
+	case 1:
+		opts.selector = fs.Arg(0)
+	default:
+		return nil, fmt.Errorf("want at most one selector, got %d", fs.NArg())
+	}
+	return opts, nil
+}
+
+// printUsage writes the complete help text, including the flag defaults.
+func printUsage(w io.Writer) {
+	_, _ = fmt.Fprint(w, usageText)
+	_, _ = fmt.Fprintln(w)
+	fs := newFlagSet(&cliOptions{})
+	fs.SetOutput(w)
+	fs.PrintDefaults()
 }
