@@ -19,6 +19,7 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -65,11 +66,12 @@ jobs:
           fail_ci_if_error: false
 
   # int and uint use the same 64-bit wire width on every architecture; this job
-  # covers the 32-bit build where the range checks live (D6/S6), without the race
-  # detector, which 386 does not support.
+  # covers the 32-bit build, where the range checks that report ErrOverflow live,
+  # without the race detector, which 386 does not support.
   test-386:
     name: Test (GOARCH=386)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       GOARCH: "386"
     steps:
@@ -112,6 +114,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -142,6 +145,7 @@ jobs:
   docs:
     name: Docs
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -171,26 +175,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # values
           - package: ./values
             target: FuzzString
           - package: ./values
             target: FuzzBytes
-          - package: ./values
-            target: FuzzSlice
-          - package: ./values
-            target: FuzzMap
-          - package: ./values
-            target: FuzzPtr
           - package: ./values
             target: FuzzStringView
           - package: ./values
             target: FuzzBytesView
           - package: ./values
+            target: FuzzSlice
+          - package: ./values
             target: FuzzArray
-          - package: ./scalar
-            target: FuzzFixedWidth
-          - package: ./scalar
-            target: FuzzTime
+          - package: ./values
+            target: FuzzMap
+          - package: ./values
+            target: FuzzPtr
           - package: ./values
             target: FuzzPointer
           - package: ./values
@@ -199,28 +200,28 @@ jobs:
             target: FuzzType
           - package: ./values
             target: FuzzTyped
+          # scalar
+          - package: ./scalar
+            target: FuzzFixedWidth
+          - package: ./scalar
+            target: FuzzTime
+          # varint
           - package: ./varint
             target: FuzzUnmarshal
+          # wire
           - package: ./wire
             target: FuzzWireDecode
+          # wire/varint
           - package: ./wire/varint
             target: FuzzUnmarshal
           - package: ./wire/varint
             target: FuzzSkip
+          # wire/scalar
           - package: ./wire/scalar
             target: FuzzFixedWidth
           - package: ./wire/scalar
             target: FuzzTime
-          - package: ./wire/values
-            target: FuzzArray
-          - package: ./wire/values
-            target: FuzzPointer
-          - package: ./wire/values
-            target: FuzzPointerSlice
-          - package: ./wire/values
-            target: FuzzType
-          - package: ./wire/values
-            target: FuzzTyped
+          # wire/values
           - package: ./wire/values
             target: FuzzString
           - package: ./wire/values
@@ -228,7 +229,18 @@ jobs:
           - package: ./wire/values
             target: FuzzSlice
           - package: ./wire/values
+            target: FuzzArray
+          - package: ./wire/values
             target: FuzzMap
+          - package: ./wire/values
+            target: FuzzPointer
+          - package: ./wire/values
+            target: FuzzPointerSlice
+          - package: ./wire/values
+            target: FuzzType
+          - package: ./wire/values
+            target: FuzzTyped
+          # gen
           - package: ./gen
             target: FuzzParseDefinedType
           - package: ./gen
@@ -267,6 +279,7 @@ jobs:
   offline:
     name: Offline / no dependencies
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -280,6 +293,7 @@ jobs:
   cli-portable:
     name: CLI portability
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -295,6 +309,7 @@ jobs:
   test-cli:
     name: Test CLI (cmd)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -321,7 +336,7 @@ jobs:
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, test-386, build, lint, docs, offline, test-cli]
+    needs: [test, test-386, build, lint, docs, offline, cli-portable, test-cli]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -410,7 +425,7 @@ jobs:
   release-cli:
     name: Publish binco CLI
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, test-386, build, lint, docs, offline, test-cli, release]
+    needs: [test, test-386, build, lint, docs, offline, cli-portable, test-cli, release]
     runs-on: ubuntu-latest
     permissions:
       contents: write

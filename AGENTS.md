@@ -536,7 +536,7 @@ drift.
 
 | Job | What it does |
 |-----|--------------|
-| `Test` | gofmt check, `go vet`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `go build ./...`, Codecov upload on pushes |
+| `Test` | gofmt check, `make vet`, `make test`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `make build`, Codecov upload on pushes |
 | `Test (GOARCH=386)` | `GOARCH=386 go test ./...` on 32-bit |
 | `Build` | `make portable`: build every Go target, test-compile the cross-section |
 | `Docs` | `make doc-check` and `make examples` |
@@ -544,7 +544,7 @@ drift.
 | `Lint` | `make lint` and `make cli-lint`: `golangci-lint` over the library and the CLI |
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
 | `Test CLI (cmd)` | `make cli-build cli-vet cli-test cli-race` |
-| `Publish release` | on a `v*` tag: verifies the CLI pins that version, runs `go test -bench`, updates a styled benchmark table in the draft notes |
+| `Publish release` | on a `v*` tag, after every test job and `CLI portability`: verifies the CLI pins that version, runs `go test -bench`, updates a styled benchmark table in the draft notes |
 | `Publish binco CLI` | on a `v*` tag: builds every target in `cmd/targets.txt`, writes `checksums.txt`, uploads archives and publishes the draft |
 | `CLI portability` | `make cli-portable`: builds exactly the `cmd/targets.txt` matrix |
 
