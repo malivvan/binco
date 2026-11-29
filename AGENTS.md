@@ -268,7 +268,7 @@ in subpackages.
   (`stream.Marshaller`) plus `UnmarshalBinco` (`rpc.Unmarshaler`) for
   everything else. A generated serializer is adapted with
   `rpc.NewMarshaler` and `rpc.NewUnmarshaler`.
-* **Framing is frozen.** `proto.go` defines the 16-byte header and the
+* **Framing is frozen.** `message.go` defines the 16-byte header and the
   `Message` methods read and write it in place. A received body length is
   bounded by `Handler.MaxBodyLen` before the buffer is allocated.
 * **Naming.** The middleware unit is `Request`: it carries an incoming

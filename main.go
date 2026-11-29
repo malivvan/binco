@@ -93,6 +93,13 @@ var retiredNames = map[string]string{
 	"UintMaxVarintLen":              "int and uint use the uint64 limits",
 	"UintMaxLastByte":               "int and uint use the uint64 limits",
 	"ErrWrongType":                  "the pointer sentinel is binco.ErrPointerTypeMismatch",
+	"MessageCoder":                  "rpc bodies are binco stream values; there is no frame coder hook",
+	"UseCoder":                      "the MessageCoder hook is gone",
+	"Singleflight":                  "call de-duplication is rpc.Dedupe",
+	"SingleflightKey":               "call de-duplication is rpc.DedupeKey",
+	"NewPool":                       "the client pool constructor is rpc.NewClientPool",
+	"NewPoolFromDialers":            "the client pool constructor is rpc.NewClientPoolFromDialers",
+	"ErrInvalidPoolDialers":         "the error is rpc.ErrClientInvalidPoolDialers",
 }
 
 var (

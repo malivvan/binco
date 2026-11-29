@@ -80,6 +80,7 @@ func (m marshaler[T]) SizeBinco() int {
 
 // NewUnmarshaler adapts a binco stream serializer and a destination into an
 // Unmarshaler, so a generated serializer such as UserBinco can decode into v.
+// A nil destination decodes the value and discards it.
 func NewUnmarshaler[T any](s stream.Serializer[T], v *T) Unmarshaler {
 	return unmarshaler[T]{s: s, v: v}
 }
@@ -102,8 +103,10 @@ func (u unmarshaler[T]) UnmarshalBinco(r stream.Reader) (int, error) {
 // []byte and string (or pointers to them) and error are used as-is without
 // copying, as the raw body. Boolean, numeric, floating-point, time.Time and
 // complex values are encoded with the matching binco stream codec of the
-// module, and any other value with its MarshalBinco method. It returns nil if v
-// is nil or the encoding fails.
+// A value without a matching scalar codec that does not implement
+// stream.Marshaller is logged and encoded as an empty body; wrap it with
+// NewMarshaler to make it encodable. It returns nil if v is nil or the
+// encoding fails.
 func ValueToBytes(v interface{}) []byte {
 	data, _ := ValueToBytesOwned(v)
 	return data

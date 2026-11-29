@@ -147,7 +147,7 @@ type Handler interface {
 	// of a request or notify returns, or after a CallAsync handler returns.
 	// EnablePool(true) sets it to release the Request.
 	HandleRequestDone(onRequestDone func(ctx *Request))
-	// OnRequestDone calls the context done callback.
+	// OnRequestDone calls the request done callback.
 	OnRequestDone(ctx *Request)
 
 	// BeforeRecv registers a hook called on the conn before reading each
@@ -283,9 +283,9 @@ type Handler interface {
 	//
 	// Eligible methods are exported and are either:
 	//   - A method with the signature
-	//       func(ctx context.Context, req *Request, rsp *Response)
-	//     where Request and Response are structs. If h also has a method named
-	//     after it plus "Binding" of HandlerFunc type, that method is
+	//       func(ctx context.Context, req *Req, rsp *Rsp)
+	//     where Req and Rsp are struct pointer types. If h also has a method
+	//     named after it plus "Binding" of HandlerFunc type, that method is
 	//     registered for the route, and is expected to create req/rsp and call
 	//     the first one. Otherwise an auto-generated handler is registered: it
 	//     creates req/rsp, binds the request into req, calls the method with
@@ -329,8 +329,9 @@ type Handler interface {
 	// EnablePool(true) allocates buffers from DefaultAllocator, and releases
 	// Requests and Messages when done (via HandleRequestDone and
 	// HandleMessageDone), so they must not be used after their handler
-	// returns; use Message.Retain to keep a Message longer. EnablePool(false)
-	// restores plain allocation and replaces those callbacks with no-ops.
+	// returns; use Message.Retain to keep a Message longer. Messages that are
+	// dropped, overstocked or miss their session are released too.
+	// EnablePool(false) restores plain allocation and removes those callbacks.
 	EnablePool(enable bool)
 
 	// Context returns the Handler's context and its cancel func. It is not
@@ -346,8 +347,8 @@ type Handler interface {
 	NewMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, values map[interface{}]interface{}) *Message
 
 	// NewMessageWithBuffer wraps buffer, a complete encoded message, in a
-	// pooled Message. With EnablePool(true), buffer should come from Malloc
-	// since it is freed when the Message is released.
+	// Message. With EnablePool(true), buffer should come from Malloc since it
+	// is freed when the Message is released.
 	NewMessageWithBuffer(buffer []byte) *Message
 
 	// SetAsyncExecutor sets the function AsyncExecute runs tasks with, e.g. a
@@ -704,7 +705,7 @@ const bindingSuffix = "Binding"
 
 func (h *handler) Register(m string, h2 interface{}) error {
 	if h2 == nil {
-		return fmt.Errorf("arpc: Register: nil handler")
+		return fmt.Errorf("rpc: Register: nil handler")
 	}
 
 	hv := reflect.ValueOf(h2)
@@ -788,7 +789,7 @@ func (h *handler) Register(m string, h2 interface{}) error {
 	}
 
 	if registered == 0 {
-		panic(fmt.Errorf("arpc: Register: no eligible method found on %v", ht))
+		panic(fmt.Errorf("rpc: Register: no eligible method found on %v", ht))
 	}
 
 	return nil
@@ -1220,7 +1221,7 @@ func (h *handler) AsyncExecute(f func()) {
 // TCP_NODELAY.
 func NewHandler() Handler {
 	h := &handler{
-		logtag:          "[ARPC CLI]",
+		logtag:          "[RPC CLI]",
 		batchRecv:       true,
 		batchSend:       true,
 		asyncWrite:      true,

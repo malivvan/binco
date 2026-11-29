@@ -281,10 +281,11 @@ func TestErrors(t *testing.T) {
 	// All errors are distinct values with a message.
 	errs := []error{
 		ErrClientTimeout, ErrClientInvalidTimeoutZero, ErrClientInvalidTimeoutLessThanZero,
-		ErrClientInvalidTimeoutZeroWithNonNilCallback, ErrClientOverstock, ErrClientReconnecting,
-		ErrClientStopped, ErrClientInvalidPoolDialers, ErrClientInvalidAsyncHandler,
+		ErrClientOverstock, ErrClientReconnecting,
+		ErrClientStopped, ErrClientInvalidPoolDialers, ErrClientInvalidPoolSize,
+		ErrClientNilDialer, ErrClientNilConn, ErrClientInvalidAsyncHandler,
 		ErrInvalidRspMessage, ErrMethodNotFound, ErrInvalidFlagBitIndex,
-		ErrResponseToNotify, ErrStreamClosedSend, ErrTimeout,
+		ErrResponseToNotify, ErrStreamClosedSend, ErrTimeout, ErrServerNotRunning,
 	}
 	for i, a := range errs {
 		if a.Error() == "" {

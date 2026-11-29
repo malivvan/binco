@@ -285,7 +285,7 @@ func (s *Server) runLoop() error {
 // NewServer creates a Server with a clone of DefaultHandler.
 func NewServer() *Server {
 	h := DefaultHandler.Clone()
-	h.SetLogTag("[ARPC SVR]")
+	h.SetLogTag("[RPC SVR]")
 	return &Server{
 		Handler: h,
 		clients: map[*Client]Empty{},

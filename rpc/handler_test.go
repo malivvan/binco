@@ -18,7 +18,7 @@ import (
 
 func TestNewHandler(t *testing.T) {
 	h := NewHandler()
-	if h.LogTag() != "[ARPC CLI]" || !h.BatchRecv() || !h.BatchSend() || !h.AsyncWrite() || h.AsyncWritev() ||
+	if h.LogTag() != "[RPC CLI]" || !h.BatchRecv() || !h.BatchSend() || !h.AsyncWrite() || h.AsyncWritev() ||
 		!h.AsyncResponse() || h.RecvBufferSize() != 8192 || h.SendBufferSize() != 0 || h.SendQueueSize() != 4096 ||
 		h.StreamQueueSize() != 4 || h.MaxBodyLen() != DefaultMaxBodyLen || h.MaxReconnectTimes() != 0 ||
 		h.ReadTimeout() != 0 || h.WriteTimeout() != 0 {

@@ -150,7 +150,7 @@ func (ctx *Request) Deadline() (deadline time.Time, ok bool) {
 	return
 }
 
-// Done implements context.Context. It returns nil: the Context is never canceled.
+// Done implements context.Context. It returns nil: the Request is never canceled.
 func (ctx *Request) Done() <-chan struct{} {
 	return nil
 }

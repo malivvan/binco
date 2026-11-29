@@ -31,10 +31,6 @@ var (
 	// ErrClientInvalidTimeoutLessThanZero is returned for a negative timeout.
 	ErrClientInvalidTimeoutLessThanZero = errors.New("invalid timeout, should not be < 0")
 
-	// ErrClientInvalidTimeoutZeroWithNonNilCallback is reserved for a timeout of 0
-	// with a non-nil callback. It is currently not returned by rpc.
-	ErrClientInvalidTimeoutZeroWithNonNilCallback = errors.New("invalid timeout 0 with non-nil callback")
-
 	// ErrClientOverstock is returned when the Client's send queue stays full
 	// until the timeout.
 	ErrClientOverstock = errors.New("timeout: rpc Client's send queue is full")
@@ -89,7 +85,7 @@ var (
 var (
 	// ErrResponseToNotify is returned when writing a response to a
 	// Notify message, which expects none.
-	ErrResponseToNotify = errors.New("should not response to a context with notify message")
+	ErrResponseToNotify = errors.New("should not respond to a notify message")
 )
 
 // stream errors

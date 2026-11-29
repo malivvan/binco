@@ -18,7 +18,7 @@ func serverClients(s *Server) int {
 
 func TestNewServer(t *testing.T) {
 	s := NewServer()
-	if s.Handler == nil || s.Handler == DefaultHandler || s.Handler.LogTag() != "[ARPC SVR]" {
+	if s.Handler == nil || s.Handler == DefaultHandler || s.Handler.LogTag() != "[RPC SVR]" {
 		t.Fatal("unexpected Server setup")
 	}
 	m1 := s.NewMessage(CmdNotify, "m", "x")

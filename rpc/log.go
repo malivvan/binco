@@ -30,6 +30,14 @@ func logOutput() io.Writer {
 	return w
 }
 
+// SetOutput replaces Output under the output mutex. Assigning the Output
+// variable directly is only safe before logging starts.
+func SetOutput(w io.Writer) {
+	outputMux.Lock()
+	Output = w
+	outputMux.Unlock()
+}
+
 // setOutput replaces Output and returns the previous writer.
 func setOutput(w io.Writer) io.Writer {
 	outputMux.Lock()
@@ -37,6 +45,22 @@ func setOutput(w io.Writer) io.Writer {
 	Output = w
 	outputMux.Unlock()
 	return old
+}
+
+// logTimeFormat returns the timestamp layout under the output mutex.
+func logTimeFormat() string {
+	outputMux.RLock()
+	f := TimeFormat
+	outputMux.RUnlock()
+	return f
+}
+
+// SetTimeFormat replaces TimeFormat under the output mutex. Assigning the
+// TimeFormat variable directly is only safe before logging starts.
+func SetTimeFormat(format string) {
+	outputMux.Lock()
+	TimeFormat = format
+	outputMux.Unlock()
 }
 
 const (
@@ -93,6 +117,7 @@ func SetLevel(lvl int) {
 
 // logger is the default Logger implementation, writing to Output.
 type logger struct {
+	mux   sync.Mutex
 	level int
 }
 
@@ -100,37 +125,46 @@ type logger struct {
 func (l *logger) SetLevel(lvl int) {
 	switch lvl {
 	case LevelAll, LevelDebug, LevelInfo, LevelWarn, LevelError, LevelNone:
+		l.mux.Lock()
 		l.level = lvl
+		l.mux.Unlock()
 	default:
 		_, _ = fmt.Fprintf(logOutput(), "invalid log level: %v", lvl)
 	}
 }
 
+// enabled reports whether a line at level is visible.
+func (l *logger) enabled(level int) bool {
+	l.mux.Lock()
+	defer l.mux.Unlock()
+	return level >= l.level
+}
+
 // Debug writes a message to Output at LevelDebug.
 func (l *logger) Debug(format string, v ...interface{}) {
-	if LevelDebug >= l.level {
-		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(TimeFormat)+" [DBG] "+format+"\n", v...)
+	if l.enabled(LevelDebug) {
+		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(logTimeFormat())+" [DBG] "+format+"\n", v...)
 	}
 }
 
 // Info writes a message to Output at LevelInfo.
 func (l *logger) Info(format string, v ...interface{}) {
-	if LevelInfo >= l.level {
-		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(TimeFormat)+" [INF] "+format+"\n", v...)
+	if l.enabled(LevelInfo) {
+		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(logTimeFormat())+" [INF] "+format+"\n", v...)
 	}
 }
 
 // Warn writes a message to Output at LevelWarn.
 func (l *logger) Warn(format string, v ...interface{}) {
-	if LevelWarn >= l.level {
-		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(TimeFormat)+" [WRN] "+format+"\n", v...)
+	if l.enabled(LevelWarn) {
+		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(logTimeFormat())+" [WRN] "+format+"\n", v...)
 	}
 }
 
 // Error writes a message to Output at LevelError.
 func (l *logger) Error(format string, v ...interface{}) {
-	if LevelError >= l.level {
-		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(TimeFormat)+" [ERR] "+format+"\n", v...)
+	if l.enabled(LevelError) {
+		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(logTimeFormat())+" [ERR] "+format+"\n", v...)
 	}
 }
 

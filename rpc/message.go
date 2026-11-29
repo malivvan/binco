@@ -201,20 +201,6 @@ func (m *Message) SetCmd(cmd byte) {
 	m.Buffer[HeaderIndexCmd] = (m.Buffer[HeaderIndexCmd] & HeaderStreamFlagBitMask) | cmd
 }
 
-// // IsStream represents whether it's a stream message.
-// func (m *Message) IsStream() bool {
-// 	return m.Buffer[HeaderIndexCmd]&HeaderStreamBit > 0
-// }
-
-// // SetStream sets the flag for a stream message.
-// func (m *Message) SetStream(isStream bool) {
-// 	if isStream {
-// 		m.Buffer[HeaderIndexCmd] |= HeaderStreamBit
-// 	} else {
-// 		m.Buffer[HeaderIndexCmd] &= (^HeaderStreamBit)
-// 	}
-// }
-
 // IsStreamLocal reports whether the stream local bit is set, i.e. the message
 // was sent by the side that created the Stream.
 func (m *Message) IsStreamLocal() bool {
@@ -392,8 +378,8 @@ func (m *Message) Set(key interface{}, value interface{}) {
 	m.values[key] = value
 }
 
-// NewMessage creates a Message from the pool, with v converted by
-// ValueToBytes. A nil h means DefaultHandler.
+// NewMessage creates a Message with v converted by ValueToBytes. A nil h means
+// DefaultHandler.
 //
 // Note: isError and isAsync are ignored, both flags are left unset; use
 // SetError and SetAsync instead.
@@ -401,8 +387,8 @@ func NewMessage(cmd byte, method string, v interface{}, isError bool, isAsync bo
 	return newMessage(cmd, method, v, false, false, seq, h, values)
 }
 
-// newMessage creates a Message from the pool with v encoded into a single
-// contiguous Buffer. A nil h means DefaultHandler.
+// newMessage creates a Message with v encoded into a single contiguous Buffer.
+// A nil h means DefaultHandler.
 func newMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, h Handler, values map[interface{}]interface{}) *Message {
 	var (
 		data    []byte
