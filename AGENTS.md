@@ -121,7 +121,7 @@ it, and delete it if a stray copy is left behind.
 ├── datatype.go         DTM
 ├── varnum/             LEB128 + ZigZag codecs
 ├── scalar/             fixed-width little-endian codecs and time
-├── value/            bool, string, []byte, pointer, slice, array-adjacent, map
+├── value/              bool, string, []byte, pointer, slice, array-adjacent, map
 ├── direct/             zero-copy strings/blobs, array codec, fast scalars
 ├── ptrmap/             shared pointers, cycles, Wrap
 ├── typeid/             DTM meta-codec and typed serializers

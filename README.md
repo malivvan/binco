@@ -5303,7 +5303,8 @@ scalar.SkipInteger8, scalar.SkipInteger16, scalar.SkipInteger32, scalar.SkipInte
 
 ### 8.4 value
 
-Bools, strings, byte slices, pointers and the container codecs.
+`value` holds the codecs for values that are not fixed-width scalars: bools,
+strings, byte slices, pointers and the container codecs (slices and maps).
 
 ```go
 value.Bool
