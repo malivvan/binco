@@ -15,7 +15,7 @@ Executed in order; each line is committed on its own.
 - [x] 3. `spec.go` (model, enums, TypeRef)
 - [x] 4. `scan.go` + scanner tests
 - [x] 5. `render.go` + renderer tests
-- [ ] 6. `program.go`
+- [x] 6. `program.go`
 - [ ] 7. `selector.go` + tests
 - [ ] 8. `run.go`, `log.go`, `root.go`, `main.go`
 - [ ] 9. `e2e_test.go`, CLI test suite
