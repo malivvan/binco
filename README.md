@@ -155,10 +155,12 @@ for you.
 
 ### Complete coverage of Go's type system
 
-Numbers of every width, `bool`, `byte`, `string`, `[]byte`, arrays, slices,
-maps, pointers, `time.Time`, defined types, interfaces and multiple versions of
-a type - in memory and over streams, with validation, skipping, and optional
-zero-copy decoding.
+Numbers of every width, `bool`, `byte`, `complex64`/`complex128`, `string`,
+`[]byte`, arrays, slices, maps, pointers, `time.Time`, defined types, interfaces
+and multiple versions of a type - in memory and over streams, with validation,
+skipping, budgets, schema envelopes and optional zero-copy decoding. `uintptr`,
+`chan`, `func` and `unsafe.Pointer` are intentionally unsupported: they do not
+describe portable data.
 
 ### Predictable on the wire
 
@@ -3313,10 +3315,16 @@ Output:
 decoded. A bad length never leads to a large allocation, and a bad key stops the
 decode before its value is read.
 
-**What validation cannot do.** It cannot bound the total size of nested
-containers (each level is checked independently) and it cannot reject a payload
-that is merely semantically wrong (an impossible date, an unknown enum). Add
-domain checks after decoding for that.
+**Aggregate budgets.** Validators bound one length; `binco.NewBudget(maxBytes,
+maxElems)` bounds the total work of one decode. Wrap the outermost call with
+`binco.DecodeBudget` (or `stream.DecodeBudget`) and the budget is shared by
+nested library containers; an over-budget value returns
+`binco.ErrBudgetExceeded`. The budget is caller-owned and not safe for concurrent
+use; call `Reset` before reusing it.
+
+**What validation cannot do.** It cannot reject a payload that is merely
+semantically wrong (an impossible date, an unknown enum). Add domain checks
+after decoding for that.
 
 ### 6.13 Partial decoding and out-of-order reads
 
@@ -4973,6 +4981,7 @@ single-dash spelling and the GNU double-dash one (`-debug` or `--debug`).
 | `-verbose` | verbose logging: also show debug events |
 | `-debug` | keep the temporary generator program on disk, and continue after a failing package |
 | `-dry-run` | dry run: scan, render and validate, but change nothing |
+| `-check` | verify that generated files are up to date, write nothing, and exit nonzero when stale or missing |
 | `-scan` | read-only audit of the selected packages for encodings binco could replace |
 | `-version` | print the version and exit |
 | `-h`, `-help` | print the full usage and exit |
@@ -5274,6 +5283,17 @@ binco.Uint8MaxLastByte  ... binco.Uint64MaxLastByte
 **Type constraints** for writing generic codecs: `Signed`, `Unsigned`,
 `Integer8`, `Integer16`, `Integer32`, `Integer64`, `Num32`, `Num64`.
 
+**Schema envelope**
+
+```go
+codec := binco.NewSchemaSerializer(OrderSchemaFingerprint, OrderBinco)
+```
+
+The envelope writes the 64-byte ASCII fingerprint generated next to a struct
+before the payload and returns `binco.ErrSchemaMismatch` when a decode sees a
+different one. It is opt-in and adds no bytes to an existing codec;
+`stream.NewSchemaSerializer` is the streaming twin.
+
 **Errors**: see the [error reference](#10-error-reference), plus
 `UnexpectedDTMError` (`DTM()`) and `WrongDTMError` (`Expected()`, `Actual()`).
 
@@ -5291,6 +5311,8 @@ varnum.PositiveInt8, varnum.PositiveInt16, varnum.PositiveInt32,
 varnum.PositiveInt64, varnum.PositiveInt      // no ZigZag, non-negative
 
 varnum.Float32, varnum.Float64
+
+scalar.Complex64, scalar.Complex128, direct.Complex64, direct.Complex128
 
 varnum.EncodeZigZag[T Signed](t T) T
 varnum.DecodeZigZag[T Unsigned](t T) T
@@ -5515,6 +5537,10 @@ option. `Encode` reuses a pooled `bufio.Writer`.
 Truncation is `io.ErrUnexpectedEOF`; only a stream that ends before the first
 byte of a value returns `io.EOF`. `stream.SliceWriter` adapts a `[]byte` to a
 `Writer`, which is useful for testing and for embedding a streaming codec.
+
+Byte-slice building blocks and the scalar skip helpers mirror the buffer API:
+`stream/value.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
+`stream.Marshal`/`MarshalTyped`, and `stream/scalar.SkipInteger8/16/32/64`.
 
 Marshalling and helper packages:
 

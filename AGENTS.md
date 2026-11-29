@@ -277,6 +277,7 @@ The generated code names the option packages through the aliases `arropts`,
 | `binco.AllocHint` | slice/map/blob decoding | caps the initial allocation by the input, so five bytes cannot ask for gigabytes |
 | `binco.MaxZeroSizeElements` | containers of zero-byte elements | `ErrTooLargeLength` above the cap |
 | `binco.Depth` / `MaxDepth` | `ptrmap` | nesting per decoded value |
+| `binco.Budget` / `DecodeBudget` | nested library containers and generated structs | opt-in total byte/element budget, `ErrBudgetExceeded` |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
 | canonical varints | `varnum` | `ErrNonCanonical` for a non-shortest encoding |
 | typed pointer ids | `binco.PtrMap` / `ReversePtrMap` | keyed by `(address, reflect.Type)`, mismatch is `ErrWrongType` |
@@ -314,6 +315,8 @@ import it.
 | `binco.ErrWrongFormat` | an invalid flag byte or shape |
 | `binco.ErrTooDeep` | nesting beyond `MaxDepth`/`MaxPointerDepth` |
 | `binco.ErrWrongType` | a pointer id defined by another type |
+| `binco.ErrSchemaMismatch` | `NewSchemaSerializer` saw a different fingerprint |
+| `binco.ErrBudgetExceeded` | a decode exceeded its byte/element budget |
 | `binco.ErrTrailingBytes` | `DecodeExact` found data after the value |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` got mismatched type parameters (panic) |
 | `binco.ErrDuplicateDTM` | the generator assigned one id twice |
