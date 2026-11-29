@@ -29,6 +29,9 @@ func newRootCmd() *cobra.Command {
 		Short: "Generate binco serializers from //binco: comments",
 		Long: `Generate binco serializers from //binco: comments.
 
+binco is short for BINary COdec: a schema-driven binary format for Go values,
+with a generator that writes the serializers.
+
 The tool scans the selected packages for //binco: directives attached to the
 package clause, type declarations and struct fields, renders the usual
 codegen.Generator program, runs it, and writes the generated serializers to

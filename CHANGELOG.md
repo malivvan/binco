@@ -35,6 +35,8 @@ from it.
 
 ### Changed
 
+- The README and `binco --help` note that "binco" is short for BINary COdec.
+
 - The `scripts/` directory is gone and the checks live where they are run:
   `make doc-check` runs the consistency test in `internal/doccheck`, and
   `make portable` / `make portable-quick` carry the cross-build matrix in the

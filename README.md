@@ -1,9 +1,9 @@
 # binco [![Go Reference](https://pkg.go.dev/badge/github.com/malivvan/binco.svg)](https://pkg.go.dev/github.com/malivvan/binco) [![Release](https://img.shields.io/github/v/release/malivvan/binco.svg?sort=semver)](https://github.com/malivvan/binco/releases/latest) [test](https://github.com/malivvan/binco/actions/workflows/ci.yml/badge.svg) [![codecov](https://codecov.io/gh/malivvan/binco/branch/master/graph/badge.svg)](https://codecov.io/gh/malivvan/binco) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-`binco` is a binary codec toolkit for Go. It gives you codecs for every
-built-in type, a zero-copy fast path, pointer mapping for graphs, type
-identifiers for polymorphic data, a streaming API, and a code generator that
-writes serializers for your own types.
+`binco` — short for **BIN**ary **CO**dec — is a binary codec toolkit for Go.
+It gives you codecs for every built-in type, a zero-copy fast path, pointer
+mapping for graphs, type identifiers for polymorphic data, a streaming API, and
+a code generator that writes serializers for your own types.
 
 The format it implements is schema-driven: sender and receiver share the same
 type definitions, so a payload contains values only - no field names, no type

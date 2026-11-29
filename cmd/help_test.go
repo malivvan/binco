@@ -20,6 +20,7 @@ func TestHelpDocumentsCommentFormat(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
+		"BINary COdec",
 		"COMMENT FORMAT",
 		"semicolon-separated",
 		"//binco:",
