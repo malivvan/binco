@@ -18,19 +18,14 @@ import (
 // a conflict.
 func conflictingAliasConfig(t *testing.T) GeneratorConfig {
 	t.Helper()
-	settings := NewGeneratorConfig()
-	if err := WithPath("github.com/malivvan/binco/gen/test")(&settings); err != nil {
-		t.Fatalf("WithPath: %v", err)
+	return GeneratorConfig{
+		PkgPath: "github.com/malivvan/binco/gen/test",
+		Package: "test",
+		importAliases: map[ImportPath]Alias{
+			"github.com/malivvan/binco/gen/test":       "dup",
+			"github.com/malivvan/binco/gen/test/other": "dup",
+		},
 	}
-	for _, path := range []string{
-		"github.com/malivvan/binco/gen/test",
-		"github.com/malivvan/binco/gen/test/other",
-	} {
-		if err := WithImportAlias(path, "dup")(&settings); err != nil {
-			t.Fatalf("WithImportAlias(%q): %v", path, err)
-		}
-	}
-	return settings
 }
 
 // brokenTemplates returns a template set in which one named template fails.
@@ -65,11 +60,11 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			g, err := NewGenerator(WithPath("github.com/malivvan/binco/gen/test"))
+			g, err := NewGenerator(GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
 			if err != nil {
 				t.Fatalf("NewGenerator: %v", err)
 			}
-			if err = g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+			if err = g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), StructConfig{}); err != nil {
 				t.Fatalf("AddStruct: %v", err)
 			}
 			g.addType([]typeEntry{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct"}})
@@ -86,7 +81,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 // TestResolveTypesRejectsNonPositiveIDs checks the invariant that a stream
 // identifier must be positive, which the public options already enforce.
 func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
-	g, err := NewGenerator(WithPath("github.com/malivvan/binco/gen/test"))
+	g, err := NewGenerator(GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
@@ -100,7 +95,7 @@ func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
 // TestTypeTypeEntryRejectsUnnamedTypes checks the name conversion of a registered
 // type: a type without a name cannot receive an identifier.
 func TestTypeTypeEntryRejectsUnnamedTypes(t *testing.T) {
-	g, err := NewGenerator(WithPath("github.com/malivvan/binco/gen/test"))
+	g, err := NewGenerator(GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
@@ -112,7 +107,7 @@ func TestTypeTypeEntryRejectsUnnamedTypes(t *testing.T) {
 // TestTypeTypeEntryReportsConversionErrors checks the second conversion of an
 // identifier: a name the converter cannot rewrite is reported.
 func TestTypeTypeEntryReportsConversionErrors(t *testing.T) {
-	g, err := NewGenerator(WithPath("github.com/malivvan/binco/gen/test"))
+	g, err := NewGenerator(GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}

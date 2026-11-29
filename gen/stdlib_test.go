@@ -11,8 +11,8 @@ import (
 )
 
 func TestStdlibDefinedTypes(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[testdata.StdlibDefined]()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.StdlibDefined](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
@@ -32,8 +32,8 @@ func TestStdlibDefinedTypes(t *testing.T) {
 }
 
 func TestUnregisteredFieldIsRejected(t *testing.T) {
-	g := newGenerator(t)
-	err := g.AddStruct(reflect.TypeFor[testdata.HoldsUnregistered]())
+	g := newGenerator(t, gen.GeneratorConfig{})
+	err := g.AddStruct(reflect.TypeFor[testdata.HoldsUnregistered](), gen.StructConfig{})
 	if !errors.Is(err, gen.ErrNoSerializer) {
 		t.Fatalf("AddStruct = %v, want ErrNoSerializer", err)
 	}
@@ -41,18 +41,18 @@ func TestUnregisteredFieldIsRejected(t *testing.T) {
 		t.Fatalf("error does not name the field and type: %v", err)
 	}
 
-	g = newGenerator(t)
-	if err = g.AddDefinedType(reflect.TypeFor[testdata.UnregisteredCount]()); err != nil {
+	g = newGenerator(t, gen.GeneratorConfig{})
+	if err = g.AddDefinedType(reflect.TypeFor[testdata.UnregisteredCount](), gen.TypeConfig{}); err != nil {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
-	if err = g.AddStruct(reflect.TypeFor[testdata.HoldsUnregistered]()); err != nil {
+	if err = g.AddStruct(reflect.TypeFor[testdata.HoldsUnregistered](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct after AddDefinedType: %v", err)
 	}
 }
 
 func TestUnderlyingTimeRejectsPlainStruct(t *testing.T) {
-	g := newGenerator(t)
-	err := g.AddStruct(reflect.TypeFor[testdata.NotTime](), gen.WithUnderlyingTime())
+	g := newGenerator(t, gen.GeneratorConfig{})
+	err := g.AddStruct(reflect.TypeFor[testdata.NotTime](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{}})
 	if err == nil {
 		t.Fatal("WithUnderlyingTime accepted a plain struct")
 	}

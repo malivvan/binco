@@ -18,14 +18,16 @@ import (
 
 const modelPkgPath = "github.com/malivvan/binco/gen/test"
 
-func newGenerator(t *testing.T, opts ...gen.GeneratorOption) *gen.Generator {
+func newGenerator(t *testing.T, cfg gen.GeneratorConfig) *gen.Generator {
 	t.Helper()
-	opts = append([]gen.GeneratorOption{
-		gen.WithPath(modelPkgPath),
-		gen.WithPackage("testdata"),
-		gen.WithImport("time"),
-	}, opts...)
-	g, err := gen.NewGenerator(opts...)
+	if cfg.PkgPath == "" {
+		cfg.PkgPath = modelPkgPath
+	}
+	if cfg.Package == "" {
+		cfg.Package = "testdata"
+	}
+	cfg.Imports = append(cfg.Imports, gen.Import{Path: "time"})
+	g, err := gen.NewGenerator(cfg)
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
@@ -51,57 +53,48 @@ func mustContain(t *testing.T, src string, fragments ...string) {
 }
 
 func TestNewGeneratorErrors(t *testing.T) {
-	if _, err := gen.NewGenerator(); err == nil {
+	if _, err := gen.NewGenerator(gen.GeneratorConfig{}); err == nil {
 		t.Fatal("NewGenerator without a package path returned no error")
 	}
-	if _, err := gen.NewGenerator(gen.WithPath("not a path")); err == nil {
+	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: "not a path"}); err == nil {
 		t.Fatal("NewGenerator with an invalid package path returned no error")
 	}
-	if _, err := gen.NewGenerator(gen.WithPath(modelPkgPath),
-		gen.WithImport("not a path")); err == nil {
+	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, Imports: []gen.Import{gen.Import{Path: "not a path"}}}); err == nil {
 		t.Fatal("NewGenerator with an invalid import path returned no error")
 	}
-	if _, err := gen.NewGenerator(gen.WithPath(modelPkgPath),
-		gen.WithImportAlias("fmt", "a"), gen.WithImportAlias("io", "a")); err == nil {
+	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, Imports: []gen.Import{gen.Import{Path: "fmt", Alias: "a"}, gen.Import{Path: "io", Alias: "a"}}}); err == nil {
 		t.Fatal("NewGenerator with duplicate aliases returned no error")
 	}
 }
 
 func TestAddErrors(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[testdata.Int]()); err == nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.Int](), gen.StructConfig{}); err == nil {
 		t.Fatal("AddStruct of a defined type returned no error")
 	}
-	if err := g.AddDefinedType(reflect.TypeFor[testdata.SimpleStruct]()); err == nil {
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.SimpleStruct](), gen.TypeConfig{}); err == nil {
 		t.Fatal("AddDefinedType of a struct returned no error")
 	}
-	if err := g.AddInterface(reflect.TypeFor[testdata.Int]()); err == nil {
+	if err := g.AddInterface(reflect.TypeFor[testdata.Int](), gen.InterfaceConfig{}); err == nil {
 		t.Fatal("AddInterface of a defined type returned no error")
 	}
-	if err := g.AddVersioned(reflect.TypeFor[testdata.Int](),
-		gen.WithCurrentVersion(reflect.TypeFor[testdata.Int]()),
-		gen.WithCurrentVersion(reflect.TypeFor[testdata.Str]())); err == nil {
+	if err := g.AddVersioned(reflect.TypeFor[testdata.Int](), gen.VersionConfig{Versions: []gen.Version{gen.Version{Type: reflect.TypeFor[testdata.Int]()}, gen.Version{Type: reflect.TypeFor[testdata.Str]()}}}); err == nil {
 		t.Fatal("AddVersioned with two current versions returned no error")
 	}
-	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](),
-		gen.WithField()); err == nil {
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{Fields: []gen.FieldConfig{gen.FieldConfig{}}}); err == nil {
 		t.Fatal("AddStruct with an incomplete field list returned no error")
 	}
 }
 
 func TestGenerateDefinedType(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddDefinedType(reflect.TypeFor[testdata.Int](),
-		gen.WithTypeValidator("ValidateInt")); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.Int](), gen.TypeConfig{Validator: "ValidateInt"}); err != nil {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
-	if err := g.AddDefinedType(reflect.TypeFor[testdata.Str](),
-		gen.WithLenValidator("ValidateLength")); err != nil {
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.Str](), gen.TypeConfig{LenValidator: "ValidateLength"}); err != nil {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
-	if err := g.AddDefinedType(reflect.TypeFor[testdata.IntSlice](),
-		gen.WithLenEncoding(gen.NumEncodingFixed),
-		gen.WithElemValidator("ValidateElem")); err != nil {
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.IntSlice](), gen.TypeConfig{LenEncoding: gen.NumEncodingFixed, ElemValidator: "ValidateElem"}); err != nil {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
 	src := generate(t, g)
@@ -124,22 +117,17 @@ func TestGenerateDefinedType(t *testing.T) {
 }
 
 func TestGenerateStruct(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	if err := g.AddStruct(reflect.TypeFor[testdata.IgnoredFieldStruct](),
-		gen.WithField(),
-		gen.WithField(gen.WithFieldIgnore())); err != nil {
+	if err := g.AddStruct(reflect.TypeFor[testdata.IgnoredFieldStruct](), gen.StructConfig{Fields: []gen.FieldConfig{gen.FieldConfig{}, gen.FieldConfig{Ignore: true}}}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	if err := g.AddStruct(reflect.TypeFor[testdata.Time](),
-		gen.WithUnderlyingTime(
-			gen.WithUnderlyingTimeUnit(gen.TimeUnitMilli))); err != nil {
+	if err := g.AddStruct(reflect.TypeFor[testdata.Time](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{Unit: gen.TimeUnitMilli}}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	if err := g.AddStruct(reflect.TypeFor[testdata.FullStruct](),
-		gen.WithStructValidator("ValidateInt")); err != nil {
+	if err := g.AddStruct(reflect.TypeFor[testdata.FullStruct](), gen.StructConfig{Validator: "ValidateInt"}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
@@ -166,10 +154,8 @@ func TestGenerateStruct(t *testing.T) {
 }
 
 func TestGenerateInterface(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)
@@ -186,10 +172,8 @@ func TestGenerateInterface(t *testing.T) {
 }
 
 func TestGenerateVersioned(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](),
-		gen.WithVersion(reflect.TypeFor[testdata.VerFooVer1](), "MigrateVerFooVer1"),
-		gen.WithCurrentVersion(reflect.TypeFor[testdata.VerFooVer2]())); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](), gen.VersionConfig{Versions: []gen.Version{gen.Version{Type: reflect.TypeFor[testdata.VerFooVer1](), Migration: "MigrateVerFooVer1"}, gen.Version{Type: reflect.TypeFor[testdata.VerFooVer2]()}}}); err != nil {
 		t.Fatalf("RegisterVersioned: %v", err)
 	}
 	src := generate(t, g)
@@ -203,8 +187,8 @@ func TestGenerateVersioned(t *testing.T) {
 }
 
 func TestGenerateStream(t *testing.T) {
-	g := newGenerator(t, gen.WithStream())
-	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{Stream: true})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
@@ -222,8 +206,8 @@ func TestGenerateStream(t *testing.T) {
 }
 
 func TestGenerateUnsafeModes(t *testing.T) {
-	g := newGenerator(t, gen.WithUnsafe())
-	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{Mode: gen.ModeUnsafe})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
@@ -233,8 +217,8 @@ func TestGenerateUnsafeModes(t *testing.T) {
 		"values.StringView.Marshal(v.Str, bs[n:])",
 	)
 
-	g = newGenerator(t, gen.WithHybrid())
-	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+	g = newGenerator(t, gen.GeneratorConfig{Mode: gen.ModeHybrid})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src = generate(t, g)
@@ -242,12 +226,11 @@ func TestGenerateUnsafeModes(t *testing.T) {
 }
 
 func TestCustomSerializerName(t *testing.T) {
-	g := newGenerator(t,
-		gen.WithSerializer(reflect.TypeFor[testdata.Int](), "CustomIntSerializer"))
-	if err := g.AddStruct(reflect.TypeFor[testdata.IntHolder]()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{SerializerNames: map[reflect.Type]string{reflect.TypeFor[testdata.Int](): "CustomIntSerializer"}})
+	if err := g.AddStruct(reflect.TypeFor[testdata.IntHolder](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	if err := g.AddDefinedType(reflect.TypeFor[testdata.Int]()); err != nil {
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.Int](), gen.TypeConfig{}); err != nil {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
 	src := generate(t, g)
@@ -283,61 +266,48 @@ func TestGeneratedCodeCompilesAndRuns(t *testing.T) {
 		t.Fatalf("WriteFile: %v", err)
 	}
 
-	g := newGenerator(t,
-		gen.WithPackage("testdata"),
+	g := newGenerator(t, gen.GeneratorConfig{
+		Package: "testdata",
 		// Export the empty interface's codec so the generated program can
 		// exercise it directly; the default name is unexported.
-		gen.WithSerializer(reflect.TypeFor[any](), "Any"),
-	)
+		SerializerNames: map[reflect.Type]string{reflect.TypeFor[any](): "Any"},
+	})
 	for _, add := range []func() error{
 		func() error {
-			return g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]())
+			return g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{})
 		},
 		func() error {
-			return g.AddStruct(reflect.TypeFor[testdata.IgnoredFieldStruct](),
-				gen.WithField(), gen.WithField(gen.WithFieldIgnore()))
+			return g.AddStruct(reflect.TypeFor[testdata.IgnoredFieldStruct](), gen.StructConfig{Fields: []gen.FieldConfig{gen.FieldConfig{}, gen.FieldConfig{Ignore: true}}})
 		},
 		func() error {
-			return g.AddStruct(reflect.TypeFor[testdata.Time](),
-				gen.WithUnderlyingTime())
+			return g.AddStruct(reflect.TypeFor[testdata.Time](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{}})
 		},
 		func() error {
-			return g.AddStruct(reflect.TypeFor[testdata.FullStruct]())
+			return g.AddStruct(reflect.TypeFor[testdata.FullStruct](), gen.StructConfig{})
 		},
 		func() error {
-			return g.AddDefinedType(reflect.TypeFor[testdata.Int](),
-				gen.WithTypeValidator("ValidateInt"))
+			return g.AddDefinedType(reflect.TypeFor[testdata.Int](), gen.TypeConfig{Validator: "ValidateInt"})
 		},
 		func() error {
-			return g.AddDefinedType(reflect.TypeFor[testdata.IntSlice]())
+			return g.AddDefinedType(reflect.TypeFor[testdata.IntSlice](), gen.TypeConfig{})
 		},
 		func() error {
-			return g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-				gen.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-				gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]()))
+			return g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}})
 		},
 		func() error {
-			return g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](),
-				gen.WithVersion(reflect.TypeFor[testdata.VerFooVer1](), "MigrateVerFooVer1"),
-				gen.WithCurrentVersion(reflect.TypeFor[testdata.VerFooVer2]()))
+			return g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](), gen.VersionConfig{Versions: []gen.Version{gen.Version{Type: reflect.TypeFor[testdata.VerFooVer1](), Migration: "MigrateVerFooVer1"}, gen.Version{Type: reflect.TypeFor[testdata.VerFooVer2]()}}})
 		},
 		func() error {
-			return g.RegisterInterface(reflect.TypeFor[any](),
-				gen.WithStructImpl(reflect.TypeFor[testdata.AnyRecord]()),
-				gen.WithStructImpl(reflect.TypeFor[testdata.AnyNode]()),
-				gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.AnyNumber]()))
+			return g.RegisterInterface(reflect.TypeFor[any](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.AnyRecord]()}, gen.StructImpl{Type: reflect.TypeFor[testdata.AnyNode]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.AnyNumber]()}}})
 		},
 		func() error {
-			return g.AddStruct(reflect.TypeFor[testdata.AnyEvent]())
+			return g.AddStruct(reflect.TypeFor[testdata.AnyEvent](), gen.StructConfig{})
 		},
 		func() error {
-			return g.AddStruct(reflect.TypeFor[testdata.ArrayWidths]())
+			return g.AddStruct(reflect.TypeFor[testdata.ArrayWidths](), gen.StructConfig{})
 		},
 		func() error {
-			return g.AddStruct(reflect.TypeFor[testdata.LengthEncodings](),
-				gen.WithField(),
-				gen.WithField(gen.WithFieldType(
-					gen.WithLenEncoding(gen.NumEncodingVarint))))
+			return g.AddStruct(reflect.TypeFor[testdata.LengthEncodings](), gen.StructConfig{Fields: []gen.FieldConfig{gen.FieldConfig{}, gen.FieldConfig{LenEncoding: gen.NumEncodingVarint}}})
 		},
 	} {
 		if err = add(); err != nil {
@@ -592,10 +562,8 @@ func moduleGoVersion(t *testing.T, dir string) string {
 }
 
 func TestGenerateMarshallerInterface(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.SelfSerialized]()),
-		gen.WithRegisterMarshaller()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.SelfSerialized]()}}, Marshaller: true}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)
@@ -608,10 +576,8 @@ func TestGenerateMarshallerInterface(t *testing.T) {
 }
 
 func TestGenerateStreamMarshallerInterface(t *testing.T) {
-	g := newGenerator(t, gen.WithStream())
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.StreamSelfSerialized]()),
-		gen.WithRegisterMarshaller()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{Stream: true})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StreamSelfSerialized]()}}, Marshaller: true}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)
@@ -624,15 +590,11 @@ func TestGenerateStreamMarshallerInterface(t *testing.T) {
 }
 
 func TestGenerateTypeNumbering(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Namer](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.NamedA]()),
-		gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.NamedB]())); err != nil {
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Namer](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.NamedA]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.NamedB]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)
@@ -646,8 +608,8 @@ func TestGenerateTypeNumbering(t *testing.T) {
 }
 
 func TestUnsupportedFieldType(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[testdata.UnsupportedFieldStruct]()); err == nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.UnsupportedFieldStruct](), gen.StructConfig{}); err == nil {
 		t.Fatal("AddStruct of a struct with an unsupported field type returned no error")
 	}
 }
@@ -655,11 +617,11 @@ func TestUnsupportedFieldType(t *testing.T) {
 // TestGeneratedBudgetMethods checks that generated structs and defined types
 // expose the optional budget methods.
 func TestGeneratedBudgetMethods(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddDefinedType(reflect.TypeFor[testdata.Int]()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.Int](), gen.TypeConfig{}); err != nil {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
-	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	mustContain(t, generate(t, g),
@@ -671,11 +633,8 @@ func TestGeneratedBudgetMethods(t *testing.T) {
 // TestDuplicateTypeNamesAreRejected checks that two registered types with the
 // same bare name cannot both declare an identifier constant.
 func TestDuplicateTypeNamesAreRejected(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.SameName]()),
-		gen.WithStructImpl(reflect.TypeFor[other.SameName]()),
-	); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.SameName]()}, gen.StructImpl{Type: reflect.TypeFor[other.SameName]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	if _, err := g.Generate(); !errors.Is(err, binco.ErrDuplicateType) {
@@ -685,14 +644,8 @@ func TestDuplicateTypeNamesAreRejected(t *testing.T) {
 
 // TestTypeRegistryReportsDuplicateIDs checks the pinned-identifier validation.
 func TestTypeRegistryReportsDuplicateIDs(t *testing.T) {
-	g := newGenerator(t,
-		gen.WithType(reflect.TypeFor[testdata.StructImpl](), 5),
-		gen.WithType(reflect.TypeFor[testdata.DefinedImpl](), 5),
-	)
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]()),
-	); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): 5, reflect.TypeFor[testdata.DefinedImpl](): 5}})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	if _, err := g.TypeRegistry(); !errors.Is(err, binco.ErrDuplicateType) {
@@ -702,8 +655,8 @@ func TestTypeRegistryReportsDuplicateIDs(t *testing.T) {
 
 // TestAddStructUnderlyingTimeRejectsNonStructs checks the time-wrapper path.
 func TestAddStructUnderlyingTimeRejectsNonStructs(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[testdata.Int](), gen.WithUnderlyingTime()); err == nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.Int](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{}}); err == nil {
 		t.Fatal("AddStruct with WithUnderlyingTime accepted a non-struct")
 	}
 }
@@ -712,9 +665,8 @@ func TestAddStructUnderlyingTimeRejectsNonStructs(t *testing.T) {
 // processor: a serializer name that is not an identifier produces source that
 // does not parse.
 func TestGenerateReportsInvalidGeneratedSource(t *testing.T) {
-	g := newGenerator(t,
-		gen.WithSerializer(reflect.TypeFor[testdata.Int](), "not an identifier"))
-	if err := g.AddDefinedType(reflect.TypeFor[testdata.Int]()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{SerializerNames: map[reflect.Type]string{reflect.TypeFor[testdata.Int](): "not an identifier"}})
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.Int](), gen.TypeConfig{}); err != nil {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
 	if _, err := g.Generate(); !errors.Is(err, gen.ErrCodeGenFailed) {
@@ -725,9 +677,8 @@ func TestGenerateReportsInvalidGeneratedSource(t *testing.T) {
 // TestGeneratedImportsUseTheConfiguredAlias checks the aliased-import branch of
 // the import block builder.
 func TestGeneratedImportsUseTheConfiguredAlias(t *testing.T) {
-	g := newGenerator(t,
-		gen.WithImportAlias("github.com/malivvan/binco/gen/test/other", "oth"))
-	if err := g.AddStruct(reflect.TypeFor[other.SameName]()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{Imports: []gen.Import{{Path: "github.com/malivvan/binco/gen/test/other", Alias: "oth"}}})
+	if err := g.AddStruct(reflect.TypeFor[other.SameName](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	mustContain(t, generate(t, g), `oth "github.com/malivvan/binco/gen/test/other"`)
@@ -737,19 +688,15 @@ func TestGeneratedImportsUseTheConfiguredAlias(t *testing.T) {
 // before any type is added.
 func TestRegisterVersionedErrors(t *testing.T) {
 	// Two current versions are ambiguous.
-	g := newGenerator(t)
-	err := g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](),
-		gen.WithCurrentVersion(reflect.TypeFor[testdata.VerFooVer2]()),
-		gen.WithCurrentVersion(reflect.TypeFor[testdata.VerFooVer1]()),
-	)
+	g := newGenerator(t, gen.GeneratorConfig{})
+	err := g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](), gen.VersionConfig{Versions: []gen.Version{gen.Version{Type: reflect.TypeFor[testdata.VerFooVer2]()}, gen.Version{Type: reflect.TypeFor[testdata.VerFooVer1]()}}})
 	if err == nil {
 		t.Fatal("RegisterVersioned accepted two current versions")
 	}
 
 	// A version type that cannot be generated stops the registration.
-	g = newGenerator(t)
-	err = g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](),
-		gen.WithCurrentVersion(reflect.TypeFor[time.Time]()))
+	g = newGenerator(t, gen.GeneratorConfig{})
+	err = g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](), gen.VersionConfig{Versions: []gen.Version{gen.Version{Type: reflect.TypeFor[time.Time]()}}})
 	if err == nil {
 		t.Fatal("RegisterVersioned accepted a version from another package")
 	}
@@ -758,15 +705,13 @@ func TestRegisterVersionedErrors(t *testing.T) {
 // TestRegisterInterfaceErrors covers the two ways registering implementations
 // fails before any type is added.
 func TestRegisterInterfaceErrors(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[time.Time]())); err == nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[time.Time]()}}}); err == nil {
 		t.Fatal("RegisterInterface accepted a struct from another package")
 	}
 
-	g = newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.SimpleStruct]())); err == nil {
+	g = newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.SimpleStruct]()}}}); err == nil {
 		t.Fatal("RegisterInterface accepted a struct as a defined-type implementation")
 	}
 }
@@ -774,16 +719,13 @@ func TestRegisterInterfaceErrors(t *testing.T) {
 // TestNewGeneratorRejectsUnnamedTypes checks that a pinned identifier or an
 // explicit serializer name needs a type that has a name.
 func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
-	if _, err := gen.NewGenerator(gen.WithPath(modelPkgPath),
-		gen.WithType(reflect.TypeFor[struct{ X int }](), 1)); err == nil {
+	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, Types: map[reflect.Type]binco.Type{reflect.TypeFor[struct{ X int }](): 1}}); err == nil {
 		t.Fatal("NewGenerator accepted a pinned unnamed type")
 	}
-	if _, err := gen.NewGenerator(gen.WithPath(modelPkgPath),
-		gen.WithSerializer(reflect.TypeFor[struct{ X int }](), "X")); err == nil {
+	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, SerializerNames: map[reflect.Type]string{reflect.TypeFor[struct{ X int }](): "X"}}); err == nil {
 		t.Fatal("NewGenerator accepted a serializer name for an unnamed type")
 	}
-	if _, err := gen.NewGenerator(gen.WithPath(modelPkgPath),
-		gen.WithType(reflect.TypeFor[any](), 1)); err == nil {
+	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, Types: map[reflect.Type]binco.Type{reflect.TypeFor[any](): 1}}); err == nil {
 		t.Fatal("NewGenerator accepted a pinned identifier for the empty interface")
 	}
 }
@@ -791,12 +733,7 @@ func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
 // TestNewGeneratorRejectsConflictingAliases checks the conversion error when an
 // import alias shadows the generated package's own name.
 func TestNewGeneratorRejectsConflictingAliases(t *testing.T) {
-	_, err := gen.NewGenerator(
-		gen.WithPath(modelPkgPath),
-		gen.WithPackage("testdata"),
-		gen.WithImportAlias("github.com/malivvan/binco/gen/test/other", "testdata"),
-		gen.WithType(reflect.TypeFor[other.SameName](), 1),
-	)
+	_, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: modelPkgPath, Package: "testdata", Imports: []gen.Import{gen.Import{Path: "github.com/malivvan/binco/gen/test/other", Alias: "testdata"}}, Types: map[reflect.Type]binco.Type{reflect.TypeFor[other.SameName](): 1}})
 	if err == nil {
 		t.Fatal("NewGenerator accepted an alias that shadows the package name")
 	}
@@ -811,22 +748,22 @@ func TestGeneratorRejectsWrongKinds(t *testing.T) {
 			return g.AddTyped(reflect.TypeFor[int]())
 		}},
 		{"AddInterface of a non-interface", func(g *gen.Generator) error {
-			return g.AddInterface(reflect.TypeFor[int]())
+			return g.AddInterface(reflect.TypeFor[int](), gen.InterfaceConfig{})
 		}},
 		{"AddVersioned of a non-defined type", func(g *gen.Generator) error {
-			return g.AddVersioned(reflect.TypeFor[int]())
+			return g.AddVersioned(reflect.TypeFor[int](), gen.VersionConfig{Versions: []gen.Version{}})
 		}},
 		{"RegisterInterface of a non-interface", func(g *gen.Generator) error {
-			return g.RegisterInterface(reflect.TypeFor[int]())
+			return g.RegisterInterface(reflect.TypeFor[int](), gen.InterfaceRegisterConfig{})
 		}},
 		{"RegisterVersioned of a non-defined type", func(g *gen.Generator) error {
-			return g.RegisterVersioned(reflect.TypeFor[int]())
+			return g.RegisterVersioned(reflect.TypeFor[int](), gen.VersionConfig{Versions: []gen.Version{}})
 		}},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			g := newGenerator(t)
+			g := newGenerator(t, gen.GeneratorConfig{})
 			if err := tc.fn(g); err == nil {
 				t.Fatal("the generator accepted a type of the wrong kind")
 			}
@@ -856,14 +793,14 @@ func TestGeneratedCodeCompilesInEveryMode(t *testing.T) {
 
 	cases := []struct {
 		name string
-		opts []gen.GeneratorOption
+		cfg  gen.GeneratorConfig
 	}{
-		{"safe", nil},
-		{"unsafe", []gen.GeneratorOption{gen.WithUnsafe()}},
-		{"hybrid", []gen.GeneratorOption{gen.WithHybrid()}},
-		{"stream", []gen.GeneratorOption{gen.WithStream()}},
-		{"stream-unsafe", []gen.GeneratorOption{gen.WithStream(), gen.WithUnsafe()}},
-		{"stream-hybrid", []gen.GeneratorOption{gen.WithStream(), gen.WithHybrid()}},
+		{"safe", gen.GeneratorConfig{}},
+		{"unsafe", gen.GeneratorConfig{Mode: gen.ModeUnsafe}},
+		{"hybrid", gen.GeneratorConfig{Mode: gen.ModeHybrid}},
+		{"stream", gen.GeneratorConfig{Stream: true}},
+		{"stream-unsafe", gen.GeneratorConfig{Stream: true, Mode: gen.ModeUnsafe}},
+		{"stream-hybrid", gen.GeneratorConfig{Stream: true, Mode: gen.ModeHybrid}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -880,31 +817,24 @@ func TestGeneratedCodeCompilesInEveryMode(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			g := newGenerator(t, append([]gen.GeneratorOption{gen.WithPackage("testdata")}, tc.opts...)...)
+			tc.cfg.Package = "testdata"
+			g := newGenerator(t, tc.cfg)
 			adds := []func() error{
-				func() error { return g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()) },
+				func() error { return g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}) },
 				func() error {
-					return g.AddStruct(reflect.TypeFor[testdata.Time](),
-						gen.WithUnderlyingTime())
+					return g.AddStruct(reflect.TypeFor[testdata.Time](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{}})
 				},
 				func() error {
-					return g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-						gen.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-						gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]()))
+					return g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}})
 				},
 				func() error {
-					return g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](),
-						gen.WithVersion(reflect.TypeFor[testdata.VerFooVer1](), "MigrateVerFooVer1"),
-						gen.WithCurrentVersion(reflect.TypeFor[testdata.VerFooVer2]()))
+					return g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](), gen.VersionConfig{Versions: []gen.Version{gen.Version{Type: reflect.TypeFor[testdata.VerFooVer1](), Migration: "MigrateVerFooVer1"}, gen.Version{Type: reflect.TypeFor[testdata.VerFooVer2]()}}})
 				},
 				func() error {
-					return g.RegisterInterface(reflect.TypeFor[any](),
-						gen.WithStructImpl(reflect.TypeFor[testdata.AnyRecord]()),
-						gen.WithStructImpl(reflect.TypeFor[testdata.AnyNode]()),
-						gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.AnyNumber]()))
+					return g.RegisterInterface(reflect.TypeFor[any](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.AnyRecord]()}, gen.StructImpl{Type: reflect.TypeFor[testdata.AnyNode]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.AnyNumber]()}}})
 				},
-				func() error { return g.AddStruct(reflect.TypeFor[testdata.AnyEvent]()) },
-				func() error { return g.AddStruct(reflect.TypeFor[testdata.ArrayWidths]()) },
+				func() error { return g.AddStruct(reflect.TypeFor[testdata.AnyEvent](), gen.StructConfig{}) },
+				func() error { return g.AddStruct(reflect.TypeFor[testdata.ArrayWidths](), gen.StructConfig{}) },
 			}
 			for _, add := range adds {
 				if err := add(); err != nil {
@@ -929,43 +859,41 @@ func TestGeneratedCodeCompilesInEveryMode(t *testing.T) {
 }
 
 func TestGeneratorErrorBranches(t *testing.T) {
-	if _, err := gen.NewGenerator(gen.WithPath("bad path")); err == nil {
+	if _, err := gen.NewGenerator(gen.GeneratorConfig{PkgPath: "bad path"}); err == nil {
 		t.Fatal("NewGenerator accepted an invalid path")
 	}
-	g := newGenerator(t)
-	if err := g.AddDefinedType(reflect.TypeFor[testdata.SimpleStruct]()); err == nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.SimpleStruct](), gen.TypeConfig{}); err == nil {
 		t.Fatal("AddDefinedType accepted a struct")
 	}
-	if err := g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo]()); err == nil {
+	if err := g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](), gen.VersionConfig{Versions: []gen.Version{}}); err == nil {
 		t.Fatal("RegisterVersioned accepted no versions")
 	}
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		gen.WithStructImpl(reflect.TypeFor[testdata.StructImpl]())); err == nil {
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}, gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}}); err == nil {
 		if _, err = g.Generate(); err == nil {
 			t.Fatal("duplicate implementation was accepted through Generate")
 		}
 	}
-	g = newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[testdata.TwoDurations]()); err != nil {
+	g = newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.TwoDurations](), gen.StructConfig{}); err != nil {
 		t.Fatalf("TwoDurations: %v", err)
 	}
 }
 
 func TestGeneratorMoreErrorBranches(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.WithField()); err == nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{Fields: []gen.FieldConfig{gen.FieldConfig{}}}); err == nil {
 		t.Fatal("AddStruct accepted the wrong field count")
 	}
-	g = newGenerator(t)
+	g = newGenerator(t, gen.GeneratorConfig{})
 	if err := g.AddTyped(reflect.TypeFor[struct{}]()); err == nil {
 		t.Fatal("AddTyped accepted an unnamed struct")
 	}
-	g = newGenerator(t)
-	if err := g.AddVersioned(reflect.TypeFor[testdata.VerFoo]()); err == nil {
+	g = newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddVersioned(reflect.TypeFor[testdata.VerFoo](), gen.VersionConfig{Versions: []gen.Version{}}); err == nil {
 		t.Fatal("AddVersioned accepted no versions")
 	}
-	if _, err := gen.NewGenerator(gen.WithImportAlias("bad path", "x")); err == nil {
+	if _, err := gen.NewGenerator(gen.GeneratorConfig{Imports: []gen.Import{gen.Import{Path: "bad path", Alias: "x"}}}); err == nil {
 		t.Fatal("NewGenerator accepted an invalid import path")
 	}
 }

@@ -78,6 +78,13 @@ func (c TypeNameConverter) ConvertToFullName(cname CompleteName) (
 
 // NewTypeNameConverter returns a converter that knows the package of the generated file.
 func NewTypeNameConverter(gopts GeneratorConfig) TypeNameConverter {
+	if gopts.importAliases == nil {
+		if normalized, err := gopts.normalize(); err == nil {
+			gopts = normalized
+		} else if gopts.Package == "" && gopts.PkgPath != "" {
+			gopts.Package = Package(gopts.PkgPath.Base())
+		}
+	}
 	return TypeNameConverter{
 		knownPkgs: map[Package]PkgPath{gopts.Package: gopts.PkgPath},
 		mu:        new(sync.Mutex),

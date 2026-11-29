@@ -11,16 +11,18 @@ import (
 
 const targetPkg = "example.com/target"
 
-func newTestSerializerFns(t *testing.T, opts ...GeneratorOption) SerializerFns {
+func newTestSerializerFns(t *testing.T, cfg GeneratorConfig) SerializerFns {
 	t.Helper()
-	opts = append([]GeneratorOption{WithPath(targetPkg)}, opts...)
-	gopts := NewGeneratorConfig()
-	if err := ApplyGeneratorConfig(opts, &gopts); err != nil {
-		t.Fatalf("Apply: %v", err)
+	if cfg.PkgPath == "" {
+		cfg.PkgPath = targetPkg
 	}
-	conv := NewTypeNameConverter(gopts)
-	fns, err := NewSerializerFns(conv, NewBuilder(conv, gopts),
-		map[FullName]struct{}{}, TemplateFns{}, gopts)
+	cfg, err := cfg.normalize()
+	if err != nil {
+		t.Fatalf("normalize: %v", err)
+	}
+	conv := NewTypeNameConverter(cfg)
+	fns, err := NewSerializerFns(conv, NewBuilder(conv, cfg),
+		map[FullName]struct{}{}, TemplateFns{}, cfg)
 	if err != nil {
 		t.Fatalf("NewSerializerFns: %v", err)
 	}
@@ -42,7 +44,7 @@ func mustName(t *testing.T) func(string, error) string {
 
 func TestSerializerFnsNames(t *testing.T) {
 	must := mustName(t)
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	name := FullName("target.Foo")
 
 	if got := must(f.SerializerVar(name)); got != "FooBinco" {
@@ -71,7 +73,7 @@ func TestSerializerFnsNames(t *testing.T) {
 // identifier twice and the generated file would not compile.
 func TestUnexportedTypeKeepsItsOwnSerializerName(t *testing.T) {
 	must := mustName(t)
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	name := FullName("target.statsRecord")
 
 	if got := must(f.SerializerVar(name)); got != "statsRecordBinco" {
@@ -91,7 +93,7 @@ func TestUnexportedTypeKeepsItsOwnSerializerName(t *testing.T) {
 }
 
 func TestSerializerFnsOf(t *testing.T) {
-	safe := newTestSerializerFns(t)
+	safe := newTestSerializerFns(t, GeneratorConfig{})
 	tests := []struct {
 		name string
 		tops TypeConfig
@@ -128,7 +130,7 @@ func TestSerializerFnsOf(t *testing.T) {
 		}
 	}
 
-	unsafeFns := newTestSerializerFns(t, WithUnsafe())
+	unsafeFns := newTestSerializerFns(t, GeneratorConfig{Mode: ModeUnsafe})
 	for _, tc := range []struct{ name, want string }{
 		{"int", "scalar.Int"},
 		{"int8", "scalar.Int8"},
@@ -148,7 +150,7 @@ func TestSerializerFnsOf(t *testing.T) {
 		}
 	}
 
-	notUnsafe := newTestSerializerFns(t, WithHybrid())
+	notUnsafe := newTestSerializerFns(t, GeneratorConfig{Mode: ModeHybrid})
 	if value, err := notUnsafe.SerializerOf("int", TypeConfig{}, notUnsafe.gopts); err != nil || value != "scalar.Int" {
 		t.Fatalf("not-unsafe Of(int) = (%q, %v)", value, err)
 	}
@@ -161,7 +163,7 @@ func TestSerializerFnsOf(t *testing.T) {
 }
 
 func TestSerializerFnsOfReturnsError(t *testing.T) {
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	if _, err := f.SerializerOf("struct{}", TypeConfig{}, f.gopts); err == nil {
 		t.Fatal("Of of an unsupported type returned no error")
 	}
@@ -169,7 +171,7 @@ func TestSerializerFnsOfReturnsError(t *testing.T) {
 
 func TestSerializerFnsKeyElem(t *testing.T) {
 	must := mustName(t)
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	anon := AnonType{KeyType: "string", ElemType: "int"}
 	if got := must(f.Key(anon, f.gopts)); got != "values.String" {
 		t.Fatalf("Key = %q", got)
@@ -181,7 +183,7 @@ func TestSerializerFnsKeyElem(t *testing.T) {
 
 func TestSerializerFnsRelName(t *testing.T) {
 	must := mustName(t)
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	if got := must(f.RelativeName("target.Foo")); got != "Foo" {
 		t.Fatalf("RelName = %q", got)
 	}
@@ -192,7 +194,7 @@ func TestSerializerFnsRelName(t *testing.T) {
 
 func TestSerializerFnsOpts(t *testing.T) {
 	must := mustName(t)
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	tests := []struct {
 		name string
 		got  string
@@ -225,7 +227,7 @@ func TestSerializerFnsOpts(t *testing.T) {
 }
 
 func TestSerializerFnsFieldData(t *testing.T) {
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	structType := StructType{
 		FullName: "target.Foo",
 		Fields: []FieldType{
@@ -234,7 +236,7 @@ func TestSerializerFnsFieldData(t *testing.T) {
 		},
 		Sops: StructConfig{Fields: []FieldConfig{
 			{},
-			{Type: TypeConfig{Validator: "ValidateB"}},
+			{Validator: "ValidateB"},
 		}},
 		Gops: f.gopts,
 	}
@@ -259,7 +261,7 @@ func TestSerializerFnsFieldData(t *testing.T) {
 
 func TestSerializerFnsTypeName(t *testing.T) {
 	must := mustName(t)
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	if got := must(f.codecName("target.Foo")); got != "Foo" {
 		t.Fatalf("codecName = %q", got)
 	}
@@ -288,7 +290,7 @@ func TestSerializerFnsTypeName(t *testing.T) {
 // TestSerializerFnsNameCollision covers D7: two types with the same bare name
 // used to collapse into one generated serializer.
 func TestSerializerFnsNameCollision(t *testing.T) {
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	f.foreignTypes[FullName("a.Foo")] = struct{}{}
 	f.foreignTypes[FullName("b.Foo")] = struct{}{}
 	if _, err := f.codecName("a.Foo"); err != nil {
@@ -304,7 +306,7 @@ func TestSerializerFnsNameCollision(t *testing.T) {
 // custom name through WithSerializer.
 func TestSerializerFnsAny(t *testing.T) {
 	must := mustName(t)
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	if got := must(f.SerializerOf("any", TypeConfig{}, f.gopts)); got != "anyBinco" {
 		t.Fatalf("Of(any) = %q", got)
 	}
@@ -315,8 +317,7 @@ func TestSerializerFnsAny(t *testing.T) {
 		t.Fatalf("Type(any) = %q", got)
 	}
 
-	custom := newTestSerializerFns(t,
-		WithSerializer(reflect.TypeFor[any](), "Any"))
+	custom := newTestSerializerFns(t, GeneratorConfig{SerializerNames: map[reflect.Type]string{reflect.TypeFor[any](): "Any"}})
 	if got := must(custom.SerializerVar("any")); got != "AnyBinco" {
 		t.Fatalf("Var(any) with WithSerializer = %q", got)
 	}
@@ -327,8 +328,7 @@ func TestSerializerFnsAny(t *testing.T) {
 
 func TestSerializerFnsCustomNames(t *testing.T) {
 	must := mustName(t)
-	f := newTestSerializerFns(t,
-		WithSerializer(reflect.TypeFor[testdata.Int](), "CustomInt"))
+	f := newTestSerializerFns(t, GeneratorConfig{SerializerNames: map[reflect.Type]string{reflect.TypeFor[testdata.Int](): "CustomInt"}})
 	if got := must(f.SerializerVar("testdata.Int")); got != "CustomIntBinco" {
 		t.Fatalf("Var = %q", got)
 	}
@@ -423,7 +423,7 @@ func TestTemplateFnsInclude(t *testing.T) {
 func TestFillCrossgen(t *testing.T) {
 	newGen := func(t *testing.T, pkgPath string) *Generator {
 		t.Helper()
-		g, err := NewGenerator(WithPath(pkgPath))
+		g, err := NewGenerator(GeneratorConfig{PkgPath: PkgPath(pkgPath)})
 		if err != nil {
 			t.Fatalf("NewGenerator: %v", err)
 		}
@@ -458,7 +458,7 @@ func TestUpperFirstEmpty(t *testing.T) {
 // TestNamingHelpersReportConversionErrors checks that every name helper returns
 // the conversion error instead of a half-built name.
 func TestNamingHelpersReportConversionErrors(t *testing.T) {
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	calls := []struct {
 		name string
 		call func() (string, error)
@@ -479,9 +479,9 @@ func TestNamingHelpersReportConversionErrors(t *testing.T) {
 	}
 }
 
-// TestOptionRenderersReportConversionErrors checks the option-list renderers.
-func TestOptionRenderersReportConversionErrors(t *testing.T) {
-	f := newTestSerializerFns(t)
+// TestConfigRenderersReportConversionErrors checks the option-list renderers.
+func TestConfigRenderersReportConversionErrors(t *testing.T) {
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	calls := []struct {
 		name string
 		call func() (string, error)
@@ -510,7 +510,7 @@ func TestOptionRenderersReportConversionErrors(t *testing.T) {
 
 // TestOfNamesTheDocumentedTypes checks the codec names the templates rely on.
 func TestOfNamesTheDocumentedTypes(t *testing.T) {
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	for _, tc := range []struct {
 		name string
 		tops TypeConfig
@@ -544,13 +544,7 @@ func TestNewSerializerFnsErrors(t *testing.T) {
 
 	// A conversion that fails: two packages mapped to one alias cannot both be
 	// imported, so whichever is converted second is reported.
-	opts := NewGeneratorConfig()
-	if err = WithImportAlias("github.com/malivvan/binco/gen/test", "dup")(&opts); err != nil {
-		t.Fatalf("WithImportAlias: %v", err)
-	}
-	if err = WithImportAlias("github.com/malivvan/binco/gen/test/other", "dup")(&opts); err != nil {
-		t.Fatalf("WithImportAlias: %v", err)
-	}
+	opts := conflictingAliasConfig(t)
 	opts.SerializerNames = map[reflect.Type]string{
 		reflect.TypeFor[testdata.SameName](): "SameName",
 		reflect.TypeFor[other.SameName]():    "SameName2",
@@ -580,7 +574,7 @@ func TestIsStdlibType(t *testing.T) {
 }
 
 func TestValidateBranches(t *testing.T) {
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	cases := []struct {
 		name string
 		want error
@@ -609,7 +603,7 @@ func TestValidateBranches(t *testing.T) {
 }
 
 func TestOfUnsupportedAndRegisteredAny(t *testing.T) {
-	f := newTestSerializerFns(t)
+	f := newTestSerializerFns(t, GeneratorConfig{})
 	if _, err := f.SerializerOf("struct{}", TypeConfig{}, f.gopts); err == nil {
 		t.Fatal("Of accepted an unsupported type")
 	}

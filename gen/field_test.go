@@ -11,18 +11,17 @@ type ignoredMiddleField struct {
 	C int
 }
 
-// TestIgnoredFieldKeepsOptionsAligned covers D1: SerializedFields drops ignored
+// TestIgnoredFieldKeepsConfigsAligned covers D1: SerializedFields drops ignored
 // fields, so indexing the options with the position in the filtered list gave
 // field C the options of field B.
-func TestIgnoredFieldKeepsOptionsAligned(t *testing.T) {
-	f := newTestSerializerFns(t)
+func TestIgnoredFieldKeepsConfigsAligned(t *testing.T) {
+	f := newTestSerializerFns(t, GeneratorConfig{})
 
-	sops := StructConfig{}
-	ApplyStructConfig([]StructOption{
-		WithField(WithFieldType(WithTypeValidator("ValidateA"))),
-		WithField(WithFieldIgnore(), WithFieldType(WithTypeValidator("ValidateB"))),
-		WithField(WithFieldType(WithTypeValidator("ValidateC"))),
-	}, &sops)
+	sops := StructConfig{Fields: []FieldConfig{
+		{Validator: "ValidateA"},
+		{Ignore: true, Validator: "ValidateB"},
+		{Validator: "ValidateC"},
+	}}
 
 	builder := NewBuilder(f.converter, f.gopts)
 	structType, err := builder.BuildStructType(reflect.TypeFor[ignoredMiddleField](), sops)

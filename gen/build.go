@@ -180,8 +180,7 @@ func (b Builder) BuildAnonType(name FullName, tops TypeConfig) (
 }
 
 // BuildTimeType describes a defined type that wraps time.Time.
-func (b Builder) BuildTimeType(t reflect.Type, uops UnderlyingTimeConfig,
-	validator string,
+func (b Builder) BuildTimeType(t reflect.Type, sops StructConfig,
 ) (definedType DefinedType, err error) {
 	if !IsDefinedStruct(t) {
 		err = NewNotStructError(t)
@@ -192,11 +191,10 @@ func (b Builder) BuildTimeType(t reflect.Type, uops UnderlyingTimeConfig,
 		err = NewNotTimeUnderlyingError(t)
 		return
 	}
-	var tops TypeConfig
-	ApplyTypeConfig(&tops,
-		WithTimeUnit(uops.TimeUnit),
-		WithTypeValidator(validator),
-	)
+	tops := TypeConfig{Validator: sops.Validator}
+	if sops.UnderlyingTime != nil {
+		tops.TimeUnit = sops.UnderlyingTime.Unit
+	}
 	if err = validateTypeConfig(tops); err != nil {
 		return
 	}
@@ -296,7 +294,7 @@ func (b Builder) BuildStructType(t reflect.Type, sops StructConfig) (
 		return
 	}
 	for i := range sops.Fields {
-		if err = validateTypeConfig(sops.Fields[i].Type); err != nil {
+		if err = validateTypeConfig(sops.Fields[i].typeConfig()); err != nil {
 			return
 		}
 	}
@@ -441,8 +439,8 @@ func (o *CollectAnonOp) makeMapType(t TypeInfo[FullName],
 		keyVl         = "nil"
 		elemVl        = "nil"
 	)
-	if tops.LenEnc != NumEncodingUndefined {
-		lenSerializer = tops.LenEnc.LenSerializer()
+	if tops.LenEncoding != NumEncodingUndefined {
+		lenSerializer = tops.LenEncoding.LenSerializer()
 	}
 	if tops.LenValidator != "" {
 		if lenVl, err = o.validatorExpr("int", tops.LenValidator); err != nil {
@@ -478,8 +476,8 @@ func (o *CollectAnonOp) makeSliceType(t TypeInfo[FullName],
 		lenVl         = "nil"
 		elemVl        = "nil"
 	)
-	if tops.LenEnc != NumEncodingUndefined {
-		lenSerializer = tops.LenEnc.LenSerializer()
+	if tops.LenEncoding != NumEncodingUndefined {
+		lenSerializer = tops.LenEncoding.LenSerializer()
 	}
 	if tops.LenValidator != "" {
 		if lenVl, err = o.validatorExpr("int", tops.LenValidator); err != nil {
@@ -504,14 +502,14 @@ func (o *CollectAnonOp) makeSliceType(t TypeInfo[FullName],
 func (o *CollectAnonOp) makeByteSliceType(t TypeInfo[FullName],
 	tops TypeConfig,
 ) (d AnonType, ok bool, err error) {
-	if tops.LenEnc != NumEncodingUndefined ||
+	if tops.LenEncoding != NumEncodingUndefined ||
 		tops.LenValidator != "" {
 		var (
 			lenSerializer = "nil"
 			lenVl         = "nil"
 		)
-		if tops.LenEnc != NumEncodingUndefined {
-			lenSerializer = tops.LenEnc.LenSerializer()
+		if tops.LenEncoding != NumEncodingUndefined {
+			lenSerializer = tops.LenEncoding.LenSerializer()
 		}
 		if tops.LenValidator != "" {
 			if lenVl, err = o.validatorExpr("int", tops.LenValidator); err != nil {
@@ -535,8 +533,8 @@ func (o *CollectAnonOp) makeArrayType(t TypeInfo[FullName],
 		lenSerializer = "nil"
 		elemVl        = "nil"
 	)
-	if tops.LenEnc != NumEncodingUndefined {
-		lenSerializer = tops.LenEnc.LenSerializer()
+	if tops.LenEncoding != NumEncodingUndefined {
+		lenSerializer = tops.LenEncoding.LenSerializer()
 	}
 	if tops.ElemValidator != "" {
 		if elemVl, err = o.validatorExpr(t.ElemType, tops.ElemValidator); err != nil {
@@ -559,9 +557,9 @@ func (o *CollectAnonOp) makePrimType(t TypeInfo[FullName],
 ) (d AnonType, ok bool, err error) {
 	if string(t.Name) == "string" {
 		lenSerializer := "nil"
-		if tops.LenEnc != NumEncodingUndefined &&
-			tops.LenEnc != NumEncodingVarintPositive {
-			lenSerializer = tops.LenEnc.LenSerializer()
+		if tops.LenEncoding != NumEncodingUndefined &&
+			tops.LenEncoding != NumEncodingVarintPositive {
+			lenSerializer = tops.LenEncoding.LenSerializer()
 			ok = true
 		}
 		lenVl := "nil"
@@ -709,7 +707,7 @@ func hashedName(kind AnonKind, t TypeInfo[FullName],
 		string(t.ElemType),
 		string(t.KeyType),
 		t.ArrLength,
-		tops.LenEnc.LenSerializer(),
+		tops.LenEncoding.LenSerializer(),
 		tops.LenValidator,
 		tops.ElemValidator,
 		tops.KeyValidator,
@@ -809,12 +807,12 @@ func NewNotTimeUnderlyingError(t reflect.Type) error {
 
 // NewWrongFieldsCountError reports a WithField count that does not match the struct.
 func NewWrongFieldsCountError(want int) error {
-	return fmt.Errorf("not enough gen.WithField() calls, want %v", want)
+	return fmt.Errorf("not enough field configs, want %v", want)
 }
 
 // NewAnyWithoutImplsError reports an interface{} serializer without implementations.
 func NewAnyWithoutImplsError() error {
-	return fmt.Errorf("an interface{} serializer needs at least one implementation; add one with gen.WithStructImpl or gen.WithDefinedTypeImpl")
+	return fmt.Errorf("an interface{} serializer needs at least one implementation; add one to gen.InterfaceRegisterConfig.StructImpls or DefinedTypeImpls")
 }
 
 // NewAnyMapKeyError reports an interface{} map key.

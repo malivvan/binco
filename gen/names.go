@@ -183,7 +183,7 @@ func (f SerializerFns) FieldData(structType StructType,
 	// index is the position among serialized fields; the options are indexed by
 	// the position in the struct, which fieldType.Index carries.
 	if len(structType.Sops.Fields) > 0 && fieldType.Index < len(structType.Sops.Fields) {
-		pipe.Tops = structType.Sops.Fields[fieldType.Index].Type
+		pipe.Tops = structType.Sops.Fields[fieldType.Index].typeConfig()
 	}
 	return pipe
 }

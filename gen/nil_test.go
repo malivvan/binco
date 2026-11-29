@@ -11,10 +11,8 @@ import (
 // in the generated Marshal and Size. It is now written as the reserved zero type
 // identifier and decoded back to nil.
 func TestNilInterfaceIsRepresentable(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	mustContain(t, generate(t, g),
@@ -30,10 +28,8 @@ func TestNilInterfaceIsRepresentable(t *testing.T) {
 // the versioned serializer returned fewer bytes than the interface serializer
 // for the same input.
 func TestVersionedCountsFailedValueBytes(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](),
-		gen.WithVersion(reflect.TypeFor[testdata.VerFooVer1](), "MigrateVerFooVer1"),
-		gen.WithCurrentVersion(reflect.TypeFor[testdata.VerFooVer2]())); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](), gen.VersionConfig{Versions: []gen.Version{gen.Version{Type: reflect.TypeFor[testdata.VerFooVer1](), Migration: "MigrateVerFooVer1"}, gen.Version{Type: reflect.TypeFor[testdata.VerFooVer2]()}}}); err != nil {
 		t.Fatalf("RegisterVersioned: %v", err)
 	}
 	mustContain(t, generate(t, g), "n += n1\n\t\tif err != nil {")

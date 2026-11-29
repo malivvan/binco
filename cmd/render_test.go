@@ -20,8 +20,11 @@ func renderString(t *testing.T, pkg *Package) string {
 // wantFragments asserts that every fragment appears in src.
 func wantFragments(t *testing.T, src string, fragments ...string) {
 	t.Helper()
+	// gofmt aligns the fields of a composite literal, so compare with every run
+	// of whitespace collapsed.
+	flat := strings.Join(strings.Fields(src), " ")
 	for _, want := range fragments {
-		if !strings.Contains(src, want) {
+		if !strings.Contains(flat, strings.Join(strings.Fields(want), " ")) {
 			t.Errorf("rendered program does not contain:\n%s\n--- program ---\n%s", want, src)
 		}
 	}
@@ -50,11 +53,11 @@ func TestRenderProgramHeader(t *testing.T) {
 	})
 	wantFragments(t, src,
 		"package main",
-		"gen.WithPath(\"example.com/app/people\")",
+		"PkgPath: \"example.com/app/people\"",
 		"pkg \"example.com/app/people\"",
-		"gen.NewGenerator(opts...)",
+		"gen.NewGenerator(cfg)",
 		"os.Stdout.Write(bs)",
-		`if err = g.AddStruct(reflect.TypeFor[pkg.Person]()); err != nil {`,
+		`if err = g.AddStruct(reflect.TypeFor[pkg.Person](),`,
 	)
 	wantAbsent(t, src, "gen/config/")
 }
@@ -82,10 +85,10 @@ func TestRenderStructConfig(t *testing.T) {
 		}},
 	})
 	wantFragments(t, src,
-		`gen.WithStructValidator("validatePerson")`,
-		`gen.WithField(gen.WithFieldIgnore())`,
-		`gen.WithField(gen.WithFieldType(gen.WithTimeUnit(gen.TimeUnitMilli), gen.WithTypeValidator("validateBorn")))`,
-		`gen.WithField(),`,
+		`Validator: "validatePerson"`,
+		`gen.FieldConfig{Ignore: true}`,
+		`gen.FieldConfig{TimeUnit: gen.TimeUnitMilli, Validator: "validateBorn"}`,
+		`gen.FieldConfig{}`,
 	)
 }
 
@@ -103,9 +106,9 @@ func TestRenderStructUnderlyingTime(t *testing.T) {
 		}},
 	})
 	wantFragments(t, src,
-		`gen.WithUnderlyingTime(gen.WithUnderlyingTimeUnit(gen.TimeUnitSecUTC))`,
+		`UnderlyingTime: &gen.UnderlyingTimeConfig{Unit: gen.TimeUnitSecUTC}`,
 	)
-	wantAbsent(t, src, "gen.WithField")
+	wantAbsent(t, src, "WithField")
 }
 
 func TestRenderStructFieldDefaults(t *testing.T) {
@@ -125,7 +128,7 @@ func TestRenderStructFieldDefaults(t *testing.T) {
 		}},
 	})
 	wantFragments(t, src,
-		`gen.WithField(gen.WithFieldType(gen.WithTimeUnit(gen.TimeUnitNano)))`,
+		`gen.FieldConfig{TimeUnit: gen.TimeUnitNano}`,
 	)
 }
 
@@ -146,8 +149,8 @@ func TestRenderDefinedType(t *testing.T) {
 	})
 	wantFragments(t, src,
 		`if err = g.AddDefinedType(reflect.TypeFor[pkg.Count](),`,
-		`gen.WithNumEncoding(gen.NumEncodingFixed)`,
-		`gen.WithTypeValidator("validateCount")`,
+		`NumEncoding: gen.NumEncodingFixed`,
+		`Validator: "validateCount"`,
 	)
 }
 
@@ -171,9 +174,9 @@ func TestRenderInterface(t *testing.T) {
 	src := renderString(t, pkg)
 	wantFragments(t, src,
 		`if err = g.AddInterface(reflect.TypeFor[pkg.Shape](),`,
-		`gen.WithInterfaceImpl(reflect.TypeFor[pkg.Circle]())`,
-		`gen.WithInterfaceImpl(reflect.TypeFor[pkg.Square]())`,
-		`gen.WithMarshaller()`,
+		`reflect.TypeFor[pkg.Circle]()`,
+		`reflect.TypeFor[pkg.Square]()`,
+		`Marshaller: true`,
 		`g.AddTyped(reflect.TypeFor[pkg.Circle]())`,
 	)
 }
@@ -195,10 +198,10 @@ func TestRenderRegisterInterface(t *testing.T) {
 	})
 	wantFragments(t, src,
 		`if err = g.RegisterInterface(reflect.TypeFor[pkg.Shape](),`,
-		`gen.WithStructImpl(reflect.TypeFor[pkg.Circle]())`,
-		`gen.WithStructImpl(reflect.TypeFor[pkg.Square]())`,
-		`gen.WithDefinedTypeImpl(reflect.TypeFor[pkg.Count]())`,
-		`gen.WithRegisterMarshaller()`,
+		`gen.StructImpl{Type: reflect.TypeFor[pkg.Circle]()}`,
+		`gen.StructImpl{Type: reflect.TypeFor[pkg.Square]()}`,
+		`gen.DefinedTypeImpl{Type: reflect.TypeFor[pkg.Count]()}`,
+		`Marshaller: true`,
 	)
 	wantAbsent(t, src, "g.AddInterface", "g.AddStruct")
 }
@@ -220,8 +223,8 @@ func TestRenderVersioned(t *testing.T) {
 	})
 	wantFragments(t, src,
 		`if err = g.RegisterVersioned(reflect.TypeFor[pkg.Person](),`,
-		`gen.WithVersion(reflect.TypeFor[pkg.PersonV1](), "toV2")`,
-		`gen.WithCurrentVersion(reflect.TypeFor[pkg.PersonV2]())`,
+		`gen.Version{Type: reflect.TypeFor[pkg.PersonV1](), Migration: "toV2"}`,
+		`gen.Version{Type: reflect.TypeFor[pkg.PersonV2]()}`,
 	)
 }
 
@@ -241,8 +244,8 @@ func TestRenderAny(t *testing.T) {
 	})
 	wantFragments(t, src,
 		`if err = g.RegisterInterface(reflect.TypeFor[any](),`,
-		`gen.WithStructImpl(reflect.TypeFor[pkg.Login]())`,
-		`gen.WithDefinedTypeImpl(reflect.TypeFor[pkg.Count]())`,
+		`gen.StructImpl{Type: reflect.TypeFor[pkg.Login]()}`,
+		`gen.DefinedTypeImpl{Type: reflect.TypeFor[pkg.Count]()}`,
 	)
 	if strings.Index(src, "RegisterInterface(reflect.TypeFor[any]()") > strings.Index(src, "AddStruct(reflect.TypeFor[pkg.Login]()") {
 		t.Error("the any registration must come before the type calls")
@@ -267,12 +270,12 @@ func TestRenderGeneratorConfig(t *testing.T) {
 		}},
 	})
 	wantFragments(t, src,
-		"gen.WithStream()",
-		`gen.WithPackage("appcodec")`,
-		`gen.WithImport("example.com/x")`,
-		`gen.WithImportAlias("example.com/y", "y")`,
-		`gen.WithSerializer(reflect.TypeFor[pkg.Person](), "PersonCodec")`,
-		`gen.WithType(reflect.TypeFor[pkg.Person](), 3)`,
+		"Stream: true",
+		`Package: "appcodec"`,
+		`gen.Import{Path: "example.com/x"}`,
+		`gen.Import{Path: "example.com/y", Alias: "y"}`,
+		`reflect.TypeFor[pkg.Person](): "PersonCodec"`,
+		`reflect.TypeFor[pkg.Person](): 3`,
 	)
 }
 
@@ -282,8 +285,8 @@ func TestRenderModes(t *testing.T) {
 		mode gen.Mode
 		want string
 	}{
-		{gen.ModeUnsafe, "gen.WithUnsafe()"},
-		{gen.ModeHybrid, "gen.WithHybrid()"},
+		{gen.ModeUnsafe, "Mode: gen.ModeUnsafe"},
+		{gen.ModeHybrid, "Mode: gen.ModeHybrid"},
 	}
 	for _, tt := range tests {
 		src := renderString(t, &Package{
@@ -323,8 +326,8 @@ func TestRenderForeignImports(t *testing.T) {
 	wantFragments(t, src,
 		`implpkg1 "example.com/impl"`,
 		`implpkg2 "example.com/pair"`,
-		`gen.WithInterfaceImpl(reflect.TypeFor[implpkg1.Envelope]())`,
-		`gen.WithInterfaceImpl(reflect.TypeFor[implpkg2.Pair[pkg.A, pkg.B]]())`,
+		`reflect.TypeFor[implpkg1.Envelope]()`,
+		`reflect.TypeFor[implpkg2.Pair[pkg.A, pkg.B]]()`,
 	)
 }
 
@@ -336,7 +339,7 @@ func TestRenderNoPackageImport(t *testing.T) {
 			Any: []TypeRef{{ImportPath: "example.com/impl", Name: "Envelope"}},
 		},
 	})
-	wantFragments(t, src, `gen.WithStructImpl(reflect.TypeFor[implpkg1.Envelope]())`)
+	wantFragments(t, src, `gen.StructImpl{Type: reflect.TypeFor[implpkg1.Envelope]()}`)
 	wantAbsent(t, src, `pkg "example.com/app"`)
 }
 
@@ -352,7 +355,7 @@ func TestRenderSelfReferenceIsLocal(t *testing.T) {
 			Impls:     []TypeRef{{ImportPath: "example.com/app", Name: "Circle"}},
 		}},
 	})
-	wantFragments(t, src, `gen.WithInterfaceImpl(reflect.TypeFor[pkg.Circle]())`)
+	wantFragments(t, src, `reflect.TypeFor[pkg.Circle]()`)
 	wantAbsent(t, src, "implpkg1")
 }
 
@@ -364,7 +367,7 @@ func TestRenderGenPathOverride(t *testing.T) {
 		Types:      []*Type{{Name: "S", Kind: KindStruct, Ref: TypeRef{Name: "S"}}},
 	})
 	wantFragments(t, src,
-		`gen.WithPath("example.com/app/people")`,
+		`PkgPath: "example.com/app/people"`,
 		`pkg "example.com/app/people"`,
 	)
 }

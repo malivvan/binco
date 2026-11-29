@@ -16,7 +16,7 @@ import (
 	{{- end }}
 	{{- if .Imports }}
 		{{- range $i, $imp := .Imports }}
-			{{ $imp }}
+			{{ if $imp.Alias }}{{ $imp.Alias }} {{ end }}{{ printf "%q" $imp.Path }}
 		{{- end }}
 	{{- end }}
 )

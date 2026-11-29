@@ -317,11 +317,11 @@ and a small generator program:
 
 ```go
 // gen/main.go
-g, err := gen.NewGenerator(gen.WithPath("example.com/app"))
+g, err := gen.NewGenerator(genGeneratorConfig{PkgPath: "example.com/app"})
 if err != nil {
 	log.Fatal(err)
 }
-if err = g.AddStruct(reflect.TypeFor[app.Person]()); err != nil {
+if err = g.AddStruct(reflect.TypeFor[app.Person](), gen.StructConfig{}); err != nil {
 	log.Fatal(err)
 }
 bs, err := g.Generate()
@@ -522,7 +522,7 @@ extra and remove the local-time surprise.
 
 **Generator modes** apply the same choice per type:
 
-| Go type | safe (default) | `WithUnsafe` | `WithHybrid` |
+| Go type | safe (default) | `ModeUnsafe` | `ModeHybrid` |
 |---------|----------------|--------------|-----------------|
 | `int`, `int64`, `int32`, `int16`, `uint`, ... | `varint` | `scalar` | `scalar` |
 | `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `scalar` | `scalar` |
@@ -835,7 +835,7 @@ type Order struct {
 }
 ```
 
-call `g.AddStruct(reflect.TypeFor[Order]())` and you get `OrderBinco` with the
+call `g.AddStruct(reflect.TypeFor[Order](), gen.StructConfig{})` and you get `OrderBinco` with the
 four methods. Nested structs, slices, maps and pointers are resolved
 automatically. Read [Code generation](#7-code-generation) for the options and
 the workflow.
@@ -4116,7 +4116,7 @@ code contains no reflection.
 ### 7.1 Getting started
 
 The generator inspects types through `reflect` and writes the serializers you
-would write by hand, for the buffer API or (with `gen.WithStream`) for the
+would write by hand, for the buffer API or (with `GeneratorConfig.Stream`) for the
 stream API. The complete program below is a real generator setup: the types,
 the generator program, the `//go:generate` directive, the generated file and the
 code that uses it.
@@ -4164,18 +4164,16 @@ import (
 
 func main() {
 
-	g, err := gen.NewGenerator(
-		gen.WithPath("example.com/app/pkg"),
-	)
+	g, err := gen.NewGenerator(genGeneratorConfig{PkgPath: "example.com/app/pkg"})
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	if err = g.AddDefinedType(reflect.TypeFor[pkg.Int]()); err != nil {
+	if err = g.AddDefinedType(reflect.TypeFor[pkg.Int](), gen.TypeConfig{}); err != nil {
 		log.Fatal(err)
 	}
 
-	if err = g.AddStruct(reflect.TypeFor[pkg.Foo[pkg.Int]]()); err != nil {
+	if err = g.AddStruct(reflect.TypeFor[pkg.Foo[pkg.Int]](), gen.StructConfig{}); err != nil {
 		log.Fatal(err)
 	}
 
@@ -4326,43 +4324,46 @@ through binco.Serializer[int]: size=2
 ```
 
 `go generate` runs the directive at the top of `main.go`
-(`//go:generate go run ./gen`). `gen.WithPath` is the only required option:
-it is the import path of the package the generated file belongs to.
+(`//go:generate go run ./gen`). `gen.GeneratorConfig.PkgPath` is the only
+required field: it is the import path of the package the generated file belongs
+to.
 
 Naming: the serializer variable is `<Type>Binco`, the identifier constant is
 `<Type>Type`, and a typed serializer is `<Type>TypedBinco`. Use
-`gen.WithSerializer` to change it
+`GeneratorConfig.SerializerNames` to change it
 (see [Serialization options](#75-serialization-options)).
 
 ### 7.2 Generator configuration
 
 ```go
-g, err := gen.NewGenerator(
-	gen.WithPath("github.com/user/project/pkg"), // required
-	gen.WithPackage("pkg"),                      // package name
-	gen.WithImport("time"),                      // extra import
-	gen.WithImportAlias("github.com/x/y", "y"),  // extra import + alias
-	gen.WithSerializer(reflect.TypeFor[other.Type](), "other.CustomSerializer"),
-	gen.WithType(reflect.TypeFor[event.Login](), 7), // pin a stream id
-	gen.WithLogger(logger),                          // destination of warnings
-	gen.WithStream(), // generate for io.Writer/io.Reader
-	gen.WithUnsafe(), // use the zero-copy codecs
-	// gen.WithHybrid(), // zero-copy except for strings
-)
+cfg := gen.GeneratorConfig{
+	PkgPath: "github.com/user/project/pkg", // required
+	Package: "pkg",                        // package name
+	Imports: []gen.Import{                 // extra imports
+		{Path: "time"},
+		{Path: "github.com/x/y", Alias: "y"},
+	},
+	SerializerNames: map[reflect.Type]string{
+		reflect.TypeFor[other.Type](): "other.CustomSerializer",
+	},
+	Types:  map[reflect.Type]binco.Type{reflect.TypeFor[event.Login](): 7}, // pin a stream id
+	Logger: logger,           // destination of warnings
+	Stream: true,             // generate for io.Writer/io.Reader
+	Mode:   gen.ModeUnsafe,   // use the zero-copy codecs; gen.ModeHybrid keeps the copying string codec
+}
+g, err := gen.NewGenerator(cfg)
 ```
 
-| Option | Effect |
-|--------|--------|
-| `WithPath` | import path of the package the generated file belongs to (required) |
-| `WithPackage` | name of that package (default: the last path element) |
-| `WithImport` | add an import path |
-| `WithImportAlias` | add an import path with an alias; also used to resolve cross-package type names |
-| `WithSerializer` | custom serializer name for a type (may carry a package) |
-| `WithType` | pin the stream identifier of a versioned type or interface implementation |
-| `WithLogger` | receive the generator's warnings; the default discards them |
-| `WithStream` | generate stream codecs |
-| `WithUnsafe` | generate with the fixed-width and zero-copy codecs everywhere |
-| `WithHybrid` | `WithUnsafe`, except that strings keep the copying codec |
+| Field | Effect |
+|-------|--------|
+| `PkgPath` | import path of the package the generated file belongs to (required) |
+| `Package` | name of that package (default: the last path element) |
+| `Imports` | extra imports; an alias also resolves cross-package type names |
+| `SerializerNames` | custom serializer name for a type |
+| `Types` | pin the stream identifier of a versioned type or interface implementation |
+| `Logger` | receive the generator's warnings; the default discards them |
+| `Stream` | generate stream codecs |
+| `Mode` | `ModeUnsafe` for the fixed-width and zero-copy codecs everywhere, `ModeHybrid` for the same with the copying string codec |
 
 **Modes**
 
@@ -4370,7 +4371,7 @@ g, err := gen.NewGenerator(
 * *Unsafe*: fixed-width `scalar` codecs for numbers and time, `values.StringView`
   and `values.ByteSliceView` for strings and byte slices. A stream has no view
   codec, so generated stream code stays with `stream/values`.
-* *Hybrid* (`gen.WithHybrid`): like unsafe, but strings use the copying
+* *Hybrid* (`Mode: gen.ModeHybrid`): like unsafe, but strings use the copying
   `values` codec, which removes the zero-copy side effects.
 
 `Generate` wraps `ErrCodeGenFailed` around the real cause, so
@@ -4384,13 +4385,13 @@ compile error inside the output.
 ### 7.3 Generator methods
 
 ```go
-g.AddDefinedType(t reflect.Type, opts ...gen.TypeOption) error
-g.AddStruct(t reflect.Type, opts ...gen.StructOption) error
-g.AddTyped(t reflect.Type, opts ...gen.TypeOption) error
-g.AddInterface(t reflect.Type, opts ...gen.InterfaceOption) error
-g.RegisterInterface(t reflect.Type, opts ...gen.InterfaceRegisterOption) error
-g.AddVersioned(t reflect.Type, opts ...gen.VersionOption) error
-g.RegisterVersioned(t reflect.Type, opts ...gen.VersionOption) error
+g.AddDefinedType(t reflect.Type, conf gen.TypeConfig) error
+g.AddStruct(t reflect.Type, conf gen.StructConfig) error
+g.AddTyped(t reflect.Type) error
+g.AddInterface(t reflect.Type, conf gen.InterfaceConfig) error
+g.RegisterInterface(t reflect.Type, conf gen.InterfaceRegisterConfig) error
+g.AddVersioned(t reflect.Type, conf gen.VersionConfig) error
+g.RegisterVersioned(t reflect.Type, conf gen.VersionConfig) error
 g.Generate() ([]byte, error)
 g.TypeRegistry() (map[string]binco.Type, error)   // type name -> stream id, for a golden file
 ```
@@ -4404,45 +4405,41 @@ type Names []string
 type Lookup map[string]int
 type UintPtr *uint
 
-g.AddDefinedType(reflect.TypeFor[Int](),
-	gen.WithNumEncoding(gen.NumEncodingFixed), // scalar.Int for the underlying int
-	gen.WithTypeValidator("ValidateInt"),           // called after decoding
-)
+g.AddDefinedType(reflect.TypeFor[Int](), gen.TypeConfig{
+	NumEncoding: gen.NumEncodingFixed, // scalar.Int for the underlying int
+	Validator:   "ValidateInt",        // called after decoding
+})
 ```
 
 **AddStruct** - a defined struct:
 
 ```go
-g.AddStruct(reflect.TypeFor[Order](),
-	gen.WithStructValidator("ValidateOrder"),
-	// One option set per field, in declaration order:
-	gen.WithField(),
-	gen.WithField(gen.WithFieldIgnore()),
-	gen.WithField(gen.WithFieldType(
-		gen.WithLenValidator("ValidateNoteLength"),
-	)),
-)
+g.AddStruct(reflect.TypeFor[Order](), gen.StructConfig{
+	Validator: "ValidateOrder",
+	// One entry per field, in declaration order:
+	Fields: []gen.FieldConfig{
+		{},
+		{Ignore: true},
+		{LenValidator: "ValidateNoteLength"},
+	},
+})
 ```
 
-Passing any `gen.WithField` means passing exactly one per field; the
-generator rejects a mismatch.
+`StructConfig.Fields` carries exactly one entry per field; the generator
+rejects a mismatch.
 
-A `time.Time` wrapper is declared with `WithUnderlyingTime`:
+A `time.Time` wrapper sets `UnderlyingTime`:
 
 ```go
 type Timestamp time.Time
 
-g.AddStruct(reflect.TypeFor[Timestamp](),
-	gen.WithUnderlyingTime(
-		gen.WithUnderlyingTimeUnit(gen.TimeUnitMilli),
-	),
-)
+g.AddStruct(reflect.TypeFor[Timestamp](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{Unit: gen.TimeUnitMilli}})
 ```
 
 **AddTyped** - a type identifier in front of an existing serializer:
 
 ```go
-g.AddStruct(reflect.TypeFor[Order]())
+g.AddStruct(reflect.TypeFor[Order](), gen.StructConfig{})
 g.AddTyped(reflect.TypeFor[Order]()) // declares OrderType and OrderTypedBinco
 ```
 
@@ -4450,11 +4447,9 @@ g.AddTyped(reflect.TypeFor[Order]()) // declares OrderType and OrderTypedBinco
 already have typed serializers:
 
 ```go
-g.AddStruct(reflect.TypeFor[Circle]())
+g.AddStruct(reflect.TypeFor[Circle](), gen.StructConfig{})
 g.AddTyped(reflect.TypeFor[Circle]())
-g.AddInterface(reflect.TypeFor[Shape](),
-	gen.WithInterfaceImpl(reflect.TypeFor[Circle]()),
-)
+g.AddInterface(reflect.TypeFor[Shape](), gen.InterfaceConfig{Impls: []reflect.Type{reflect.TypeFor[Circle]()}})
 ```
 
 **RegisterInterface** - the convenience form: adds each implementation (struct
@@ -4462,11 +4457,11 @@ or defined type), its typed serializer, the identifier constants and the
 interface codec:
 
 ```go
-g.RegisterInterface(reflect.TypeFor[Shape](),
-	gen.WithStructImpl(reflect.TypeFor[Circle]()),
-	gen.WithDefinedTypeImpl(reflect.TypeFor[Square]()),
-	// gen.WithRegisterMarshaller(), // delegate to MarshalTypedBinco
-)
+g.RegisterInterface(reflect.TypeFor[Shape](), gen.InterfaceRegisterConfig{
+	StructImpls:      []gen.StructImpl{{Type: reflect.TypeFor[Circle]()}},
+	DefinedTypeImpls: []gen.DefinedTypeImpl{{Type: reflect.TypeFor[Square]()}},
+	// Marshaller: true, // delegate to MarshalTypedBinco
+})
 ```
 
 The same form registers the empty interface: `reflect.TypeFor[any]()` collects a
@@ -4486,10 +4481,7 @@ type Foo FooV2
 
 func MigrateFooV1(v FooV1) Foo { return Foo(FooV2("migrated")) }
 
-g.RegisterVersioned(reflect.TypeFor[Foo](),
-	gen.WithVersion(reflect.TypeFor[FooV1](), "MigrateFooV1"),
-	gen.WithCurrentVersion(reflect.TypeFor[FooV2]()),
-)
+g.RegisterVersioned(reflect.TypeFor[Foo](), gen.VersionConfig{Versions: []gen.Version{gen.Version{Type: reflect.TypeFor[FooV1](), Migration: "MigrateFooV1"}, gen.Version{Type: reflect.TypeFor[FooV2]()}}})
 ```
 
 Exactly one version must be the current one.
@@ -4529,34 +4521,34 @@ the top of the file.
 
 The empty interface's serializer is the unexported `anyBinco` of type
 `anyBincoImpl`, like an anonymous container codec. Rename and export it with
-`gen.WithSerializer(reflect.TypeFor[any](), "Any")`, which declares
-`AnyBinco`.
+`SerializerNames: map[reflect.Type]string{reflect.TypeFor[any](): "Any"}`, which
+declares `AnyBinco`.
 
 ### 7.5 Serialization options
 
-Options are attached to a type, then to a field with
-`gen.WithFieldType(...)`.
+Options are fields of a type config (`gen.TypeConfig`) and, per field, of
+`gen.FieldConfig`.
 
 ```go
-gen.WithNumEncoding(gen.NumEncodingVarint)          // varint.Int
-gen.WithNumEncoding(gen.NumEncodingVarintPositive)  // varint.PositiveInt
-gen.WithNumEncoding(gen.NumEncodingFixed)           // scalar.Int
-gen.WithTimeUnit(gen.TimeUnitMilli)
-gen.WithTypeValidator("Validate")
-gen.WithLenEncoding(gen.NumEncodingFixed)
-gen.WithLenValidator("ValidateLength")
-gen.WithElemValidator("ValidateElem")
-gen.WithKeyValidator("ValidateKey")
+gen.TypeConfig{NumEncoding: gen.NumEncodingVarint}          // varint.Int
+gen.TypeConfig{NumEncoding: gen.NumEncodingVarintPositive}  // varint.PositiveInt
+gen.TypeConfig{NumEncoding: gen.NumEncodingFixed}           // scalar.Int
+gen.TypeConfig{TimeUnit: gen.TimeUnitMilli}
+gen.TypeConfig{Validator: "Validate"}
+gen.TypeConfig{LenEncoding: gen.NumEncodingFixed}
+gen.TypeConfig{LenValidator: "ValidateLength"}
+gen.TypeConfig{ElemValidator: "ValidateElem"}
+gen.TypeConfig{KeyValidator: "ValidateKey"}
 ```
 
-| Type | Applicable options |
-|------|--------------------|
-| numbers | `WithNumEncoding`, `WithTypeValidator` |
-| `string` | `WithLenEncoding`, `WithLenValidator`, `WithTypeValidator` |
-| array | `WithLenEncoding`, `WithElemValidator`, `WithTypeValidator` |
-| slice | `WithLenEncoding`, `WithLenValidator`, `WithElemValidator`, `WithTypeValidator` |
-| map | `WithLenEncoding`, `WithLenValidator`, `WithKeyValidator`, `WithElemValidator`, `WithTypeValidator` |
-| `time.Time` | `WithTimeUnit`, `WithTypeValidator` |
+| Type | Applicable fields |
+|------|-------------------|
+| numbers | `NumEncoding`, `Validator` |
+| `string` | `LenEncoding`, `LenValidator`, `Validator` |
+| array | `LenEncoding`, `ElemValidator`, `Validator` |
+| slice | `LenEncoding`, `LenValidator`, `ElemValidator`, `Validator` |
+| map | `LenEncoding`, `LenValidator`, `KeyValidator`, `ElemValidator`, `Validator` |
+| `time.Time` | `TimeUnit`, `Validator` |
 
 Options that do not apply to a type are ignored, so a single options slice can
 be passed around. Validators are referenced by Go expression, which means the
@@ -4622,25 +4614,12 @@ import (
 )
 
 func main() {
-	g, err := gen.NewGenerator(
-		gen.WithPath("example.com/app/pkg"),
-
-		gen.WithSerializer(reflect.TypeFor[pkg.Foo](), "CustomFoo"),
-	)
+	g, err := gen.NewGenerator(genGeneratorConfig{PkgPath: "example.com/app/pkg", SerializerNames: map[reflect.Type]string{reflect.TypeFor[pkg.Foo](): "CustomFoo"}})
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	if err = g.AddStruct(reflect.TypeFor[pkg.Foo](),
-
-		gen.WithField(
-			gen.WithFieldType(gen.WithNumEncoding(gen.NumEncodingFixed)),
-		),
-
-		gen.WithField(
-			gen.WithFieldType(gen.WithLenValidator("ValidateLength")),
-		),
-	); err != nil {
+	if err = g.AddStruct(reflect.TypeFor[pkg.Foo](), gen.StructConfig{gen.FieldConfig{NumEncoding: gen.NumEncodingFixed}, gen.FieldConfig{LenValidator: "ValidateLength"}}); err != nil {
 		log.Fatal(err)
 	}
 
@@ -4796,8 +4775,7 @@ func (s shapeBinco) Marshal(v Shape, bs []byte) (n int) {
 }
 ```
 
-With `gen.WithMarshaller()` (or `WithRegisterMarshaller()` in the register
-form) the switch is replaced by a delegation to `MarshalTypedBinco`, which lets
+With `Marshaller: true` (in the interface and register configs) the switch is replaced by a delegation to `MarshalTypedBinco`, which lets
 you add implementations without regenerating the interface codec:
 
 ```go
@@ -4832,11 +4810,8 @@ type Event struct {
 	Items   []any
 }
 
-g.RegisterInterface(reflect.TypeFor[any](),
-	gen.WithStructImpl(reflect.TypeFor[Login]()),
-	gen.WithDefinedTypeImpl(reflect.TypeFor[Count]()),
-)
-g.AddStruct(reflect.TypeFor[Event]()) // every any field uses anyBinco
+g.RegisterInterface(reflect.TypeFor[any](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[Login]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[Count]()}}})
+g.AddStruct(reflect.TypeFor[Event](), gen.StructConfig{}) // every any field uses anyBinco
 ```
 
 * Register the union before adding the types that hold it. `AddStruct` and
@@ -4852,10 +4827,12 @@ g.AddStruct(reflect.TypeFor[Event]()) // every any field uses anyBinco
 * An empty interface cannot be a map key: a decoded key may hold a dynamic type
   that is not comparable, which would panic inside the map. Use a concrete key
   type, as in `map[string]any` above.
-* Pin the identifiers with `gen.WithType` before payloads outlive a build;
-  `WithType` refuses `any` itself, which has no identifier of its own.
+* Pin the identifiers in `gen.GeneratorConfig.Types` before payloads outlive a build;
+  `gen.GeneratorConfig.Types` refuses `any` itself, which has no identifier of
+its own.
 * The generated codec is the unexported `anyBinco` (`anyBincoImpl`).
-  `gen.WithSerializer(reflect.TypeFor[any](), "Any")` declares `AnyBinco`
+  `SerializerNames: map[reflect.Type]string{reflect.TypeFor[any](): "Any"}`
+  declares `AnyBinco`
   instead.
 
 ### 7.7 Versioned types
@@ -4865,7 +4842,8 @@ The generated versioned codec is exactly the hand-written one from
 current version, `Unmarshal` accepts every version and migrates, `Skip` advances
 over every version.
 
-Pin the identifiers with `gen.WithType` in anything that is stored or sent.
+Pin the identifiers in `gen.GeneratorConfig.Types` in anything that is stored or
+sent.
 Without it the generator numbers the types in registration order, which is stable
 within one run but renumbers the payloads as soon as a type is added or removed.
 Generated constants carry literal values, a duplicate id or a negative id fails
@@ -4879,26 +4857,22 @@ By default the generator assumes that `bar.Bar`'s serializer lives in package
 `bar` and is called `BarBinco`. If it lives elsewhere, say so:
 
 ```go
-g, _ := gen.NewGenerator(
-	gen.WithPath("example.com/foo"),
-	gen.WithImportAlias("example.com/serializers", "serializers"),
-	gen.WithSerializer(reflect.TypeFor[bar.Bar](), "serializers.CustomBar"),
-)
+g, _ := gen.NewGenerator(genGeneratorConfig{PkgPath: "example.com/foo", Imports: []genImport{genImport{Path: "example.com/serializers", Alias: "serializers"}}, SerializerNames: map[reflect.Type]string{reflect.TypeFor[bar.Bar](): "serializers.CustomBar"}})
 ```
 
 Generated references then use `serializers.CustomBarBinco`.
 
 To generate a serializer **for** a type from another package, point
-`WithPath` at the destination and add the type as usual. The generated import
+`PkgPath` at the destination and add the type as usual. The generated import
 block is built from the packages of every type the generator resolved, so a
 `time.Time` field or a type from another package imports itself. Add
-`WithImport` or `WithImportAlias` for a package that appears only inside a
+`Imports` for a package that appears only inside a
 validator or migration expression, since no type refers to it. Unused imports are
 pruned and the result is gofmt-formatted.
 
 ### 7.9 Stream mode
 
-`gen.WithStream()` changes the signatures:
+`GeneratorConfig.Stream` changes the signatures:
 
 ```go
 func (s orderBinco) Marshal(v Order, w stream.Writer) (n int, err error)
@@ -4928,12 +4902,12 @@ package.
 
 | Symptom | Cause and fix |
 |---------|---------------|
-| `code generation failed` and the source looks unfinished | a missing import; add `gen.WithImport(...)` and inspect the returned bytes |
+| `code generation failed` and the source looks unfinished | a missing import; add it to `GeneratorConfig.Imports` and inspect the returned bytes |
 | `use the Generator.AddStruct method` | a struct was passed to `AddDefinedType` (or vice versa) |
-| `not enough gen.WithField() calls` | one `WithField` per field, always |
-| generated code refers to a package that does not exist | the target package path is wrong, or the field type needs `WithImportAlias` |
-| `cannot get a serializer for ...` error | a field type has no codec; add a defined type, a `WithSerializer`, or change the schema |
-| `generated name collision` | two types with the same bare name; give one `gen.WithSerializer` |
+| `not enough field configs` | one `FieldConfig` per field, always |
+| generated code refers to a package that does not exist | the target package path is wrong, or the field type needs an `Imports` entry with an alias |
+| `cannot get a serializer for ...` error | a field type has no codec; add a defined type, a `SerializerNames` entry, or change the schema |
+| `generated name collision` | two types with the same bare name; give one an entry in `gen.GeneratorConfig.SerializerNames` |
 | `... is not a Go expression` | a validator or migration option contains a typo |
 | `... has the unexported field ...` | a struct from another package must export every field to be generated |
 
@@ -5008,14 +4982,14 @@ directive is a trailing comment on the field's own line.
 
 | Key | Generated code |
 |-----|----------------|
-| `stream` | `gen.WithStream()` |
-| `unsafe` | `gen.WithUnsafe()` |
-| `hybrid` | `gen.WithHybrid()` |
-| `path=<import path>` | `gen.WithPath(...)`, overriding the detected path |
-| `package=<name>` | `gen.WithPackage(...)` |
-| `import=<path>` / `import=<path>:<alias>` | `gen.WithImport(...)` / `gen.WithImportAlias(...)` |
-| `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), gen.WithStructImpl(...))` |
-| `anydefined=<TypeRef,...>` | the same, with `gen.WithDefinedTypeImpl(...)` |
+| `stream` | `Stream: true` |
+| `unsafe` | `Mode: gen.ModeUnsafe` |
+| `hybrid` | `Mode: gen.ModeHybrid` |
+| `path=<import path>` | `PkgPath: ...`, overriding the detected path |
+| `package=<name>` | `Package: ...` |
+| `import=<path>` / `import=<path>:<alias>` | `Imports: []gen.Import{{Path: ...}}` with an optional `Alias` |
+| `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: ...}}})` |
+| `anydefined=<TypeRef,...>` | the same, with a `DefinedTypeImpl` entry |
 
 `stream`, `unsafe` and `hybrid` are mutually exclusive and generator-wide: a
 mode flag on a type is hoisted to the package, and two different flags in one
@@ -5031,20 +5005,20 @@ the defaults of every directed type.
 | `interface` | a dispatcher for an interface declaration |
 | `versioned` | a versioned dispatcher |
 | `typed` | an additional `g.AddTyped(...)` |
-| `serializer=<name>` | `gen.WithSerializer(...)` |
-| `type=<n>` | `gen.WithType(...)` |
-| `validator=<name>` | `gen.WithStructValidator(...)` or `gen.WithTypeValidator(...)` |
-| `num=<enc>` | `gen.WithNumEncoding(...)` |
-| `lenenc=<enc>` | `gen.WithLenEncoding(...)` |
-| `lenvalidator=<name>` | `gen.WithLenValidator(...)` |
-| `elemvalidator=<name>` | `gen.WithElemValidator(...)` |
-| `keyvalidator=<name>` | `gen.WithKeyValidator(...)` |
-| `time=<unit>` | `gen.WithTimeUnit(...)` |
-| `underlyingtime` / `underlyingtime=<unit>` | `gen.WithUnderlyingTime(...)` for a `time.Time` wrapper |
-| `impls=<TypeRef,...>` | `gen.WithInterfaceImpl(...)` or `gen.WithStructImpl(...)` |
+| `serializer=<name>` | `SerializerNames: map[reflect.Type]string{...}` |
+| `type=<n>` | `Types: map[reflect.Type]binco.Type{...}` |
+| `validator=<name>` | `Validator: ...` on the struct or type config |
+| `num=<enc>` | `NumEncoding: ...` |
+| `lenenc=<enc>` | `LenEncoding: ...` |
+| `lenvalidator=<name>` | `LenValidator: ...` |
+| `elemvalidator=<name>` | `ElemValidator: ...` |
+| `keyvalidator=<name>` | `KeyValidator: ...` |
+| `time=<unit>` | `TimeUnit: ...` |
+| `underlyingtime` / `underlyingtime=<unit>` | `UnderlyingTime: &gen.UnderlyingTimeConfig{...}` for a `time.Time` wrapper |
+| `impls=<TypeRef,...>` | `Impls: []reflect.Type{...}`, or `StructImpls` in the register form |
 | `register` | use `RegisterInterface` instead of `AddInterface` |
-| `marshaller` | `gen.WithMarshaller()` or `gen.WithRegisterMarshaller()` |
-| `versions=<TypeRef[:migration],...>` | `gen.WithVersion(...)` and `gen.WithCurrentVersion(...)` |
+| `marshaller` | `Marshaller: true` |
+| `versions=<TypeRef[:migration],...>` | `Versions: []gen.Version{...}` |
 
 The numeric encodings are `varint`, `varintpositive`, `fixed` and `undefined`;
 the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
@@ -5055,14 +5029,14 @@ the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
 
 **Field keys**
 
-| Key | Generated code inside `gen.WithField(...)` |
+| Key | Generated code inside `gen.FieldConfig{...}` |
 |-----|-----------------------------------------------|
-| `ignore` | `gen.WithFieldIgnore()` |
-| `validator=<name>` | `gen.WithFieldType(gen.WithTypeValidator(...))` |
-| `num=<enc>`, `lenenc=<enc>`, `time=<unit>` | `gen.WithNumEncoding`, `gen.WithLenEncoding`, `gen.WithTimeUnit` |
-| `lenvalidator`, `elemvalidator`, `keyvalidator` | `gen.WithLenValidator`, `gen.WithElemValidator`, `gen.WithKeyValidator` |
+| `ignore` | `Ignore: true` |
+| `validator=<name>` | `Validator: ...` |
+| `num=<enc>`, `lenenc=<enc>`, `time=<unit>` | `NumEncoding`, `LenEncoding`, `TimeUnit` |
+| `lenvalidator`, `elemvalidator`, `keyvalidator` | `LenValidator`, `ElemValidator`, `KeyValidator` |
 
-`gen.WithField` is positional: the CLI emits exactly one call per struct
+`gen.StructConfig.Fields` is positional: the CLI emits exactly one entry per struct
 field, in declaration order, including ignored fields. A multi-name field
 (`A, B string`) gets one call per name. Write a field directive after the
 field, as in `Born time.Time //binco:time=secutc`.
@@ -5587,8 +5561,8 @@ stream.Decode(svalues.String, r)
 stream.NewWriter(w) / stream.NewReader(r)
 
 // Generator
-g, err := gen.NewGenerator(gen.WithPath(path))
-g.AddStruct(reflect.TypeFor[T]())
+g, err := gen.NewGenerator(genGeneratorConfig{PkgPath: path})
+g.AddStruct(reflect.TypeFor[T](), gen.StructConfig{})
 bs, err := g.Generate()
 ```
 
@@ -5615,7 +5589,7 @@ bs, err := g.Generate()
 | `binco.ErrDuplicateType` | the generator assigned the same type identifier twice |
 | `gen.ErrNameCollision` | two types would be generated under the same name |
 | `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
-| `gen.ErrNoSerializer` | a field type has no codec; add it with an `Add*` method or name one with `gen.WithSerializer` |
+| `gen.ErrNoSerializer` | a field type has no codec; add it with an `Add*` method or name one in `gen.GeneratorConfig.SerializerNames` |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
 | `binco.UnexpectedTypeError` | a dispatcher read an unknown type identifier |
 | `binco.WrongTypeError` | `values.TypedSerializer` read a different identifier than its own |
@@ -5970,7 +5944,7 @@ which accepts the zero marker; `values.TypeID` keeps rejecting it.
 
 Ids are positive: a zero or negative id would be written as a huge unsigned
 number, so `values.TypeID` rejects it with `binco.ErrOverflow`. In the
-generator, pin the id of every registered type with `gen.WithType`; without it
+generator, pin the id of every registered type in `gen.GeneratorConfig.Types`; without it
 the generator numbers the types in registration order, and adding or removing one
 renumbers the others. Generated constants carry literal values, duplicate ids are
 rejected, and `Generator.TypeRegistry` returns the mapping for a golden file.

@@ -9,8 +9,8 @@ import (
 )
 
 func TestGenerateComplexFields(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[testdata.ComplexFields]()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.ComplexFields](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
@@ -20,8 +20,8 @@ func TestGenerateComplexFields(t *testing.T) {
 		}
 	}
 
-	u := newGenerator(t, gen.WithUnsafe())
-	if err := u.AddStruct(reflect.TypeFor[testdata.ComplexFields]()); err != nil {
+	u := newGenerator(t, gen.GeneratorConfig{Mode: gen.ModeUnsafe})
+	if err := u.AddStruct(reflect.TypeFor[testdata.ComplexFields](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct unsafe: %v", err)
 	}
 	src = generate(t, u)

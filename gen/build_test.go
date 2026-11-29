@@ -16,11 +16,8 @@ func typenameFullName(s string) gen.FullName { return gen.FullName(s) }
 
 func newBuilder(t *testing.T) gen.Builder {
 	t.Helper()
-	gopts := gen.NewGeneratorConfig()
-	if err := gen.ApplyGeneratorConfig([]gen.GeneratorOption{gen.WithPath(pkgPath), gen.WithPackage("testdata")}, &gopts); err != nil {
-		t.Fatalf("Apply: %v", err)
-	}
-	return gen.NewBuilder(gen.NewTypeNameConverter(gopts), gopts)
+	cfg := gen.GeneratorConfig{PkgPath: pkgPath, Package: "testdata"}
+	return gen.NewBuilder(gen.NewTypeNameConverter(cfg), cfg)
 }
 
 func TestBuildDefinedType(t *testing.T) {
@@ -96,11 +93,7 @@ func TestBuildStructType(t *testing.T) {
 		t.Fatalf("unexpected second field %+v", got.Fields[1])
 	}
 
-	sops := gen.StructConfig{}
-	gen.ApplyStructConfig([]gen.StructOption{
-		gen.WithField(),
-		gen.WithField(gen.WithFieldIgnore()),
-	}, &sops)
+	sops := gen.StructConfig{Fields: []gen.FieldConfig{{}, {Ignore: true}}}
 	if _, err = b.BuildStructType(reflect.TypeFor[testdata.SimpleStruct](), sops); err != nil {
 		t.Fatalf("BuildStructType with field options: %v", err)
 	}
@@ -136,11 +129,10 @@ func TestBuildTyped(t *testing.T) {
 
 func TestBuildInterfaceType(t *testing.T) {
 	b := newBuilder(t)
-	iops := gen.InterfaceConfig{}
-	gen.ApplyInterfaceConfig(&iops,
-		gen.WithInterfaceImpl(reflect.TypeFor[testdata.StructImpl]()),
-		gen.WithInterfaceImpls(reflect.TypeFor[testdata.DefinedImpl]()),
-	)
+	iops := gen.InterfaceConfig{Impls: []reflect.Type{
+		reflect.TypeFor[testdata.StructImpl](),
+		reflect.TypeFor[testdata.DefinedImpl](),
+	}}
 	got, err := b.BuildInterfaceType(reflect.TypeFor[testdata.Universal](), iops)
 	if err != nil {
 		t.Fatalf("BuildInterfaceType: %v", err)
@@ -159,13 +151,10 @@ func TestBuildInterfaceType(t *testing.T) {
 
 func TestBuildVersionedType(t *testing.T) {
 	b := newBuilder(t)
-	vops := gen.VersionConfig{}
-	if err := gen.ApplyVersionConfig(&vops,
-		gen.WithVersion(reflect.TypeFor[testdata.VerFooVer1](), "MigrateVerFooVer1"),
-		gen.WithCurrentVersion(reflect.TypeFor[testdata.VerFooVer2]()),
-	); err != nil {
-		t.Fatalf("Apply: %v", err)
-	}
+	vops := gen.VersionConfig{Versions: []gen.Version{
+		{Type: reflect.TypeFor[testdata.VerFooVer1](), Migration: "MigrateVerFooVer1"},
+		{Type: reflect.TypeFor[testdata.VerFooVer2]()},
+	}}
 	got, err := b.BuildVersionedType(reflect.TypeFor[testdata.VerFoo](), vops)
 	if err != nil {
 		t.Fatalf("BuildVersionedType: %v", err)
@@ -185,7 +174,10 @@ func TestBuildVersionedType(t *testing.T) {
 func TestBuildTimeType(t *testing.T) {
 	b := newBuilder(t)
 	got, err := b.BuildTimeType(reflect.TypeFor[testdata.Time](),
-		gen.UnderlyingTimeConfig{TimeUnit: gen.TimeUnitMilli}, "ValidateInt")
+		gen.StructConfig{
+			Validator:      "ValidateInt",
+			UnderlyingTime: &gen.UnderlyingTimeConfig{Unit: gen.TimeUnitMilli},
+		})
 	if err != nil {
 		t.Fatalf("BuildTimeType: %v", err)
 	}
@@ -196,7 +188,7 @@ func TestBuildTimeType(t *testing.T) {
 		t.Fatalf("unexpected tops %+v", got.Tops)
 	}
 	if _, err = b.BuildTimeType(reflect.TypeFor[testdata.Int](),
-		gen.UnderlyingTimeConfig{}, ""); err == nil {
+		gen.StructConfig{}); err == nil {
 		t.Fatal("a defined int was accepted as a time type")
 	}
 }
@@ -275,26 +267,26 @@ func TestCollectContainerAnonTypes(t *testing.T) {
 	}{
 		{"array", "[3]int", gen.TypeConfig{}, []gen.AnonKind{gen.AnonKindArray}},
 		{"array with options", "[3]int", gen.TypeConfig{
-			LenEnc: gen.NumEncodingFixed, ElemValidator: "ValidateElem",
+			LenEncoding: gen.NumEncodingFixed, ElemValidator: "ValidateElem",
 		}, []gen.AnonKind{gen.AnonKindArray}},
 		{"byte slice with validator", "[]byte", gen.TypeConfig{
 			LenValidator: "ValidateLength",
 		}, []gen.AnonKind{gen.AnonKindByteSlice}},
 		{"byte slice without options", "[]byte", gen.TypeConfig{}, nil},
 		{"string with length encoding", "string", gen.TypeConfig{
-			LenEnc: gen.NumEncodingFixed,
+			LenEncoding: gen.NumEncodingFixed,
 		}, []gen.AnonKind{gen.AnonKindString}},
 		{"string with validator", "string", gen.TypeConfig{
 			LenValidator: "ValidateLength",
 		}, []gen.AnonKind{gen.AnonKindString}},
 		{"string without options", "string", gen.TypeConfig{}, nil},
 		{"slice with all options", "[]int", gen.TypeConfig{
-			LenEnc:        gen.NumEncodingFixed,
+			LenEncoding:   gen.NumEncodingFixed,
 			LenValidator:  "ValidateLength",
 			ElemValidator: "ValidateElem",
 		}, []gen.AnonKind{gen.AnonKindSlice}},
 		{"map with all options", "map[string]int", gen.TypeConfig{
-			LenEnc:        gen.NumEncodingFixed,
+			LenEncoding:   gen.NumEncodingFixed,
 			LenValidator:  "ValidateLength",
 			KeyValidator:  "ValidateKey",
 			ElemValidator: "ValidateElem",
@@ -352,11 +344,10 @@ func TestBuildInterfaceTypeForStruct(t *testing.T) {
 // accepted with its implementations.
 func TestBuildInterfaceTypeForAny(t *testing.T) {
 	b := newBuilder(t)
-	iops := gen.InterfaceConfig{}
-	gen.ApplyInterfaceConfig(&iops,
-		gen.WithInterfaceImpl(reflect.TypeFor[testdata.AnyRecord]()),
-		gen.WithInterfaceImpls(reflect.TypeFor[testdata.AnyNumber]()),
-	)
+	iops := gen.InterfaceConfig{Impls: []reflect.Type{
+		reflect.TypeFor[testdata.AnyRecord](),
+		reflect.TypeFor[testdata.AnyNumber](),
+	}}
 	got, err := b.BuildInterfaceType(reflect.TypeFor[any](), iops)
 	if err != nil {
 		t.Fatalf("BuildInterfaceType(any): %v", err)
@@ -378,8 +369,8 @@ func TestBuildInterfaceTypeAnyNeedsImpls(t *testing.T) {
 	if err == nil {
 		t.Fatal("BuildInterfaceType(any) accepted an empty implementation list")
 	}
-	if !strings.Contains(err.Error(), "WithStructImpl") {
-		t.Fatalf("error %q does not name the option that fixes it", err)
+	if !strings.Contains(err.Error(), "StructImpls") {
+		t.Fatalf("error %q does not name the config that fixes it", err)
 	}
 }
 
@@ -499,8 +490,8 @@ func TestAnonNamesDependOnEveryDimension(t *testing.T) {
 		return ""
 	}
 
-	positive := gen.TypeConfig{LenEnc: gen.NumEncodingVarintPositive}
-	signed := gen.TypeConfig{LenEnc: gen.NumEncodingVarint}
+	positive := gen.TypeConfig{LenEncoding: gen.NumEncodingVarintPositive}
+	signed := gen.TypeConfig{LenEncoding: gen.NumEncodingVarint}
 	for _, tc := range []struct {
 		left, right gen.FullName
 		leftOpts    gen.TypeConfig
@@ -566,14 +557,11 @@ func (c errorConverter) ConvertToRelativeName(name gen.FullName) (gen.RelativeNa
 // newErrorBuilder returns a builder whose conversions fail for the markers.
 func newErrorBuilder(t *testing.T, full, rel string) gen.Builder {
 	t.Helper()
-	gopts := gen.NewGeneratorConfig()
-	if err := gen.ApplyGeneratorConfig([]gen.GeneratorOption{gen.WithPath(pkgPath)}, &gopts); err != nil {
-		t.Fatalf("Apply: %v", err)
-	}
-	inner := gen.NewTypeNameConverter(gopts)
+	cfg := gen.GeneratorConfig{PkgPath: pkgPath, Package: "testdata"}
+	inner := gen.NewTypeNameConverter(cfg)
 	return gen.NewBuilder(errorConverter{
 		inner: inner, full: full, rel: rel, err: errors.New("conversion failed"),
-	}, gopts)
+	}, cfg)
 }
 
 // TestBuildDefinedTypeErrors covers the three early returns of BuildDefinedType
@@ -599,11 +587,10 @@ func TestBuildStructTypeErrors(t *testing.T) {
 	b := newBuilder(t)
 
 	// The field count has to match the struct, or the count check fires first.
-	var sops gen.StructConfig
-	gen.ApplyStructConfig([]gen.StructOption{
-		gen.WithField(gen.WithFieldType(gen.WithTypeValidator("not an expr"))),
-		gen.WithField(),
-	}, &sops)
+	sops := gen.StructConfig{Fields: []gen.FieldConfig{
+		{Validator: "not an expr"},
+		{},
+	}}
 	if _, err := b.BuildStructType(reflect.TypeFor[testdata.SimpleStruct](), sops); err == nil {
 		t.Fatal("a field validator that is not an expression was accepted")
 	}
@@ -643,22 +630,18 @@ func TestBuildVersionedTypeErrors(t *testing.T) {
 		t.Fatal("a failing name conversion was accepted")
 	}
 
-	var vops gen.VersionConfig
-	if err := gen.ApplyVersionConfig(&vops,
-		gen.WithVersion(reflect.TypeFor[testdata.VerFooVer1](), "")); err != nil {
-		t.Fatalf("Apply: %v", err)
-	}
+	vops := gen.VersionConfig{Versions: []gen.Version{
+		{Type: reflect.TypeFor[testdata.VerFooVer1]()},
+	}}
 	if _, err := newErrorBuilder(t, "testdata.VerFooVer1", "").
 		BuildVersionedType(reflect.TypeFor[testdata.VerFoo](), vops); err == nil {
 		t.Fatal("a failing version conversion was accepted")
 	}
 
-	var badMigration gen.VersionConfig
-	if err := gen.ApplyVersionConfig(&badMigration,
-		gen.WithVersion(reflect.TypeFor[testdata.VerFooVer1](), "not an expr"),
-		gen.WithCurrentVersion(reflect.TypeFor[testdata.VerFooVer2]())); err != nil {
-		t.Fatalf("Apply: %v", err)
-	}
+	badMigration := gen.VersionConfig{Versions: []gen.Version{
+		{Type: reflect.TypeFor[testdata.VerFooVer1](), Migration: "not an expr"},
+		{Type: reflect.TypeFor[testdata.VerFooVer2]()},
+	}}
 	if _, err := b.BuildVersionedType(reflect.TypeFor[testdata.VerFoo](), badMigration); err == nil {
 		t.Fatal("a migration that is not an expression was accepted")
 	}
@@ -671,8 +654,7 @@ func TestBuildInterfaceTypeErrors(t *testing.T) {
 		t.Fatal("a failing interface-name conversion was accepted")
 	}
 
-	var iops gen.InterfaceConfig
-	gen.ApplyInterfaceConfig(&iops, gen.WithInterfaceImpl(reflect.TypeFor[testdata.StructImpl]()))
+	iops := gen.InterfaceConfig{Impls: []reflect.Type{reflect.TypeFor[testdata.StructImpl]()}}
 	if _, err := newErrorBuilder(t, "testdata.StructImpl", "").
 		BuildInterfaceType(reflect.TypeFor[testdata.Universal](), iops); err == nil {
 		t.Fatal("a failing implementation conversion was accepted")
@@ -683,11 +665,11 @@ func TestBuildInterfaceTypeErrors(t *testing.T) {
 func TestBuildTimeTypeErrors(t *testing.T) {
 	b := newBuilder(t)
 	if _, err := b.BuildTimeType(reflect.TypeFor[testdata.Time](),
-		gen.UnderlyingTimeConfig{}, "not an expr"); err == nil {
+		gen.StructConfig{Validator: "not an expr"}); err == nil {
 		t.Fatal("a validator that is not an expression was accepted")
 	}
 	if _, err := newErrorBuilder(t, "testdata.Time", "").
-		BuildTimeType(reflect.TypeFor[testdata.Time](), gen.UnderlyingTimeConfig{}, ""); err == nil {
+		BuildTimeType(reflect.TypeFor[testdata.Time](), gen.StructConfig{}); err == nil {
 		t.Fatal("a failing name conversion was accepted")
 	}
 }
@@ -706,7 +688,7 @@ func TestCollectAnonTypesDrivesTheScanner(t *testing.T) {
 		}
 	}
 	if err := b.CollectAnonTypes("[]byte", m,
-		gen.TypeConfig{LenEnc: gen.NumEncodingFixed}); err != nil {
+		gen.TypeConfig{LenEncoding: gen.NumEncodingFixed}); err != nil {
 		t.Fatalf("CollectAnonTypes with a length encoding: %v", err)
 	}
 	if len(m) == 0 {
@@ -782,9 +764,9 @@ func TestErrorConstructors(t *testing.T) {
 				gen.Package("pkg")),
 			"two pkgPath 'example.com/a' and 'example.com/b' have the same alias 'pkg'"},
 		{"wrong fields count", gen.NewWrongFieldsCountError(3),
-			"not enough gen.WithField() calls, want 3"},
+			"not enough field configs, want 3"},
 		{"any without implementations", gen.NewAnyWithoutImplsError(),
-			"an interface{} serializer needs at least one implementation; add one with gen.WithStructImpl or gen.WithDefinedTypeImpl"},
+			"an interface{} serializer needs at least one implementation; add one to gen.InterfaceRegisterConfig.StructImpls or DefinedTypeImpls"},
 		{"any map key", gen.NewAnyMapKeyError(),
 			"an interface{} cannot be a map key; a decoded key may hold a dynamic type that is not comparable, so use a concrete key type"},
 	}

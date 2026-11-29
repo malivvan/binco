@@ -43,9 +43,7 @@ import (
 	"fmt"
 	"github.com/malivvan/binco"
 	"io/fs"
-	"path"
 	"reflect"
-	"strconv"
 	"text/template"
 )
 
@@ -211,9 +209,7 @@ func (g *Generator) renderAll(buf *bytes.Buffer) (err error) {
 func (g *Generator) addStructUnderlyingTime(t reflect.Type, sops StructConfig) (
 	err error,
 ) {
-	uops := UnderlyingTimeConfig{}
-	ApplyUnderlyingTimeConfig(sops.UnderlyingTime, &uops)
-	definedType, err := g.builder.BuildTimeType(t, uops, sops.Validator)
+	definedType, err := g.builder.BuildTimeType(t, sops)
 	if err != nil {
 		return
 	}
@@ -246,17 +242,9 @@ func (g *Generator) Generate() (scratch []byte, err error) {
 //
 // A package whose name differs from the last element of its path, as with the
 // /vN suffix of a major version, is imported under its package name explicitly.
-func (g *Generator) templateImports() []string {
-	imports := append([]string(nil), g.opts.Imports...)
-	for _, imp := range g.converter.Imports() {
-		quoted := strconv.Quote(string(imp.Path))
-		if imp.Alias == "" || string(imp.Alias) == path.Base(string(imp.Path)) {
-			imports = append(imports, quoted)
-			continue
-		}
-		imports = append(imports, string(imp.Alias)+" "+quoted)
-	}
-	return imports
+func (g *Generator) templateImports() []Import {
+	imports := append([]Import(nil), g.opts.Imports...)
+	return append(imports, g.converter.Imports()...)
 }
 
 // addType records the stream identifiers of one registration group.
@@ -291,29 +279,23 @@ func (g *Generator) entryFor(t reflect.Type) (entry typeEntry, err error) {
 // identifier, adds the typed serializers and then builds the dispatcher.
 //
 // It is the convenient form of AddStruct/AddDefinedType, AddTyped and
-// AddVersioned together. Pin the identifiers with WithType when payloads
-// have to outlive a build.
-func (g *Generator) RegisterVersioned(t reflect.Type,
-	opts ...VersionOption,
-) (err error) {
-	vops := VersionConfig{}
-	if err = ApplyVersionConfig(&vops, opts...); err != nil {
+// AddVersioned together. Pin the identifiers in GeneratorConfig.Types when
+// payloads have to outlive a build.
+func (g *Generator) RegisterVersioned(t reflect.Type, vops VersionConfig) (err error) {
+	if err = ValidateVersionConfig(&vops); err != nil {
 		return
 	}
-	var (
-		entries = make([]typeEntry, 0, len(vops.Versions))
-	)
+	entries := make([]typeEntry, 0, len(vops.Versions))
 	for _, version := range vops.Versions {
 		if IsDefinedStruct(version.Type) {
-			err = g.AddStruct(version.Type)
+			err = g.AddStruct(version.Type, StructConfig{})
 		} else {
-			err = g.AddDefinedType(version.Type)
+			err = g.AddDefinedType(version.Type, TypeConfig{})
 		}
 		if err != nil {
 			return
 		}
-		err = g.AddTyped(version.Type)
-		if err != nil {
+		if err = g.AddTyped(version.Type); err != nil {
 			return
 		}
 		entry, err := g.entryFor(version.Type)
@@ -323,7 +305,7 @@ func (g *Generator) RegisterVersioned(t reflect.Type,
 		entries = append(entries, entry)
 	}
 	g.addType(entries)
-	return g.AddVersioned(t, opts...)
+	return g.AddVersioned(t, vops)
 }
 
 // RegisterInterface registers the implementations of an interface and generates
@@ -333,13 +315,7 @@ func (g *Generator) RegisterVersioned(t reflect.Type,
 //
 // It is the convenient form of AddStruct/AddDefinedType, AddTyped and
 // AddInterface together.
-func (g *Generator) RegisterInterface(t reflect.Type,
-	opts ...InterfaceRegisterOption,
-) (err error) {
-	rops := InterfaceRegisterConfig{}
-	if opts != nil {
-		ApplyInterfaceRegisterConfig(&rops, opts...)
-	}
+func (g *Generator) RegisterInterface(t reflect.Type, rops InterfaceRegisterConfig) (err error) {
 	if IsAny(t) {
 		if len(rops.StructImpls)+len(rops.DefinedTypeImpls) == 0 {
 			return NewAnyWithoutImplsError()
@@ -350,20 +326,18 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 		g.markRegistered("any")
 	}
 	var (
-		l       = len(rops.StructImpls) + len(rops.DefinedTypeImpls)
-		iops    = make([]InterfaceOption, 0, l)
-		entries = make([]typeEntry, 0, l)
+		implCount = len(rops.StructImpls) + len(rops.DefinedTypeImpls)
+		iops      = InterfaceConfig{Impls: make([]reflect.Type, 0, implCount), Marshaller: rops.Marshaller}
+		entries   = make([]typeEntry, 0, implCount)
 	)
 	for _, impl := range rops.StructImpls {
-		err = g.AddStruct(impl.Type, impl.Opts...)
-		if err != nil {
+		if err = g.AddStruct(impl.Type, impl.Config); err != nil {
 			return
 		}
-		err = g.AddTyped(impl.Type)
-		if err != nil {
+		if err = g.AddTyped(impl.Type); err != nil {
 			return
 		}
-		iops = append(iops, WithInterfaceImpl(impl.Type))
+		iops.Impls = append(iops.Impls, impl.Type)
 		entry, err := g.entryFor(impl.Type)
 		if err != nil {
 			return err
@@ -371,26 +345,21 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 		entries = append(entries, entry)
 	}
 	for _, impl := range rops.DefinedTypeImpls {
-		err = g.AddDefinedType(impl.Type, impl.Opts...)
-		if err != nil {
+		if err = g.AddDefinedType(impl.Type, impl.Config); err != nil {
 			return
 		}
-		err = g.AddTyped(impl.Type)
-		if err != nil {
+		if err = g.AddTyped(impl.Type); err != nil {
 			return
 		}
-		iops = append(iops, WithInterfaceImpl(impl.Type))
+		iops.Impls = append(iops.Impls, impl.Type)
 		entry, err := g.entryFor(impl.Type)
 		if err != nil {
 			return err
 		}
 		entries = append(entries, entry)
 	}
-	if rops.Marshaller {
-		iops = append(iops, WithMarshaller())
-	}
 	g.addType(entries)
-	return g.AddInterface(t, iops...)
+	return g.AddInterface(t, iops)
 }
 
 // AddVersioned generates the versioned serializer for t without registering the
@@ -398,11 +367,8 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 //
 // The versions must already have their serializers and identifiers; use
 // RegisterVersioned to do both in one call.
-func (g *Generator) AddVersioned(t reflect.Type, opts ...VersionOption) (
-	err error,
-) {
-	vops := VersionConfig{}
-	if err = ApplyVersionConfig(&vops, opts...); err != nil {
+func (g *Generator) AddVersioned(t reflect.Type, vops VersionConfig) (err error) {
+	if err = ValidateVersionConfig(&vops); err != nil {
 		return
 	}
 	versionedType, err := g.builder.BuildVersionedType(t, vops)
@@ -420,11 +386,7 @@ func (g *Generator) AddVersioned(t reflect.Type, opts ...VersionOption) (
 //
 // Every implementation must already have a typed serializer; use
 // RegisterInterface to do both in one call.
-func (g *Generator) AddInterface(t reflect.Type, opts ...InterfaceOption) (
-	err error,
-) {
-	iops := InterfaceConfig{}
-	ApplyInterfaceConfig(&iops, opts...)
+func (g *Generator) AddInterface(t reflect.Type, iops InterfaceConfig) (err error) {
 	interfaceType, err := g.builder.BuildInterfaceType(t, iops)
 	if err != nil {
 		return
@@ -442,11 +404,7 @@ func (g *Generator) AddInterface(t reflect.Type, opts ...InterfaceOption) (
 // the payload, and declares the identifier constant it refers to.
 //
 // The serializer for the type itself must already be registered.
-func (g *Generator) AddTyped(t reflect.Type, opts ...TypeOption) (
-	err error,
-) {
-	tops := TypeConfig{}
-	ApplyTypeConfig(&tops, opts...)
+func (g *Generator) AddTyped(t reflect.Type) (err error) {
 	tp, err := g.builder.BuildTyped(t)
 	if err != nil {
 		return
@@ -469,14 +427,10 @@ func (g *Generator) AddTyped(t reflect.Type, opts ...TypeOption) (
 
 // AddStruct generates the serializer for the struct t.
 //
-// Field options are positional: pass one WithField per field, including
-// the ignored ones. Use WithUnderlyingTime for a type that wraps
-// time.Time.
-func (g *Generator) AddStruct(t reflect.Type, opts ...StructOption) (
-	err error,
-) {
-	sops := StructConfig{}
-	ApplyStructConfig(opts, &sops)
+// Field options are positional: StructConfig.Fields holds one entry per field,
+// including the ignored ones. Set StructConfig.UnderlyingTime for a type that
+// wraps time.Time.
+func (g *Generator) AddStruct(t reflect.Type, sops StructConfig) (err error) {
 	if sops.UnderlyingTime != nil {
 		return g.addStructUnderlyingTime(t, sops)
 	}
@@ -487,7 +441,7 @@ func (g *Generator) AddStruct(t reflect.Type, opts ...StructOption) (
 	for _, fd := range structType.SerializedFields() {
 		var tops TypeConfig
 		if len(sops.Fields) > 0 && fd.Index < len(sops.Fields) {
-			tops = sops.Fields[fd.Index].Type
+			tops = sops.Fields[fd.Index].typeConfig()
 		}
 		if err = g.ensureStdlibDefined(fd.FullName, t.Field(fd.Index).Type); err != nil {
 			return
@@ -522,16 +476,12 @@ func (g *Generator) ensureStdlibDefined(name FullName, ft reflect.Type) error {
 		return nil
 	}
 	g.autoDefined[name] = struct{}{}
-	return g.AddDefinedType(ft)
+	return g.AddDefinedType(ft, TypeConfig{})
 }
 
 // AddDefinedType generates the serializer for a defined type whose underlying
 // type is a number, string, array, slice, map or pointer.
-func (g *Generator) AddDefinedType(t reflect.Type, opts ...TypeOption) (
-	err error,
-) {
-	tops := TypeConfig{}
-	ApplyTypeConfig(&tops, opts...)
+func (g *Generator) AddDefinedType(t reflect.Type, tops TypeConfig) (err error) {
 	definedType, err := g.builder.BuildDefinedType(t, tops)
 	if err != nil {
 		return
@@ -553,24 +503,25 @@ func (g *Generator) AddDefinedType(t reflect.Type, opts ...TypeOption) (
 	return
 }
 
-// NewGenerator returns a Generator configured by opts. Only WithPath is required.
-func NewGenerator(opts ...GeneratorOption) (g *Generator, err error) {
-	settings := NewGeneratorConfig()
-	if err = ApplyGeneratorConfig(opts, &settings); err != nil {
-		return
+// NewGenerator returns a Generator configured by cfg. Only GeneratorConfig.PkgPath
+// is required; the package name is derived from it when it is empty.
+func NewGenerator(cfg GeneratorConfig) (g *Generator, err error) {
+	cfg, err = cfg.normalize()
+	if err != nil {
+		return nil, err
 	}
 	var (
 		foreignTypes = map[FullName]struct{}{}
 		registered   = map[FullName]struct{}{}
-		converter    = NewTypeNameConverter(settings)
-		builder      = NewBuilder(converter, settings)
+		converter    = NewTypeNameConverter(cfg)
+		builder      = NewBuilder(converter, cfg)
 	)
-	typeIDs, err := typeIDsFor(settings, converter)
+	typeIDs, err := typeIDsFor(cfg, converter)
 	if err != nil {
 		return nil, err
 	}
 	rootTmpl := template.New("base")
-	serializerFns, err := registerFns(builder, converter, foreignTypes, registered, rootTmpl, settings)
+	serializerFns, err := registerFns(builder, converter, foreignTypes, registered, rootTmpl, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -589,7 +540,7 @@ func NewGenerator(opts ...GeneratorOption) (g *Generator, err error) {
 		queue:        []queuedTemplate{},
 		typedTypes:   map[string]typeEntry{},
 		typeIDs:      typeIDs,
-		opts:         settings,
+		opts:         cfg,
 	}
 	return
 }

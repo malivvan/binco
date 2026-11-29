@@ -7,13 +7,9 @@ import (
 	"testing"
 )
 
-func newConverter(t *testing.T, opts ...gen.GeneratorOption) gen.TypeNameConverter {
+func newConverter(t *testing.T, cfg gen.GeneratorConfig) gen.TypeNameConverter {
 	t.Helper()
-	o := gen.NewGeneratorConfig()
-	if err := gen.ApplyGeneratorConfig(opts, &o); err != nil {
-		t.Fatalf("Apply: %v", err)
-	}
-	return gen.NewTypeNameConverter(o)
+	return gen.NewTypeNameConverter(cfg)
 }
 
 // fullName converts and fails the test on error.
@@ -37,10 +33,7 @@ func relName(t *testing.T, c gen.TypeNameConverter, name gen.FullName) gen.Relat
 }
 
 func TestConvertToFullName(t *testing.T) {
-	c := newConverter(t,
-		gen.WithPath("github.com/user/project"),
-		gen.WithPackage("project"),
-	)
+	c := newConverter(t, gen.GeneratorConfig{PkgPath: "github.com/user/project", Package: "project"})
 	tests := []struct {
 		cname gen.CompleteName
 		want  gen.FullName
@@ -67,10 +60,7 @@ func TestConvertToFullName(t *testing.T) {
 }
 
 func TestConvertToFullNameWithAlias(t *testing.T) {
-	c := newConverter(t,
-		gen.WithPath("github.com/user/project"),
-		gen.WithImportAlias("github.com/other/pkg", "other"),
-	)
+	c := newConverter(t, gen.GeneratorConfig{PkgPath: "github.com/user/project", Imports: []gen.Import{{Path: "github.com/other/pkg", Alias: "other"}}})
 
 	if got := fullName(t, c, "github.com/other/pkg/pkg.Bar"); got != "other.Bar" {
 		t.Fatalf("ConvertToFullName = %q, want other.Bar", got)
@@ -80,7 +70,7 @@ func TestConvertToFullNameWithAlias(t *testing.T) {
 // TestConvertToFullNameTwoPathsSameAlias covers D5: the converter used to panic
 // on a name it could not rewrite; it now returns an error that Generate wraps.
 func TestConvertToFullNameTwoPathsSameAlias(t *testing.T) {
-	c := newConverter(t, gen.WithPath("github.com/user/project"))
+	c := newConverter(t, gen.GeneratorConfig{PkgPath: "github.com/user/project"})
 	if _, err := c.ConvertToFullName("a.com/x.T1"); err != nil {
 		t.Fatalf("first conversion: %v", err)
 	}
@@ -94,10 +84,7 @@ func TestConvertToFullNameTwoPathsSameAlias(t *testing.T) {
 }
 
 func TestConvertToRelativeName(t *testing.T) {
-	c := newConverter(t,
-		gen.WithPath("github.com/user/project"),
-		gen.WithPackage("project"),
-	)
+	c := newConverter(t, gen.GeneratorConfig{PkgPath: "github.com/user/project", Package: "project"})
 	tests := []struct {
 		fname gen.FullName
 		want  gen.RelativeName
@@ -118,10 +105,7 @@ func TestConvertToRelativeName(t *testing.T) {
 }
 
 func TestConvertGenericsAndContainers(t *testing.T) {
-	c := newConverter(t,
-		gen.WithPath("github.com/user/project"),
-		gen.WithPackage("project"),
-	)
+	c := newConverter(t, gen.GeneratorConfig{PkgPath: "github.com/user/project", Package: "project"})
 
 	full := fullName(t, c,
 		"github.com/user/project/types/types.Pair[github.com/other/pkg.A, github.com/other/pkg.B]")
@@ -156,7 +140,7 @@ func TestConvertGenericsAndContainers(t *testing.T) {
 
 // TestConvertToRelativeNameReturnsError covers the other half of D5.
 func TestConvertToRelativeNameReturnsError(t *testing.T) {
-	c := newConverter(t, gen.WithPath("github.com/user/project"))
+	c := newConverter(t, gen.GeneratorConfig{PkgPath: "github.com/user/project"})
 	if _, err := c.ConvertToRelativeName("struct{}"); err == nil {
 		t.Fatal("conversion of an invalid name returned no error")
 	} else if !errors.Is(err, err) {
@@ -182,7 +166,7 @@ func typenameComplete(s string) gen.CompleteName { return gen.CompleteName(s) }
 // TestImports checks the packages the converter reports: foreign ones only, in
 // path order, with their aliases.
 func TestImports(t *testing.T) {
-	c := newConverter(t, gen.WithPath("example.com/target"))
+	c := newConverter(t, gen.GeneratorConfig{PkgPath: "example.com/target"})
 	// A defined type is "<import path>/<package>.<Type>", the convention Go
 	// itself uses.
 	for _, name := range []string{

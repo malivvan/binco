@@ -263,7 +263,7 @@ the temporary module it builds.
 | `binco.ErrWrongArrayType` | `NewArraySerializer` got mismatched type parameters (panic) |
 | `binco.ErrDuplicateType` | the generator assigned one id twice |
 | `gen.ErrCodeGenFailed`, `gen.ErrNameCollision` | generator failures; `Generate` wraps the cause with `%w` |
-| `gen.ErrNoSerializer` | a field type has no codec; add it or name one with `gen.WithSerializer` |
+| `gen.ErrNoSerializer` | a field type has no codec; add it or name one in `gen.GeneratorConfig.SerializerNames` |
 | `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before `RegisterInterface(reflect.TypeFor[any](), ...)` registered its implementations |
 
 `NewSchemaSerializer` raises `binco.ErrSchemaMismatch` when the 64-byte fingerprint
@@ -303,7 +303,7 @@ The format is specified in README §13. Repository-side rules:
 * **Maps are unordered** unless `NewSortedMapSerializer` is used; do not make a
   test depend on map order.
 * **Pointer ids start at zero per value** and are reset by `values.WrapPointer`.
-* **Type identifiers must be pinned** (`gen.WithType`) for anything that
+* **Type identifiers must be pinned** (`gen.GeneratorConfig.Types`) for anything that
   outlives a build; `Generator.TypeRegistry` returns the mapping for a golden file.
 * **Every generated struct carries a `SchemaFingerprint`** constant (SHA-256 of
   field names and types in declaration order). Changing field order changes it -
@@ -349,12 +349,12 @@ unused entries, deduplicates by path (keeping an explicit alias) and formats the
 file.
 
 So a package that appears **only inside a validator or migration expression** has
-no type to derive it from and must be named with
-`gen.WithImport`/`WithImportAlias`. The generator does not guess import paths.
+no type to derive it from and must be listed in
+`gen.GeneratorConfig.Imports`. The generator does not guess import paths.
 
 ### Adding a generator feature
 
-1. Add the option to its group in `options.go`, with a doc comment and a test in
+1. Add the field to its config in `options.go`, with a doc comment and a test in
    the matching `_test.go` file.
 2. Carry it through the specification and the builder; validate expressions with
    `ValidateExpr`/`ValidateIdent` wherever user text is pasted into source.
@@ -391,12 +391,12 @@ first (`gen.ErrNoAnySerializer`).
 
 ### A new validator or option
 
-Generator options live in `gen`, one group per thing they configure
+The generator configuration lives in `gen` as one config per call
 (`GeneratorConfig`, `TypeConfig`, `FieldConfig`, `StructConfig`,
-`InterfaceConfig`, `VersionConfig`); the runtime configuration of a container
-codec lives in `values` as the matching `…Config` struct. A constructor reads its
-config in one place and the stream twin does the same. Never silently ignore a
-field: honour it or reject it.
+`InterfaceConfig`, `InterfaceRegisterConfig`, `VersionConfig`); the runtime
+configuration of a container codec lives in `values` as the matching `…Config`
+struct. A constructor reads its config in one place and the stream twin does the
+same. Never silently ignore a field: honour it or reject it.
 
 ### New shared helper
 
@@ -577,13 +577,13 @@ drift.
 * Register the `any` union before adding a struct or defined type that contains
   `any`; `map[any]T` is rejected because decoded interface keys may not be
   comparable. Pin type identifiers for data that must survive builds.
-* Struct field options are positional: `gen.WithField` has one entry for every
-  field, including ignored fields. CLI field directives belong on the field line;
+* Struct field options are positional: `gen.StructConfig.Fields` has one entry
+  for every field, including ignored fields. CLI field directives belong on the field line;
   package and type directives must immediately precede declarations.
 * CLI `-dry-run` and `-scan` are read-only, including with `-debug`. Preserve this
   when changing the generator pipeline.
 * Import paths use slash-separated `path` operations, not `filepath`, which
   produces Windows separators. A package used only by an expression must be
-  declared with `gen.WithImport` or `gen.WithImportAlias`.
+  declared in `gen.GeneratorConfig.Imports`.
 * Commit fuzz crashers as seeds. Do not commit generated output or test/coverage
   artifacts.

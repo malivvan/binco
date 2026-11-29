@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestParseOptionsDefaults(t *testing.T) {
+func TestParseFlagsDefaults(t *testing.T) {
 	t.Parallel()
 	got, err := parseFlags(nil)
 	if err != nil {
@@ -77,7 +77,7 @@ func TestParseFlags(t *testing.T) {
 	}
 }
 
-func TestParseOptionsErrors(t *testing.T) {
+func TestParseFlagsErrors(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
 		{"-unknown"},
@@ -90,7 +90,7 @@ func TestParseOptionsErrors(t *testing.T) {
 	}
 }
 
-func TestParseOptionsHelp(t *testing.T) {
+func TestParseFlagsHelp(t *testing.T) {
 	t.Parallel()
 	for _, arg := range []string{"-h", "-help", "--help"} {
 		if _, err := parseFlags([]string{arg}); !errors.Is(err, flag.ErrHelp) {

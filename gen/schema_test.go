@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/malivvan/binco/gen"
 	"github.com/malivvan/binco/gen/test"
 )
 
@@ -20,8 +21,8 @@ const simpleStructFingerprint = "03437121bdc167620d9f71555cda4157489041a513ae756
 
 // TestSchemaFingerprintIsStable covers D4.
 func TestSchemaFingerprintIsStable(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
@@ -54,9 +55,9 @@ func TestSchemaFingerprintDetectsReordering(t *testing.T) {
 
 func fingerprintOf(t *testing.T, typ reflect.Type) string {
 	t.Helper()
-	g := newGenerator(t)
-	if err := g.AddStruct(typ); err != nil {
-		t.Fatalf("AddStruct(%v): %v", typ, err)
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(typ, gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct(%v, gen.StructConfig{}): %v", typ, err)
 	}
 	src := generate(t, g)
 	const marker = "SchemaFingerprint = \""
@@ -78,8 +79,8 @@ func fingerprintOf(t *testing.T, typ reflect.Type) string {
 // whose fields are all unexported, which is the case a local fixture would have
 // to imitate.
 func TestForeignUnexportedFieldIsRejected(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[time.Time]()); err == nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[time.Time](), gen.StructConfig{}); err == nil {
 		t.Fatal("AddStruct accepted a foreign struct with an unexported field")
 	}
 }

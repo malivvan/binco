@@ -14,18 +14,15 @@ import (
 // registerAny declares the union the empty interface dispatches over.
 func registerAny(t *testing.T, g *gen.Generator) {
 	t.Helper()
-	if err := g.RegisterInterface(reflect.TypeFor[any](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.AnyRecord]()),
-		gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.AnyNumber]()),
-	); err != nil {
-		t.Fatalf("RegisterInterface(any): %v", err)
+	if err := g.RegisterInterface(reflect.TypeFor[any](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.AnyRecord]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.AnyNumber]()}}}); err != nil {
+		t.Fatalf("RegisterInterface(any, gen.InterfaceRegisterConfig{}): %v", err)
 	}
 }
 
 func TestGenerateAnyInterface(t *testing.T) {
-	g := newGenerator(t)
+	g := newGenerator(t, gen.GeneratorConfig{})
 	registerAny(t, g)
-	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent]()); err != nil {
+	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
@@ -49,9 +46,9 @@ func TestGenerateAnyInterface(t *testing.T) {
 // TestGenerateAnyStructFieldOrder checks that the generated struct codec walks
 // the fields in declaration order.
 func TestGenerateAnyStructFieldOrder(t *testing.T) {
-	g := newGenerator(t)
+	g := newGenerator(t, gen.GeneratorConfig{})
 	registerAny(t, g)
-	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent]()); err != nil {
+	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
@@ -77,8 +74,8 @@ func TestGenerateAnyStructFieldOrder(t *testing.T) {
 // TestAddStructAnyNeedsRegistration checks that a type holding any cannot be
 // added before the union exists.
 func TestAddStructAnyNeedsRegistration(t *testing.T) {
-	g := newGenerator(t)
-	err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent]())
+	g := newGenerator(t, gen.GeneratorConfig{})
+	err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent](), gen.StructConfig{})
 	if !errors.Is(err, gen.ErrNoAnySerializer) {
 		t.Fatalf("AddStruct = %v, want ErrNoAnySerializer", err)
 	}
@@ -90,14 +87,14 @@ func TestAddStructAnyNeedsRegistration(t *testing.T) {
 // TestAddDefinedTypeAnyNeedsRegistration checks the same rule for a defined type
 // whose underlying type is a container of any.
 func TestAddDefinedTypeAnyNeedsRegistration(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddDefinedType(reflect.TypeFor[testdata.AnyList]()); !errors.Is(err, gen.ErrNoAnySerializer) {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.AnyList](), gen.TypeConfig{}); !errors.Is(err, gen.ErrNoAnySerializer) {
 		t.Fatalf("AddDefinedType without the union = %v, want ErrNoAnySerializer", err)
 	}
 
-	g = newGenerator(t)
+	g = newGenerator(t, gen.GeneratorConfig{})
 	registerAny(t, g)
-	if err := g.AddDefinedType(reflect.TypeFor[testdata.AnyList]()); err != nil {
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.AnyList](), gen.TypeConfig{}); err != nil {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
 	mustContain(t, generate(t, g),
@@ -109,10 +106,8 @@ func TestAddDefinedTypeAnyNeedsRegistration(t *testing.T) {
 // TestRegisterAnyBeforeItsImpls checks the order rule inside RegisterInterface:
 // an implementation may itself hold the empty interface.
 func TestRegisterAnyBeforeItsImpls(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[any](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.AnyNode]()),
-	); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[any](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.AnyNode]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	mustContain(t, generate(t, g), "AnyNodeBinco", "anyBinco")
@@ -121,24 +116,19 @@ func TestRegisterAnyBeforeItsImpls(t *testing.T) {
 // TestRegisterAnyWithoutImpls checks that a failing registration does not make a
 // later AddStruct succeed.
 func TestRegisterAnyWithoutImpls(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[any]()); err == nil {
-		t.Fatal("RegisterInterface(any) accepted an empty implementation list")
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[any](), gen.InterfaceRegisterConfig{}); err == nil {
+		t.Fatal("RegisterInterface(any, gen.InterfaceRegisterConfig{}) accepted an empty implementation list")
 	}
-	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent]()); !errors.Is(err, gen.ErrNoAnySerializer) {
+	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent](), gen.StructConfig{}); !errors.Is(err, gen.ErrNoAnySerializer) {
 		t.Fatalf("AddStruct = %v, want ErrNoAnySerializer", err)
 	}
 }
 
 // TestGenerateAnyIgnoredField checks that an ignored any field needs no union.
 func TestGenerateAnyIgnoredField(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent](),
-		gen.WithField(gen.WithFieldIgnore()),
-		gen.WithField(gen.WithFieldIgnore()),
-		gen.WithField(gen.WithFieldIgnore()),
-		gen.WithField(gen.WithFieldIgnore()),
-	); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent](), gen.StructConfig{Fields: []gen.FieldConfig{gen.FieldConfig{Ignore: true}, gen.FieldConfig{Ignore: true}, gen.FieldConfig{Ignore: true}, gen.FieldConfig{Ignore: true}}}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	mustContain(t, generate(t, g), "func (s anyEventBinco) Marshal(v AnyEvent, bs []byte) (n int) {\n\treturn\n}")
@@ -146,9 +136,9 @@ func TestGenerateAnyIgnoredField(t *testing.T) {
 
 // TestGenerateStreamAny checks the stream shape of the dispatcher.
 func TestGenerateStreamAny(t *testing.T) {
-	g := newGenerator(t, gen.WithStream())
+	g := newGenerator(t, gen.GeneratorConfig{Stream: true})
 	registerAny(t, g)
-	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent]()); err != nil {
+	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
@@ -164,9 +154,9 @@ func TestGenerateStreamAny(t *testing.T) {
 // TestAnyMapKeyIsRejectedByAddStruct checks the map-key rule where a caller
 // meets it: while the struct is added.
 func TestAnyMapKeyIsRejectedByAddStruct(t *testing.T) {
-	g := newGenerator(t)
+	g := newGenerator(t, gen.GeneratorConfig{})
 	registerAny(t, g)
-	err := g.AddStruct(reflect.TypeFor[testdata.AnyKeyedMap]())
+	err := g.AddStruct(reflect.TypeFor[testdata.AnyKeyedMap](), gen.StructConfig{})
 	if err == nil {
 		t.Fatal("AddStruct accepted a map with an interface key")
 	}
@@ -177,10 +167,8 @@ func TestAnyMapKeyIsRejectedByAddStruct(t *testing.T) {
 
 // TestAnyTypeNumberingAndRegistry checks the identifiers of the implementations.
 func TestAnyTypeNumberingAndRegistry(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		gen.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	registerAny(t, g)
@@ -211,10 +199,9 @@ func TestAnyTypeNumberingAndRegistry(t *testing.T) {
 // implementation belongs to one union because its identifier constant is named
 // after the type.
 func TestAnySharesAnImplementationIsRejected(t *testing.T) {
-	g := newGenerator(t)
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		gen.WithStructImpl(reflect.TypeFor[testdata.AnyRecord]())); err != nil {
-		t.Fatalf("RegisterInterface(Universal): %v", err)
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.AnyRecord]()}}}); err != nil {
+		t.Fatalf("RegisterInterface(Universal, gen.InterfaceRegisterConfig{}): %v", err)
 	}
 	registerAny(t, g)
 	if _, err := g.Generate(); !errors.Is(err, binco.ErrDuplicateType) {
@@ -225,9 +212,9 @@ func TestAnySharesAnImplementationIsRejected(t *testing.T) {
 // TestGenerateAnyPointerField checks the last container shape: a pointer whose
 // element is the empty interface.
 func TestGenerateAnyPointerField(t *testing.T) {
-	g := newGenerator(t)
+	g := newGenerator(t, gen.GeneratorConfig{})
 	registerAny(t, g)
-	if err := g.AddStruct(reflect.TypeFor[testdata.AnyPointer]()); err != nil {
+	if err := g.AddStruct(reflect.TypeFor[testdata.AnyPointer](), gen.StructConfig{}); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	mustContain(t, generate(t, g), "values.NewPtrSerializer[any](anyBinco)")
