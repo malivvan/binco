@@ -9,7 +9,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
+	bslopts "github.com/malivvan/binco/stream/config/bytes"
 	mapopts "github.com/malivvan/binco/stream/config/map"
 	slopts "github.com/malivvan/binco/stream/config/slice"
 	stropts "github.com/malivvan/binco/stream/config/string"

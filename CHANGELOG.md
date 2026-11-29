@@ -9,6 +9,22 @@ from it.
 
 ### Changed
 
+- The byte-slice options package moved from `config/byte_slice` to
+  `config/bytes` (and `stream/config/byte_slice` to `stream/config/bytes`);
+  the import alias remains `bslopts`.
+
+### Changed
+
+- The value package moved from `value/` to `values/` (and `stream/value/` to
+  `stream/values/`): import `github.com/malivvan/binco/values`. The ptrmap
+  package moved from `ptrmap/` to `pointer/`: import
+  `github.com/malivvan/binco/pointer`. The varnum package moved from `varnum/`
+  to `varint/`: import `github.com/malivvan/binco/varint`. The byte-slice
+  options moved from `config/byte_slice` to `config/bytes`. The `scalar` package
+  keeps its name.
+
+### Changed
+
 - The runtime option packages moved from `conf/` to `config/` (and
   `stream/conf/` to `stream/config/`): import
   `github.com/malivvan/binco/config/{array,byte_slice,map,slice,string}`. The

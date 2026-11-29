@@ -96,12 +96,12 @@ make cli-race cli-lint            # race detector and golangci-lint for the CLI
 make bench
 
 # Faster iteration.
-go test ./value/ -run TestSorted -v
+go test ./values/ -run TestSorted -v
 go test -short ./...             # skips the generated-code compilation test
 
 # Fuzz targets live behind the "fuzz" build tag.
 go test -tags=fuzz -run='^$' ./...                                  # compile them
-go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./value
+go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./values
 go test -tags=fuzz -run='^$' -fuzz=FuzzUnmarshal -fuzztime=30s ./varint
 
 # Offline check: the library must need no network.
@@ -132,11 +132,11 @@ it, and delete it if a stray copy is left behind.
 ├── datatype.go         Type (wire type identifier)
 ├── varint/             LEB128 + ZigZag codecs
 ├── scalar/             fixed-width little-endian codecs and time
-├── value/              bool, string, []byte, pointer, slice, array-adjacent, map
+├── values/              bool, string, []byte, pointer, slice, array-adjacent, map
 ├── direct/             zero-copy strings/blobs, array codec, fast scalars
-├── ptrmap/             shared pointers, cycles, Wrap
+├── pointer/             shared pointers, cycles, Wrap
 ├── typeid/             DTM meta-codec and typed serializers
-├── config/             option types: array, byte_slice, map, slice, string
+├── config/             option types: array, bytes, map, slice, string
 ├── stream/             the streaming mirror of everything above, package by package
 ├── emitter/            the generator: API, spec model, builder, templates, scanner
 ├── cmd/                the binco CLI: a nested module (cmd/go.mod)
@@ -166,9 +166,9 @@ or download a release binary.
 | `binco` | `binco/stream` | identical |
 | `binco/varint` | `binco/stream/varint` | identical |
 | `binco/scalar` | `binco/stream/scalar` | identical |
-| `binco/value` | `binco/stream/value` | identical |
+| `binco/values` | `binco/stream/values` | identical |
 | `binco/direct` | `binco/stream/direct` | identical |
-| `binco/ptrmap` | `binco/stream/ptrmap` | identical |
+| `binco/pointer` | `binco/stream/pointer` | identical |
 | `binco/typeid` | `binco/stream/typeid` | identical |
 | `binco/config/*` | `binco/stream/config/*` | n/a (options) |
 
@@ -231,9 +231,9 @@ user code ──► ptrmap, typeid ──► value, direct ──► varint, sca
 
 * `binco` knows nothing about the codec packages. It defines the contract, the
   error values and the safety helpers.
-* `varint`/`scalar`/`value`/`direct` depend only on `binco`, `config/*` and
+* `varint`/`scalar`/`values`/`direct` depend only on `binco`, `config/*` and
   each other where a container needs an element codec.
-* `ptrmap` and `typeid` combine codecs; they do not add wire types of their own.
+* `pointer` and `typeid` combine codecs; they do not add wire types of their own.
 * `stream/*` mirrors the same layering for streams.
 * `emitter` consumes the library and never the reverse.
 
@@ -243,13 +243,13 @@ user code ──► ptrmap, typeid ──► value, direct ──► varint, sca
 |---------|------|-------|
 | `varint` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
 | `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
-| `value` | length-prefixed containers and pointers | per-element interface dispatch |
+| `values` | length-prefixed containers and pointers | per-element interface dispatch |
 | `direct` | aliasing strings/blobs, arrays | scalars converted with `encoding/binary`; arrays validated at construction |
-| `ptrmap` | pointer identity, cycles | typed ids, per-value depth limit, `Wrap` clears the maps |
+| `pointer` | pointer identity, cycles | typed ids, per-value depth limit, `Wrap` clears the maps |
 | `typeid` | DTM dispatch | positive ids only; typed serializer embeds the id |
 
 A codec family must agree byte for byte with its siblings:
-`varint`/`scalar`/`direct` on numbers, `value`/`direct` on strings and
+`varint`/`scalar`/`direct` on numbers, `values`/`direct` on strings and
 blobs, buffer and stream everywhere.
 
 An `any` (empty interface) field has no runtime codec: the generator emits a DTM
@@ -260,7 +260,7 @@ needs the union before it can render a type that holds `any`.
 
 ### 4.4 Options
 
-`config/{array,byte_slice,map,slice,string}` hold the option structs. The plain
+`config/{array,bytes,map,slice,string}` hold the option structs. The plain
 `New*` constructors honour every validator, so there is no second constructor
 family: validators are options. Constructors return `binco.Serializer[T]` (a
 stream constructor returns `stream.Serializer[T]`), which is all a caller needs.
@@ -276,7 +276,7 @@ The generated code names the option packages through the aliases `arropts`,
 | `binco.CheckLength` / `CheckLengthElem` | every length-prefixed codec | compares against the remaining bytes without adding, so a hostile length is `ErrTruncated`, not a panic |
 | `binco.AllocHint` | slice/map/blob decoding | caps the initial allocation by the input, so five bytes cannot ask for gigabytes |
 | `binco.MaxZeroSizeElements` | containers of zero-byte elements | `ErrTooLargeLength` above the cap |
-| `binco.Depth` / `MaxDepth` | `ptrmap` | nesting per decoded value |
+| `binco.Depth` / `MaxDepth` | `pointer` | nesting per decoded value |
 | `binco.Budget` / `DecodeBudget` | nested library containers and generated structs | opt-in total byte/element budget, `ErrBudgetExceeded` |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
 | canonical varints | `varint` | `ErrNonCanonical` for a non-shortest encoding |
@@ -295,7 +295,7 @@ import it.
 |---------|----------------|-----------|
 | `le` | little-endian fixed-width coding in a `[]byte` | `scalar`, `direct` |
 | `lew` | the same over an `io.Reader`/`io.Writer` | `stream/scalar`, `stream/direct` |
-| `fixedwidth` | decides whether a slice can be copied in bulk | both `value` trees |
+| `fixedwidth` | decides whether a slice can be copied in bulk | both `values` trees |
 | `streamio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
 | `importfix` | prunes unused imports, dedupes, groups, gofmts | `emitter` |
 | `modpath` | module and import path validation | `emitter/typename`, `emitter/config/gen` |
@@ -476,18 +476,18 @@ The suite is table-driven and lives next to the code. What it covers:
 
 | Package | Targets |
 |---------|---------|
-| `value` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap`, `FuzzPtr` |
+| `values` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap`, `FuzzPtr` |
 | `direct` | `FuzzString`, `FuzzByteSlice`, `FuzzArray`, `FuzzScalars` |
 | `scalar` | `FuzzFixedWidth`, `FuzzTime` |
-| `ptrmap` | `FuzzPointer`, `FuzzPointerSlice` |
+| `pointer` | `FuzzPointer`, `FuzzPointerSlice` |
 | `typeid` | `FuzzDTM`, `FuzzTyped` |
 | `varint` | `FuzzUnmarshal` |
 | `stream` | `FuzzStreamDecode` (one value per streaming family: no panic, no over-read, `Skip` agreement) |
 | `stream/varint` | `FuzzUnmarshal`, `FuzzSkip` |
-| `stream/value` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
+| `stream/values` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
 | `stream/scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `stream/direct` | `FuzzString`, `FuzzArray`, `FuzzScalars` |
-| `stream/ptrmap` | `FuzzPointer`, `FuzzPointerSlice` |
+| `stream/pointer` | `FuzzPointer`, `FuzzPointerSlice` |
 | `stream/typeid` | `FuzzDTM`, `FuzzTyped` |
 | `emitter/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 

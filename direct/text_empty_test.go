@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	bsopts "github.com/malivvan/binco/config/byte_slice"
+	bsopts "github.com/malivvan/binco/config/bytes"
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/direct"
 )

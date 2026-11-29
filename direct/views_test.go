@@ -10,7 +10,7 @@ import (
 
 	"github.com/malivvan/binco"
 	arropts "github.com/malivvan/binco/config/array"
-	bsopts "github.com/malivvan/binco/config/byte_slice"
+	bsopts "github.com/malivvan/binco/config/bytes"
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/scalar"

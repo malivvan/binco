@@ -170,15 +170,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - package: ./value
+          - package: ./values
             target: FuzzString
-          - package: ./value
+          - package: ./values
             target: FuzzByteSlice
-          - package: ./value
+          - package: ./values
             target: FuzzSlice
-          - package: ./value
+          - package: ./values
             target: FuzzMap
-          - package: ./value
+          - package: ./values
             target: FuzzPtr
           - package: ./direct
             target: FuzzString
@@ -192,9 +192,9 @@ jobs:
             target: FuzzFixedWidth
           - package: ./scalar
             target: FuzzTime
-          - package: ./ptrmap
+          - package: ./pointer
             target: FuzzPointer
-          - package: ./ptrmap
+          - package: ./pointer
             target: FuzzPointerSlice
           - package: ./typeid
             target: FuzzDTM
@@ -218,21 +218,21 @@ jobs:
             target: FuzzArray
           - package: ./stream/direct
             target: FuzzScalars
-          - package: ./stream/ptrmap
+          - package: ./stream/pointer
             target: FuzzPointer
-          - package: ./stream/ptrmap
+          - package: ./stream/pointer
             target: FuzzPointerSlice
           - package: ./stream/typeid
             target: FuzzDTM
           - package: ./stream/typeid
             target: FuzzTyped
-          - package: ./stream/value
+          - package: ./stream/values
             target: FuzzString
-          - package: ./stream/value
+          - package: ./stream/values
             target: FuzzByteSlice
-          - package: ./stream/value
+          - package: ./stream/values
             target: FuzzSlice
-          - package: ./stream/value
+          - package: ./stream/values
             target: FuzzMap
           - package: ./emitter/scanner
             target: FuzzParseDefinedType

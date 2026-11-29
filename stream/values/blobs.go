@@ -4,7 +4,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/internal/streamio"
 	"github.com/malivvan/binco/stream"
-	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
+	bslopts "github.com/malivvan/binco/stream/config/bytes"
 	stropts "github.com/malivvan/binco/stream/config/string"
 	"github.com/malivvan/binco/stream/varint"
 )

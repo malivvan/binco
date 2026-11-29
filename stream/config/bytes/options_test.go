@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
+	bslopts "github.com/malivvan/binco/stream/config/bytes"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 )
 

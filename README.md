@@ -100,9 +100,9 @@ architecture, conventions and commands.
   * [binco](#81-binco)
   * [varint](#82-varint)
   * [scalar](#83-scalar)
-  * [value](#84-value)
+  * [values](#84-values)
   * [direct](#85-direct)
-  * [ptrmap](#86-ptrmap)
+  * [pointer](#86-pointer)
   * [typeid](#87-typeid)
   * [config](#88-config)
   * [stream](#89-stream)
@@ -510,7 +510,7 @@ within a family:
 | `scalar` | fixed width, little-endian | large numbers, random-access data, speed |
 | `direct` | fixed width, same bytes as `scalar`; zero-copy strings and blobs | hot paths, aliasing views |
 
-`direct` is byte-compatible with `scalar` for numbers and with `value` for
+`direct` is byte-compatible with `scalar` for numbers and with `values` for
 strings and byte slices, so switching codecs never changes the format, only the
 code.
 
@@ -535,7 +535,7 @@ extra and remove the local-time surprise.
 |---------|----------------|--------------|-----------------|
 | `int`, `int64`, `int32`, `int16`, `uint`, ... | `varint` | `direct` | `direct` |
 | `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `direct` | `direct` |
-| `bool`, `string`, `[]byte` | `value` | `direct` | `direct` (`value` for strings) |
+| `bool`, `string`, `[]byte` | `values` | `direct` | `direct` (`values` for strings) |
 | `time.Time` | `scalar.TimeUnixUTC` | `direct.TimeUnixUTC` | `direct.TimeUnixUTC` |
 
 ## 6. Use cases
@@ -1108,7 +1108,7 @@ Decode with a validator to keep the pair consistent.
 
 A plain pointer codec writes every pointer by value: two fields pointing at
 the same value store it twice, and a cycle cannot be encoded at all. Pointer
-mapping (`ptrmap`) assigns an id to each pointer and writes the pointed-to data
+mapping (`pointer`) assigns an id to each pointer and writes the pointed-to data
 only the first time; later occurrences are the mapping flag plus the id.
 
 The complete program below stores one string in two fields and proves that the
@@ -1329,7 +1329,7 @@ nil pointers: [1 1]
 
 The wiring rules:
 
-1. Every `ptrmap` codec of one value shares the same `PointerMap` and
+1. Every `pointer` codec of one value shares the same `PointerMap` and
    `ReversePointerMap`, or the ids will not match.
 2. Wrap the outermost codec with `pointer.Wrap`, which clears both maps around
    every operation (including `Size`, which assigns ids). A wrapped codec is
@@ -1345,7 +1345,7 @@ bookkeeping per pointer.
 ### 6.8 Cycles linked lists trees graphs
 
 A cycle is a pointer graph where following pointers returns to a node. The
-plain pointer codec cannot represent it; `ptrmap` can, because the second visit
+plain pointer codec cannot represent it; `pointer` can, because the second visit
 is written as an id. Each element is written once, and the back references become
 ids.
 
@@ -1966,7 +1966,7 @@ skipped: 45 bytes
 `pointer.NewPtrSerializer` for the parent and child pointers, and leave the root's
 parent nil.
 
-**Depth.** `ptrmap` writes data the first time it meets a pointer, so a value is
+**Depth.** `pointer` writes data the first time it meets a pointer, so a value is
 written and read once. Recursion is bounded by `binco.MaxDepth`; a
 pathologically deep graph reports `binco.ErrTooDeep` instead of exhausting the
 stack.
@@ -3439,7 +3439,7 @@ value in reverse order, buffer that value first and use the buffer API.
 
 `direct` decodes strings and byte slices without copying: the returned value
 **aliases the input buffer**. That is the fastest option and the easiest to get
-wrong. The program below shows the payload equivalence with `value`, the
+wrong. The program below shows the payload equivalence with `values`, the
 aliasing pitfall (a reused buffer changes strings that were already decoded), the
 fixes, and the array codec.
 
@@ -3981,19 +3981,19 @@ func writeOrder(w io.Writer, v Order) error {
 `direct.String`/`direct.ByteSlice` are the only zero-allocation decoders, and
 `Skip` is the only way to decode nothing. For a fixed-size message, decode into
 reused fields (a slice's backing array can be reused by decoding into
-`v.Items[:0]` and appending, which is what `value` cannot do for you - it
+`v.Items[:0]` and appending, which is what `values` cannot do for you - it
 allocates a new slice each time).
 
 ### 6.18 Concurrency
 
-* **Buffer codecs are stateless** (except `ptrmap`), so they are safe to share
+* **Buffer codecs are stateless** (except `pointer`), so they are safe to share
   across goroutines. A single `varint.Int` in a global is fine.
 * **The plain pointer codec counts nesting in an atomic.** `values.NewPtrSerializer`
   keeps one atomic counter per serializer to bound recursion; it stays free of
   data races, and only extremely deep *concurrent* nesting (tens of thousands of
-  levels at once) could reach the limit. `ptrmap` counts per decoded value
+  levels at once) could reach the limit. `pointer` counts per decoded value
   instead.
-* **`ptrmap` codecs are stateful.** The maps are per-value state, so each goroutine
+* **`pointer` codecs are stateful.** The maps are per-value state, so each goroutine
   needs its own maps and its own wrapper:
 
   ```go
@@ -4380,9 +4380,9 @@ g, err := emitter.NewGenerator(
 
 **Modes**
 
-* *Portable* (default): `varint`, `scalar`, `value`. No `unsafe` package at all.
+* *Portable* (default): `varint`, `scalar`, `values`. No `unsafe` package at all.
 * *Unsafe*: `binco/direct` for numbers, bools, strings, byte slices and time.
-* *Not unsafe*: like unsafe, but strings use the copying `value` codec, which
+* *Not unsafe*: like unsafe, but strings use the copying `values` codec, which
   removes the zero-copy side effects.
 
 `Generate` wraps `ErrCodeGenFailed` around the real cause, so
@@ -4923,7 +4923,7 @@ func (s orderBinco) Skip(r stream.Reader) (n int, err error)
 ```
 
 and the imports become `binco/stream/...`. Byte slices are encoded with
-`binco/stream/value` (a stream cannot hand out a view of unread bytes); everything
+`binco/stream/values` (a stream cannot hand out a view of unread bytes); everything
 else mirrors the buffer codecs. A streaming codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per
 package.
@@ -5201,7 +5201,7 @@ public tag with no binaries.
 
 ## 8. Package guide
 
-The public codec packages are `varint`, `scalar`, `value`, `direct`, `ptrmap`
+The public codec packages are `varint`, `scalar`, `values`, `direct`, `pointer`
 and `typeid`; `stream` mirrors each of them for readers and writers, and
 `emitter` is the code generator covered in [Code generation](#7-code-generation).
 
@@ -5267,7 +5267,7 @@ limited := binco.ValidatorFn[int](func(n int) error {
 })
 ```
 
-**Pointer maps** (used by `ptrmap`)
+**Pointer maps** (used by `pointer`)
 
 ```go
 ptrMap := binco.NewPointerMap()           // Put(unsafe.Pointer, reflect.Type) int,
@@ -5344,9 +5344,9 @@ scalar.TimeUnixUTC, scalar.TimeUnixMilliUTC, scalar.TimeUnixMicroUTC, scalar.Tim
 scalar.SkipInteger8, scalar.SkipInteger16, scalar.SkipInteger32, scalar.SkipInteger64
 ```
 
-### 8.4 value
+### 8.4 values
 
-`value` holds the codecs for values that are not fixed-width scalars: bools,
+`values` holds the codecs for values that are not fixed-width scalars: bools,
 strings, byte slices, pointers and the container codecs (slices and maps).
 
 ```go
@@ -5384,7 +5384,7 @@ values.SkipBool
 
 ### 8.5 direct
 
-Same wire format as `scalar`/`value`, faster, and zero-copy for strings and byte
+Same wire format as `scalar`/`values`, faster, and zero-copy for strings and byte
 slices. Every scalar is available, plus arrays:
 
 ```go
@@ -5414,7 +5414,7 @@ Rules:
   elements as the array type. The length is checked before any element is read,
   and decoding fills the array in place.
 
-### 8.6 ptrmap
+### 8.6 pointer
 
 Pointer mapping: pointer identity, shared references and cycles.
 
@@ -5427,7 +5427,7 @@ wrapped := pointer.Wrap(ptrMap, revPointerMap, anyCodec)       // resets the map
 
 Wiring rules:
 
-1. Every `ptrmap` codec of one value shares the same pair of maps.
+1. Every `pointer` codec of one value shares the same pair of maps.
 2. The outermost codec is wrapped with `pointer.Wrap`, which clears both maps
    around every operation (including `Size`, which assigns ids). Calling `Size` or
    `Marshal` on an inner codec directly leaves ids behind and breaks the
@@ -5473,7 +5473,7 @@ own helpers can build option slices.
 | Package | Import alias | Options |
 |---------|--------------|---------|
 | `binco/config/array` | `arropts` | `WithLenSerializer`, `WithElemValidator` |
-| `binco/config/byte_slice` | `bslopts` | `WithLenSerializer`, `WithLenValidator` |
+| `binco/config/bytes` | `bslopts` | `WithLenSerializer`, `WithLenValidator` |
 | `binco/config/map` | `mapopts` | `WithLenSerializer`, `WithLenValidator`, `WithKeyValidator`, `WithValueValidator` |
 | `binco/config/slice` | `slopts` | `WithLenSerializer`, `WithLenValidator`, `WithElemValidator` |
 | `binco/config/string` | `stropts` | `WithLenSerializer`, `WithLenValidator` |
@@ -5561,10 +5561,10 @@ type MarshallerTyped interface {
 }
 ```
 
-Subpackages: `stream/varint`, `stream/scalar`, `stream/value`, `stream/direct`,
-`stream/ptrmap`, `stream/typeid`, `stream/config/*`. `stream/direct` has no byte slice
+Subpackages: `stream/varint`, `stream/scalar`, `stream/values`, `stream/direct`,
+`stream/pointer`, `stream/typeid`, `stream/config/*`. `stream/direct` has no byte slice
 codec: a wire cannot hand out a view of bytes it has not read yet, so byte slices
-go through `stream/value`.
+go through `stream/values`.
 
 
 ## 9. Cheat sheet
@@ -5667,7 +5667,7 @@ if errors.As(err, &wrong) {
 * Encoding is deterministic except for maps (iteration order) and pointer ids
   (assignment order). Everything else is a pure function of the values.
 * Buffer codecs and streaming codecs emit identical bytes; `scalar`/`direct` agree
-  on numbers; `value`/`direct` agree on strings and byte slices.
+  on numbers; `values`/`direct` agree on strings and byte slices.
 * Decoding never reads past the value it returns and never panics on malformed
   input.
 * Lengths are checked without overflow: a decoded `MaxInt64` length returns
@@ -5925,12 +5925,12 @@ list               ->  [3 2 0 20 2 0 2 1 40]
 [2 1]    mapping flag, id 1, then the value 20 (ZigZag 40)
 ```
 
-Ids start at zero in encounter order and are shared by every `ptrmap` codec of one
+Ids start at zero in encounter order and are shared by every `pointer` codec of one
 values. An id remembers the type it was decoded as, and a reference is only
 resolved when that type matches: a payload cannot make a `*string` out of an
 `*int`, and the mismatch is reported as `binco.ErrWrongType`.
 
-Both pointer codecs bound their recursion. `ptrmap` counts depth per decoded
+Both pointer codecs bound their recursion. `pointer` counts depth per decoded
 value and stops at `binco.MaxDepth` (1000); the plain pointer codec shares one
 atomic counter per serializer and stops at `binco.MaxPointerDepth` (10000). A
 payload of nested pointers therefore returns `binco.ErrTooDeep` instead of
@@ -6066,9 +6066,9 @@ versa (through a `bytes.Reader`/`bytes.Buffer`).
 [The wire format](#13-the-wire-format). `binco.DecodeExact` reports leftover
 bytes with `ErrTrailingBytes`.
 
-**Can I modify a decoded string or byte slice?** With `value`, yes: its
+**Can I modify a decoded string or byte slice?** With `values`, yes: its
 codecs copy. With `direct`, no: the value aliases the input buffer. Copy it
-with `strings.Clone`/`bytes.Clone`, or use the `value` codecs.
+with `strings.Clone`/`bytes.Clone`, or use the `values` codecs.
 
 **Can I use binco for data that must be readable by a program in another
 language?** Yes. The format is described in [The wire format](#13-the-wire-format)
@@ -6104,7 +6104,7 @@ identical. You cannot hand a `[]byte` to a stream codec without a
 consumes one values. Check the returned `n` if you require the payload to be
 fully consumed.
 
-**Does `ptrmap` work with the streaming API?** Yes: `stream/ptrmap` mirrors `ptrmap`; the
+**Does `pointer` work with the streaming API?** Yes: `stream/pointer` mirrors `pointer`; the
 same rules apply.
 
 **Is the generated code stable across versions?** The format is; the generated

@@ -2,7 +2,7 @@ package values
 
 import (
 	"github.com/malivvan/binco"
-	bslopts "github.com/malivvan/binco/config/byte_slice"
+	bslopts "github.com/malivvan/binco/config/bytes"
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/varint"
 )
