@@ -565,9 +565,6 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 			return false, false, false, fmt.Errorf("versions: exactly one current version is required, got %d", current)
 		}
 	}
-	if t.Versioned && len(t.Versions) == 0 && len(t.Impls) > 0 {
-		return false, false, false, fmt.Errorf("impls does not apply to versioned declarations")
-	}
 	return stream, unsafe, notUnsafe, nil
 }
 

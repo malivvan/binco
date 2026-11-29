@@ -48,11 +48,16 @@ func runProgram(ctx context.Context, pkg *Package, src []byte, debug, dry bool) 
 	cmd.Stderr = &stderr
 	log.Debug().Str("dir", pkg.Dir).Strs("argv", cmd.Args).Msg("running the generator")
 	if err = cmd.Run(); err != nil {
-		return nil, fmt.Errorf("generator failed for %s: %w\n%s\nkept the generator at %s",
-			pkg.ImportPath, err, stderr.String(), dir)
+		if keep {
+			return nil, fmt.Errorf("generator failed for %s: %w\n%s\nkept the generator at %s",
+				pkg.ImportPath, err, stderr.String(), dir)
+		}
+		return nil, fmt.Errorf("generator failed for %s: %w\n%s",
+			pkg.ImportPath, err, stderr.String())
 	}
 	if stdout.Len() == 0 {
-		return nil, fmt.Errorf("generator produced no source for %s", pkg.ImportPath)
+		return nil, fmt.Errorf("generator produced no source for %s\n%s",
+			pkg.ImportPath, stderr.String())
 	}
 	return stdout.Bytes(), nil
 }

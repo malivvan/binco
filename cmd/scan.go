@@ -33,7 +33,7 @@ func scanPackage(dir string) (*Package, error) {
 		filename := filepath.Join(dir, entry.Name())
 		match, err := build.Default.MatchFile(dir, entry.Name())
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%s: %w", entry.Name(), err)
 		}
 		if !match {
 			continue

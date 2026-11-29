@@ -18,7 +18,7 @@ from it.
   counts.
 - CLI flag `-dry-run`, which runs the whole pipeline but reports what would be
   written instead of touching the filesystem (no output, no failure dump, no
-  kept generator even with `-debug`, and `-mod=readonly` for the go tool), and a
+  kept generator even with `-debug`, and `-mod=readonly` for the go tool), and an
   aligned per-package summary table at the end of every run.
 - The CLI's `-debug` only keeps the temporary generator and continues after a
   failing package; verbose logging moved to the new `-verbose` flag.
