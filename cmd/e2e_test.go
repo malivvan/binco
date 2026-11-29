@@ -88,7 +88,7 @@ func TestEndToEnd(t *testing.T) {
 	t.Chdir(moduleDir)
 
 	ctx := context.Background()
-	if err := runGenerate(ctx, "./...", "binco.gen.go", false); err != nil {
+	if err := runGenerate(ctx, "./...", "binco.gen.go", generateOptions{}); err != nil {
 		t.Fatalf("runGenerate: %v", err)
 	}
 	out := filepath.Join(pkgDir, "binco.gen.go")
@@ -120,8 +120,22 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("the generator directory was kept without --debug: %v", kept)
 	}
 
+	// A dry run reports the work but leaves the filesystem alone.
+	if err = os.Remove(out); err != nil {
+		t.Fatal(err)
+	}
+	if err = runGenerate(ctx, "./...", "binco.gen.go", generateOptions{Dry: true}); err != nil {
+		t.Fatalf("runGenerate --dry: %v", err)
+	}
+	if _, err = os.Stat(out); !os.IsNotExist(err) {
+		t.Fatalf("a dry run wrote %s", out)
+	}
+	if _, err = os.Stat(filepath.Join(pkgDir, "binco.failed.gen.go")); !os.IsNotExist(err) {
+		t.Fatalf("a dry run wrote binco.failed.gen.go: %v", err)
+	}
+
 	// A second run with --debug keeps the generator source on disk.
-	if err := runGenerate(ctx, "./people", "binco.gen.go", true); err != nil {
+	if err := runGenerate(ctx, "./people", "binco.gen.go", generateOptions{Debug: true}); err != nil {
 		t.Fatalf("runGenerate --debug: %v", err)
 	}
 	kept, err = filepath.Glob(filepath.Join(os.Getenv("TMPDIR"), "binco-gen-*"))
@@ -150,7 +164,7 @@ func TestEndToEndEmptyPackage(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(moduleDir)
-	if err := runGenerate(context.Background(), "./...", "binco.gen.go", false); err != nil {
+	if err := runGenerate(context.Background(), "./...", "binco.gen.go", generateOptions{}); err != nil {
 		t.Fatalf("runGenerate: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(pkgDir, "binco.gen.go")); !os.IsNotExist(err) {

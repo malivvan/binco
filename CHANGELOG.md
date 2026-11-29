@@ -9,6 +9,9 @@ from it.
 
 ### Added
 
+- CLI flag `-dry`, which runs the whole pipeline but reports what would be
+  written instead of touching the filesystem, and a pretty-printed per-package
+  summary table at the end of every run.
 - CLI flags `-logfile` (a JSON log file) and `-loglevel` (trace to disabled);
   the console output is always zerolog's console format, with colors on a
   terminal, and long flags accept both `-flag` and `--flag`.

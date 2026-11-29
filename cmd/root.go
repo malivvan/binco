@@ -13,6 +13,7 @@ var logClose = func() {}
 // cliOptions holds the flags of the root command.
 type cliOptions struct {
 	debug    bool
+	dry      bool
 	logFile  string
 	logLevel string
 	outName  string
@@ -58,11 +59,16 @@ an import path, a wildcard or "all". It defaults to ".".`,
 			if len(args) == 1 {
 				selector = args[0]
 			}
-			return runGenerate(cmd.Context(), selector, opts.outName, opts.debug)
+			return runGenerate(cmd.Context(), selector, opts.outName, generateOptions{
+				Debug: opts.debug,
+				Dry:   opts.dry,
+			})
 		},
 	}
 	cmd.PersistentFlags().BoolVar(&opts.debug, "debug", false,
 		"verbose logging; keep the temporary generator program")
+	cmd.PersistentFlags().BoolVar(&opts.dry, "dry", false,
+		"report what would be generated without writing any file")
 	cmd.PersistentFlags().StringVar(&opts.logFile, "logfile", "",
 		"write a JSON log to this file, in addition to the console")
 	cmd.PersistentFlags().StringVar(&opts.logLevel, "loglevel", "info",

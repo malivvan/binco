@@ -10,7 +10,7 @@ import (
 // renderString renders a package and fails the test on error.
 func renderString(t *testing.T, pkg *Package) string {
 	t.Helper()
-	src, err := renderProgram(pkg)
+	src, err := renderProgram(pkg, true)
 	if err != nil {
 		t.Fatalf("renderProgram: %v", err)
 	}

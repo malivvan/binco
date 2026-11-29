@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
-	"text/tabwriter"
 )
 
 // ANSI escapes used by pretty. They are only emitted when the destination is a
@@ -69,14 +69,51 @@ func (p *pretty) status(kind, s string) string {
 	}
 }
 
-// table prints an aligned table with a bold header row.
-func (p *pretty) table(header []string, rows [][]string) {
-	tw := tabwriter.NewWriter(p.w, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, strings.Join(header, "\t"))
-	for _, row := range rows {
-		fmt.Fprintln(tw, strings.Join(row, "\t"))
+// ansiRE matches the escape sequences paint emits, so padding can ignore them.
+var ansiRE = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
+// visibleWidth is the number of runes a cell occupies on screen.
+func visibleWidth(s string) int {
+	return len([]rune(ansiRE.ReplaceAllString(s, "")))
+}
+
+// padRight pads s to width visible runes.
+func padRight(s string, width int) string {
+	if n := visibleWidth(s); n < width {
+		return s + strings.Repeat(" ", width-n)
 	}
-	_ = tw.Flush()
+	return s
+}
+
+// table prints an aligned table. Cells may carry ANSI colors; padding uses the
+// visible width, so the columns stay aligned.
+func (p *pretty) table(header []string, rows [][]string) {
+	widths := make([]int, len(header))
+	for i, cell := range header {
+		widths[i] = visibleWidth(cell)
+	}
+	for _, row := range rows {
+		for i, cell := range row {
+			if w := visibleWidth(cell); i < len(widths) && w > widths[i] {
+				widths[i] = w
+			}
+		}
+	}
+	head := make([]string, len(header))
+	for i, cell := range header {
+		head[i] = padRight(p.paint(ansiBold, cell), widths[i])
+	}
+	fmt.Fprintln(p.w, strings.Join(head, "  "))
+	for _, row := range rows {
+		cells := make([]string, len(row))
+		for i, cell := range row {
+			if i < len(widths) {
+				cell = padRight(cell, widths[i])
+			}
+			cells[i] = cell
+		}
+		fmt.Fprintln(p.w, strings.Join(cells, "  "))
+	}
 }
 
 // blank prints an empty line.

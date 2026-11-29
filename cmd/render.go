@@ -23,6 +23,7 @@ type genProgram struct {
 	GenOptLines    []string
 	ForeignImports []genImport
 	CallsText      string
+	DumpFailure    bool
 	NeedPkg        bool
 	NeedStopts     bool
 	NeedFldopts    bool
@@ -71,10 +72,10 @@ func main() {
 {{.CallsText}}
 	bs, err := g.Generate()
 	if err != nil {
-		if writeErr := os.WriteFile("binco.failed.gen.go", bs, 0o644); writeErr != nil {
+{{if .DumpFailure}}		if writeErr := os.WriteFile("binco.failed.gen.go", bs, 0o644); writeErr != nil {
 			log.Fatal(writeErr)
 		}
-		log.Fatal(err)
+{{end}}		log.Fatal(err)
 	}
 	if _, err := os.Stdout.Write(bs); err != nil {
 		log.Fatal(err)
@@ -95,11 +96,21 @@ type renderer struct {
 	needTpopts   bool
 	needIntropts bool
 	needVeropts  bool
+
+	dumpFailure bool
 }
 
 // renderProgram renders and formats the temporary generator program for pkg.
-func renderProgram(pkg *Package) ([]byte, error) {
-	r := &renderer{pkg: pkg, path: pkg.effectivePath(), aliases: map[string]string{}}
+//
+// dumpFailure controls whether the program writes the half-generated source to
+// binco.failed.gen.go when Generate fails; a dry run disables that side effect.
+func renderProgram(pkg *Package, dumpFailure bool) ([]byte, error) {
+	r := &renderer{
+		pkg:         pkg,
+		path:        pkg.effectivePath(),
+		aliases:     map[string]string{},
+		dumpFailure: dumpFailure,
+	}
 	r.collectImports()
 	prog, err := r.build()
 	if err != nil {
@@ -173,6 +184,7 @@ func (r *renderer) build() ([]byte, error) {
 		GenOptLines:    opts,
 		ForeignImports: r.imports,
 		CallsText:      strings.Join(calls, "\n\n"),
+		DumpFailure:    r.dumpFailure,
 		NeedPkg:        r.needPkg,
 		NeedStopts:     r.needStopts,
 		NeedFldopts:    r.needFldopts,

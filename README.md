@@ -4964,12 +4964,15 @@ single-dash spelling and the GNU double-dash one (`-debug` or `--debug`).
 |------|---------|
 | `-o`, `-output` | generated file name, relative to each package directory (default `binco.gen.go`) |
 | `-debug` | verbose logging, and keep the temporary generator program on disk |
+| `-dry` | dry run: scan, render and validate, but write no file |
 | `-logfile=<path>` | also write the log to this file as JSON |
 | `-loglevel=<level>` | minimum level: `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `panic` or `disabled` (default `info`) |
 
 Logs are always console-formatted on stderr, colored when stderr is a terminal;
-`-logfile` adds the same events as one JSON object per line in a file. The
-report of the run is printed on stdout. `-debug` lowers the level to `debug`
+`-logfile` adds the same events as one JSON object per line in a file. Every
+run ends with a pretty-printed table on stdout listing each package, whether it
+was written, skipped or failed, the size of the result and its path; a dry run
+shows `would write` and changes nothing. `-debug` lowers the level to `debug`
 unless `-loglevel` says otherwise. A package without directives is skipped; a
 failing package stops the run at the first error, and `-debug` lets the run
 continue across packages for triage.
