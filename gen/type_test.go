@@ -2,49 +2,106 @@ package gen_test
 
 import (
 	"errors"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/gen"
 	"github.com/malivvan/binco/gen/test"
-	"reflect"
-	"strings"
-	"testing"
 )
 
-// TestExplicitTypeIDs covers D2: pinned identifiers are emitted as literal
-// values, so adding or removing a registration cannot renumber them.
-func TestExplicitTypeIDs(t *testing.T) {
-	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): 42, reflect.TypeFor[testdata.DefinedImpl](): 7}})
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
-		t.Fatalf("RegisterInterface: %v", err)
+func mustContainTypeVar(t *testing.T, src, name string, id binco.Type) {
+	t.Helper()
+	re := regexp.MustCompile(`(?m)\b` + regexp.QuoteMeta(name) + `\s*=\s*` + regexp.QuoteMeta(id.GoLiteral()))
+	if !re.MatchString(src) {
+		t.Fatalf("generated source does not declare %s = %s:\n%s", name, id.GoLiteral(), src)
+	}
+}
+
+// TestComputedTypeIDs checks that a type without an explicit override gets the
+// digest of its canonical identity.
+func TestComputedTypeIDs(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	if err := g.AddTyped(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+		t.Fatalf("AddTyped: %v", err)
+	}
+	want, err := gen.TypeIDFor(reflect.TypeFor[testdata.SimpleStruct](), gen.TypeHashDefault)
+	if err != nil {
+		t.Fatalf("TypeIDFor: %v", err)
 	}
 	src := generate(t, g)
-	mustContain(t, src,
-		"StructImplType  binco.Type = 42",
-		"DefinedImplType binco.Type = 7",
-	)
+	mustContainTypeVar(t, src, "SimpleStructType", want)
+	if !strings.Contains(src, "SimpleStructTypedBinco") {
+		t.Fatalf("generated source lacks SimpleStructTypedBinco")
+	}
 
 	registry, err := g.TypeRegistry()
 	if err != nil {
 		t.Fatalf("TypeRegistry: %v", err)
 	}
-	if registry["testdata.StructImpl"] != 42 || registry["testdata.DefinedImpl"] != 7 {
+	if !registry["testdata.SimpleStruct"].Equal(want) {
+		t.Fatalf("registry = %v, want %v", registry, want)
+	}
+}
+
+// TestExplicitTypeIDs checks that an explicit override is emitted literally.
+func TestExplicitTypeIDs(t *testing.T) {
+	explicit := map[reflect.Type]binco.Type{
+		reflect.TypeFor[testdata.StructImpl]():  {0x2a},
+		reflect.TypeFor[testdata.DefinedImpl](): {0x07},
+	}
+	g := newGenerator(t, gen.GeneratorConfig{Types: explicit})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
+		t.Fatalf("RegisterInterface: %v", err)
+	}
+	src := generate(t, g)
+	mustContainTypeVar(t, src, "StructImplType", binco.Type{0x2a})
+	mustContainTypeVar(t, src, "DefinedImplType", binco.Type{0x07})
+
+	registry, err := g.TypeRegistry()
+	if err != nil {
+		t.Fatalf("TypeRegistry: %v", err)
+	}
+	if !registry["testdata.StructImpl"].Equal(binco.Type{0x2a}) ||
+		!registry["testdata.DefinedImpl"].Equal(binco.Type{0x07}) {
 		t.Fatalf("registry = %v", registry)
 	}
 }
 
-// TestTypeRegistryIsOrderIndependent covers the stability half of D2: the same
-// pinned identifiers produce the same registry whatever the registration order.
+// TestExplicitAndComputedIDsCoexist checks that an override for one type does
+// not force the other types to be pinned.
+func TestExplicitAndComputedIDsCoexist(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{
+		reflect.TypeFor[testdata.StructImpl](): {0x2a},
+	}})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
+		t.Fatalf("RegisterInterface: %v", err)
+	}
+	src := generate(t, g)
+	want, err := gen.TypeIDFor(reflect.TypeFor[testdata.DefinedImpl](), gen.TypeHashDefault)
+	if err != nil {
+		t.Fatalf("TypeIDFor: %v", err)
+	}
+	mustContainTypeVar(t, src, "StructImplType", binco.Type{0x2a})
+	mustContainTypeVar(t, src, "DefinedImplType", want)
+}
+
+// TestTypeRegistryIsOrderIndependent checks that the mapping does not depend on
+// registration order.
 func TestTypeRegistryIsOrderIndependent(t *testing.T) {
-	first := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): 1, reflect.TypeFor[testdata.DefinedImpl](): 2}})
-	if err := first.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
+	first := newGenerator(t, gen.GeneratorConfig{})
+	if err := first.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
-
-	second := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): 1, reflect.TypeFor[testdata.DefinedImpl](): 2}})
-	if err := second.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}, StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}}); err != nil {
+	second := newGenerator(t, gen.GeneratorConfig{})
+	if err := second.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{DefinedTypeImpls: []gen.DefinedTypeImpl{{Type: reflect.TypeFor[testdata.DefinedImpl]()}}, StructImpls: []gen.StructImpl{{Type: reflect.TypeFor[testdata.StructImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
-
 	a, err := first.TypeRegistry()
 	if err != nil {
 		t.Fatalf("TypeRegistry: %v", err)
@@ -58,10 +115,13 @@ func TestTypeRegistryIsOrderIndependent(t *testing.T) {
 	}
 }
 
-// TestDuplicateTypeIDFails covers the collision half of D2.
-func TestDuplicateTypeIDFails(t *testing.T) {
-	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): 5, reflect.TypeFor[testdata.DefinedImpl](): 5}})
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
+// TestDuplicateExplicitTypeIDFails checks the explicit-vs-explicit collision.
+func TestDuplicateExplicitTypeIDFails(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{
+		reflect.TypeFor[testdata.StructImpl]():  {0x05},
+		reflect.TypeFor[testdata.DefinedImpl](): {0x05},
+	}})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	_, err := g.Generate()
@@ -73,34 +133,111 @@ func TestDuplicateTypeIDFails(t *testing.T) {
 	}
 }
 
-// TestMixedTypeIDModesFail covers the third D2 rule: a mix of pinned and
-// automatic identifiers is rejected instead of silently depending on order.
-func TestMixedTypeIDModesFail(t *testing.T) {
-	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): 5}})
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
+// TestExplicitCollidesWithComputedIDFails checks the explicit-vs-computed
+// collision.
+func TestExplicitCollidesWithComputedIDFails(t *testing.T) {
+	computed, err := gen.TypeIDFor(reflect.TypeFor[testdata.DefinedImpl](), gen.TypeHashDefault)
+	if err != nil {
+		t.Fatalf("TypeIDFor: %v", err)
+	}
+	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{
+		reflect.TypeFor[testdata.StructImpl](): computed,
+	}})
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
-	_, err := g.Generate()
+	_, err = g.Generate()
 	if !errors.Is(err, binco.ErrDuplicateType) {
 		t.Fatalf("Generate returned %v, want ErrDuplicateType", err)
 	}
-	if !strings.Contains(err.Error(), "testdata.DefinedImpl") {
-		t.Fatalf("error %q does not name the type without an identifier", err)
+	if !strings.Contains(err.Error(), "testdata.StructImpl") || !strings.Contains(err.Error(), "testdata.DefinedImpl") {
+		t.Fatalf("collision error %q does not name both types", err)
 	}
 }
 
-// TestNegativeTypeIsRejected covers the last D2 note: a negative identifier used
-// to be encoded as a huge unsigned value.
-func TestNegativeTypeIsRejected(t *testing.T) {
-	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test", Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): 0}})
-	if err == nil {
-		t.Fatal("NewGenerator accepted a negative identifier")
+// TestEmptyTypeIDIsRejected checks the empty override.
+func TestEmptyTypeIDIsRejected(t *testing.T) {
+	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test", Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): nil}})
+	if !errors.Is(err, binco.ErrOverflow) {
+		t.Fatalf("NewGenerator returned %v, want ErrOverflow", err)
 	}
 }
 
-// TestAddTypedDeclaresType covers the identifier of a standalone typed
-// serializer: AddTyped generates code that reads <Type>Type, so it must declare
-// the constant itself.
+// TestOversizedTypeIDIsRejected checks the size cap for an override.
+func TestOversizedTypeIDIsRejected(t *testing.T) {
+	id := make(binco.Type, binco.MaxTypeIDSize+1)
+	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test", Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): id}})
+	if !errors.Is(err, binco.ErrTooLargeLength) {
+		t.Fatalf("NewGenerator returned %v, want ErrTooLargeLength", err)
+	}
+}
+
+// TestTypeRegistryClonesValues checks that the caller cannot mutate the
+// generator's registry through the returned map.
+func TestTypeRegistryClonesValues(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	if err := g.AddTyped(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+		t.Fatalf("AddTyped: %v", err)
+	}
+	first, err := g.TypeRegistry()
+	if err != nil {
+		t.Fatalf("TypeRegistry: %v", err)
+	}
+	want := first["testdata.SimpleStruct"].Clone()
+	first["testdata.SimpleStruct"][0] ^= 0xff
+	second, err := g.TypeRegistry()
+	if err != nil {
+		t.Fatalf("TypeRegistry: %v", err)
+	}
+	if !second["testdata.SimpleStruct"].Equal(want) {
+		t.Fatalf("TypeRegistry = %v, want %v", second["testdata.SimpleStruct"], want)
+	}
+}
+
+// TestGenerateTypeIDsAreDeterministic checks that two runs emit identical bytes.
+func TestGenerateTypeIDsAreDeterministic(t *testing.T) {
+	build := func() []byte {
+		g := newGenerator(t, gen.GeneratorConfig{})
+		if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
+			t.Fatalf("AddStruct: %v", err)
+		}
+		if err := g.AddTyped(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+			t.Fatalf("AddTyped: %v", err)
+		}
+		return []byte(generate(t, g))
+	}
+	if first, second := build(), build(); string(first) != string(second) {
+		t.Fatalf("Generate is not deterministic")
+	}
+}
+
+// TestGeneratedTypeIDsForAllWidths checks the literal length for each digest.
+func TestGeneratedTypeIDsForAllWidths(t *testing.T) {
+	for _, h := range []gen.TypeHash{gen.TypeHash32, gen.TypeHash64, gen.TypeHash128, gen.TypeHash256} {
+		t.Run(h.String(), func(t *testing.T) {
+			g := newGenerator(t, gen.GeneratorConfig{TypeHash: h})
+			if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
+				t.Fatalf("AddStruct: %v", err)
+			}
+			if err := g.AddTyped(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+				t.Fatalf("AddTyped: %v", err)
+			}
+			id, err := gen.TypeIDFor(reflect.TypeFor[testdata.SimpleStruct](), h)
+			if err != nil {
+				t.Fatalf("TypeIDFor: %v", err)
+			}
+			if len(id) != h.Size() {
+				t.Fatalf("id length = %d, want %d", len(id), h.Size())
+			}
+			mustContainTypeVar(t, generate(t, g), "SimpleStructType", id)
+		})
+	}
+}
+
+// TestAddTypedDeclaresType checks the standalone typed serializer path.
 func TestAddTypedDeclaresType(t *testing.T) {
 	g := newGenerator(t, gen.GeneratorConfig{})
 	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
@@ -109,29 +246,34 @@ func TestAddTypedDeclaresType(t *testing.T) {
 	if err := g.AddTyped(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
 		t.Fatalf("AddTyped: %v", err)
 	}
+	want, err := gen.TypeIDFor(reflect.TypeFor[testdata.SimpleStruct](), gen.TypeHashDefault)
+	if err != nil {
+		t.Fatalf("TypeIDFor: %v", err)
+	}
 	src := generate(t, g)
-	mustContain(t, src, "SimpleStructType binco.Type = 1", "SimpleStructTypedBinco")
-
+	mustContainTypeVar(t, src, "SimpleStructType", want)
+	if !strings.Contains(src, "SimpleStructTypedBinco") {
+		t.Fatalf("generated source lacks SimpleStructTypedBinco")
+	}
 	registry, err := g.TypeRegistry()
 	if err != nil {
 		t.Fatalf("TypeRegistry: %v", err)
 	}
-	if registry["testdata.SimpleStruct"] != 1 {
-		t.Fatalf("registry = %v", registry)
+	if !registry["testdata.SimpleStruct"].Equal(want) {
+		t.Fatalf("registry = %v, want %v", registry, want)
 	}
 }
 
-// TestAddTypedDoesNotDuplicateType covers the interface registration path:
-// AddTyped already declared every implementation's identifier, so the
-// registration must not emit a second constant with the same name.
+// TestAddTypedDoesNotDuplicateType checks that a registration does not emit a
+// second identifier declaration for a type AddTyped already declared.
 func TestAddTypedDoesNotDuplicateType(t *testing.T) {
 	g := newGenerator(t, gen.GeneratorConfig{})
-	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)
-	mustContain(t, src, "StructImplType  binco.Type = 1", "DefinedImplType binco.Type = 2")
-	if got := strings.Count(src, "StructImplType  binco.Type = 1"); got != 1 {
+	re := regexp.MustCompile(`(?m)\bStructImplType\s*=\s*binco\.Type\{`)
+	if got := len(re.FindAllString(src, -1)); got != 1 {
 		t.Fatalf("StructImplType declared %d times:\n%s", got, src)
 	}
 }

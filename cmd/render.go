@@ -204,6 +204,9 @@ func (r *renderer) genOptLines() []string {
 	case r.pkg.Gen.Mode == gen.ModeHybrid:
 		out = append(out, "Mode: gen.ModeHybrid")
 	}
+	if r.pkg.Gen.TypeHash != gen.TypeHashDefault {
+		out = append(out, "TypeHash: gen.TypeHash"+r.pkg.Gen.TypeHash.String())
+	}
 	if len(r.pkg.Gen.Imports) > 0 {
 		imports := make([]string, 0, len(r.pkg.Gen.Imports))
 		for _, imp := range r.pkg.Gen.Imports {
@@ -241,11 +244,11 @@ func (r *renderer) genOptLines() []string {
 	}
 	var pinned []string
 	for _, ty := range r.pkg.Types {
-		if len(ty.Instances) > 0 || ty.Type <= 0 {
+		if len(ty.Instances) > 0 || len(ty.TypeID) == 0 {
 			continue
 		}
-		pinned = append(pinned, fmt.Sprintf("reflect.TypeFor[%s](): %d",
-			r.typeExpr(ty.Ref), ty.Type))
+		pinned = append(pinned, fmt.Sprintf("reflect.TypeFor[%s](): %s",
+			r.typeExpr(ty.Ref), ty.TypeID.GoLiteral()))
 	}
 	if len(pinned) > 0 {
 		r.needBinco = true

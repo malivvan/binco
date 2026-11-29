@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 // runProgram writes the temporary generator program to a scratch directory,
@@ -48,12 +49,20 @@ func runProgram(ctx context.Context, pkg *Package, src []byte, debug, readOnly b
 	cmd.Stderr = &stderr
 	log.Debug().Str("dir", pkg.Dir).Strs("argv", cmd.Args).Msg("running the generator")
 	if err = cmd.Run(); err != nil {
-		if keep {
-			return nil, fmt.Errorf("generator failed for %s: %w\n%s\nkept the generator at %s",
-				pkg.ImportPath, err, stderr.String(), dir)
+		hint := ""
+		if readOnly {
+			msg := stderr.String()
+			if strings.Contains(msg, "missing go.sum entry") ||
+				strings.Contains(msg, "updates to go.mod needed") {
+				hint = "\nrun \"go mod tidy\" once to add github.com/malivvan/xxhash to the module's go.sum, then retry"
+			}
 		}
-		return nil, fmt.Errorf("generator failed for %s: %w\n%s",
-			pkg.ImportPath, err, stderr.String())
+		if keep {
+			return nil, fmt.Errorf("generator failed for %s: %w\n%s%s\nkept the generator at %s",
+				pkg.ImportPath, err, stderr.String(), hint, dir)
+		}
+		return nil, fmt.Errorf("generator failed for %s: %w\n%s%s",
+			pkg.ImportPath, err, stderr.String(), hint)
 	}
 	if stdout.Len() == 0 {
 		return nil, fmt.Errorf("generator produced no source for %s\n%s",

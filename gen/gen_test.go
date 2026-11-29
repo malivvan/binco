@@ -160,13 +160,21 @@ func TestGenerateInterface(t *testing.T) {
 	}
 	src := generate(t, g)
 
+	structID, err := gen.TypeIDFor(reflect.TypeFor[testdata.StructImpl](), gen.TypeHashDefault)
+	if err != nil {
+		t.Fatalf("TypeIDFor: %v", err)
+	}
+	definedID, err := gen.TypeIDFor(reflect.TypeFor[testdata.DefinedImpl](), gen.TypeHashDefault)
+	if err != nil {
+		t.Fatalf("TypeIDFor: %v", err)
+	}
+	mustContainTypeVar(t, src, "StructImplType", structID)
+	mustContainTypeVar(t, src, "DefinedImplType", definedID)
 	mustContain(t, src,
-		"StructImplType  binco.Type = 1",
-		"DefinedImplType binco.Type = 2",
 		"var UniversalBinco = universalBinco{depth: new(binco.DepthCounter)}",
 		"var StructImplTypedBinco = values.NewTypedSerializer(StructImplType, StructImplBinco)",
 		"var DefinedImplTypedBinco = values.NewTypedSerializer(DefinedImplType, DefinedImplBinco)",
-		"case StructImplType:",
+		"case string(StructImplType):",
 		"binco.NewUnexpectedTypeError(typ)",
 	)
 }
@@ -589,7 +597,7 @@ func TestGenerateStreamMarshallerInterface(t *testing.T) {
 	)
 }
 
-func TestGenerateTypeNumbering(t *testing.T) {
+func TestGenerateTypeIDs(t *testing.T) {
 	g := newGenerator(t, gen.GeneratorConfig{})
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
@@ -598,13 +606,21 @@ func TestGenerateTypeNumbering(t *testing.T) {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)
-
-	mustContain(t, src,
-		"StructImplType  binco.Type = 1",
-		"DefinedImplType binco.Type = 2",
-		"NamedAType binco.Type = 3",
-		"NamedBType binco.Type = 4",
-	)
+	for _, tc := range []struct {
+		name string
+		typ  reflect.Type
+	}{
+		{"StructImplType", reflect.TypeFor[testdata.StructImpl]()},
+		{"DefinedImplType", reflect.TypeFor[testdata.DefinedImpl]()},
+		{"NamedAType", reflect.TypeFor[testdata.NamedA]()},
+		{"NamedBType", reflect.TypeFor[testdata.NamedB]()},
+	} {
+		id, err := gen.TypeIDFor(tc.typ, gen.TypeHashDefault)
+		if err != nil {
+			t.Fatalf("TypeIDFor(%v): %v", tc.typ, err)
+		}
+		mustContainTypeVar(t, src, tc.name, id)
+	}
 }
 
 func TestUnsupportedFieldType(t *testing.T) {
@@ -644,7 +660,7 @@ func TestDuplicateTypeNamesAreRejected(t *testing.T) {
 
 // TestTypeRegistryReportsDuplicateIDs checks the pinned-identifier validation.
 func TestTypeRegistryReportsDuplicateIDs(t *testing.T) {
-	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): 5, reflect.TypeFor[testdata.DefinedImpl](): 5}})
+	g := newGenerator(t, gen.GeneratorConfig{Types: map[reflect.Type]binco.Type{reflect.TypeFor[testdata.StructImpl](): {0x05}, reflect.TypeFor[testdata.DefinedImpl](): {0x05}}})
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[testdata.StructImpl]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[testdata.DefinedImpl]()}}}); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
@@ -719,13 +735,13 @@ func TestRegisterInterfaceErrors(t *testing.T) {
 // TestNewGeneratorRejectsUnnamedTypes checks that a pinned identifier or an
 // explicit serializer name needs a type that has a name.
 func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
-	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Types: map[reflect.Type]binco.Type{reflect.TypeFor[struct{ X int }](): 1}}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Types: map[reflect.Type]binco.Type{reflect.TypeFor[struct{ X int }](): {0x01}}}); err == nil {
 		t.Fatal("NewGenerator accepted a pinned unnamed type")
 	}
 	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, SerializerNames: map[reflect.Type]string{reflect.TypeFor[struct{ X int }](): "X"}}); err == nil {
 		t.Fatal("NewGenerator accepted a serializer name for an unnamed type")
 	}
-	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Types: map[reflect.Type]binco.Type{reflect.TypeFor[any](): 1}}); err == nil {
+	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Types: map[reflect.Type]binco.Type{reflect.TypeFor[any](): {0x01}}}); err == nil {
 		t.Fatal("NewGenerator accepted a pinned identifier for the empty interface")
 	}
 }
@@ -733,7 +749,7 @@ func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
 // TestNewGeneratorRejectsConflictingAliases checks the conversion error when an
 // import alias shadows the generated package's own name.
 func TestNewGeneratorRejectsConflictingAliases(t *testing.T) {
-	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Package: "testdata", Imports: []gen.Import{gen.Import{Path: "github.com/malivvan/binco/gen/test/other", Alias: "testdata"}}, Types: map[reflect.Type]binco.Type{reflect.TypeFor[other.SameName](): 1}})
+	_, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, Package: "testdata", Imports: []gen.Import{gen.Import{Path: "github.com/malivvan/binco/gen/test/other", Alias: "testdata"}}, Types: map[reflect.Type]binco.Type{reflect.TypeFor[other.SameName](): {0x01}}})
 	if err == nil {
 		t.Fatal("NewGenerator accepted an alias that shadows the package name")
 	}

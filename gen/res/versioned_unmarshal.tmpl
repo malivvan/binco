@@ -7,10 +7,10 @@ if err != nil {
 	return
 }
 var n1 int
-switch typ {
+switch string(typ) {
 {{- range $i, $e := .Versions }}
     {{- $vopt := index $.Vops.Versions $i }}
-	case {{ Serializer.TypeIDVar $e }}:
+	case string({{ Serializer.TypeIDVar $e }}):
 		var tmp {{ Serializer.RelativeName $e }}
 		tmp, n1, err = {{ Serializer.TypedSerializerVar $e }}.UnmarshalData({{ $ulp }})
 		n += n1

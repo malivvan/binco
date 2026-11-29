@@ -1,6 +1,6 @@
 {{/* []gen.typeValue */}}
-const (
+var (
   {{- range . }}
-    {{ .Name }}Type binco.Type = {{ .ID }}
+    {{ .Name }}Type = {{ .ID.GoLiteral }}
   {{- end }}
 )

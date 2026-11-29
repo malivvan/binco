@@ -43,18 +43,27 @@ func TestGeneratorConfigValidate(t *testing.T) {
 		}, nil},
 		{"zero type id", gen.GeneratorConfig{
 			PkgPath: "example.com/app",
-			Types:   map[reflect.Type]binco.Type{intType: 0},
+			Types:   map[reflect.Type]binco.Type{intType: nil},
 		}, nil},
 		{"any type id", gen.GeneratorConfig{
 			PkgPath: "example.com/app",
-			Types:   map[reflect.Type]binco.Type{reflect.TypeFor[any](): 1},
+			Types:   map[reflect.Type]binco.Type{reflect.TypeFor[any](): {0x01}},
 		}, nil},
+		{"invalid type hash", gen.GeneratorConfig{
+			PkgPath:  "example.com/app",
+			TypeHash: gen.TypeHash(99),
+		}, gen.ErrInvalidTypeHash},
+		{"oversized type id", gen.GeneratorConfig{
+			PkgPath: "example.com/app",
+			Types:   map[reflect.Type]binco.Type{intType: make(binco.Type, binco.MaxTypeIDSize+1)},
+		}, binco.ErrTooLargeLength},
 		{"valid", gen.GeneratorConfig{
 			PkgPath:         "example.com/app",
 			Package:         "app",
 			Imports:         []gen.Import{{Path: "time"}, {Path: "io", Alias: "i"}},
 			SerializerNames: map[reflect.Type]string{intType: "IntCodec"},
-			Types:           map[reflect.Type]binco.Type{intType: 3},
+			Types:           map[reflect.Type]binco.Type{intType: {0x03}},
+			TypeHash:        gen.TypeHash128,
 		}, nil},
 	}
 	for _, tc := range tests {

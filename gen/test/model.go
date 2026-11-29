@@ -273,3 +273,9 @@ type TwoDurations struct {
 type SameName struct {
 	Value int
 }
+
+// Pair is a generic fixture for the type-identity tests.
+type Pair[A, B any] struct {
+	A A
+	B B
+}

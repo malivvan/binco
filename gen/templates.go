@@ -122,7 +122,7 @@ func (f TemplateFns) PtrType(name FullName) (ok bool) {
 // reader of the marker cannot drift, and so that a short buffer panics with
 // binco.ErrBufferTooSmall instead of a runtime index error.
 func (f TemplateFns) NilInterfaceMarshal(opts GeneratorConfig) string {
-	return "return values.OptionalTypeID.Marshal(0, " +
+	return "return values.OptionalTypeID.Marshal(nil, " +
 		f.MarshalLastParam(true, opts) + ")"
 }
 

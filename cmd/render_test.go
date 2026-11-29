@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/malivvan/binco"
 	"strings"
 	"testing"
 
@@ -266,7 +267,7 @@ func TestRenderGeneratorConfig(t *testing.T) {
 			Kind:       KindStruct,
 			Ref:        TypeRef{Name: "Person"},
 			Serializer: "PersonCodec",
-			Type:       3,
+			TypeID:     binco.MustTypeFromHex("03"),
 		}},
 	})
 	wantFragments(t, src,
@@ -275,7 +276,7 @@ func TestRenderGeneratorConfig(t *testing.T) {
 		`gen.Import{Path: "example.com/x"}`,
 		`gen.Import{Path: "example.com/y", Alias: "y"}`,
 		`reflect.TypeFor[pkg.Person](): "PersonCodec"`,
-		`reflect.TypeFor[pkg.Person](): 3`,
+		`reflect.TypeFor[pkg.Person](): binco.Type{0x03}`,
 	)
 }
 
@@ -391,4 +392,14 @@ func genNumEncoding(t *testing.T, s string) (e gen.NumEncoding) {
 		t.Fatal(err)
 	}
 	return enc
+}
+
+func TestRenderTypeHash(t *testing.T) {
+	t.Parallel()
+	src := renderString(t, &Package{
+		ImportPath: "example.com/app",
+		Gen:        GenConfig{TypeHash: gen.TypeHash128},
+		Types:      []*Type{{Name: "S", Kind: KindStruct, Ref: TypeRef{Name: "S"}}},
+	})
+	wantFragments(t, src, "TypeHash: gen.TypeHash128")
 }

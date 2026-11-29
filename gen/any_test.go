@@ -31,11 +31,11 @@ func TestGenerateAnyInterface(t *testing.T) {
 		"var anyBinco = anyBincoImpl{depth: new(binco.DepthCounter)}",
 		"func (s anyBincoImpl) Marshal(v any, bs []byte) (n int)",
 		"func (s anyBincoImpl) Unmarshal(bs []byte) (v any, n int, err error)",
-		"return values.OptionalTypeID.Marshal(0, bs)",
+		"return values.OptionalTypeID.Marshal(nil, bs)",
 		"typ, n, err := values.OptionalTypeID.Unmarshal(bs)",
-		"case 0:\n\t\t// The writer stored a nil interface value.\n\t\treturn nil, n, nil",
-		"case AnyRecordType:",
-		"case AnyNumberType:",
+		"case \"\":\n\t\t// The writer stored a nil interface value.\n\t\treturn nil, n, nil",
+		"case string(AnyRecordType):",
+		"case string(AnyNumberType):",
 		"var AnyRecordTypedBinco = values.NewTypedSerializer(AnyRecordType, AnyRecordBinco)",
 		"anyBinco.Marshal(v.Payload, bs[n:])",
 		"values.NewMapSerializer[string, any](values.String, anyBinco, &values.MapConfig[string, any]{})",
@@ -145,7 +145,7 @@ func TestGenerateStreamAny(t *testing.T) {
 	mustContain(t, src,
 		"func (s anyBincoImpl) Marshal(v any, w stream.Writer) (n int, err error)",
 		"func (s anyBincoImpl) Unmarshal(r stream.Reader) (v any, n int, err error)",
-		"return values.OptionalTypeID.Marshal(0, w)",
+		"return values.OptionalTypeID.Marshal(nil, w)",
 		"anyBinco.Marshal(v.Payload, w)",
 		"\"github.com/malivvan/binco/stream/values\"",
 	)
@@ -172,12 +172,22 @@ func TestAnyTypeNumberingAndRegistry(t *testing.T) {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	registerAny(t, g)
-	mustContain(t, generate(t, g),
-		"StructImplType  binco.Type = 1",
-		"DefinedImplType binco.Type = 2",
-		"AnyRecordType binco.Type = 3",
-		"AnyNumberType binco.Type = 4",
-	)
+	src := generate(t, g)
+	for _, tc := range []struct {
+		name string
+		typ  reflect.Type
+	}{
+		{"StructImplType", reflect.TypeFor[testdata.StructImpl]()},
+		{"DefinedImplType", reflect.TypeFor[testdata.DefinedImpl]()},
+		{"AnyRecordType", reflect.TypeFor[testdata.AnyRecord]()},
+		{"AnyNumberType", reflect.TypeFor[testdata.AnyNumber]()},
+	} {
+		id, err := gen.TypeIDFor(tc.typ, gen.TypeHashDefault)
+		if err != nil {
+			t.Fatalf("TypeIDFor(%v): %v", tc.typ, err)
+		}
+		mustContainTypeVar(t, src, tc.name, id)
+	}
 	registry, err := g.TypeRegistry()
 	if err != nil {
 		t.Fatalf("TypeRegistry: %v", err)

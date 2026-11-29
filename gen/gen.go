@@ -94,16 +94,14 @@ func (g *Generator) markRegistered(fullName FullName) {
 
 // resolveTypes assigns an identifier to every registered type.
 //
-// Pinned identifiers (WithType) are used as they are. When none is
-// pinned the types are numbered in registration order, which keeps the previous
-// behaviour but renumbers payloads when a type is added or removed; pin the ids
-// in any format that has to outlive a build. Mixing pinned and automatic ids is
-// rejected, because it makes the numbering depend on both.
+// An explicit identifier in GeneratorConfig.Types is used as it is; every other
+// type gets the digest of its canonical identity under GeneratorConfig.TypeHash.
+// Two types that resolve to the same bytes fail with binco.ErrDuplicateType.
 func (g *Generator) resolveTypes() ([][]typeValue, error) {
-	explicit := len(g.typeIDs) > 0
-	next := 1
-	seenIDs := map[binco.Type]string{}
 	seenNames := map[string]string{}
+	type seenID struct{ name, identity string }
+	seenIDs := map[string]seenID{}
+
 	allGroups := g.typeGroups
 	if len(g.typedTypes) > 0 {
 		// Types with a typed serializer but no interface or versioned
@@ -116,6 +114,7 @@ func (g *Generator) resolveTypes() ([][]typeValue, error) {
 			}
 		}
 	}
+
 	groups := make([][]typeValue, 0, len(allGroups))
 	resolved := make(map[string]binco.Type, len(g.typeIDs))
 	for _, group := range allGroups {
@@ -126,24 +125,37 @@ func (g *Generator) resolveTypes() ([][]typeValue, error) {
 					binco.ErrDuplicateType, other, e.FullName, e.Name)
 			}
 			seenNames[e.Name] = string(e.FullName)
+
 			id, pinned := g.typeIDs[string(e.FullName)]
 			if !pinned {
-				if explicit {
-					return nil, fmt.Errorf("%w: no identifier for %s; pin every registered type with WithType, or none",
-						binco.ErrDuplicateType, e.FullName)
+				if e.Identity == "" {
+					return nil, fmt.Errorf("%w: %s has no type identity", binco.ErrDuplicateType, e.FullName)
 				}
-				id = binco.Type(next)
-				next++
+				id = g.opts.TypeHash.Sum(e.Identity)
+				if got, want := len(id), g.opts.TypeHash.Size(); got != want {
+					return nil, fmt.Errorf("%w: %s hashed to %d bytes, want %d",
+						binco.ErrDuplicateType, e.FullName, got, want)
+				}
 			}
-			if id == 0 {
-				return nil, fmt.Errorf("%w: %s has a non-positive identifier %d",
-					binco.ErrDuplicateType, e.FullName, id)
+			if len(id) == 0 {
+				return nil, fmt.Errorf("%w: %s has an empty identifier", binco.ErrDuplicateType, e.FullName)
 			}
-			if other, dup := seenIDs[id]; dup {
-				return nil, fmt.Errorf("%w: %s and %s share identifier %d",
-					binco.ErrDuplicateType, other, e.FullName, id)
+			if len(id) > binco.MaxTypeIDSize {
+				return nil, fmt.Errorf("%w: %s has a %d-byte identifier, maximum is %d",
+					binco.ErrDuplicateType, e.FullName, len(id), binco.MaxTypeIDSize)
 			}
-			seenIDs[id] = string(e.FullName)
+
+			key := string(id)
+			if other, dup := seenIDs[key]; dup {
+				return nil, fmt.Errorf("%w: %s (%s) and %s (%s) share identifier %s",
+					binco.ErrDuplicateType,
+					other.name, other.identity,
+					e.FullName, e.Identity,
+					id.String())
+			}
+			seenIDs[key] = seenID{name: string(e.FullName), identity: e.Identity}
+
+			id = id.Clone()
 			resolved[string(e.FullName)] = id
 			values = append(values, typeValue{Name: e.Name, ID: id})
 		}
@@ -156,7 +168,8 @@ func (g *Generator) resolveTypes() ([][]typeValue, error) {
 // TypeRegistry returns the identifier assigned to every registered type, keyed by
 // full type name.
 //
-// With pinned identifiers the result is stable across builds, so it can be
+// Identifiers are deterministic: the same registration under the same
+// GeneratorConfig.TypeHash produces the same mapping across builds, so it can be
 // committed as a golden file and compared in CI.
 func (g *Generator) TypeRegistry() (map[string]binco.Type, error) {
 	if _, err := g.resolveTypes(); err != nil {
@@ -164,7 +177,7 @@ func (g *Generator) TypeRegistry() (map[string]binco.Type, error) {
 	}
 	out := make(map[string]binco.Type, len(g.resolvedTypes))
 	for name, id := range g.resolvedTypes {
-		out[name] = id
+		out[name] = id.Clone()
 	}
 	return out, nil
 }
@@ -261,6 +274,10 @@ func (g *Generator) addType(entries []typeEntry) {
 
 // entryFor names one type that receives a stream identifier.
 func (g *Generator) entryFor(t reflect.Type) (entry typeEntry, err error) {
+	identity, err := TypeIdentity(t)
+	if err != nil {
+		return typeEntry{}, err
+	}
 	cname, err := TypeCompleteName(t)
 	if err != nil {
 		return typeEntry{}, err
@@ -272,6 +289,7 @@ func (g *Generator) entryFor(t reflect.Type) (entry typeEntry, err error) {
 	return typeEntry{
 		Name:     t.Name(),
 		FullName: fullName,
+		Identity: identity,
 	}, nil
 }
 
@@ -547,12 +565,19 @@ func NewGenerator(conf *GeneratorConfig) (g *Generator, err error) {
 	return
 }
 
-// typeIDsFor resolves the pinned identifiers to the full names the templates use.
+// typeIDsFor resolves the explicit identifiers to the full names the templates use.
 func typeIDsFor(settings GeneratorConfig, converter TypeNameConverter) (
 	typeIDs map[string]binco.Type, err error,
 ) {
 	typeIDs = make(map[string]binco.Type, len(settings.Types))
 	for t, id := range settings.Types {
+		if len(id) == 0 {
+			return nil, binco.ErrOverflow
+		}
+		if len(id) > binco.MaxTypeIDSize {
+			return nil, fmt.Errorf("%w: identifier of %v is %d bytes, maximum is %d",
+				binco.ErrTooLargeLength, t, len(id), binco.MaxTypeIDSize)
+		}
 		cname, cerr := TypeCompleteName(t)
 		if cerr != nil {
 			return nil, cerr
@@ -561,7 +586,7 @@ func typeIDsFor(settings GeneratorConfig, converter TypeNameConverter) (
 		if ferr != nil {
 			return nil, ferr
 		}
-		typeIDs[string(fullName)] = id
+		typeIDs[string(fullName)] = id.Clone()
 	}
 	return typeIDs, nil
 }
@@ -576,6 +601,7 @@ type queuedTemplate struct {
 type typeEntry struct {
 	Name     string
 	FullName FullName
+	Identity string
 }
 
 // typeValue is one rendered identifier: the constant name and its literal value.

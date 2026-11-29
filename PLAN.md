@@ -8,9 +8,9 @@
 
 - [x] Phase 1 — core `binco.Type`
 - [x] Phase 2 — runtime codecs, fixtures, fuzz/golden tests
-- [ ] Phase 3 — generator deterministic IDs
-- [ ] Phase 4 — templates and generated code
-- [ ] Phase 5 — CLI and annotations
+- [x] Phase 3 — generator deterministic IDs
+- [x] Phase 4 — templates and generated code
+- [x] Phase 5 — CLI and annotations
 - [ ] Phase 6 — documentation
 - [ ] Phase 7 — full verification
 

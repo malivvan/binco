@@ -90,7 +90,7 @@ first.
   //binco:stream
   package people
 
-  //binco:type=1;typed;validator=validatePerson
+  //binco:typed;validator=validatePerson
   type Person struct {
       internalID uint64    //binco:ignore
       Born       time.Time //binco:time=secutc
@@ -122,6 +122,8 @@ PACKAGE SCOPE
   elemvalidator=<name>       default gen.TypeConfig.ElemValidator
   keyvalidator=<name>        default gen.TypeConfig.KeyValidator
   time=<unit>                default gen.TypeConfig.TimeUnit
+  typehash=<bits>            gen.GeneratorConfig.TypeHash: 32, 64 (default),
+                             128 or 256
 
 import, any and anydefined may be repeated. stream, unsafe and hybrid are
 mutually exclusive and generator-wide; the check covers flags hoisted from
@@ -136,7 +138,10 @@ TYPE SCOPE
   versioned                  AddVersioned(t, gen.VersionConfig{Versions: ...})
   typed                      an additional g.AddTyped(t)
   serializer=<name>          gen.GeneratorConfig.SerializerNames
-  type=<positive int>        gen.GeneratorConfig.Types
+  typeid=<hex>               gen.GeneratorConfig.Types: an explicit identifier
+                             instead of the hash of the type's canonical name;
+                             1 to 32 bytes, even number of hex digits, optional
+                             0x prefix
   validator=<name>           gen.StructConfig.Validator /
                              gen.TypeConfig.Validator
   num=<enc>                  gen.TypeConfig.NumEncoding
@@ -181,6 +186,17 @@ gen.FieldConfig per struct field in declaration order, including ignored
 fields. A field that declares several names (A, B string) counts once per
 name. Ignore is a gen.FieldConfig field, so it cannot be combined with the
 other field keys.
+
+TYPE IDENTIFIERS
+
+Type identifiers are deterministic. The generator hashes the type's canonical
+identity, "package import path + '.' + type name", with XXH32 (32 bits),
+XXH3-64 (64 bits, the default), XXH3-128 (128 bits) or HighwayHash-256
+(256 bits). Use package-scope typehash=<bits> to select a width. Use
+typeid=<hex> on a type to override the computed identifier. Two types in one
+run that resolve to the same identifier fail generation with
+binco.ErrDuplicateType; generation also fails when an explicit identifier is
+empty, longer than 32 bytes, or collides with a computed one.
 
 VALUES
 

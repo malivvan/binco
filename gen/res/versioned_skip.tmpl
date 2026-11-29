@@ -6,9 +6,9 @@ if err != nil {
 	return
 }
 var n1 int
-switch typ {
+switch string(typ) {
 {{- range $i, $e := .Versions }}
-	case {{ Serializer.TypeIDVar $e }}:
+	case string({{ Serializer.TypeIDVar $e }}):
 		n1, err = {{ Serializer.TypedSerializerVar $e }}.SkipData({{ $ulp }})
 {{- end }}
 	default:

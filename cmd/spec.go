@@ -3,9 +3,9 @@ package main
 import (
 	"fmt"
 	"go/token"
-	"strconv"
 	"strings"
 
+	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/gen"
 )
 
@@ -33,6 +33,8 @@ type GenConfig struct {
 	Any     []TypeRef
 	// AnyDefined lists the defined-type implementations of the empty interface.
 	AnyDefined []TypeRef
+	// TypeHash selects the digest used for generated identifiers.
+	TypeHash gen.TypeHash
 	// TypeOpts are the defaults every directed type inherits.
 	TypeOpts TypeConfig
 }
@@ -77,8 +79,9 @@ type Type struct {
 
 	// Serializer is the WithSerializer name ("" means none).
 	Serializer string
-	// Type is the pinned stream identifier (0 means none).
-	Type int
+	// TypeID is the explicit identifier from typeid=; nil means "hash the
+	// canonical identity".
+	TypeID binco.Type
 	// Typed adds the typed serializer after the base one.
 	Typed bool
 
@@ -462,6 +465,16 @@ func applyGenParams(gc *GenConfig, ps params) error {
 			gc.AnyDefined = append(gc.AnyDefined, ref)
 		}
 	}
+	if v, ok := ps.get("typehash"); ok {
+		h, err := gen.ParseTypeHash(v)
+		if err != nil {
+			return fmt.Errorf("typehash: %w", err)
+		}
+		if gc.TypeHash != gen.TypeHashDefault && gc.TypeHash != h {
+			return fmt.Errorf("conflicting typehash values %s and %s", gc.TypeHash, h)
+		}
+		gc.TypeHash = h
+	}
 	return parseTypeConfig(ps, &gc.TypeOpts)
 }
 
@@ -494,12 +507,12 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 		}
 		t.Serializer = v
 	}
-	if v, ok := ps.get("type"); ok {
-		id, convErr := strconv.Atoi(v)
-		if convErr != nil || id <= 0 {
-			return false, false, false, fmt.Errorf("typ: %q is not a positive integer", v)
+	if v, ok := ps.get("typeid"); ok {
+		id, idErr := binco.TypeFromHex(v)
+		if idErr != nil {
+			return false, false, false, fmt.Errorf("typeid: %w", idErr)
 		}
-		t.Type = id
+		t.TypeID = id
 	}
 	if v, ok := ps.get("underlyingtime"); ok {
 		unit, unitErr := parseTimeUnit(v)
@@ -583,6 +596,16 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 		}
 		if current != 1 {
 			return false, false, false, fmt.Errorf("versions: exactly one current version is required, got %d", current)
+		}
+	}
+	if len(t.TypeID) > 0 {
+		switch {
+		case t.Interface:
+			return false, false, false, fmt.Errorf("typeid does not apply to an interface declaration")
+		case t.Versioned:
+			return false, false, false, fmt.Errorf("typeid does not apply to a versioned declaration")
+		case len(t.Instances) > 0:
+			return false, false, false, fmt.Errorf("typeid cannot be combined with instances")
 		}
 	}
 	return stream, unsafe, notUnsafe, nil

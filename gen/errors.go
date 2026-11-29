@@ -25,3 +25,12 @@ var ErrNoSerializer = errors.New("no serializer for type")
 // Register the implementations with RegisterInterface(reflect.TypeFor[any](),
 // ...) before adding the types that hold them.
 var ErrNoAnySerializer = errors.New("no serializer for the empty interface")
+
+// ErrInvalidTypeHash reports a TypeHash value the generator does not define.
+var ErrInvalidTypeHash = errors.New("gen: invalid type hash")
+
+// NewInvalidTypeHashError reports an undefined TypeHash.
+func NewInvalidTypeHashError(v TypeHash) error {
+	return fmt.Errorf("%w: %d; use gen.TypeHash32, TypeHash64, TypeHash128 or TypeHash256",
+		ErrInvalidTypeHash, int(v))
+}

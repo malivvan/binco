@@ -57,6 +57,16 @@ func newTestModule(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// -dry-run and -check run the generator with -mod=readonly. A real user
+	// module needs xxhash in go.sum; the fixture copies the library module's
+	// sums so the read-only modes can be exercised without network access.
+	sum, err := os.ReadFile(filepath.Join(repoRoot(t), "go.sum"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.sum"), sum, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	return dir
 }
 
@@ -74,7 +84,7 @@ package people
 
 import "time"
 
-//binco:type=1;typed;validator=validatePerson
+//binco:typeid=01;typed;validator=validatePerson
 type Person struct {
 	internalID uint64    //binco:ignore
 	Born       time.Time //binco:time=secutc
@@ -85,7 +95,7 @@ func (Person) kind() string { return "person" }
 
 func validatePerson(p Person) error { return nil }
 
-//binco:type=2;num=fixed
+//binco:typeid=02;num=fixed
 type Count int
 
 //binco:interface;impls=Person;marshaller

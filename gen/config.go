@@ -43,11 +43,15 @@ type GeneratorConfig struct {
 	Imports []Import
 	// SerializerNames overrides the serializer name generated for a type.
 	SerializerNames map[reflect.Type]string
-	// Types pins the stream identifier of a type that is registered as a versioned
-	// type or as an interface implementation. Without it the generator numbers
-	// the types in registration order, so adding or removing one renumbers the
-	// others and old payloads decode as the wrong type.
+	// Types overrides the identifier of a type that is registered as a versioned
+	// type or as an interface implementation. An entry is optional: every type
+	// without one gets the digest of its canonical identity. Values must be 1 to
+	// binco.MaxTypeIDSize bytes and are not required to match TypeHash.Size.
 	Types map[reflect.Type]binco.Type
+	// TypeHash selects the digest of the generated type identifiers. The zero
+	// value selects the 64-bit XXH3 digest. Changing it changes every generated
+	// identifier.
+	TypeHash TypeHash
 	// Mode selects the codec family the generated codecs use.
 	Mode Mode
 	// Stream generates codecs for readers and writers instead of byte slices.
@@ -136,12 +140,19 @@ func (o GeneratorConfig) normalize() (GeneratorConfig, error) {
 		}
 		aliases[ImportPath(imp.Path)] = Alias(imp.Alias)
 	}
+	if !o.TypeHash.Valid() {
+		return o, NewInvalidTypeHashError(o.TypeHash)
+	}
 	for t, id := range o.Types {
 		if IsAny(t) {
 			return o, NewUnsupportedTypeTypeError(t)
 		}
-		if id == 0 {
+		if len(id) == 0 {
 			return o, binco.ErrOverflow
+		}
+		if len(id) > binco.MaxTypeIDSize {
+			return o, fmt.Errorf("%w: identifier of %v is %d bytes, maximum is %d",
+				binco.ErrTooLargeLength, t, len(id), binco.MaxTypeIDSize)
 		}
 	}
 	o.importAliases = aliases

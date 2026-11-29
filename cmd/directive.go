@@ -68,10 +68,10 @@ var allowedKeys = map[scope]map[string]bool{
 		"import": true, "any": true, "anydefined": true,
 		"validator": true, "num": true, "lenenc": true,
 		"lenvalidator": true, "elemvalidator": true, "keyvalidator": true,
-		"time": true,
+		"time": true, "typehash": true,
 	},
 	scopeType: {
-		"serializer": true, "type": true, "validator": true,
+		"serializer": true, "typeid": true, "validator": true,
 		"num": true, "lenenc": true, "lenvalidator": true,
 		"elemvalidator": true, "keyvalidator": true, "time": true,
 		"underlyingtime": true, "impls": true, "definedimpls": true,

@@ -67,7 +67,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 			if err = g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), StructConfig{}); err != nil {
 				t.Fatalf("AddStruct: %v", err)
 			}
-			g.addType([]typeEntry{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct"}})
+			g.addType([]typeEntry{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct", Identity: "testdata.SimpleStruct"}})
 			g.rootTmpl = brokenTemplates(t, tc.name)
 
 			var buf bytes.Buffer
@@ -85,8 +85,8 @@ func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
-	g.typeGroups = [][]typeEntry{{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct"}}}
-	g.typeIDs = map[string]binco.Type{"testdata.SimpleStruct": 0}
+	g.typeGroups = [][]typeEntry{{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct", Identity: "testdata.SimpleStruct"}}}
+	g.typeIDs = map[string]binco.Type{"testdata.SimpleStruct": nil}
 	if _, err := g.resolveTypes(); !errors.Is(err, binco.ErrDuplicateType) {
 		t.Fatalf("resolveTypes with identifier 0 = %v, want ErrDuplicateType", err)
 	}
@@ -126,8 +126,8 @@ func TestTypeTypeEntryReportsConversionErrors(t *testing.T) {
 func TestTypeIDsForReportsConversionErrors(t *testing.T) {
 	settings := conflictingAliasConfig(t)
 	settings.Types = map[reflect.Type]binco.Type{
-		reflect.TypeFor[testdata.SameName](): 1,
-		reflect.TypeFor[other.SameName]():    2,
+		reflect.TypeFor[testdata.SameName](): {0x01},
+		reflect.TypeFor[other.SameName]():    {0x02},
 	}
 	if _, err := typeIDsFor(settings, NewTypeNameConverter(&settings)); err == nil {
 		t.Fatal("typeIDsFor ignored a failing conversion")

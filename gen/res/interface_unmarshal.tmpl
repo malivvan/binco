@@ -11,12 +11,12 @@ if err != nil {
 	return
 }
 var n1 int
-switch typ {
-	case 0:
+switch string(typ) {
+	case "":
 		// The writer stored a nil interface value.
 		return nil, n, nil
 {{- range $e := .Impls }}
-	case {{ Serializer.TypeIDVar $e }}:
+	case string({{ Serializer.TypeIDVar $e }}):
 		{{ $v }}, n1, err = {{ Serializer.TypedSerializerVar $e }}.UnmarshalData({{ $ulp }})
 {{- end }}
 	default:

@@ -369,8 +369,8 @@ func validateGenericDecl(ts *ast.TypeSpec, ty *Type) error {
 	if ty.Interface || ty.Versioned {
 		return fmt.Errorf("%s: generic interfaces and versioned types are not supported", ts.Name.Name)
 	}
-	if ty.Type != 0 {
-		return fmt.Errorf("%s: type= is not allowed on a generic declaration; use a concrete alias when pinning an identifier", ts.Name.Name)
+	if len(ty.TypeID) > 0 {
+		return fmt.Errorf("%s: typeid= is not allowed on a generic declaration; use a concrete alias when pinning an identifier", ts.Name.Name)
 	}
 	if ty.Serializer != "" && len(ty.Instances) > 1 {
 		return fmt.Errorf("%s: serializer= is ambiguous with several instances; use instances=Pair[int,string]:Name", ts.Name.Name)
