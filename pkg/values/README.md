@@ -143,7 +143,7 @@ The byte layout is described in the stream format guide:
 [slices and arrays](../stream/README.md#slices-and-arrays),
 [maps](../stream/README.md#maps) and
 [pointers](../stream/README.md#pointers). A first end-to-end example is in the
-main README's [quick start](../../README.md#5-getting-started).
+main README's [quick start](../../README.md#22-a-number).
 
 ## Stream twin
 
