@@ -61,6 +61,7 @@ var retiredNames = map[string]string{
 	"wirefmt":              "the streaming packages live under stream",
 	"zerocopy":             "the package is called direct",
 	"composite":            "the package is called compose",
+	"wireio":               "the internal package is called streamio",
 	"zerocpy":              "the package is called direct",
 	"NewValid":             "every constructor honours validators; there is no NewValid* family",
 	"ErrTooSmallByteSlice": "split into ErrTruncated and ErrBufferTooSmall",

@@ -169,7 +169,7 @@ Streaming-only rules (the buffer side has no counterpart):
   still needs the bytes of the next message. `stream.NewDecoder` owns one
   `bufio.Reader` and is the fast path for a stream the codec consumes.
 * Lengths are never turned into an upfront allocation; blobs grow with the bytes
-  that arrive (`internal/wireio`).
+  that arrive (`internal/streamio`).
 
 ## 4. Architecture
 
@@ -278,7 +278,7 @@ import it.
 | `le` | little-endian fixed-width coding in a `[]byte` | `scalar`, `direct` |
 | `lew` | the same over an `io.Reader`/`io.Writer` | `stream/scalar`, `stream/direct` |
 | `fixedwidth` | decides whether a slice can be copied in bulk | both `compose` trees |
-| `wireio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
+| `streamio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
 | `importfix` | prunes unused imports, dedupes, groups, gofmts | `emitter` |
 | `modpath` | module and import path validation | `emitter/typename`, `emitter/config/gen` |
 | `doccheck` | the README/AGENTS consistency checks behind `make doc-check` | the docs test |
@@ -496,7 +496,7 @@ representative value of every codec family it checks that:
 * a nine-byte payload declaring a `MaxInt64` length fails immediately and
   allocates less than 8 MiB;
 * a reader that keeps returning `(0, nil)` fails with `io.ErrNoProgress` instead
-  of blocking (`internal/wireio.CopyN` bounds the empty reads, and
+  of blocking (`internal/streamio.CopyN` bounds the empty reads, and
   `internal/lew`'s fixed-width reads go through it);
 * an I/O error in the middle of a value reaches the caller unchanged;
 * every truncation of every value fails cleanly and never reads past the input;
@@ -629,7 +629,7 @@ Release checklist:
   `path/filepath`: `filepath.Join` produces backslashes on Windows, which the
   generator's scanner rejects, so the generator would stop working there.
 * **Stalled readers.** `io.ReadFull`/`io.CopyN` spin forever on a reader that
-  returns `(0, nil)`. The streaming tree uses `internal/wireio` for anything that
+  returns `(0, nil)`. The streaming tree uses `internal/streamio` for anything that
   reads a known number of bytes.
 * **Fuzz seeds.** A failing input is written next to the package; commit it, do
   not delete it.

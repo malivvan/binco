@@ -2,7 +2,7 @@ package direct
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/internal/wireio"
+	"github.com/malivvan/binco/internal/streamio"
 	"github.com/malivvan/binco/stream"
 	"github.com/malivvan/binco/stream/compose"
 	stropts "github.com/malivvan/binco/stream/config/string"
@@ -52,7 +52,7 @@ func (s textView) Unmarshal(r stream.Reader) (v string, n int, err error) {
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = wireio.ReadFixed(r, length)
+	body, n1, err = streamio.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return
@@ -88,7 +88,7 @@ func (s checkedText) Unmarshal(r stream.Reader) (v string, n int, err error) {
 	}
 	var n1 int
 	var body []byte
-	body, n1, err = wireio.ReadFixed(r, length)
+	body, n1, err = streamio.ReadFixed(r, length)
 	n += n1
 	if err != nil {
 		return

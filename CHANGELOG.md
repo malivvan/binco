@@ -35,6 +35,9 @@ from it.
 
 ### Changed
 
+- The internal stream helper package moved from `internal/wireio` to
+  `internal/streamio`. It is not public API; the exported behaviour of the
+  streaming codecs is unchanged.
 - The packages were renamed before 1.0.0: `codegen` → `emitter`, `wirefmt` →
   `stream`, `zerocopy` → `direct`, `composite` → `compose`. The wire bytes are
   unchanged; only import paths, package names and the customary `w…` aliases

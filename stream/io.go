@@ -5,7 +5,7 @@ import (
 	"io"
 	"sync"
 
-	"github.com/malivvan/binco/internal/wireio"
+	"github.com/malivvan/binco/internal/streamio"
 )
 
 // writerPool recycles the bufio.Writer that Encode needs when the destination
@@ -67,9 +67,9 @@ type readerAdapter struct {
 }
 
 func (r *readerAdapter) ReadByte() (b byte, err error) {
-	// wireio.ReadFull, not io.ReadFull: a reader that keeps returning (0, nil)
+	// streamio.ReadFull, not io.ReadFull: a reader that keeps returning (0, nil)
 	// must fail with io.ErrNoProgress instead of spinning.
-	if _, err = wireio.ReadFull(r.r, r.buf[:]); err != nil {
+	if _, err = streamio.ReadFull(r.r, r.buf[:]); err != nil {
 		return
 	}
 	return r.buf[0], nil

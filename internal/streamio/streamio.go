@@ -1,11 +1,11 @@
-// Package wireio reads length-prefixed payloads from a stream.
+// Package streamio reads length-prefixed payloads from a stream.
 //
 // Both streaming text packages need the same two operations, and both need the
 // same three rules: the buffer grows with the bytes that actually arrive, so a
 // declared length that the stream never delivers costs nothing, a truncation is
 // io.ErrUnexpectedEOF rather than a clean io.EOF, and a reader that stops
 // producing data fails with io.ErrNoProgress instead of spinning forever.
-package wireio
+package streamio
 
 import (
 	"bytes"
@@ -18,7 +18,7 @@ import (
 const maxEmptyReads = 100
 
 // errNegativeRead reports a reader that returned a negative count.
-var errNegativeRead = errors.New("wireio: reader returned a negative count")
+var errNegativeRead = errors.New("streamio: reader returned a negative count")
 
 // CopyN copies exactly n bytes from src to dst.
 //

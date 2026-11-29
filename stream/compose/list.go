@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/internal/fixedwidth"
-	"github.com/malivvan/binco/internal/wireio"
+	"github.com/malivvan/binco/internal/streamio"
 	"github.com/malivvan/binco/stream"
 	slopts "github.com/malivvan/binco/stream/config/slice"
 	"github.com/malivvan/binco/stream/varnum"
@@ -159,7 +159,7 @@ func unmarshalFixedSlice[T any](r stream.Reader, n, length, width int) (
 	if total == 0 {
 		return []T{}, n, nil
 	}
-	body, n1, err := wireio.ReadFixed(r, total)
+	body, n1, err := streamio.ReadFixed(r, total)
 	n += n1
 	if err != nil {
 		return nil, n, err
@@ -209,7 +209,7 @@ func SkipSlice[T any](elemSerializer stream.Serializer[T],
 			return n, binco.ErrTooLargeLength
 		}
 		var n1 int
-		n1, err = wireio.DiscardFixed(r, length*width)
+		n1, err = streamio.DiscardFixed(r, length*width)
 		n += n1
 		return n, err
 	}
