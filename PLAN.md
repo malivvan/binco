@@ -11,7 +11,7 @@ every file, flag, grammar rule, mapping and workflow change is spelled out.
 Executed in order; each line is committed on its own.
 
 - [x] 1. `cmd/go.mod` + `cmd/go.sum`, module builds
-- [ ] 2. `directive.go` + parser tests
+- [x] 2. `directive.go` + parser tests
 - [ ] 3. `spec.go` (model, enums, TypeRef)
 - [ ] 4. `scan.go` + scanner tests
 - [ ] 5. `render.go` + renderer tests
