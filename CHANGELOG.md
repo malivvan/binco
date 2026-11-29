@@ -9,6 +9,13 @@ from it.
 
 ### Changed
 
+- The `internal` helper subpackages (`le`, `lew`, `fixedwidth`, `streamio`,
+  `importfix`, `modpath`) were merged into the single `binco/internal` package;
+  the fixture types moved to `binco/internal/test`. Tiny files were folded into
+  their package's main files.
+
+### Changed
+
 - The documentation and README-example tooling moved from the
   `internal/doccheck` and `internal/docexamples` packages into a single
   build-ignored `main.go`; `make doc-check` and `make examples` run it with
@@ -220,7 +227,7 @@ from it.
   replaces the library with `..`, so the library's `go.mod` stays
   dependency-free and has no `go.sum`. Build it from a checkout with
   `make cli-build` or `cd cmd && go build -o ../binco .`.
-- The generator fixtures moved from `testdata/` to `testdata/`, so
+- The generator fixtures moved from `internal/test/` to `internal/test/`, so
   every package outside `internal/` belongs to the public API.
 - The README and `binco --help` note that "binco" is short for BINary COdec.
 - The `scripts/` directory is gone and the checks live where they are run:

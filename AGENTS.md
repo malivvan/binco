@@ -186,7 +186,7 @@ Streaming-only rules (the buffer side has no counterpart):
   still needs the bytes of the next message. `stream.NewDecoder` owns one
   `bufio.Reader` and is the fast path for a stream the codec consumes.
 * Lengths are never turned into an upfront allocation; blobs grow with the bytes
-  that arrive (`internal/streamio`).
+  that arrive (`internal`).
 
 ## 4. Architecture
 
@@ -220,7 +220,7 @@ Four invariants hold for every codec, including generated ones:
 ### 4.2 Layering
 
 ```
-emitter ──► templates ──► internal/importfix
+emitter ──► templates ──► internal
    │
    ├─► spec ◄── spec/builder ◄── scanner, classifier, typename
    └─► spec/converter
@@ -293,13 +293,8 @@ import it.
 
 | Package | Responsibility | Shared by |
 |---------|----------------|-----------|
-| `le` | little-endian fixed-width coding in a `[]byte` | `scalar`, `direct` |
-| `lew` | the same over an `io.Reader`/`io.Writer` | `stream/scalar`, `stream/direct` |
-| `fixedwidth` | decides whether a slice can be copied in bulk | both `values` trees |
-| `streamio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
-| `importfix` | prunes unused imports, dedupes, groups, gofmts | `emitter` |
-| `modpath` | module and import path validation | `emitter/typename`, `emitter/config/gen` |
-| `testdata` | fixture types used by the generator and codec tests | `emitter` tests |
+| `internal` | little-endian byte and stream coding, the bulk-copy decision, bounded stream reads, generated-import pruning and module-path validation | the codecs and `emitter` |
+| `internal/test` | fixture types used by the generator and codec tests | `emitter` tests |
 
 ## 5. Errors and panics
 
@@ -348,7 +343,7 @@ The format is specified in README §13 (The wire format). Repository-side rules:
 * **The wire bytes are little-endian on every host.** Every multi-byte value goes
   through `encoding/binary`'s explicit `LittleEndian` (or shifts); no codec
   reinterprets host memory. The only raw-memory path is the fixed-width slice
-  copy, gated by `internal/fixedwidth.Of` on `binco.HostLittleEndian`, which
+  copy, gated by `internal.Of` on `binco.HostLittleEndian`, which
   comes from `binary.NativeEndian` — never from a pointer probe.
   `endianness_test.go` pins the golden bytes on any host;
   `TestBigEndianHost` in `endianness_test.go` skips on little-endian hosts and
@@ -374,7 +369,7 @@ The format is specified in README §13 (The wire format). Repository-side rules:
 ### Pipeline
 
 ```
-Add*/Register*  ──► spec/builder ──► spec.* ──► text/template ──► internal/importfix ──► Generate
+Add*/Register*  ──► spec/builder ──► spec.* ──► text/template ──► internal ──► Generate
       │                  ▲
       │                  └── scanner + typename + classifier + spec/converter
       └── records queued work, foreign types, anonymous serializers, DTM groups
@@ -400,7 +395,7 @@ Add*/Register*  ──► spec/builder ──► spec.* ──► text/template 
 The import block is built from two sources: the fixed superset in
 `templates/imports.tmpl` (the codec packages, `fmt`, `reflect`) and the packages
 the converter resolved while building types (`TypeNameConverter.Imports`).
-`internal/importfix` then removes unused entries, deduplicates by path (keeping
+`internal.Process` then removes unused entries, deduplicates by path (keeping
 an explicit alias) and formats the file.
 
 Consequence: a package that appears **only inside a validator or migration
@@ -520,8 +515,7 @@ representative value of every codec family it checks that:
 * a nine-byte payload declaring a `MaxInt64` length fails immediately and
   allocates less than 8 MiB;
 * a reader that keeps returning `(0, nil)` fails with `io.ErrNoProgress` instead
-  of blocking (`internal/streamio.CopyN` bounds the empty reads, and
-  `internal/lew`'s fixed-width reads go through it);
+  of blocking (`internal.CopyN` bounds the empty reads, and the fixed-width reads go through it);
 * an I/O error in the middle of a value reaches the caller unchanged;
 * every truncation of every value fails cleanly and never reads past the input;
 * `Skip` reports the same outcome as `Unmarshal` for every prefix;
@@ -665,7 +659,7 @@ Release checklist:
   `path/filepath`: `filepath.Join` produces backslashes on Windows, which the
   generator's scanner rejects, so the generator would stop working there.
 * **Stalled readers.** `io.ReadFull`/`io.CopyN` spin forever on a reader that
-  returns `(0, nil)`. The streaming tree uses `internal/streamio` for anything that
+  returns `(0, nil)`. The streaming tree uses `internal.CopyN`/`internal.ReadFull` for anything that
   reads a known number of bytes.
 * **Fuzz seeds.** A failing input is written next to the package; commit it, do
   not delete it.
