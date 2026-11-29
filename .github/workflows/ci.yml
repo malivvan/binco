@@ -191,9 +191,9 @@ jobs:
             target: FuzzFixedWidth
           - package: ./scalar
             target: FuzzTime
-          - package: ./pointer
+          - package: ./values
             target: FuzzPointer
-          - package: ./pointer
+          - package: ./values
             target: FuzzPointerSlice
           - package: ./values
             target: FuzzType
@@ -213,9 +213,9 @@ jobs:
             target: FuzzTime
           - package: ./wire/values
             target: FuzzArray
-          - package: ./wire/pointer
+          - package: ./wire/values
             target: FuzzPointer
-          - package: ./wire/pointer
+          - package: ./wire/values
             target: FuzzPointerSlice
           - package: ./wire/values
             target: FuzzType

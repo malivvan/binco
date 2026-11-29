@@ -98,10 +98,9 @@ conventions and commands if you are changing the library itself.
   * [varint](#82-varint)
   * [scalar](#83-scalar)
   * [values](#84-values)
-  * [pointer](#85-pointer)
-  * [type identifiers](#86-type-identifiers)
-  * [config](#87-config)
-  * [wire](#88-wire)
+  * [type identifiers](#85-type-identifiers)
+  * [config](#86-config)
+  * [wire](#87-wire)
 * [Cheat sheet](#9-cheat-sheet)
 * [Error reference](#10-error-reference)
 * [Correctness guarantees and security](#11-correctness-guarantees-and-security)
@@ -207,7 +206,6 @@ import (
 	"github.com/malivvan/binco/varint"  // variable-length numbers
 	"github.com/malivvan/binco/scalar"  // fixed-width numbers and time
 	"github.com/malivvan/binco/values"  // bool, string, []byte, pointers, containers, arrays
-	"github.com/malivvan/binco/pointer" // pointer mapping
 	"github.com/malivvan/binco/wire"  // wire API
 )
 ```
@@ -401,7 +399,7 @@ type Serializer[T any] interface {
 
 Codecs are values, not functions with hidden state. The exported ones are
 package-level variables (`varint.Int`, `values.String`, `scalar.Uint64`,
-`scalar.Int32`, ...) and constructors (`values.NewSliceSerializer`, `pointer.NewPtrSerializer`,
+`scalar.Int32`, ...) and constructors (`values.NewSliceSerializer`, `values.PointerSerializer`,
 `values.NewTypedSerializer`, ...). Because the interface is generic, codecs combine: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
@@ -1103,8 +1101,9 @@ Decode with a validator to keep the pair consistent.
 
 A plain pointer codec writes every pointer by value: two fields pointing at
 the same value store it twice, and a cycle cannot be encoded at all. Pointer
-mapping (`pointer`) assigns an id to each pointer and writes the pointed-to data
-only the first time; later occurrences are the mapping flag plus the id.
+mapping (`values.PointerSerializer`) assigns an id to each pointer and writes the
+pointed-to data only the first time; later occurrences are the mapping flag plus
+the id.
 
 The complete program below stores one string in two fields and proves that the
 identity survives the round trip.
@@ -1139,28 +1138,27 @@ package main
 import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/pointer"
 )
 
 func MakeTwoPtrsSerializer() binco.Serializer[TwoPtrs] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return pointer.Wrap(ptrMap, revPointerMap, newTwoPtrsSerializer(ptrMap, revPointerMap))
+	return values.WrapPointer(ptrMap, revPointerMap, newTwoPtrsSerializer(ptrMap, revPointerMap))
 }
 
 func MakeEmbeddedPtrsSerializer() binco.Serializer[EmbeddedPtrs] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return pointer.Wrap(ptrMap, revPointerMap, newEmbeddedPtrsSerializer(ptrMap, revPointerMap))
+	return values.WrapPointer(ptrMap, revPointerMap, newEmbeddedPtrsSerializer(ptrMap, revPointerMap))
 }
 
 func newTwoPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) twoPtrsSerializer {
-	return twoPtrsSerializer{strPtrSerializer: pointer.NewPtrSerializer(ptrMap, revPointerMap, values.String)}
+	return twoPtrsSerializer{strPtrSerializer: values.PointerSerializer(ptrMap, revPointerMap, values.String)}
 }
 
 func newEmbeddedPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) embeddedPtrsSerializer {
 	return embeddedPtrsSerializer{
 
 		twoSerializer:  newTwoPtrsSerializer(ptrMap, revPointerMap),
-		ptr3Serializer: pointer.NewPtrSerializer(ptrMap, revPointerMap, values.String),
+		ptr3Serializer: values.PointerSerializer(ptrMap, revPointerMap, values.String),
 	}
 }
 
@@ -1324,11 +1322,11 @@ nil pointers: [1 1]
 
 The wiring rules:
 
-1. Every `pointer` codec of one value shares the same `PointerMap` and
+1. Every pointer codec of one value shares the same `PointerMap` and
    `ReversePointerMap`, or the ids will not match.
-2. Wrap the outermost codec with `pointer.Wrap`, which clears both maps around
-   every operation (including `Size`, which assigns ids). A wrapped codec is
-   stateful: give each goroutine its own maps.
+2. Wrap the outermost codec with `values.WrapPointer`, which clears both maps
+   around every operation (including `Size`, which assigns ids). A wrapped codec
+   is stateful: give each goroutine its own maps.
 3. Ids start at zero in encounter order and remember the type they were defined
    as; a mismatched reference is `binco.ErrPointerTypeMismatch`, never a
    reinterpreted
@@ -1341,8 +1339,8 @@ bookkeeping per pointer.
 ### 6.8 Cycles linked lists trees graphs
 
 A cycle is a pointer graph where following pointers returns to a node. The
-plain pointer codec cannot represent it; `pointer` can, because the second visit
-is written as an id. Each element is written once, and the back references become
+plain pointer codec cannot represent it; `values.PointerSerializer` can, because
+the second visit is written as an id. Each element is written once, and the back references become
 ids.
 
 **A doubly linked list.** Only the head, the tail and the length are data; the
@@ -1455,13 +1453,13 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pointer"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
 
 func MakeLinkedListSerializer[T any](valSerializer binco.Serializer[T]) binco.Serializer[LinkedList[T]] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return pointer.Wrap(ptrMap, revPointerMap, newLinkedListSerializer(ptrMap, revPointerMap, valSerializer))
+	return values.WrapPointer(ptrMap, revPointerMap, newLinkedListSerializer(ptrMap, revPointerMap, valSerializer))
 }
 
 func newLinkedListSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
@@ -1473,7 +1471,7 @@ func newLinkedListSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *bin
 	)
 
 	elem = elemSerializer[T]{valSerializer: valSerializer, elemPtrSerializer: &elemPtrSerializer}
-	elemPtrSerializer = pointer.NewPtrSerializer(ptrMap, revPointerMap, elem)
+	elemPtrSerializer = values.PointerSerializer(ptrMap, revPointerMap, elem)
 
 	return linkedListSerializer[T]{elemPtrSerializer: elemPtrSerializer}
 }
@@ -1755,7 +1753,6 @@ package main
 import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -1763,7 +1760,7 @@ func MakeGraphSerializer[T comparable, V any](keySerializer binco.Serializer[T],
 	valSerializer binco.Serializer[V],
 ) binco.Serializer[Graph[T, V]] {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return pointer.Wrap(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap, keySerializer, valSerializer))
+	return values.WrapPointer(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap, keySerializer, valSerializer))
 }
 
 func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
@@ -1779,8 +1776,8 @@ func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
 		edge   = edgeSerializer[T, V]{vertexPtrSerializer: &vertexPtrSerializer}
 		vertex = vertexSerializer[T, V]{valSerializer: valSerializer, edgesSerializer: &edgesSerializer}
 	)
-	edgePtrSerializer = pointer.NewPtrSerializer(ptrMap, revPointerMap, edge)
-	vertexPtrSerializer = pointer.NewPtrSerializer(ptrMap, revPointerMap, vertex)
+	edgePtrSerializer = values.PointerSerializer(ptrMap, revPointerMap, edge)
+	vertexPtrSerializer = values.PointerSerializer(ptrMap, revPointerMap, vertex)
 
 	edgesSerializer = values.NewMapSerializer(keySerializer, edgePtrSerializer)
 	verticesSerializer = values.NewMapSerializer(keySerializer, vertexPtrSerializer)
@@ -1959,10 +1956,11 @@ skipped: 45 bytes
 ```
 
 **Trees.** A tree with parent pointers has the same shape: use
-`pointer.NewPtrSerializer` for the parent and child pointers, and leave the root's
+`values.PointerSerializer` for the parent and child pointers, and leave the root's
 parent nil.
 
-**Depth.** `pointer` writes data the first time it meets a pointer, so a value is
+**Depth.** `values.PointerSerializer` writes data the first time it meets a
+pointer, so a value is
 written and read once. Recursion is bounded by `binco.MaxDepth`; a
 pathologically deep graph reports `binco.ErrTooDeep` instead of exhausting the
 stack.
@@ -3975,20 +3973,20 @@ allocates a new slice each time).
 
 ### 6.18 Concurrency
 
-* **Buffer codecs are stateless** (except `pointer`), so they are safe to share
-  across goroutines. A single `varint.Int` in a global is fine.
+* **Buffer codecs are stateless** (except the pointer-mapping codec), so they are
+  safe to share across goroutines. A single `varint.Int` in a global is fine.
 * **The plain pointer codec counts nesting in an atomic.** `values.NewPtrSerializer`
   keeps one atomic counter per serializer to bound recursion; it stays free of
   data races, and only extremely deep *concurrent* nesting (tens of thousands of
-  levels at once) could reach the limit. `pointer` counts per decoded value
-  instead.
-* **`pointer` codecs are stateful.** The maps are per-value state, so each goroutine
-  needs its own maps and its own wrapper:
+  levels at once) could reach the limit. `values.PointerSerializer` counts per
+  decoded value instead.
+* **`values.PointerSerializer` is stateful.** The maps are per-value state, so
+  each goroutine needs its own maps and its own wrapper:
 
   ```go
   func perRequest() binco.Serializer[Graph] {
       ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-      return pointer.Wrap(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap))
+      return values.WrapPointer(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap))
   }
   ```
 
@@ -5195,7 +5193,7 @@ public tag with no binaries.
 
 ## 8. Package guide
 
-The public codec packages are `varint`, `scalar`, `values` and `pointer`.
+The public codec packages are `varint`, `scalar` and `values`.
 `values` also owns the type identifiers and the option structs of its containers;
 `wire` mirrors each of them for readers and writers, and `emitter` is the code
 generator covered in [Code generation](#7-code-generation).
@@ -5262,7 +5260,7 @@ limited := binco.ValidatorFn[int](func(n int) error {
 })
 ```
 
-**Pointer maps** (used by `pointer`)
+**Pointer maps** (used by `values.PointerSerializer`)
 
 ```go
 ptrMap := binco.NewPointerMap()           // Put(unsafe.Pointer, reflect.Type) int,
@@ -5415,24 +5413,24 @@ with reflection that its two type parameters really describe an array of the
 element type and panics with `binco.ErrWrongArrayType` if they do not; decoding
 then fills the array memory in place instead of going through a temporary slice.
 
-### 8.5 pointer
-
-Pointer mapping: pointer identity, shared references and cycles.
+**Pointer identity.** `values.NewPtrSerializer` writes a pointer by value;
+`values.PointerSerializer` writes the pointed-to data once and refers to it by
+identifier afterwards, so shared references and cycles survive the round trip:
 
 ```go
 ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 
-ptrCodec := pointer.NewPtrSerializer(ptrMap, revPointerMap, baseCodec) // *Base
-wrapped := pointer.Wrap(ptrMap, revPointerMap, anyCodec)       // resets the maps per call
+ptrCodec := values.PointerSerializer(ptrMap, revPointerMap, baseCodec) // *Base
+wrapped := values.WrapPointer(ptrMap, revPointerMap, anyCodec) // resets the maps per call
 ```
 
 Wiring rules:
 
-1. Every `pointer` codec of one value shares the same pair of maps.
-2. The outermost codec is wrapped with `pointer.Wrap`, which clears both maps
-   around every operation (including `Size`, which assigns ids). Calling `Size` or
-   `Marshal` on an inner codec directly leaves ids behind and breaks the
-   `Size`/`Marshal` invariant.
+1. Every pointer codec of one value shares the same pair of maps.
+2. The outermost codec is wrapped with `values.WrapPointer`, which clears both
+   maps around every operation (including `Size`, which assigns ids). Calling
+   `Size` or `Marshal` on an inner codec directly leaves ids behind and breaks
+   the `Size`/`Marshal` invariant.
 3. A wrapped codec is not safe for concurrent use; give each goroutine its own
    maps (see [Concurrency](#618-concurrency)).
 
@@ -5444,7 +5442,7 @@ instead of
 being cast with `unsafe.Pointer`. Recursive references stop at
 `binco.MaxDepth` with `binco.ErrTooDeep`.
 
-### 8.6 type identifiers
+### 8.5 type identifiers
 
 Type identifiers in front of payloads.
 
@@ -5466,7 +5464,7 @@ positive. `OptionalTypeSerializer` has the same encoding and accepts zero, which
 the reserved marker for a nil interface value; the generated interface codecs use
 it, so a nil value round-trips. The two agree on every non-zero identifier.
 
-### 8.7 config
+### 8.6 config
 
 Each container codec has a package under `config`. Options are function values
 applied to an `Options` struct; `Apply` is exported so generated code and your
@@ -5497,7 +5495,7 @@ The wire tree has the same options under `binco/wire/config/*`. In both
 trees the plain constructors honour the validators, so `WithLenValidator` is never
 silently ignored.
 
-### 8.8 wire
+### 8.7 wire
 
 The wire API mirrors the buffer API:
 
@@ -5563,7 +5561,7 @@ type MarshallerTyped interface {
 }
 ```
 
-Subpackages: `wire/varint`, `wire/scalar`, `wire/values` and `wire/pointer`.
+Subpackages: `wire/varint`, `wire/scalar` and `wire/values`.
 `wire/values` has no view codec: a wire cannot hand out a view of bytes it has not
 read, so every string and byte slice is copied while decoding.
 
@@ -5597,10 +5595,10 @@ values.NewTypedSerializer(MyType, myCodec)
 values.TypeID.Unmarshal(bs)
 serializer.UnmarshalData(bs) / serializer.SkipData(bs)
 
-// Pointer mapping
+// Pointer identity
 ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-pointer.NewPtrSerializer(ptrMap, revPointerMap, base)
-pointer.Wrap(ptrMap, revPointerMap, outer)
+values.PointerSerializer(ptrMap, revPointerMap, base) // base by identity
+values.WrapPointer(ptrMap, revPointerMap, outer)      // clears the maps per call
 
 // Zero copy
 values.StringView.Unmarshal(bs)     // aliases bs
@@ -5932,12 +5930,12 @@ list               ->  [3 2 0 20 2 0 2 1 40]
 [2 1]    mapping flag, id 1, then the value 20 (ZigZag 40)
 ```
 
-Ids start at zero in encounter order and are shared by every `pointer` codec of one
+Ids start at zero in encounter order and are shared by every pointer codec of one
 values. An id remembers the type it was decoded as, and a reference is only
 resolved when that type matches: a payload cannot make a `*string` out of an
 `*int`, and the mismatch is reported as `binco.ErrPointerTypeMismatch`.
 
-Both pointer codecs bound their recursion. `pointer` counts depth per decoded
+Both pointer codecs bound their recursion. `values.PointerSerializer` counts depth per decoded
 value and stops at `binco.MaxDepth` (1000); the plain pointer codec shares one
 atomic counter per serializer and stops at `binco.MaxPointerDepth` (10000). A
 payload of nested pointers therefore returns `binco.ErrTooDeep` instead of
@@ -6115,8 +6113,8 @@ identical. You cannot hand a `[]byte` to a wire codec without a
 consumes one values. Check the returned `n` if you require the payload to be
 fully consumed.
 
-**Does `pointer` work with the wire API?** Yes: `wire/pointer` mirrors `pointer`; the
-same rules apply.
+**Does pointer identity work with the wire API?** Yes: `wire/values` has the same
+`PointerSerializer` and `WrapPointer`, and the same rules apply.
 
 **Is the generated code stable across versions?** The format is; the generated
 source can change when the generator improves. Commit the generated file and

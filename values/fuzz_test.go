@@ -106,6 +106,56 @@ func FuzzPtr(f *testing.F) {
 	})
 }
 
+// FuzzPointer decodes arbitrary bytes as a shared pointer. A payload of nested
+// references used to recurse until the stack died; the codec now stops with
+// ErrTooDeep, so the fuzzer can explore the space safely.
+func FuzzPointer(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {1}, {2}, {2, 0}, {2, 0, 2}, {2, 0, 4},
+		{1, 1, 1, 1, 1, 1, 1, 1},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		ptrMap := binco.NewPointerMap()
+		revPointerMap := binco.NewReversePointerMap()
+		serializer := values.WrapPointer(ptrMap, revPointerMap,
+			values.PointerSerializer(ptrMap, revPointerMap, varint.Int))
+
+		_, n, err := serializer.Unmarshal(bs)
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		if err != nil {
+			return
+		}
+		if skipN, skipErr := serializer.Skip(bs); skipErr != nil || skipN != n {
+			t.Fatalf("Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
+		}
+	})
+}
+
+// FuzzPointerSlice decodes arbitrary bytes as a slice of shared pointers.
+func FuzzPointerSlice(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {1, 2, 0}, {2, 2, 0, 2, 0}, {1, 1},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		ptrMap := binco.NewPointerMap()
+		revPointerMap := binco.NewReversePointerMap()
+		element := values.PointerSerializer(ptrMap, revPointerMap, varint.Int)
+		serializer := values.WrapPointer(ptrMap, revPointerMap, values.NewSliceSerializer(element))
+
+		_, n, err := serializer.Unmarshal(bs)
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		_ = err
+	})
+}
+
 // checkCodec asserts the invariants every codec promises: decoding arbitrary
 // bytes never panics, the consumed count stays in range, Skip agrees with
 // Unmarshal, and a value that decoded round-trips.

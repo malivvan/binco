@@ -136,6 +136,48 @@ func FuzzArray(f *testing.F) {
 	})
 }
 
+// FuzzPointer decodes arbitrary bytes as a shared pointer through the wire API.
+func FuzzPointer(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {1}, {2}, {2, 0}, {2, 0, 2}, {1, 1, 1, 1},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
+		ser := values.WrapPointer(pm, rpm, values.PointerSerializer(pm, rpm, varint.Int))
+		_, n, err := ser.Unmarshal(bytes.NewReader(bs))
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		if err != nil {
+			return
+		}
+		if skipN, skipErr := ser.Skip(bytes.NewReader(bs)); skipErr != nil || skipN != n {
+			t.Fatalf("Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
+		}
+	})
+}
+
+// FuzzPointerSlice decodes arbitrary bytes as a slice of shared pointers.
+func FuzzPointerSlice(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {1, 2, 0}, {2, 2, 0, 2, 0},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
+		el := values.PointerSerializer(pm, rpm, varint.Int)
+		ser := values.WrapPointer(pm, rpm, values.NewSliceSerializer(el))
+		_, n, err := ser.Unmarshal(bytes.NewReader(bs))
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		_ = err
+	})
+}
+
 func checkCodec[T any](t *testing.T, name string, ser wire.Serializer[T],
 	bs []byte,
 ) {

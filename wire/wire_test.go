@@ -14,7 +14,6 @@ import (
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	wpointer "github.com/malivvan/binco/wire/pointer"
 	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
@@ -171,9 +170,9 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrSerializer = wpointer.NewPtrSerializer(ptrMap, revPointerMap, wvarint.Int)
+	var ptrSerializer = wvalues.PointerSerializer(ptrMap, revPointerMap, wvarint.Int)
 
-	var listSerializer = wpointer.Wrap(ptrMap, revPointerMap, wvalues.NewSliceSerializer(ptrSerializer))
+	var listSerializer = wvalues.WrapPointer(ptrMap, revPointerMap, wvalues.NewSliceSerializer(ptrSerializer))
 
 	a, b := 10, 20
 	bs := encode(t, listSerializer, []*int{&a, &a, &b})

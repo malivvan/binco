@@ -6,9 +6,9 @@ import (
 	"github.com/malivvan/binco/wire"
 )
 
-// The fixed-width codecs delegate the byte-level work to internal/lew, which
-// package wire/direct shares. Each value is assembled in a local buffer and
-// written with one call, or read with one io.ReadFull.
+// The fixed-width codecs delegate the byte-level work to internal/lew. Each
+// value is assembled in a local buffer and written with one call, or read with
+// one io.ReadFull.
 
 // writeLE64 writes a 64-bit value in little-endian order.
 func writeLE64[T binco.Integer64](t T, w wire.Writer) (int, error) {

@@ -5,8 +5,8 @@ import (
 	"github.com/malivvan/binco/internal"
 )
 
-// The fixed-width codecs delegate the byte-level work to internal/le, which
-// package direct shares. The encoding is little-endian on every host.
+// The fixed-width codecs delegate the byte-level work to internal/le. The
+// encoding is little-endian on every host.
 
 // putLE64 writes t as eight little-endian bytes.
 func putLE64[T binco.Integer64](t T, bs []byte) int { return internal.Put64(bs, t) }
