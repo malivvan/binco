@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco"
 	arropts "github.com/malivvan/binco/config/array"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 func TestApply(t *testing.T) {
@@ -19,12 +19,12 @@ func TestApply(t *testing.T) {
 	)
 	o := arropts.Options[int]{}
 	arropts.Apply([]arropts.SetOption[int]{
-		arropts.WithLenSerializer[int](varnum.PositiveInt),
+		arropts.WithLenSerializer[int](varint.PositiveInt),
 		arropts.WithElemValidator[int](vl),
 		nil,
 	}, &o)
 
-	if o.LenSerializer != varnum.PositiveInt {
+	if o.LenSerializer != varint.PositiveInt {
 		t.Fatal("WithLenSerializer was not applied")
 	}
 	if o.ElemVl == nil {

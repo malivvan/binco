@@ -485,7 +485,7 @@ func TestAnyMapKeyIsRejected(t *testing.T) {
 // itself, and an array's length was missing entirely. [3]int and [4]int then
 // shared one serializer (the generated code did not compile), and a slice with
 // the default length shared one with a slice whose length is written by
-// varnum.Int (silently changing the bytes).
+// varint.Int (silently changing the bytes).
 func TestAnonNamesDependOnEveryDimension(t *testing.T) {
 	b := newBuilder(t)
 	collect := func(name typename.FullName, opts tpopts.Options) map[spec.AnonSerializerName]spec.AnonType {
@@ -517,7 +517,7 @@ func TestAnonNamesDependOnEveryDimension(t *testing.T) {
 		// Different array lengths.
 		{"[3]int", "[4]int", tpopts.Options{}, tpopts.Options{}},
 		// The same container with two length codecs that live in one package:
-		// varnum.PositiveInt and varnum.Int.
+		// varint.PositiveInt and varint.Int.
 		{"[]int", "[]int", positive, signed},
 		{"[]byte", "[]byte", positive, signed},
 		{"map[string]int", "map[string]int", positive, signed},

@@ -104,16 +104,16 @@ func TestSerializerFnsOf(t *testing.T) {
 		tops tpopts.Options
 		want string
 	}{
-		{"int", tpopts.Options{}, "varnum.Int"},
-		{"int64", tpopts.Options{}, "varnum.Int64"},
-		{"int32", tpopts.Options{}, "varnum.Int32"},
-		{"int16", tpopts.Options{}, "varnum.Int16"},
+		{"int", tpopts.Options{}, "varint.Int"},
+		{"int64", tpopts.Options{}, "varint.Int64"},
+		{"int32", tpopts.Options{}, "varint.Int32"},
+		{"int16", tpopts.Options{}, "varint.Int16"},
 		{"int", tpopts.Options{NumEncoding: tpopts.NumEncodingRaw}, "scalar.Int"},
 		{"int", tpopts.Options{NumEncoding: tpopts.NumEncodingVarintPositive},
-			"varnum.PositiveInt"},
+			"varint.PositiveInt"},
 		{"int8", tpopts.Options{}, "scalar.Int8"},
 		{"uint8", tpopts.Options{}, "scalar.Uint8"},
-		{"uint", tpopts.Options{}, "varnum.Uint"},
+		{"uint", tpopts.Options{}, "varint.Uint"},
 		{"byte", tpopts.Options{}, "scalar.Byte"},
 		{"float64", tpopts.Options{}, "scalar.Float64"},
 		{"float32", tpopts.Options{}, "scalar.Float32"},
@@ -178,7 +178,7 @@ func TestSerializerFnsKeyElem(t *testing.T) {
 	if got := must(f.Key(anon, f.gopts)); got != "values.String" {
 		t.Fatalf("Key = %q", got)
 	}
-	if got := must(f.Elem(anon, f.gopts)); got != "varnum.Int" {
+	if got := must(f.Elem(anon, f.gopts)); got != "varint.Int" {
 		t.Fatalf("Elem = %q", got)
 	}
 }

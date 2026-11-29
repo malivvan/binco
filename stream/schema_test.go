@@ -7,14 +7,14 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/varnum"
-	bincoVarnum "github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/stream/varint"
+	bincoVarnum "github.com/malivvan/binco/varint"
 )
 
 const fingerprint = "d36b2f28fcf4f7a73be3a18964b84d190205fe57d41e1203788fc330875a874c"
 
 func TestSchemaSerializerStream(t *testing.T) {
-	s := stream.NewSchemaSerializer(fingerprint, varnum.Int)
+	s := stream.NewSchemaSerializer(fingerprint, varint.Int)
 	bs := binco.Encode(binco.NewSchemaSerializer(fingerprint, bincoVarnum.Int), 300)
 	got, n, err := s.Unmarshal(stream.NewReader(bytes.NewReader(bs)))
 	if err != nil || got != 300 || n != len(bs) {

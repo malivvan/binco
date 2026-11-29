@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestDecodeExact covers the D9 note that Decode ignores trailing bytes: a
@@ -22,8 +22,8 @@ func TestDecodeExact(t *testing.T) {
 	if _, err := binco.DecodeExact(values.String, bs); !errors.Is(err, binco.ErrTrailingBytes) {
 		t.Fatalf("DecodeExact returned %v, want ErrTrailingBytes", err)
 	}
-	exact := binco.Encode(varnum.Int, 300)
-	if v, err := binco.DecodeExact(varnum.Int, exact); err != nil || v != 300 {
+	exact := binco.Encode(varint.Int, 300)
+	if v, err := binco.DecodeExact(varint.Int, exact); err != nil || v != 300 {
 		t.Fatalf("DecodeExact of an exact payload = (%d, %v)", v, err)
 	}
 }

@@ -5,12 +5,12 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/pointer"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 func TestPointerCodecErrors(t *testing.T) {
 	newSerializer := func() binco.Serializer[*int] {
-		return pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
+		return pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
 	}
 
 	tests := []struct {
@@ -62,7 +62,7 @@ func TestPointerCodecErrors(t *testing.T) {
 }
 
 func TestPointerCodecNil(t *testing.T) {
-	serializer := pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
+	serializer := pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
 
 	bs := binco.Encode(serializer, (*int)(nil))
 	if len(bs) != 1 || bs[0] != byte(binco.PointerNil) {

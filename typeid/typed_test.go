@@ -6,13 +6,13 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/typeid"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 const dtm binco.Type = 7
 
 func TestSerializer(t *testing.T) {
-	serializer := typeid.NewSerializer(dtm, varnum.Int)
+	serializer := typeid.NewSerializer(dtm, varint.Int)
 	if serializer.DTM() != dtm {
 		t.Fatalf("DTM returned %d", serializer.DTM())
 	}
@@ -41,8 +41,8 @@ func TestSerializer(t *testing.T) {
 }
 
 func TestWrongDTM(t *testing.T) {
-	serializer := typeid.NewSerializer(dtm, varnum.Int)
-	bs := binco.Encode(typeid.NewSerializer(dtm+1, varnum.Int), 1)
+	serializer := typeid.NewSerializer(dtm, varint.Int)
+	bs := binco.Encode(typeid.NewSerializer(dtm+1, varint.Int), 1)
 
 	_, n, err := serializer.Unmarshal(bs)
 	if err == nil {

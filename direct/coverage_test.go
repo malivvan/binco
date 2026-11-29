@@ -10,7 +10,7 @@ import (
 	bslopts "github.com/malivvan/binco/config/byte_slice"
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/direct"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestFixedWidth checks the bulk-path width every scalar and timestamp codec
@@ -93,29 +93,29 @@ func TestCheckedTextReportsATruncatedLength(t *testing.T) {
 // TestArrayUnmarshalErrors covers the array decoder's early returns: a missing
 // length, a negative length, a mismatched length and the empty array.
 func TestArrayUnmarshalErrors(t *testing.T) {
-	arrays := direct.NewArraySerializer[[2]int, int](varnum.Int)
+	arrays := direct.NewArraySerializer[[2]int, int](varint.Int)
 	if _, _, err := arrays.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Unmarshal(nil) = %v, want ErrTruncated", err)
 	}
-	if _, _, err := arrays.Unmarshal(binco.Encode(varnum.PositiveInt, 1)); !errors.Is(err, binco.ErrWrongLength) {
+	if _, _, err := arrays.Unmarshal(binco.Encode(varint.PositiveInt, 1)); !errors.Is(err, binco.ErrWrongLength) {
 		t.Fatalf("Unmarshal of a shorter array = %v, want ErrWrongLength", err)
 	}
 
 	// A signed length codec can produce a negative length; the array codec must
 	// reject it before reading anything.
-	signed := direct.NewArraySerializer[[2]int, int](varnum.Int,
-		arropts.WithLenSerializer[int](varnum.Int))
-	if _, _, err := signed.Unmarshal(binco.Encode(varnum.Int, -1)); !errors.Is(err, binco.ErrNegativeLength) {
+	signed := direct.NewArraySerializer[[2]int, int](varint.Int,
+		arropts.WithLenSerializer[int](varint.Int))
+	if _, _, err := signed.Unmarshal(binco.Encode(varint.Int, -1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
 
 	// The empty array accepts exactly the zero length, and its built-in length
 	// validator rejects anything else.
-	empty := direct.NewArraySerializer[[0]int, int](varnum.Int)
-	if _, n, err := empty.Unmarshal(binco.Encode(varnum.PositiveInt, 0)); err != nil || n != 1 {
+	empty := direct.NewArraySerializer[[0]int, int](varint.Int)
+	if _, n, err := empty.Unmarshal(binco.Encode(varint.PositiveInt, 0)); err != nil || n != 1 {
 		t.Fatalf("Unmarshal of an empty array = (%d, %v)", n, err)
 	}
-	if _, _, err := empty.Unmarshal(binco.Encode(varnum.PositiveInt, 1)); !errors.Is(err, binco.ErrWrongLength) {
+	if _, _, err := empty.Unmarshal(binco.Encode(varint.PositiveInt, 1)); !errors.Is(err, binco.ErrWrongLength) {
 		t.Fatalf("Unmarshal of a non-empty payload into [0]int = %v, want ErrWrongLength", err)
 	}
 }

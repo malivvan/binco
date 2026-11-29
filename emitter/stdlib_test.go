@@ -18,9 +18,9 @@ func TestStdlibDefinedTypes(t *testing.T) {
 	}
 	src := generate(t, g)
 	for _, want := range []string{
-		"varnum.Int64.Marshal(int64(v), bs)",
-		"varnum.Int.Marshal(int(v), bs)",
-		"varnum.Uint32.Marshal(uint32(v), bs)",
+		"varint.Int64.Marshal(int64(v), bs)",
+		"varint.Int.Marshal(int(v), bs)",
+		"varint.Uint32.Marshal(uint32(v), bs)",
 		"DurationBinco.Marshal(v.Duration",
 		"MonthBinco.Marshal(v.Month",
 		"WeekdayBinco.Marshal(v.Weekday",

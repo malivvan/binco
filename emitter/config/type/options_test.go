@@ -12,9 +12,9 @@ func TestNumEncoding(t *testing.T) {
 		pkg  string
 		lenS string
 	}{
-		{tpopts.NumEncodingUndefined, "varnum", "varnum.PositiveInt"},
-		{tpopts.NumEncodingVarint, "varnum", "varnum.Int"},
-		{tpopts.NumEncodingVarintPositive, "varnum", "varnum.PositiveInt"},
+		{tpopts.NumEncodingUndefined, "varint", "varint.PositiveInt"},
+		{tpopts.NumEncodingVarint, "varint", "varint.Int"},
+		{tpopts.NumEncodingVarintPositive, "varint", "varint.PositiveInt"},
 		{tpopts.NumEncodingRaw, "scalar", "scalar.Int"},
 	}
 	for _, tc := range tests {

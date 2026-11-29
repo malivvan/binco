@@ -7,7 +7,7 @@ import (
 
 // The package names the generated code refers to.
 const (
-	VarnumPkg          = "varnum"
+	VarintPkg          = "varint"
 	ScalarPkg          = "scalar"
 	ValuePkg           = "values"
 	DirectPkg          = "direct"
@@ -32,7 +32,7 @@ var stdlibDefinedTypes = map[string]string{
 func portableRules(tops tpopts.Options) map[string]string {
 	var (
 		m              = make(map[string]string)
-		numPkg         = VarnumPkg
+		numPkg         = VarintPkg
 		timeSerializer = DefTimeSerializer
 	)
 	if tops.NumEncoding != tpopts.NumEncodingUndefined {

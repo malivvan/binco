@@ -7,7 +7,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 func TestPointerMapping(t *testing.T) {
@@ -15,7 +15,7 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrCodec = pointer.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
+	var ptrCodec = pointer.NewPtrSerializer(ptrMap, revPointerMap, varint.Int)
 
 	var listSerializer = pointer.Wrap(ptrMap, revPointerMap, values.NewSliceSerializer(ptrCodec))
 
@@ -71,12 +71,12 @@ type nodeSerializer struct {
 }
 
 func (s *nodeSerializer) Marshal(v node, bs []byte) (n int) {
-	n = varnum.Int.Marshal(v.Value, bs)
+	n = varint.Int.Marshal(v.Value, bs)
 	return n + s.next.Marshal(v.Next, bs[n:])
 }
 
 func (s *nodeSerializer) Unmarshal(bs []byte) (v node, n int, err error) {
-	v.Value, n, err = varnum.Int.Unmarshal(bs)
+	v.Value, n, err = varint.Int.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -87,11 +87,11 @@ func (s *nodeSerializer) Unmarshal(bs []byte) (v node, n int, err error) {
 }
 
 func (s *nodeSerializer) Size(v node) (size int) {
-	return varnum.Int.Size(v.Value) + s.next.Size(v.Next)
+	return varint.Int.Size(v.Value) + s.next.Size(v.Next)
 }
 
 func (s *nodeSerializer) Skip(bs []byte) (n int, err error) {
-	n, err = varnum.Int.Skip(bs)
+	n, err = varint.Int.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -134,7 +134,7 @@ func TestCyclicGraph(t *testing.T) {
 }
 
 func TestPtrErrors(t *testing.T) {
-	serializer := pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
+	serializer := pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
 	if _, _, err := serializer.Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v", err)
 	}

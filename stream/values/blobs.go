@@ -6,7 +6,7 @@ import (
 	"github.com/malivvan/binco/stream"
 	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
 	stropts "github.com/malivvan/binco/stream/config/string"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // String serializes a string as a length-prefixed byte sequence.
@@ -28,7 +28,7 @@ func NewStringSerializer(opts ...stropts.SetOption) stream.Serializer[string] {
 }
 
 func newTextCodec(o stropts.Options) textCodec {
-	var lenSerializer stream.Serializer[int] = varnum.PositiveInt
+	var lenSerializer stream.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}
@@ -146,7 +146,7 @@ func NewByteSliceSerializer(opts ...bslopts.SetOption) stream.Serializer[[]byte]
 }
 
 func newBlobCodec(o bslopts.Options) blobCodec {
-	var lenSerializer stream.Serializer[int] = varnum.PositiveInt
+	var lenSerializer stream.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}

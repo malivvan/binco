@@ -7,7 +7,7 @@ import (
 	bslopts "github.com/malivvan/binco/config/byte_slice"
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // String serializes a string. Decoding returns a string that shares memory with the input buffer.
@@ -30,7 +30,7 @@ func NewStringSerializer(opts ...stropts.SetOption) binco.Serializer[string] {
 }
 
 func newTextView(o stropts.Options) textView {
-	var lenSerializer binco.Serializer[int] = varnum.PositiveInt
+	var lenSerializer binco.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}
@@ -123,7 +123,7 @@ func NewByteSliceSerializer(opts ...bslopts.SetOption) binco.Serializer[[]byte] 
 }
 
 func newBlobView(o bslopts.Options) blobView {
-	var lenSerializer binco.Serializer[int] = varnum.PositiveInt
+	var lenSerializer binco.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}

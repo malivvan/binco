@@ -10,7 +10,7 @@ import (
 	slopts "github.com/malivvan/binco/config/slice"
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 var errTooLong = errors.New("too long")
@@ -18,11 +18,11 @@ var errTooLong = errors.New("too long")
 func TestStringEdgeCases(t *testing.T) {
 	// A buffer that cannot hold the value is a caller bug, so it panics.
 	checkPanics(t, func() {
-		values.MarshalString("hello", varnum.PositiveInt, make([]byte, 2))
+		values.MarshalString("hello", varint.PositiveInt, make([]byte, 2))
 	})
 
 	// Skip must not read past the payload.
-	if _, err := values.SkipString(varnum.PositiveInt, []byte{5, 'a'}); err != binco.ErrTruncated {
+	if _, err := values.SkipString(varint.PositiveInt, []byte{5, 'a'}); err != binco.ErrTruncated {
 		t.Fatalf("SkipString returned %v, want ErrTruncated", err)
 	}
 
@@ -41,7 +41,7 @@ func TestStringEdgeCases(t *testing.T) {
 }
 
 func TestByteSliceEdgeCases(t *testing.T) {
-	if _, err := values.SkipByteSlice(varnum.PositiveInt, []byte{3, 1}); err != binco.ErrTruncated {
+	if _, err := values.SkipByteSlice(varint.PositiveInt, []byte{3, 1}); err != binco.ErrTruncated {
 		t.Fatalf("SkipByteSlice returned %v, want ErrTruncated", err)
 	}
 
@@ -59,7 +59,7 @@ func TestByteSliceEdgeCases(t *testing.T) {
 }
 
 func TestPtrUnmarshalTruncated(t *testing.T) {
-	serializer := values.NewPtrSerializer(varnum.Int)
+	serializer := values.NewPtrSerializer(varint.Int)
 	if _, _, err := serializer.Unmarshal([]byte{byte(binco.PointerNotNil)}); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal of a truncated pointer returned %v", err)
 	}
@@ -68,13 +68,13 @@ func TestPtrUnmarshalTruncated(t *testing.T) {
 func TestValidContainersRejectBadData(t *testing.T) {
 	reject := binco.ValidatorFn[int](func(int) error { return errTooLong })
 
-	validSlice := values.NewSliceSerializer(varnum.Int,
+	validSlice := values.NewSliceSerializer(varint.Int,
 		slopts.WithElemValidator[int](reject))
 	if _, _, err := validSlice.Unmarshal([]byte{2, 2, 4}); !errors.Is(err, errTooLong) {
 		t.Fatalf("element validator returned %v, want %v", err, errTooLong)
 	}
 
-	validMap := values.NewMapSerializer(varnum.Int, varnum.Int,
+	validMap := values.NewMapSerializer(varint.Int, varint.Int,
 		mapopts.WithKeyValidator[int, int](reject))
 	if _, _, err := validMap.Unmarshal([]byte{1, 2, 4}); !errors.Is(err, errTooLong) {
 		t.Fatalf("key validator returned %v, want %v", err, errTooLong)

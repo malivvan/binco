@@ -15,7 +15,7 @@ import (
 	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 var testTime = time.Date(2024, 5, 6, 7, 8, 9, 123456789, time.UTC)
@@ -111,7 +111,7 @@ func TestBoolErrors(t *testing.T) {
 }
 
 func TestArray(t *testing.T) {
-	serializer := direct.NewArraySerializer[[3]int, int](varnum.Int)
+	serializer := direct.NewArraySerializer[[3]int, int](varint.Int)
 	v := [3]int{1, 2, 3}
 	bs := binco.Encode(serializer, v)
 	if want := []byte{3, 2, 4, 6}; !reflect.DeepEqual(bs, want) {
@@ -128,7 +128,7 @@ func TestArray(t *testing.T) {
 		t.Fatalf("Skip = (%d, %v)", n, err)
 	}
 
-	sliceSerializer := values.NewSliceSerializer(varnum.Int)
+	sliceSerializer := values.NewSliceSerializer(varint.Int)
 	short := binco.Encode(sliceSerializer, []int{1, 2})
 	if _, _, err = serializer.Unmarshal(short); err != binco.ErrWrongLength {
 		t.Fatalf("Unmarshal of a shorter array returned %v, want ErrWrongLength", err)
@@ -148,7 +148,7 @@ func TestArray(t *testing.T) {
 		t.Fatalf("Skip of a longer array returned %v, want ErrWrongLength", err)
 	}
 
-	zero := direct.NewArraySerializer[[0]int, int](varnum.Int)
+	zero := direct.NewArraySerializer[[0]int, int](varint.Int)
 	zbs := binco.Encode(zero, [0]int{})
 	if !reflect.DeepEqual(zbs, []byte{0}) {
 		t.Fatalf("Marshal of a zero-length array = %v", zbs)
@@ -160,7 +160,7 @@ func TestArray(t *testing.T) {
 
 func TestValidArray(t *testing.T) {
 	wantErr := errors.New("elem")
-	serializer := direct.NewArraySerializer[[2]int, int](varnum.Int,
+	serializer := direct.NewArraySerializer[[2]int, int](varint.Int,
 		arropts.WithElemValidator[int](binco.ValidatorFn[int](func(v int) error {
 			if v < 0 {
 				return wantErr
@@ -174,7 +174,7 @@ func TestValidArray(t *testing.T) {
 		t.Fatalf("Unmarshal = (%v, %v)", got, err)
 	}
 
-	rawSerializer := direct.NewArraySerializer[[2]int, int](varnum.Int,
+	rawSerializer := direct.NewArraySerializer[[2]int, int](varint.Int,
 		arropts.WithLenSerializer[int](scalar.Int))
 	bs := binco.Encode(rawSerializer, [2]int{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
@@ -461,7 +461,7 @@ func TestScalarErrors(t *testing.T) {
 			return err
 		}},
 		{"array unmarshal", func() error {
-			serializer := direct.NewArraySerializer[[2]int, int](varnum.Int)
+			serializer := direct.NewArraySerializer[[2]int, int](varint.Int)
 			_, _, err := serializer.Unmarshal([]byte{2, 2})
 			return err
 		}},
@@ -550,7 +550,7 @@ func TestMoreScalarErrors(t *testing.T) {
 
 func TestArrayWithLengthSerializer(t *testing.T) {
 
-	serializer := direct.NewArraySerializer[[2]int, int](varnum.Int, arropts.WithLenSerializer[int](scalar.Int))
+	serializer := direct.NewArraySerializer[[2]int, int](varint.Int, arropts.WithLenSerializer[int](scalar.Int))
 	bs := binco.Encode(serializer, [2]int{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)

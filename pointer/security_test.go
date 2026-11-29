@@ -7,7 +7,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestTypeConfusionIsRejected covers S3: an identifier defined by one type used
@@ -16,7 +16,7 @@ func TestTypeConfusionIsRejected(t *testing.T) {
 	ptrMap := binco.NewPointerMap()
 	revPointerMap := binco.NewReversePointerMap()
 
-	intSerializer := pointer.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
+	intSerializer := pointer.NewPtrSerializer(ptrMap, revPointerMap, varint.Int)
 	stringSerializer := pointer.NewPtrSerializer(ptrMap, revPointerMap, values.String)
 
 	// Define identifier 0 as an *int.
@@ -40,20 +40,20 @@ type inner struct{ Value int64 }
 type innerValueSer struct{}
 
 func (innerValueSer) Marshal(v inner, bs []byte) (n int) {
-	return varnum.Int64.Marshal(v.Value, bs)
+	return varint.Int64.Marshal(v.Value, bs)
 }
 
 func (innerValueSer) Unmarshal(bs []byte) (v inner, n int, err error) {
-	v.Value, n, err = varnum.Int64.Unmarshal(bs)
+	v.Value, n, err = varint.Int64.Unmarshal(bs)
 	return
 }
 
 func (innerValueSer) Size(v inner) (size int) {
-	return varnum.Int64.Size(v.Value)
+	return varint.Int64.Size(v.Value)
 }
 
 func (innerValueSer) Skip(bs []byte) (n int, err error) {
-	return varnum.Int64.Skip(bs)
+	return varint.Int64.Skip(bs)
 }
 
 // TestSameAddressDifferentTypes covers the encode side of S3: a struct and its
@@ -64,7 +64,7 @@ func TestSameAddressDifferentTypes(t *testing.T) {
 	revPointerMap := binco.NewReversePointerMap()
 
 	innerSerializer := pointer.NewPtrSerializer(ptrMap, revPointerMap, innerValueSer{})
-	intSerializer := pointer.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int64)
+	intSerializer := pointer.NewPtrSerializer(ptrMap, revPointerMap, varint.Int64)
 
 	o := &inner{Value: 7}
 	bs := make([]byte, innerSerializer.Size(o))
@@ -109,7 +109,7 @@ func TestReferenceDepthIsBounded(t *testing.T) {
 	bs := make([]byte, 0, depth*4)
 	for i := range depth {
 		bs = append(bs, byte(binco.PointerMapping))
-		bs = append(bs, binco.Encode(varnum.PositiveInt, i)...)
+		bs = append(bs, binco.Encode(varint.PositiveInt, i)...)
 		bs = append(bs, 0)
 	}
 	if _, _, err := ns.next.Unmarshal(bs); !errors.Is(err, binco.ErrTooDeep) {

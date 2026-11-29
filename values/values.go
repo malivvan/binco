@@ -1,7 +1,7 @@
 // Package value encodes the types that need more than a fixed-width number:
 // bools, strings, byte slices, pointers, slices and maps.
 //
-// Lengths are written with varnum.PositiveInt unless a serializer passes another
+// Lengths are written with varint.PositiveInt unless a serializer passes another
 // length codec through options. Containers can be validated while decoding: a
 // validator passed through options is run as soon as the length, key or element
 // it describes has been decoded.

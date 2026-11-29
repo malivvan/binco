@@ -6,7 +6,7 @@ import (
 	"github.com/malivvan/binco/stream"
 	stropts "github.com/malivvan/binco/stream/config/string"
 	"github.com/malivvan/binco/stream/values"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // String serializes a string; decoding allocates a fresh one, because a stream cannot hand out a view of unread bytes.
@@ -27,7 +27,7 @@ func NewStringSerializer(opts ...stropts.SetOption) stream.Serializer[string] {
 }
 
 func newTextView(o stropts.Options) textView {
-	var lenSerializer stream.Serializer[int] = varnum.PositiveInt
+	var lenSerializer stream.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}

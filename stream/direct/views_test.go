@@ -17,7 +17,7 @@ import (
 	snative "github.com/malivvan/binco/stream/direct"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wvalues "github.com/malivvan/binco/stream/values"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
 )
 
 func encodeStream[T any](t *testing.T, s stream.Serializer[T], v T) []byte {
@@ -94,7 +94,7 @@ func TestRoundTrip(t *testing.T) {
 }
 
 func TestArray(t *testing.T) {
-	serializer := snative.NewArraySerializer[[3]int, int](wvarnum.Int)
+	serializer := snative.NewArraySerializer[[3]int, int](wvarint.Int)
 	v := [3]int{1, 2, 3}
 	bs := encodeStream(t, serializer, v)
 	if want := []byte{3, 2, 4, 6}; !bytes.Equal(bs, want) {
@@ -105,7 +105,7 @@ func TestArray(t *testing.T) {
 		t.Fatalf("Unmarshal = (%v, %d, %v)", got, n, err)
 	}
 
-	sliceSerializer := wvalues.NewSliceSerializer(wvarnum.Int)
+	sliceSerializer := wvalues.NewSliceSerializer(wvarint.Int)
 	short := encodeStream(t, sliceSerializer, []int{1, 2})
 	if _, _, err = serializer.Unmarshal(stream.NewReader(bytes.NewReader(short))); err != binco.ErrWrongLength {
 		t.Fatalf("Unmarshal of a shorter array returned %v, want ErrWrongLength", err)
@@ -282,7 +282,7 @@ func TestTimeAllUnits(t *testing.T) {
 
 func TestValidArray(t *testing.T) {
 	wantErr := errors.New("elem")
-	serializer := snative.NewArraySerializer[[2]int, int](wvarnum.Int,
+	serializer := snative.NewArraySerializer[[2]int, int](wvarint.Int,
 		sarropts.WithElemValidator[int](binco.ValidatorFn[int](func(v int) error {
 			if v < 0 {
 				return wantErr
@@ -298,7 +298,7 @@ func TestValidArray(t *testing.T) {
 		t.Fatalf("Unmarshal = (%v, %v)", got, err)
 	}
 
-	rawLen := snative.NewArraySerializer[[2]int, int](wvarnum.Int,
+	rawLen := snative.NewArraySerializer[[2]int, int](wvarint.Int,
 		sarropts.WithLenSerializer[int](wscalar.Int))
 	bs := encodeStream(t, rawLen, [2]int{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {

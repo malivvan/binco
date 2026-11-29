@@ -66,16 +66,16 @@ const Uint16MaxVarintLen = 3
 // Uint8MaxVarintLen is the longest varint encoding of a uint8.
 const Uint8MaxVarintLen = 2
 
-// Uint64MaxLastByte is the largest final byte of a uint64 varnum.
+// Uint64MaxLastByte is the largest final byte of a uint64 varint.
 const Uint64MaxLastByte byte = 1
 
-// Uint32MaxLastByte is the largest final byte of a uint32 varnum.
+// Uint32MaxLastByte is the largest final byte of a uint32 varint.
 const Uint32MaxLastByte byte = 15
 
-// Uint16MaxLastByte is the largest final byte of a uint16 varnum.
+// Uint16MaxLastByte is the largest final byte of a uint16 varint.
 const Uint16MaxLastByte byte = 3
 
-// Uint8MaxLastByte is the largest final byte of a uint8 varnum.
+// Uint8MaxLastByte is the largest final byte of a uint8 varint.
 const Uint8MaxLastByte byte = 1
 
 // IntWordBits is the wire width of the int and uint codecs.

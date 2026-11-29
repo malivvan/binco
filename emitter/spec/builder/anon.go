@@ -297,7 +297,7 @@ func NewMakeAnonOp(converter TypeNameConverter) *MakeAnonDataOp {
 //
 // The name keys the map of one serializer per distinct definition, so every
 // dimension the templates read has to be part of it. Hashing the package of the
-// length encoding was not enough: the default, varnum.Int and varnum.PositiveInt
+// length encoding was not enough: the default, varint.Int and varint.PositiveInt
 // live in one package but produce different bytes. The array length was not part
 // of the name at all, so [3]int and [4]int collapsed into one serializer and the
 // generated code did not compile.

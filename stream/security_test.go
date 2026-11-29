@@ -10,7 +10,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
 	wvalues "github.com/malivvan/binco/stream/values"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
 )
 
 // plainReader hides the ReadByte method of the reader it wraps, which is what a
@@ -74,7 +74,7 @@ func TestTruncatedStreamIsUnexpectedEOF(t *testing.T) {
 	if _, _, err := wvalues.String.Unmarshal(r(5, 'a')); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("truncated string returned %v, want io.ErrUnexpectedEOF", err)
 	}
-	if _, _, err := wvarnum.Uint64.Unmarshal(r(0x80)); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, _, err := wvarint.Uint64.Unmarshal(r(0x80)); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("truncated varint returned %v, want io.ErrUnexpectedEOF", err)
 	}
 }
@@ -91,7 +91,7 @@ func TestStreamingHugeLengthIsBounded(t *testing.T) {
 	if _, _, err := wvalues.ByteSlice.Unmarshal(stream.NewReader(bytes.NewReader(maxInt64))); err == nil {
 		t.Fatal("truncated blob returned no error")
 	}
-	if _, _, err := wvalues.NewSliceSerializer(wvarnum.Int).Unmarshal(
+	if _, _, err := wvalues.NewSliceSerializer(wvarint.Int).Unmarshal(
 		stream.NewReader(bytes.NewReader([]byte{0x80, 0x80, 0x80, 0x80, 0x01}))); err == nil {
 		t.Fatal("truncated slice returned no error")
 	}
@@ -109,7 +109,7 @@ func allocBytes() uint64 {
 // TestStreamingZeroSizeElementsAreBounded covers S10 for the stream codecs.
 func TestStreamingZeroSizeElementsAreBounded(t *testing.T) {
 	var buf bytes.Buffer
-	if _, err := wvarnum.PositiveInt.Marshal(binco.MaxZeroSizeElements+1, &buf); err != nil {
+	if _, err := wvarint.PositiveInt.Marshal(binco.MaxZeroSizeElements+1, &buf); err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
 	if _, _, err := wvalues.NewSliceSerializer(zeroSerializer{}).Unmarshal(

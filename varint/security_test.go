@@ -1,4 +1,4 @@
-package varnum_test
+package varint_test
 
 import (
 	"errors"
@@ -6,25 +6,25 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestNonCanonicalVarintsAreRejected covers S8: "80 80 80 00" used to decode to
 // zero, so a value had more than one byte representation.
 func TestNonCanonicalVarintsAreRejected(t *testing.T) {
 	overlong := []byte{0x80, 0x80, 0x80, 0x00}
-	if _, _, err := varnum.Uint64.Unmarshal(overlong); !errors.Is(err, binco.ErrNonCanonical) {
+	if _, _, err := varint.Uint64.Unmarshal(overlong); !errors.Is(err, binco.ErrNonCanonical) {
 		t.Fatalf("Unmarshal returned %v, want ErrNonCanonical", err)
 	}
-	if _, err := varnum.Uint64.Skip(overlong); !errors.Is(err, binco.ErrNonCanonical) {
+	if _, err := varint.Uint64.Skip(overlong); !errors.Is(err, binco.ErrNonCanonical) {
 		t.Fatalf("Skip returned %v, want ErrNonCanonical", err)
 	}
-	if _, _, err := varnum.Int.Unmarshal(overlong); !errors.Is(err, binco.ErrNonCanonical) {
+	if _, _, err := varint.Int.Unmarshal(overlong); !errors.Is(err, binco.ErrNonCanonical) {
 		t.Fatalf("Int.Unmarshal returned %v, want ErrNonCanonical", err)
 	}
 
 	// The canonical form of zero is a single byte and still decodes.
-	if got, n, err := varnum.Uint64.Unmarshal([]byte{0x00}); err != nil || n != 1 || got != 0 {
+	if got, n, err := varint.Uint64.Unmarshal([]byte{0x00}); err != nil || n != 1 || got != 0 {
 		t.Fatalf("Unmarshal of canonical zero = (%d, %d, %v)", got, n, err)
 	}
 }
@@ -32,23 +32,23 @@ func TestNonCanonicalVarintsAreRejected(t *testing.T) {
 // TestPositiveIntDoesNotWrap covers S8: PositiveInt8 used to return -56 for the
 // byte string c8 01 (200).
 func TestPositiveIntDoesNotWrap(t *testing.T) {
-	if _, _, err := varnum.PositiveInt8.Unmarshal([]byte{0xc8, 0x01}); !errors.Is(err, binco.ErrOverflow) {
+	if _, _, err := varint.PositiveInt8.Unmarshal([]byte{0xc8, 0x01}); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("PositiveInt8.Unmarshal returned %v, want ErrOverflow", err)
 	}
-	if _, _, err := varnum.PositiveInt16.Unmarshal([]byte{0xff, 0xff, 0x04}); !errors.Is(err, binco.ErrOverflow) {
+	if _, _, err := varint.PositiveInt16.Unmarshal([]byte{0xff, 0xff, 0x04}); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("PositiveInt16.Unmarshal returned %v, want ErrOverflow", err)
 	}
-	if _, _, err := varnum.PositiveInt32.Unmarshal(
+	if _, _, err := varint.PositiveInt32.Unmarshal(
 		[]byte{0xff, 0xff, 0xff, 0xff, 0x10}); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("PositiveInt32.Unmarshal returned %v, want ErrOverflow", err)
 	}
 
 	for name, fn := range map[string]func(){
-		"PositiveInt8":  func() { varnum.PositiveInt8.Marshal(-1, make([]byte, 2)) },
-		"PositiveInt16": func() { varnum.PositiveInt16.Marshal(-1, make([]byte, 3)) },
-		"PositiveInt32": func() { varnum.PositiveInt32.Marshal(-1, make([]byte, 5)) },
-		"PositiveInt64": func() { varnum.PositiveInt64.Marshal(-1, make([]byte, 10)) },
-		"PositiveInt":   func() { varnum.PositiveInt.Marshal(-1, make([]byte, 10)) },
+		"PositiveInt8":  func() { varint.PositiveInt8.Marshal(-1, make([]byte, 2)) },
+		"PositiveInt16": func() { varint.PositiveInt16.Marshal(-1, make([]byte, 3)) },
+		"PositiveInt32": func() { varint.PositiveInt32.Marshal(-1, make([]byte, 5)) },
+		"PositiveInt64": func() { varint.PositiveInt64.Marshal(-1, make([]byte, 10)) },
+		"PositiveInt":   func() { varint.PositiveInt.Marshal(-1, make([]byte, 10)) },
 	} {
 		t.Run(name+" marshal negative", func(t *testing.T) {
 			defer func() {
@@ -73,21 +73,21 @@ func toError(v any) error {
 // width is not silently truncated: decoding reports ErrOverflow instead.
 func TestWordWidthIsHostIndependent(t *testing.T) {
 	big := uint64(1) << 40
-	bs := binco.Encode(varnum.Uint64, big)
-	if got, err := binco.Decode(varnum.Uint64, bs); err != nil || got != big {
+	bs := binco.Encode(varint.Uint64, big)
+	if got, err := binco.Decode(varint.Uint64, bs); err != nil || got != big {
 		t.Fatalf("uint64 payload = (%d, %v)", got, err)
 	}
 	if strconv.IntSize == 64 {
-		if got, err := binco.Decode(varnum.Uint, bs); err != nil || uint64(got) != big {
+		if got, err := binco.Decode(varint.Uint, bs); err != nil || uint64(got) != big {
 			t.Fatalf("uint payload = (%d, %v)", got, err)
 		}
-		if got := varnum.Uint.Size(uint(big)); got != 6 {
+		if got := varint.Uint.Size(uint(big)); got != 6 {
 			t.Fatalf("Uint.Size = %d, want 6 (a 64-bit value)", got)
 		}
-	} else if _, _, err := varnum.Uint.Unmarshal(bs); !errors.Is(err, binco.ErrOverflow) {
+	} else if _, _, err := varint.Uint.Unmarshal(bs); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("Uint.Unmarshal of a 64-bit value on a 32-bit host returned %v, want ErrOverflow", err)
 	}
-	if got, err := binco.Decode(varnum.Int64, binco.Encode(varnum.Int64, int64(big))); err != nil || got != int64(big) {
+	if got, err := binco.Decode(varint.Int64, binco.Encode(varint.Int64, int64(big))); err != nil || got != int64(big) {
 		t.Fatalf("int64 payload = (%d, %v)", got, err)
 	}
 }

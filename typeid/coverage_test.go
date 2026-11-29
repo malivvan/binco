@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/typeid"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestDTMSerializerRejectsZeroIdentifiers checks the write-side rule: a
@@ -50,7 +50,7 @@ func TestDTMSerializerRejectsBadInput(t *testing.T) {
 // TestTypedSkipReportsATruncatedIdentifier checks the typed serializer's skip of
 // an input that ends before the identifier.
 func TestTypedSkipReportsATruncatedIdentifier(t *testing.T) {
-	typed := typeid.NewSerializer(1, varnum.Int)
+	typed := typeid.NewSerializer(1, varint.Int)
 	if _, err := typed.Skip(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Skip(nil) = %v, want ErrTruncated", err)
 	}

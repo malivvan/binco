@@ -1,11 +1,11 @@
 //go:build fuzz
 
-package varnum_test
+package varint_test
 
 import (
 	"testing"
 
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // FuzzUnmarshal covers the buffer varint codecs: canonical form, overflow and
@@ -20,9 +20,9 @@ func FuzzUnmarshal(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		check(t, "Uint64", varnum.Uint64, bs)
-		check(t, "Int64", varnum.Int64, bs)
-		check(t, "PositiveInt", varnum.PositiveInt, bs)
+		check(t, "Uint64", varint.Uint64, bs)
+		check(t, "Int64", varint.Int64, bs)
+		check(t, "PositiveInt", varint.PositiveInt, bs)
 	})
 }
 

@@ -1,4 +1,4 @@
-package varnum
+package varint
 
 import "math"
 

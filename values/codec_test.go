@@ -12,7 +12,7 @@ import (
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 type failingSerializer struct{ err error }
@@ -157,11 +157,11 @@ func TestByteSlice(t *testing.T) {
 	if got[0] != 1 {
 		t.Fatal("Unmarshal returned a byte slice that shares memory with the payload")
 	}
-	checkPanics(t, func() { values.MarshalByteSlice([]byte{1, 2, 3}, varnum.PositiveInt, make([]byte, 1)) })
+	checkPanics(t, func() { values.MarshalByteSlice([]byte{1, 2, 3}, varint.PositiveInt, make([]byte, 1)) })
 }
 
 func TestPtr(t *testing.T) {
-	serializer := values.NewPtrSerializer(varnum.Int)
+	serializer := values.NewPtrSerializer(varint.Int)
 
 	var nilPtr *int
 	if bs := binco.Encode(serializer, nilPtr); !reflect.DeepEqual(bs, []byte{byte(binco.PointerNil)}) {
@@ -201,7 +201,7 @@ func TestPtr(t *testing.T) {
 }
 
 func TestSlice(t *testing.T) {
-	serializer := values.NewSliceSerializer(varnum.Int)
+	serializer := values.NewSliceSerializer(varint.Int)
 	for _, v := range [][]int{nil, {}, {0}, {1, -1, 300}} {
 		bs := binco.Encode(serializer, v)
 		if len(bs) != serializer.Size(v) {
@@ -217,7 +217,7 @@ func TestSlice(t *testing.T) {
 	}
 
 	wantErr := errors.New("elem")
-	bad := values.NewSliceSerializer(varnum.Int)
+	bad := values.NewSliceSerializer(varint.Int)
 	if _, _, err := bad.Unmarshal([]byte{2, 0xFF}); err == nil {
 		t.Fatal("Unmarshal of a malformed element returned no error")
 	}
@@ -229,14 +229,14 @@ func TestSlice(t *testing.T) {
 		t.Fatalf("Skip returned %v, want %v", err, wantErr)
 	}
 
-	rawSerializer := values.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
+	rawSerializer := values.NewSliceSerializer(varint.Int, slopts.WithLenSerializer[int](scalar.Int))
 	bs := binco.Encode(rawSerializer, []int{7})
 	if len(bs) != 9 || bs[0] != 1 || bs[8] != 14 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 
 	lenErr, elemErr := errors.New("len"), errors.New("elem")
-	valid := values.NewSliceSerializer(varnum.Int,
+	valid := values.NewSliceSerializer(varint.Int,
 		slopts.WithLenValidator[int](binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
@@ -262,7 +262,7 @@ func TestSlice(t *testing.T) {
 }
 
 func TestMap(t *testing.T) {
-	serializer := values.NewMapSerializer(values.String, varnum.Int)
+	serializer := values.NewMapSerializer(values.String, varint.Int)
 	for _, v := range []map[string]int{nil, {}, {"a": 1}, {"a": 1, "b": -2}} {
 		bs := binco.Encode(serializer, v)
 		if len(bs) != serializer.Size(v) {
@@ -286,7 +286,7 @@ func TestMap(t *testing.T) {
 	}
 
 	lenErr, keyErr, valErr := errors.New("len"), errors.New("key"), errors.New("value")
-	valid := values.NewMapSerializer(values.String, varnum.Int,
+	valid := values.NewMapSerializer(values.String, varint.Int,
 		mapopts.WithLenValidator[string, int](binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
@@ -317,7 +317,7 @@ func TestMap(t *testing.T) {
 		t.Fatalf("value validator returned %v", err)
 	}
 
-	failingKey := values.NewMapSerializer(failingSerializer{err: keyErr}, varnum.Int)
+	failingKey := values.NewMapSerializer(failingSerializer{err: keyErr}, varint.Int)
 	if _, _, err := failingKey.Unmarshal([]byte{1, 0}); !errors.Is(err, keyErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, keyErr)
 	}
@@ -325,7 +325,7 @@ func TestMap(t *testing.T) {
 		t.Fatalf("Skip returned %v, want %v", err, keyErr)
 	}
 
-	rawMap := values.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenSerializer[int, int](scalar.Int))
+	rawMap := values.NewMapSerializer(varint.Int, varint.Int, mapopts.WithLenSerializer[int, int](scalar.Int))
 	bs := binco.Encode(rawMap, map[int]int{1: 2})
 	if len(bs) < 9 || bs[0] != 1 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -342,10 +342,10 @@ func TestNegativeLength(t *testing.T) {
 	if _, _, err := values.NewByteSliceSerializer(bslopts.WithLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("byte slice returned %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := values.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+	if _, _, err := values.NewSliceSerializer(varint.Int, slopts.WithLenSerializer[int](negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("slice returned %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := values.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenSerializer[int, int](negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+	if _, _, err := values.NewMapSerializer(varint.Int, varint.Int, mapopts.WithLenSerializer[int, int](negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("map returned %v, want ErrNegativeLength", err)
 	}
 }
@@ -408,8 +408,8 @@ func TestValidStringErrorPaths(t *testing.T) {
 }
 
 func TestSliceErrorPaths(t *testing.T) {
-	serializer := values.NewSliceSerializer(varnum.Int)
-	valid := values.NewSliceSerializer(varnum.Int)
+	serializer := values.NewSliceSerializer(varint.Int)
+	valid := values.NewSliceSerializer(varint.Int)
 
 	if _, _, err := serializer.Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v", err)
@@ -421,14 +421,14 @@ func TestSliceErrorPaths(t *testing.T) {
 		t.Fatalf("valid Unmarshal(nil) returned %v", err)
 	}
 
-	neg := values.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](negativeLenSerializer{}))
+	neg := values.NewSliceSerializer(varint.Int, slopts.WithLenSerializer[int](negativeLenSerializer{}))
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v", err)
 	}
 	if _, err := neg.Skip([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Skip returned %v", err)
 	}
-	negValid := values.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](negativeLenSerializer{}))
+	negValid := values.NewSliceSerializer(varint.Int, slopts.WithLenSerializer[int](negativeLenSerializer{}))
 	if _, _, err := negValid.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("valid Unmarshal returned %v", err)
 	}
@@ -448,8 +448,8 @@ func TestSliceErrorPaths(t *testing.T) {
 }
 
 func TestMapErrorPaths(t *testing.T) {
-	serializer := values.NewMapSerializer(values.String, varnum.Int)
-	valid := values.NewMapSerializer(values.String, varnum.Int)
+	serializer := values.NewMapSerializer(values.String, varint.Int)
+	valid := values.NewMapSerializer(values.String, varint.Int)
 
 	if _, _, err := serializer.Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v", err)
@@ -461,7 +461,7 @@ func TestMapErrorPaths(t *testing.T) {
 		t.Fatalf("valid Unmarshal(nil) returned %v", err)
 	}
 
-	neg := values.NewMapSerializer(values.String, varnum.Int,
+	neg := values.NewMapSerializer(values.String, varint.Int,
 		mapopts.WithLenSerializer[string, int](negativeLenSerializer{}))
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v", err)
@@ -469,7 +469,7 @@ func TestMapErrorPaths(t *testing.T) {
 	if _, err := neg.Skip([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Skip returned %v", err)
 	}
-	negValid := values.NewMapSerializer(values.String, varnum.Int,
+	negValid := values.NewMapSerializer(values.String, varint.Int,
 		mapopts.WithLenSerializer[string, int](negativeLenSerializer{}))
 	if _, _, err := negValid.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("valid Unmarshal returned %v", err)
@@ -477,7 +477,7 @@ func TestMapErrorPaths(t *testing.T) {
 
 	wantErr := errors.New("value")
 	failingValue := values.NewMapSerializer(values.String, failingSerializer{err: wantErr})
-	encoded := binco.Encode(values.NewMapSerializer(values.String, varnum.Int), map[string]int{"a": 1})
+	encoded := binco.Encode(values.NewMapSerializer(values.String, varint.Int), map[string]int{"a": 1})
 	if _, _, err := failingValue.Unmarshal(encoded); !errors.Is(err, wantErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, wantErr)
 	}
@@ -490,7 +490,7 @@ func TestMapErrorPaths(t *testing.T) {
 		t.Fatalf("valid Unmarshal = (%v, %v)", got, err)
 	}
 
-	failingKeyValid := values.NewMapSerializer(failingSerializer{err: wantErr}, varnum.Int)
+	failingKeyValid := values.NewMapSerializer(failingSerializer{err: wantErr}, varint.Int)
 	if _, _, err := failingKeyValid.Unmarshal(encoded); !errors.Is(err, wantErr) {
 		t.Fatalf("valid Unmarshal returned %v, want %v", err, wantErr)
 	}

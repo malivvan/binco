@@ -12,12 +12,12 @@ import (
 	sstropts "github.com/malivvan/binco/stream/config/string"
 	snative "github.com/malivvan/binco/stream/direct"
 	wscalar "github.com/malivvan/binco/stream/scalar"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
 )
 
 func TestArrayEdgeCases(t *testing.T) {
 	// A custom length codec replaces the default positive varint.
-	rawLen := snative.NewArraySerializer[[2]int, int](wvarnum.Int, sarropts.WithLenSerializer[int](wscalar.Int))
+	rawLen := snative.NewArraySerializer[[2]int, int](wvarint.Int, sarropts.WithLenSerializer[int](wscalar.Int))
 	bs := encodeStream(t, rawLen, [2]int{1, 2})
 	if len(bs) != wscalar.Int.Size(0)+2 || bs[0] != 2 {
 		t.Fatalf("Marshal with a length codec = %v", bs)
@@ -28,7 +28,7 @@ func TestArrayEdgeCases(t *testing.T) {
 	}
 
 	// A zero-length array has no elements to decode.
-	zero := snative.NewArraySerializer[[0]int, int](wvarnum.Int)
+	zero := snative.NewArraySerializer[[0]int, int](wvarint.Int)
 	zbs := encodeStream(t, zero, [0]int{})
 	if len(zbs) != 1 || zbs[0] != 0 {
 		t.Fatalf("Marshal of a zero-length array = %v", zbs)
@@ -40,16 +40,16 @@ func TestArrayEdgeCases(t *testing.T) {
 
 	// Skip advances over the whole array, and applies the same length rule as
 	// Unmarshal: an array of another length is rejected, not silently skipped.
-	arr := snative.NewArraySerializer[[3]int, int](wvarnum.Int)
+	arr := snative.NewArraySerializer[[3]int, int](wvarint.Int)
 	abs := encodeStream(t, arr, [3]int{1, 2, 3})
 	if n, err := arr.Skip(stream.NewReader(bytes.NewReader(abs))); err != nil || n != len(abs) {
 		t.Fatalf("Skip = (%d, %v), want %d bytes", n, err, len(abs))
 	}
 	for _, n2 := range []int{2, 4} {
-		other := encodeStream(t, snative.NewArraySerializer[[2]int, int](wvarnum.Int),
+		other := encodeStream(t, snative.NewArraySerializer[[2]int, int](wvarint.Int),
 			[2]int{1, 2})
 		if n2 == 4 {
-			other = encodeStream(t, snative.NewArraySerializer[[4]int, int](wvarnum.Int),
+			other = encodeStream(t, snative.NewArraySerializer[[4]int, int](wvarint.Int),
 				[4]int{1, 2, 3, 4})
 		}
 		if _, err := arr.Skip(stream.NewReader(bytes.NewReader(other))); !errors.Is(err, binco.ErrWrongLength) {

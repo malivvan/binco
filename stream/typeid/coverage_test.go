@@ -8,7 +8,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream/typeid"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // TestDTMSerializerRejectsNonPositiveIdentifiers checks the write-side rule: a
@@ -55,7 +55,7 @@ func TestDTMSerializerRejectsBadInput(t *testing.T) {
 // TestTypedSkipReportsAnEmptyStream checks the typed serializer's skip of a
 // stream that ends before the identifier.
 func TestTypedSkipReportsAnEmptyStream(t *testing.T) {
-	typed := typeid.NewSerializer(1, varnum.Int)
+	typed := typeid.NewSerializer(1, varint.Int)
 	if _, err := typed.Skip(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
 		t.Fatalf("Skip of an empty stream = %v, want io.EOF", err)
 	}

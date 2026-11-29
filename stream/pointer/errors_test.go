@@ -8,12 +8,12 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
 	"github.com/malivvan/binco/stream/pointer"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 func TestPointerCodecStreamErrors(t *testing.T) {
 	newSerializer := func() stream.Serializer[*int] {
-		return pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
+		return pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
 	}
 
 	tests := []struct {
@@ -66,7 +66,7 @@ func TestPointerCodecStreamErrors(t *testing.T) {
 
 func TestPointerCodecWriterErrors(t *testing.T) {
 	want := errors.New("write failed")
-	serializer := pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
+	serializer := pointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
 	v := 5
 
 	if _, err := serializer.Marshal(nil, failingWriter{err: want}); !errors.Is(err, want) {

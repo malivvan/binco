@@ -1,11 +1,11 @@
-package varnum_test
+package varint_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestPositiveIntSizeRejectsNegative checks that Size refuses a value Marshal
@@ -15,11 +15,11 @@ func TestPositiveIntSizeRejectsNegative(t *testing.T) {
 		name string
 		call func()
 	}{
-		{"PositiveInt8", func() { varnum.PositiveInt8.Size(-1) }},
-		{"PositiveInt16", func() { varnum.PositiveInt16.Size(-1) }},
-		{"PositiveInt32", func() { varnum.PositiveInt32.Size(-1) }},
-		{"PositiveInt64", func() { varnum.PositiveInt64.Size(-1) }},
-		{"PositiveInt", func() { varnum.PositiveInt.Size(-1) }},
+		{"PositiveInt8", func() { varint.PositiveInt8.Size(-1) }},
+		{"PositiveInt16", func() { varint.PositiveInt16.Size(-1) }},
+		{"PositiveInt32", func() { varint.PositiveInt32.Size(-1) }},
+		{"PositiveInt64", func() { varint.PositiveInt64.Size(-1) }},
+		{"PositiveInt", func() { varint.PositiveInt.Size(-1) }},
 	}
 	for _, tc := range codecs {
 		t.Run(tc.name, func(t *testing.T) {
@@ -41,13 +41,13 @@ func TestPositiveIntUnmarshalRejectsTruncatedInput(t *testing.T) {
 		name string
 		call func() error
 	}{
-		{"PositiveInt8", func() error { _, _, err := varnum.PositiveInt8.Unmarshal(nil); return err }},
-		{"PositiveInt16", func() error { _, _, err := varnum.PositiveInt16.Unmarshal(nil); return err }},
-		{"PositiveInt32", func() error { _, _, err := varnum.PositiveInt32.Unmarshal(nil); return err }},
-		{"PositiveInt64", func() error { _, _, err := varnum.PositiveInt64.Unmarshal(nil); return err }},
-		{"PositiveInt", func() error { _, _, err := varnum.PositiveInt.Unmarshal(nil); return err }},
-		{"Uint", func() error { _, _, err := varnum.Uint.Unmarshal(nil); return err }},
-		{"Int", func() error { _, _, err := varnum.Int.Unmarshal(nil); return err }},
+		{"PositiveInt8", func() error { _, _, err := varint.PositiveInt8.Unmarshal(nil); return err }},
+		{"PositiveInt16", func() error { _, _, err := varint.PositiveInt16.Unmarshal(nil); return err }},
+		{"PositiveInt32", func() error { _, _, err := varint.PositiveInt32.Unmarshal(nil); return err }},
+		{"PositiveInt64", func() error { _, _, err := varint.PositiveInt64.Unmarshal(nil); return err }},
+		{"PositiveInt", func() error { _, _, err := varint.PositiveInt.Unmarshal(nil); return err }},
+		{"Uint", func() error { _, _, err := varint.Uint.Unmarshal(nil); return err }},
+		{"Int", func() error { _, _, err := varint.Int.Unmarshal(nil); return err }},
 	}
 	for _, tc := range codecs {
 		t.Run(tc.name, func(t *testing.T) {
@@ -67,7 +67,7 @@ func TestSingleByteMarshalRejectsEmptyBuffer(t *testing.T) {
 			t.Fatalf("panic value %v, want ErrBufferTooSmall", err)
 		}
 	}()
-	varnum.PositiveInt8.Marshal(1, nil)
+	varint.PositiveInt8.Marshal(1, nil)
 }
 
 // TestPositiveIntRejectsOutOfRangeInput checks the range check each positive
@@ -79,19 +79,19 @@ func TestPositiveIntRejectsOutOfRangeInput(t *testing.T) {
 		call    func([]byte) error
 	}{
 		{"PositiveInt16", []byte{0x80, 0x80, 0x02}, func(bs []byte) error { // 32768
-			_, _, err := varnum.PositiveInt16.Unmarshal(bs)
+			_, _, err := varint.PositiveInt16.Unmarshal(bs)
 			return err
 		}},
 		{"PositiveInt32", []byte{0x80, 0x80, 0x80, 0x80, 0x08}, func(bs []byte) error { // 1<<31
-			_, _, err := varnum.PositiveInt32.Unmarshal(bs)
+			_, _, err := varint.PositiveInt32.Unmarshal(bs)
 			return err
 		}},
 		{"PositiveInt64", []byte{0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01}, func(bs []byte) error { // 1<<63
-			_, _, err := varnum.PositiveInt64.Unmarshal(bs)
+			_, _, err := varint.PositiveInt64.Unmarshal(bs)
 			return err
 		}},
 		{"PositiveInt", []byte{0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01}, func(bs []byte) error {
-			_, _, err := varnum.PositiveInt.Unmarshal(bs)
+			_, _, err := varint.PositiveInt.Unmarshal(bs)
 			return err
 		}},
 	}

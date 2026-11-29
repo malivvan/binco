@@ -12,7 +12,7 @@ import (
 	slopts "github.com/malivvan/binco/stream/config/slice"
 	stropts "github.com/malivvan/binco/stream/config/string"
 	"github.com/malivvan/binco/stream/values"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 var errOverLimit = errors.New("length over limit")
@@ -29,7 +29,7 @@ func TestValidatedLengthsRejectBeforeReading(t *testing.T) {
 	lengthPrefix := func(t *testing.T, length int) []byte {
 		t.Helper()
 		var buf bytes.Buffer
-		if _, err := varnum.PositiveInt.Marshal(length, &buf); err != nil {
+		if _, err := varint.PositiveInt.Marshal(length, &buf); err != nil {
 			t.Fatalf("Marshal length: %v", err)
 		}
 		return buf.Bytes()
@@ -48,13 +48,13 @@ func TestValidatedLengthsRejectBeforeReading(t *testing.T) {
 	})
 
 	t.Run("slice", func(t *testing.T) {
-		ser := values.NewSliceSerializer(varnum.Int,
+		ser := values.NewSliceSerializer(varint.Int,
 			slopts.WithLenValidator[int](validator))
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 
 	t.Run("map", func(t *testing.T) {
-		ser := values.NewMapSerializer(varnum.Int, varnum.Int,
+		ser := values.NewMapSerializer(varint.Int, varint.Int,
 			mapopts.WithLenValidator[int, int](validator))
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})

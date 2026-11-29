@@ -8,7 +8,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/pointer"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // FuzzPointer decodes arbitrary bytes as a pointer. A payload of nested
@@ -25,7 +25,7 @@ func FuzzPointer(f *testing.F) {
 		ptrMap := binco.NewPointerMap()
 		revPointerMap := binco.NewReversePointerMap()
 		serializer := pointer.Wrap(ptrMap, revPointerMap,
-			pointer.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int))
+			pointer.NewPtrSerializer(ptrMap, revPointerMap, varint.Int))
 
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {
@@ -50,7 +50,7 @@ func FuzzPointerSlice(f *testing.F) {
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		ptrMap := binco.NewPointerMap()
 		revPointerMap := binco.NewReversePointerMap()
-		element := pointer.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
+		element := pointer.NewPtrSerializer(ptrMap, revPointerMap, varint.Int)
 		serializer := pointer.Wrap(ptrMap, revPointerMap, values.NewSliceSerializer(element))
 
 		_, n, err := serializer.Unmarshal(bs)

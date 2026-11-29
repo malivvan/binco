@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco"
 	slopts "github.com/malivvan/binco/stream/config/slice"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
 )
 
 func TestApply(t *testing.T) {
@@ -23,13 +23,13 @@ func TestApply(t *testing.T) {
 	)
 	o := slopts.Options[int]{}
 	slopts.Apply([]slopts.SetOption[int]{
-		slopts.WithLenSerializer[int](wvarnum.PositiveInt),
+		slopts.WithLenSerializer[int](wvarint.PositiveInt),
 		slopts.WithLenValidator[int](lenVl),
 		slopts.WithElemValidator[int](elemVl),
 		nil,
 	}, &o)
 
-	if o.LenSerializer != wvarnum.PositiveInt {
+	if o.LenSerializer != wvarint.PositiveInt {
 		t.Fatal("WithLenSerializer was not applied")
 	}
 	if o.LenVl == nil || o.ElemVl == nil {

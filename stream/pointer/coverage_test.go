@@ -9,7 +9,7 @@ import (
 	"github.com/malivvan/binco/stream"
 	"github.com/malivvan/binco/stream/pointer"
 	"github.com/malivvan/binco/stream/values"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // failAfterWriter accepts limit bytes and then returns err.
@@ -41,7 +41,7 @@ func (w *failAfterWriter) WriteString(s string) (int, error) { return w.Write([]
 // writer refuses.
 func TestSkipNilAndWriteErrors(t *testing.T) {
 	pm, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	ints := pointer.NewPtrSerializer(pm, revPointerMap, varnum.Int)
+	ints := pointer.NewPtrSerializer(pm, revPointerMap, varint.Int)
 	boom := errors.New("boom")
 
 	// Skipping a nil pointer consumes just the flag byte.
@@ -60,7 +60,7 @@ func TestSkipNilAndWriteErrors(t *testing.T) {
 // type it was defined with.
 func TestTypeConfusionOnTheStream(t *testing.T) {
 	pm, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	ints := pointer.NewPtrSerializer(pm, revPointerMap, varnum.Int)
+	ints := pointer.NewPtrSerializer(pm, revPointerMap, varint.Int)
 	strs := pointer.NewPtrSerializer(pm, revPointerMap, values.String)
 
 	value := 1
@@ -111,7 +111,7 @@ func TestReferenceDepthIsBounded(t *testing.T) {
 	for id := range binco.MaxDepth + 2 {
 		payload = append(payload, byte(binco.PointerMapping))
 		var idBytes bytes.Buffer
-		if _, err := varnum.PositiveInt.Marshal(id, &idBytes); err != nil {
+		if _, err := varint.PositiveInt.Marshal(id, &idBytes); err != nil {
 			t.Fatalf("Marshal id %d: %v", id, err)
 		}
 		payload = append(payload, idBytes.Bytes()...)

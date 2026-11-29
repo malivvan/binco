@@ -13,7 +13,7 @@ import (
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wvalues "github.com/malivvan/binco/stream/values"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestHostEndiannessMatchesStdlib pins the flag the bulk fast path depends on to
@@ -116,7 +116,7 @@ func TestFixedWidthGuardFollowsTheHost(t *testing.T) {
 	if ok && width != 4 {
 		t.Fatalf("fixedwidth.Of(scalar.Int32) width = %d, want 4", width)
 	}
-	if _, ok := fixedwidth.Of[int32](varnum.Int32); ok {
+	if _, ok := fixedwidth.Of[int32](varint.Int32); ok {
 		t.Fatal("fixedwidth.Of accepted a varint codec")
 	}
 	if _, ok := fixedwidth.Of[int64](scalar.Int32); ok {

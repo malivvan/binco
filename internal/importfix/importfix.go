@@ -56,7 +56,7 @@ func collectImports(file *ast.File) (specs []importSpec) {
 }
 
 // usedQualifiers returns the identifiers that appear before a selector, which is
-// how a generated file refers to an imported package ("varnum.Int").
+// how a generated file refers to an imported package ("varint.Int").
 //
 // The check is syntactic: a local variable that happens to share a package name
 // would keep an import that is not needed. Generated code does not do that, and

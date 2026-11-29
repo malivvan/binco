@@ -7,8 +7,8 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
-	"github.com/malivvan/binco/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
+	"github.com/malivvan/binco/varint"
 )
 
 // Int is a defined integer.
@@ -120,20 +120,20 @@ const SelfSerializedDTM binco.Type = 42
 func (SelfSerialized) Describe() string { return "self" }
 
 func (s SelfSerialized) MarshalBinco(bs []byte) (n int) {
-	return varnum.PositiveInt.Marshal(s.V, bs)
+	return varint.PositiveInt.Marshal(s.V, bs)
 }
 
 func (s SelfSerialized) SizeBinco() (size int) {
-	return varnum.PositiveInt.Size(s.V)
+	return varint.PositiveInt.Size(s.V)
 }
 
 func (s SelfSerialized) MarshalTypedBinco(bs []byte) (n int) {
-	n = varnum.PositiveInt.Marshal(int(SelfSerializedDTM), bs)
+	n = varint.PositiveInt.Marshal(int(SelfSerializedDTM), bs)
 	return n + s.MarshalBinco(bs[n:])
 }
 
 func (s SelfSerialized) SizeTypedBinco() (size int) {
-	return varnum.PositiveInt.Size(int(SelfSerializedDTM)) + s.SizeBinco()
+	return varint.PositiveInt.Size(int(SelfSerializedDTM)) + s.SizeBinco()
 }
 
 // StreamSelfSerialized implements the streaming marshaller interfaces.
@@ -147,18 +147,18 @@ const StreamSelfSerializedDTM binco.Type = 43
 func (StreamSelfSerialized) Describe() string { return "stream-self" }
 
 func (s StreamSelfSerialized) MarshalTypedBinco(w stream.Writer) (n int, err error) {
-	n, err = wvarnum.PositiveInt.Marshal(int(StreamSelfSerializedDTM), w)
+	n, err = wvarint.PositiveInt.Marshal(int(StreamSelfSerializedDTM), w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvarnum.PositiveInt.Marshal(s.V, w)
+	n1, err = wvarint.PositiveInt.Marshal(s.V, w)
 	return n + n1, err
 }
 
 func (s StreamSelfSerialized) SizeTypedBinco() (size int) {
-	return wvarnum.PositiveInt.Size(int(StreamSelfSerializedDTM)) +
-		wvarnum.PositiveInt.Size(s.V)
+	return wvarint.PositiveInt.Size(int(StreamSelfSerializedDTM)) +
+		wvarint.PositiveInt.Size(s.V)
 }
 
 // Namer is a named interface with two implementations.

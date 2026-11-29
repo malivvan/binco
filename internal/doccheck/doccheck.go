@@ -29,7 +29,7 @@ import (
 // aliases maps the import aliases the documentation uses to package directories.
 var aliases = map[string]string{
 	"binco":    ".",
-	"varnum":   "varnum",
+	"varint":   "varint",
 	"scalar":   "scalar",
 	"values":   "values",
 	"direct":   "direct",
@@ -38,7 +38,7 @@ var aliases = map[string]string{
 	"stream":   "stream",
 	"wvalues":  "stream/values",
 	"wscalar":  "stream/scalar",
-	"wvarnum":  "stream/varnum",
+	"wvarint":  "stream/varint",
 	"wdirect":  "stream/direct",
 	"wpointer": "stream/pointer",
 	"wtypeid":  "stream/typeid",

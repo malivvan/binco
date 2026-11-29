@@ -86,9 +86,9 @@ func TestOfNamesTheDocumentedTypes(t *testing.T) {
 		tops tpopts.Options
 		want string
 	}{
-		{"int64", tpopts.Options{}, "varnum.Int64"},
-		{"int64", tpopts.Options{NumEncoding: tpopts.NumEncodingVarintPositive}, "varnum.PositiveInt64"},
-		{"uint32", tpopts.Options{}, "varnum.Uint32"},
+		{"int64", tpopts.Options{}, "varint.Int64"},
+		{"int64", tpopts.Options{NumEncoding: tpopts.NumEncodingVarintPositive}, "varint.PositiveInt64"},
+		{"uint32", tpopts.Options{}, "varint.Uint32"},
 		{"string", tpopts.Options{}, "values.String"},
 		{"[]byte", tpopts.Options{}, "values.ByteSlice"},
 		{"time.Time", tpopts.Options{}, "scalar.TimeUnixUTC"},

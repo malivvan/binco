@@ -1,4 +1,4 @@
-// Package varnum encodes integers in a compact, variable-length form.
+// Package varint encodes integers in a compact, variable-length form.
 //
 // Unsigned values are written seven bits per byte, least significant group
 // first, with the high bit set on every byte but the last. Signed values are
@@ -13,4 +13,4 @@
 // rejected with binco.ErrNonCanonical, so a value has exactly one byte
 // representation. Int and Uint use a 64-bit wire width on every architecture, so
 // payloads are portable; a value the host cannot hold is ErrOverflow.
-package varnum
+package varint

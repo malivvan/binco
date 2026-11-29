@@ -12,7 +12,7 @@ import (
 	slopts "github.com/malivvan/binco/config/slice"
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // maxInt64Varint is a length prefix that decodes to MaxInt64.
@@ -34,11 +34,11 @@ func TestHugeLengthDoesNotPanic(t *testing.T) {
 			return err
 		}},
 		{"Slice", func() error {
-			_, _, err := values.NewSliceSerializer(varnum.Int).Unmarshal(maxInt64Varint)
+			_, _, err := values.NewSliceSerializer(varint.Int).Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"Map", func() error {
-			_, _, err := values.NewMapSerializer(varnum.Int, varnum.Int).Unmarshal(maxInt64Varint)
+			_, _, err := values.NewMapSerializer(varint.Int, varint.Int).Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"StringSkip", func() error {
@@ -76,10 +76,10 @@ func TestHugeLengthAllocatesLittle(t *testing.T) {
 
 	before := allocBytes()
 	for range 3 {
-		if _, _, err := values.NewSliceSerializer(varnum.Int).Unmarshal(payload); err == nil {
+		if _, _, err := values.NewSliceSerializer(varint.Int).Unmarshal(payload); err == nil {
 			t.Fatal("Unmarshal of a truncated slice returned no error")
 		}
-		if _, _, err := values.NewMapSerializer(varnum.Int, varnum.Int).Unmarshal(payload); err == nil {
+		if _, _, err := values.NewMapSerializer(varint.Int, varint.Int).Unmarshal(payload); err == nil {
 			t.Fatal("Unmarshal of a truncated map returned no error")
 		}
 		if _, _, err := values.ByteSlice.Unmarshal([]byte{0x80, 0x80, 0x80, 0x80, 0x01}); err == nil {
@@ -117,11 +117,11 @@ func TestValidatorsAreHonoured(t *testing.T) {
 		bslopts.WithLenValidator(tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewByteSliceSerializer ignored its length validator")
 	}
-	if _, _, err := values.NewSliceSerializer(varnum.Int,
+	if _, _, err := values.NewSliceSerializer(varint.Int,
 		slopts.WithLenValidator[int](tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewSliceSerializer ignored its length validator")
 	}
-	if _, _, err := values.NewMapSerializer(varnum.Int, varnum.Int,
+	if _, _, err := values.NewMapSerializer(varint.Int, varint.Int,
 		mapopts.WithLenValidator[int, int](tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewMapSerializer ignored its length validator")
 	}
@@ -131,7 +131,7 @@ func TestValidatorsAreHonoured(t *testing.T) {
 // not make a huge declared length spin.
 func TestZeroSizeElementsAreBounded(t *testing.T) {
 	huge := binco.MaxZeroSizeElements + 1
-	payload := binco.Encode(varnum.PositiveInt, huge)
+	payload := binco.Encode(varint.PositiveInt, huge)
 
 	start := time.Now()
 	if _, _, err := values.NewSliceSerializer(zeroSerializer{}).Unmarshal(payload); !errors.Is(err, binco.ErrTooLargeLength) {

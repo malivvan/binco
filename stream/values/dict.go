@@ -7,7 +7,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
 	mapopts "github.com/malivvan/binco/stream/config/map"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // NewMapSerializer returns a map serializer that encodes keys with keySerializer and values with valueSerializer.
@@ -148,7 +148,7 @@ func (s sortedDictCodec[T, V]) Skip(r stream.Reader) (int, error) {
 func newDictCodec[T comparable, V any](keySerializer stream.Serializer[T],
 	valueSerializer stream.Serializer[V], o mapopts.Options[T, V],
 ) dictCodec[T, V] {
-	var lenSerializer stream.Serializer[int] = varnum.PositiveInt
+	var lenSerializer stream.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}

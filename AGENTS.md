@@ -102,7 +102,7 @@ go test -short ./...             # skips the generated-code compilation test
 # Fuzz targets live behind the "fuzz" build tag.
 go test -tags=fuzz -run='^$' ./...                                  # compile them
 go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./value
-go test -tags=fuzz -run='^$' -fuzz=FuzzUnmarshal -fuzztime=30s ./varnum
+go test -tags=fuzz -run='^$' -fuzz=FuzzUnmarshal -fuzztime=30s ./varint
 
 # Offline check: the library must need no network.
 GOPROXY=off go build ./... && GOPROXY=off go test ./...
@@ -130,7 +130,7 @@ it, and delete it if a stray copy is left behind.
 ├── pointer.go          PointerMap/ReversePointerMap (typed pointer ids)
 ├── validation.go       Validator/ValidatorFn
 ├── datatype.go         Type (wire type identifier)
-├── varnum/             LEB128 + ZigZag codecs
+├── varint/             LEB128 + ZigZag codecs
 ├── scalar/             fixed-width little-endian codecs and time
 ├── value/              bool, string, []byte, pointer, slice, array-adjacent, map
 ├── direct/             zero-copy strings/blobs, array codec, fast scalars
@@ -164,7 +164,7 @@ or download a release binary.
 | Buffer | Stream | Wire bytes |
 |--------|--------|------------|
 | `binco` | `binco/stream` | identical |
-| `binco/varnum` | `binco/stream/varnum` | identical |
+| `binco/varint` | `binco/stream/varint` | identical |
 | `binco/scalar` | `binco/stream/scalar` | identical |
 | `binco/value` | `binco/stream/value` | identical |
 | `binco/direct` | `binco/stream/direct` | identical |
@@ -224,14 +224,14 @@ emitter ──► templates ──► internal/importfix
    │
    ├─► spec ◄── spec/builder ◄── scanner, classifier, typename
    └─► spec/converter
-user code ──► ptrmap, typeid ──► value, direct ──► varnum, scalar ──► binco
+user code ──► ptrmap, typeid ──► value, direct ──► varint, scalar ──► binco
                                     │
                               config/* options
 ```
 
 * `binco` knows nothing about the codec packages. It defines the contract, the
   error values and the safety helpers.
-* `varnum`/`scalar`/`value`/`direct` depend only on `binco`, `config/*` and
+* `varint`/`scalar`/`value`/`direct` depend only on `binco`, `config/*` and
   each other where a container needs an element codec.
 * `ptrmap` and `typeid` combine codecs; they do not add wire types of their own.
 * `stream/*` mirrors the same layering for streams.
@@ -241,7 +241,7 @@ user code ──► ptrmap, typeid ──► value, direct ──► varnum, sca
 
 | Package | Role | Notes |
 |---------|------|-------|
-| `varnum` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
+| `varint` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
 | `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
 | `value` | length-prefixed containers and pointers | per-element interface dispatch |
 | `direct` | aliasing strings/blobs, arrays | scalars converted with `encoding/binary`; arrays validated at construction |
@@ -249,7 +249,7 @@ user code ──► ptrmap, typeid ──► value, direct ──► varnum, sca
 | `typeid` | DTM dispatch | positive ids only; typed serializer embeds the id |
 
 A codec family must agree byte for byte with its siblings:
-`varnum`/`scalar`/`direct` on numbers, `value`/`direct` on strings and
+`varint`/`scalar`/`direct` on numbers, `value`/`direct` on strings and
 blobs, buffer and stream everywhere.
 
 An `any` (empty interface) field has no runtime codec: the generator emits a DTM
@@ -279,7 +279,7 @@ The generated code names the option packages through the aliases `arropts`,
 | `binco.Depth` / `MaxDepth` | `ptrmap` | nesting per decoded value |
 | `binco.Budget` / `DecodeBudget` | nested library containers and generated structs | opt-in total byte/element budget, `ErrBudgetExceeded` |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
-| canonical varints | `varnum` | `ErrNonCanonical` for a non-shortest encoding |
+| canonical varints | `varint` | `ErrNonCanonical` for a non-shortest encoding |
 | typed pointer ids | `binco.PointerMap` / `ReversePointerMap` | keyed by `(address, reflect.Type)`, mismatch is `ErrWrongType` |
 
 Call `binco.CheckWrite` before writing, or panic with `binco.ErrBufferTooSmall`
@@ -355,7 +355,7 @@ The format is specified in README §13 (The wire format). Repository-side rules:
   `endianness_bigendian_test.go` (build tag `ppc64 || s390x || mips || mips64`)
   asserts that the fast path is disabled there.
 * **Times decode to UTC.** Nothing in the codebase may return `time.Local`.
-* **Lengths default to `varnum.PositiveInt`.** Changing a length codec changes the
+* **Lengths default to `varint.PositiveInt`.** Changing a length codec changes the
   format.
 * **Maps are unordered** unless `NewSortedMapSerializer` is used; do not make a
   test depend on map order.
@@ -481,9 +481,9 @@ The suite is table-driven and lives next to the code. What it covers:
 | `scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `ptrmap` | `FuzzPointer`, `FuzzPointerSlice` |
 | `typeid` | `FuzzDTM`, `FuzzTyped` |
-| `varnum` | `FuzzUnmarshal` |
+| `varint` | `FuzzUnmarshal` |
 | `stream` | `FuzzStreamDecode` (one value per streaming family: no panic, no over-read, `Skip` agreement) |
-| `stream/varnum` | `FuzzUnmarshal`, `FuzzSkip` |
+| `stream/varint` | `FuzzUnmarshal`, `FuzzSkip` |
 | `stream/value` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
 | `stream/scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `stream/direct` | `FuzzString`, `FuzzArray`, `FuzzScalars` |
@@ -497,7 +497,7 @@ value round-trips with an exact `Size`. The buffer container targets and the
 `direct` targets run under a memory limit so an allocation regression fails
 instead of killing the runner. Crashers
 are written to `<package>/testdata/fuzz/<target>`; commit them as seeds (one is
-already committed under `varnum/testdata/fuzz`).
+already committed under `varint/testdata/fuzz`).
 
 ### Portability
 
@@ -590,7 +590,7 @@ README does not exist, so it cannot drift.
 * **Aliases** in imports: `genopts` (generator), `tpopts`, `stopts`, `fldopts`,
   `veropts`, `intropts`, `arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`,
   and `w…` for the streaming packages in hand-written code (`wvalues`,
-  `wdirect`, `wscalar`, `wvarnum`, `wpointer`, `wtypeid`).
+  `wdirect`, `wscalar`, `wvarint`, `wpointer`, `wtypeid`).
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named
   after it with the package doc.

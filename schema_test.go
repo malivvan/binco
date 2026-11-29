@@ -6,15 +6,15 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 const fingerprint = "d36b2f28fcf4f7a73be3a18964b84d190205fe57d41e1203788fc330875a874c"
 
 func TestSchemaSerializer(t *testing.T) {
-	s := binco.NewSchemaSerializer(fingerprint, varnum.Int)
+	s := binco.NewSchemaSerializer(fingerprint, varint.Int)
 	bs := binco.Encode(s, 300)
-	if len(bs) != binco.SchemaFingerprintSize+varnum.Int.Size(300) {
+	if len(bs) != binco.SchemaFingerprintSize+varint.Int.Size(300) {
 		t.Fatalf("size = %d", len(bs))
 	}
 	if !strings.HasPrefix(string(bs), fingerprint) {
@@ -30,7 +30,7 @@ func TestSchemaSerializer(t *testing.T) {
 }
 
 func TestSchemaSerializerMismatch(t *testing.T) {
-	s := binco.NewSchemaSerializer(fingerprint, varnum.Int)
+	s := binco.NewSchemaSerializer(fingerprint, varint.Int)
 	bs := binco.Encode(s, 1)
 	bs[0] ^= 1
 	if _, _, err := s.Unmarshal(bs); !errors.Is(err, binco.ErrSchemaMismatch) {
@@ -47,5 +47,5 @@ func TestSchemaSerializerInvalidFingerprint(t *testing.T) {
 			t.Fatalf("panic = %v, want ErrWrongFormat", recover())
 		}
 	}()
-	binco.NewSchemaSerializer("short", varnum.Int)
+	binco.NewSchemaSerializer("short", varint.Int)
 }

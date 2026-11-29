@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // NewPtrSerializer returns a pointer serializer that writes the pointed-to data once and refers to it by identifier afterwards.
@@ -43,7 +43,7 @@ func (s ptrCodec[T]) Marshal(v *T, w stream.Writer) (n int, err error) {
 	n++
 	id, newOne := idFor(unsafe.Pointer(v), s.typ, s.ptrMap)
 	var n1 int
-	n1, err = varnum.PositiveInt.Marshal(id, w)
+	n1, err = varint.PositiveInt.Marshal(id, w)
 	n += n1
 	if err != nil {
 		return
@@ -74,7 +74,7 @@ func (s ptrCodec[T]) Unmarshal(r stream.Reader) (v *T, n int, err error) {
 		var id int
 
 		n = 1
-		id, n1, err = varnum.PositiveInt.Unmarshal(r)
+		id, n1, err = varint.PositiveInt.Unmarshal(r)
 		n += n1
 		if err != nil {
 			return
@@ -101,7 +101,7 @@ func (s ptrCodec[T]) Size(v *T) (size int) {
 	size = 1
 	if v != nil {
 		id, newOne := idFor(unsafe.Pointer(v), s.typ, s.ptrMap)
-		size += varnum.PositiveInt.Size(id)
+		size += varint.PositiveInt.Size(id)
 		if newOne {
 			return size + s.baseSerializer.Size(*v)
 		}
@@ -128,7 +128,7 @@ func (s ptrCodec[T]) Skip(r stream.Reader) (n int, err error) {
 
 		var n1 int
 
-		id, n1, err = varnum.PositiveInt.Unmarshal(r)
+		id, n1, err = varint.PositiveInt.Unmarshal(r)
 		n += n1
 		if err != nil {
 			return

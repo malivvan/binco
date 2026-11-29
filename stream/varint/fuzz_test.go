@@ -1,6 +1,6 @@
 //go:build fuzz
 
-package varnum_test
+package varint_test
 
 import (
 	"bytes"
@@ -8,50 +8,50 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 func FuzzUnmarshal(f *testing.F) {
 	addVarintSeeds(f)
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		checkUnmarshal(t, "Byte", varnum.Byte, bs)
-		checkUnmarshal(t, "Uint8", varnum.Uint8, bs)
-		checkUnmarshal(t, "Uint16", varnum.Uint16, bs)
-		checkUnmarshal(t, "Uint32", varnum.Uint32, bs)
-		checkUnmarshal(t, "Uint64", varnum.Uint64, bs)
-		checkUnmarshal(t, "Uint", varnum.Uint, bs)
-		checkUnmarshal(t, "Int8", varnum.Int8, bs)
-		checkUnmarshal(t, "Int16", varnum.Int16, bs)
-		checkUnmarshal(t, "Int32", varnum.Int32, bs)
-		checkUnmarshal(t, "Int64", varnum.Int64, bs)
-		checkUnmarshal(t, "Int", varnum.Int, bs)
-		checkUnmarshal(t, "PositiveInt8", varnum.PositiveInt8, bs)
-		checkUnmarshal(t, "PositiveInt16", varnum.PositiveInt16, bs)
-		checkUnmarshal(t, "PositiveInt32", varnum.PositiveInt32, bs)
-		checkUnmarshal(t, "PositiveInt64", varnum.PositiveInt64, bs)
-		checkUnmarshal(t, "PositiveInt", varnum.PositiveInt, bs)
+		checkUnmarshal(t, "Byte", varint.Byte, bs)
+		checkUnmarshal(t, "Uint8", varint.Uint8, bs)
+		checkUnmarshal(t, "Uint16", varint.Uint16, bs)
+		checkUnmarshal(t, "Uint32", varint.Uint32, bs)
+		checkUnmarshal(t, "Uint64", varint.Uint64, bs)
+		checkUnmarshal(t, "Uint", varint.Uint, bs)
+		checkUnmarshal(t, "Int8", varint.Int8, bs)
+		checkUnmarshal(t, "Int16", varint.Int16, bs)
+		checkUnmarshal(t, "Int32", varint.Int32, bs)
+		checkUnmarshal(t, "Int64", varint.Int64, bs)
+		checkUnmarshal(t, "Int", varint.Int, bs)
+		checkUnmarshal(t, "PositiveInt8", varint.PositiveInt8, bs)
+		checkUnmarshal(t, "PositiveInt16", varint.PositiveInt16, bs)
+		checkUnmarshal(t, "PositiveInt32", varint.PositiveInt32, bs)
+		checkUnmarshal(t, "PositiveInt64", varint.PositiveInt64, bs)
+		checkUnmarshal(t, "PositiveInt", varint.PositiveInt, bs)
 	})
 }
 
 func FuzzSkip(f *testing.F) {
 	addVarintSeeds(f)
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		checkSkip(t, "Byte", varnum.Byte, bs)
-		checkSkip(t, "Uint8", varnum.Uint8, bs)
-		checkSkip(t, "Uint16", varnum.Uint16, bs)
-		checkSkip(t, "Uint32", varnum.Uint32, bs)
-		checkSkip(t, "Uint64", varnum.Uint64, bs)
-		checkSkip(t, "Uint", varnum.Uint, bs)
-		checkSkip(t, "Int8", varnum.Int8, bs)
-		checkSkip(t, "Int16", varnum.Int16, bs)
-		checkSkip(t, "Int32", varnum.Int32, bs)
-		checkSkip(t, "Int64", varnum.Int64, bs)
-		checkSkip(t, "Int", varnum.Int, bs)
-		checkSkip(t, "PositiveInt8", varnum.PositiveInt8, bs)
-		checkSkip(t, "PositiveInt16", varnum.PositiveInt16, bs)
-		checkSkip(t, "PositiveInt32", varnum.PositiveInt32, bs)
-		checkSkip(t, "PositiveInt64", varnum.PositiveInt64, bs)
-		checkSkip(t, "PositiveInt", varnum.PositiveInt, bs)
+		checkSkip(t, "Byte", varint.Byte, bs)
+		checkSkip(t, "Uint8", varint.Uint8, bs)
+		checkSkip(t, "Uint16", varint.Uint16, bs)
+		checkSkip(t, "Uint32", varint.Uint32, bs)
+		checkSkip(t, "Uint64", varint.Uint64, bs)
+		checkSkip(t, "Uint", varint.Uint, bs)
+		checkSkip(t, "Int8", varint.Int8, bs)
+		checkSkip(t, "Int16", varint.Int16, bs)
+		checkSkip(t, "Int32", varint.Int32, bs)
+		checkSkip(t, "Int64", varint.Int64, bs)
+		checkSkip(t, "Int", varint.Int, bs)
+		checkSkip(t, "PositiveInt8", varint.PositiveInt8, bs)
+		checkSkip(t, "PositiveInt16", varint.PositiveInt16, bs)
+		checkSkip(t, "PositiveInt32", varint.PositiveInt32, bs)
+		checkSkip(t, "PositiveInt64", varint.PositiveInt64, bs)
+		checkSkip(t, "PositiveInt", varint.PositiveInt, bs)
 	})
 }
 

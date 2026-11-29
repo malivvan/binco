@@ -32,7 +32,7 @@ func TestValidateExpr(t *testing.T) {
 }
 
 func TestValidateIdent(t *testing.T) {
-	if err := builder.ValidateIdent("alias", "varnum"); err != nil {
+	if err := builder.ValidateIdent("alias", "varint"); err != nil {
 		t.Fatalf("ValidateIdent returned %v", err)
 	}
 	if err := builder.ValidateIdent("alias", "1abc"); err == nil {

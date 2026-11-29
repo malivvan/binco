@@ -7,13 +7,13 @@ import (
 	"unsafe"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 type marshaller struct{ v int }
 
-func (m marshaller) MarshalBinco(bs []byte) (n int) { return varnum.Int.Marshal(m.v, bs) }
-func (m marshaller) SizeBinco() (size int)          { return varnum.Int.Size(m.v) }
+func (m marshaller) MarshalBinco(bs []byte) (n int) { return varint.Int.Marshal(m.v, bs) }
+func (m marshaller) SizeBinco() (size int)          { return varint.Int.Size(m.v) }
 
 type marshallerTyped struct{ dtm binco.Type }
 
@@ -25,25 +25,25 @@ func (m marshallerTyped) SizeTypedBinco() (size int) { return 1 }
 
 func TestEncodeDecode(t *testing.T) {
 	v := 300
-	bs := binco.Encode(varnum.Int, v)
-	if got, want := len(bs), varnum.Int.Size(v); got != want {
+	bs := binco.Encode(varint.Int, v)
+	if got, want := len(bs), varint.Int.Size(v); got != want {
 		t.Fatalf("Encode allocated %d bytes, want %d", got, want)
 	}
-	got, err := binco.Decode(varnum.Int, bs)
+	got, err := binco.Decode(varint.Int, bs)
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
 	if got != v {
 		t.Fatalf("Decode returned %d, want %d", got, v)
 	}
-	if _, err = binco.Decode(varnum.Int, nil); !errors.Is(err, binco.ErrTruncated) {
+	if _, err = binco.Decode(varint.Int, nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Decode of empty input returned %v, want ErrTruncated", err)
 	}
 }
 
 func TestMarshal(t *testing.T) {
 	bs := binco.Marshal(marshaller{v: 5})
-	want := binco.Encode(varnum.Int, 5)
+	want := binco.Encode(varint.Int, 5)
 	if string(bs) != string(want) {
 		t.Fatalf("Marshal returned %v, want %v", bs, want)
 	}

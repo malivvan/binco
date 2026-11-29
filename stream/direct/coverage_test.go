@@ -10,7 +10,7 @@ import (
 	arropts "github.com/malivvan/binco/stream/config/array"
 	stropts "github.com/malivvan/binco/stream/config/string"
 	"github.com/malivvan/binco/stream/direct"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // TestFixedWidth checks the bulk-path width every streaming scalar and timestamp
@@ -57,7 +57,7 @@ func TestArraySerializerRejectsMismatchedTypes(t *testing.T) {
 		name string
 		call func()
 	}{
-		{"not an array", func() { direct.NewArraySerializer[int, int](varnum.Int) }},
+		{"not an array", func() { direct.NewArraySerializer[int, int](varint.Int) }},
 		{"wrong element", func() { direct.NewArraySerializer[[2]int, string](direct.String) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -74,14 +74,14 @@ func TestArraySerializerRejectsMismatchedTypes(t *testing.T) {
 
 // TestArrayUnmarshalErrors covers the array decoder's early returns.
 func TestArrayUnmarshalErrors(t *testing.T) {
-	arrays := direct.NewArraySerializer[[2]int, int](varnum.Int)
+	arrays := direct.NewArraySerializer[[2]int, int](varint.Int)
 	if _, _, err := arrays.Unmarshal(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream = %v, want io.EOF", err)
 	}
 
 	// A signed length codec can produce a negative length.
-	signed := direct.NewArraySerializer[[2]int, int](varnum.Int,
-		arropts.WithLenSerializer[int](varnum.Int))
+	signed := direct.NewArraySerializer[[2]int, int](varint.Int,
+		arropts.WithLenSerializer[int](varint.Int))
 	if _, _, err := signed.Unmarshal(bytes.NewReader([]byte{1})); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -109,7 +109,7 @@ func TestCheckedTextReportsAnEmptyStream(t *testing.T) {
 		t.Fatalf("checked string Unmarshal of an empty stream = %v, want io.EOF", err)
 	}
 
-	negativeText := direct.NewStringSerializer(stropts.WithLenSerializer(varnum.Int),
+	negativeText := direct.NewStringSerializer(stropts.WithLenSerializer(varint.Int),
 		stropts.WithLenValidator(never))
 	if _, _, err := negativeText.Unmarshal(bytes.NewReader([]byte{1})); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("checked string Unmarshal of a negative length = %v, want ErrNegativeLength", err)

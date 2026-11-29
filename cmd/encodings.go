@@ -38,7 +38,7 @@ var knownEncodings = []encodingPattern{
 	{Path: "encoding/gob", Name: "gob", Format: "Gob",
 		Advice: "binco replaces gob for Go-only data with a pinned, schema-checked format"},
 	{Path: "encoding/binary", Name: "binary", Format: "binary",
-		Advice: "binco scalar and varnum codecs replace hand-written layouts"},
+		Advice: "binco scalar and varint codecs replace hand-written layouts"},
 	{Path: "encoding/xml", Prefix: true, Name: "xml", Format: "XML",
 		Advice: "keep XML for external interfaces"},
 	{Path: "encoding/csv", Name: "csv", Format: "CSV",

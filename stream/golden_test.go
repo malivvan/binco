@@ -14,10 +14,10 @@ import (
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
 	wvalues "github.com/malivvan/binco/stream/values"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // The buffer packages and stream implement the same format twice (D3). These
@@ -41,17 +41,17 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 	}{
 		{
 			name:         "int",
-			buffer:       func() []byte { return binco.Encode(varnum.Int, 300) },
-			stream:       func() []byte { return streamBytes(t, wvarnum.Int, 300) },
-			decodeStream: func(bs []byte) error { return decodeStream(t, wvarnum.Int, bs, 300) },
-			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, varnum.Int, bs, 300) },
+			buffer:       func() []byte { return binco.Encode(varint.Int, 300) },
+			stream:       func() []byte { return streamBytes(t, wvarint.Int, 300) },
+			decodeStream: func(bs []byte) error { return decodeStream(t, wvarint.Int, bs, 300) },
+			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, varint.Int, bs, 300) },
 		},
 		{
 			name:         "uint64",
-			buffer:       func() []byte { return binco.Encode(varnum.Uint64, 1<<40) },
-			stream:       func() []byte { return streamBytes(t, wvarnum.Uint64, uint64(1<<40)) },
-			decodeStream: func(bs []byte) error { return decodeStream(t, wvarnum.Uint64, bs, uint64(1<<40)) },
-			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, varnum.Uint64, bs, uint64(1<<40)) },
+			buffer:       func() []byte { return binco.Encode(varint.Uint64, 1<<40) },
+			stream:       func() []byte { return streamBytes(t, wvarint.Uint64, uint64(1<<40)) },
+			decodeStream: func(bs []byte) error { return decodeStream(t, wvarint.Uint64, bs, uint64(1<<40)) },
+			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, varint.Uint64, bs, uint64(1<<40)) },
 		},
 		{
 			name:         "scalar int32",
@@ -98,34 +98,34 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 		{
 			name: "slice",
 			buffer: func() []byte {
-				return binco.Encode(values.NewSliceSerializer(varnum.Int), []int{1, -1, 300})
+				return binco.Encode(values.NewSliceSerializer(varint.Int), []int{1, -1, 300})
 			},
 			stream: func() []byte {
-				return streamBytes(t, wvalues.NewSliceSerializer(wvarnum.Int), []int{1, -1, 300})
+				return streamBytes(t, wvalues.NewSliceSerializer(wvarint.Int), []int{1, -1, 300})
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, wvalues.NewSliceSerializer(wvarnum.Int), bs, []int{1, -1, 300})
+				return decodeStream(t, wvalues.NewSliceSerializer(wvarint.Int), bs, []int{1, -1, 300})
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, values.NewSliceSerializer(varnum.Int), bs, []int{1, -1, 300})
+				return decodeBuffer(t, values.NewSliceSerializer(varint.Int), bs, []int{1, -1, 300})
 			},
 		},
 		{
 			name: "sorted map",
 			buffer: func() []byte {
-				return binco.Encode(values.NewSortedMapSerializer(varnum.Int, varnum.Int),
+				return binco.Encode(values.NewSortedMapSerializer(varint.Int, varint.Int),
 					map[int]int{2: 20, 1: 10, 3: 30})
 			},
 			stream: func() []byte {
-				return streamBytes(t, wvalues.NewSortedMapSerializer(wvarnum.Int, wvarnum.Int),
+				return streamBytes(t, wvalues.NewSortedMapSerializer(wvarint.Int, wvarint.Int),
 					map[int]int{2: 20, 1: 10, 3: 30})
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, wvalues.NewSortedMapSerializer(wvarnum.Int, wvarnum.Int),
+				return decodeStream(t, wvalues.NewSortedMapSerializer(wvarint.Int, wvarint.Int),
 					bs, map[int]int{2: 20, 1: 10, 3: 30})
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, values.NewSortedMapSerializer(varnum.Int, varnum.Int),
+				return decodeBuffer(t, values.NewSortedMapSerializer(varint.Int, varint.Int),
 					bs, map[int]int{2: 20, 1: 10, 3: 30})
 			},
 		},

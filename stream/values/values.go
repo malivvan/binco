@@ -1,7 +1,7 @@
 // Package value writes bools, strings, byte slices, pointers, slices and maps
 // to a wire.
 //
-// Lengths use varnum.PositiveInt unless another length codec is passed through
+// Lengths use varint.PositiveInt unless another length codec is passed through
 // options. Validators passed through options run while data is decoded, which is
 // how a reader protects itself from a length that does not match the payload.
 package values

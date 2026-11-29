@@ -7,7 +7,7 @@ import (
 	"github.com/malivvan/binco"
 	slopts "github.com/malivvan/binco/config/slice"
 	"github.com/malivvan/binco/internal/fixedwidth"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // NewSliceSerializer returns a slice serializer that encodes elements with elemSerializer.
@@ -28,7 +28,7 @@ func NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...slopt
 func newListCodec[T any](elemSerializer binco.Serializer[T], o slopts.Options[T]) (
 	s listCodec[T],
 ) {
-	var lenSerializer binco.Serializer[int] = varnum.PositiveInt
+	var lenSerializer binco.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}

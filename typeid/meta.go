@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // DTMSerializer encodes and decodes type identifiers.
@@ -20,11 +20,11 @@ func (s metaCodec) Marshal(dtm binco.Type, bs []byte) (n int) {
 	if dtm == 0 {
 		panic(binco.ErrOverflow)
 	}
-	return varnum.PositiveInt64.Marshal(int64(dtm), bs)
+	return varint.PositiveInt64.Marshal(int64(dtm), bs)
 }
 
 func (s metaCodec) Unmarshal(bs []byte) (dtm binco.Type, n int, err error) {
-	num, n, err := varnum.PositiveInt64.Unmarshal(bs)
+	num, n, err := varint.PositiveInt64.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -39,7 +39,7 @@ func (s metaCodec) Size(dtm binco.Type) (size int) {
 	if dtm == 0 {
 		panic(binco.ErrOverflow)
 	}
-	return varnum.PositiveInt64.Size(int64(dtm))
+	return varint.PositiveInt64.Size(int64(dtm))
 }
 
 func (s metaCodec) Skip(bs []byte) (n int, err error) {
@@ -61,11 +61,11 @@ var OptionalDTMSerializer = optionalMetaCodec{}
 type optionalMetaCodec struct{}
 
 func (s optionalMetaCodec) Marshal(dtm binco.Type, bs []byte) (n int) {
-	return varnum.PositiveInt64.Marshal(int64(dtm), bs)
+	return varint.PositiveInt64.Marshal(int64(dtm), bs)
 }
 
 func (s optionalMetaCodec) Unmarshal(bs []byte) (dtm binco.Type, n int, err error) {
-	num, n, err := varnum.Uint64.Unmarshal(bs)
+	num, n, err := varint.Uint64.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -79,7 +79,7 @@ func (s optionalMetaCodec) Unmarshal(bs []byte) (dtm binco.Type, n int, err erro
 }
 
 func (s optionalMetaCodec) Size(dtm binco.Type) (size int) {
-	return varnum.PositiveInt64.Size(int64(dtm))
+	return varint.PositiveInt64.Size(int64(dtm))
 }
 
 // Skip validates exactly like Unmarshal, so the two agree on 32-bit hosts where

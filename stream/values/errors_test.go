@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco/stream"
 	"github.com/malivvan/binco/stream/values"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
 )
 
 // flakyWriter fails after the given number of successful writes, which lets a
@@ -66,24 +66,24 @@ func TestWriterErrorsAtEveryStep(t *testing.T) {
 			return err
 		}},
 		{"slice", func(w stream.Writer) error {
-			_, err := values.NewSliceSerializer(wvarnum.Int).Marshal([]int{1, 2, 3}, w)
+			_, err := values.NewSliceSerializer(wvarint.Int).Marshal([]int{1, 2, 3}, w)
 			return err
 		}},
 		{"map", func(w stream.Writer) error {
-			_, err := values.NewMapSerializer(wvarnum.Int, wvarnum.Int).Marshal(
+			_, err := values.NewMapSerializer(wvarint.Int, wvarint.Int).Marshal(
 				map[int]int{1: 2, 3: 4}, w)
 			return err
 		}},
 		{"ptr", func(w stream.Writer) error {
-			_, err := values.NewPtrSerializer(wvarnum.Int).Marshal(&ptr, w)
+			_, err := values.NewPtrSerializer(wvarint.Int).Marshal(&ptr, w)
 			return err
 		}},
 		{"valid slice", func(w stream.Writer) error {
-			_, err := values.NewSliceSerializer(wvarnum.Int).Marshal([]int{1, 2}, w)
+			_, err := values.NewSliceSerializer(wvarint.Int).Marshal([]int{1, 2}, w)
 			return err
 		}},
 		{"valid map", func(w stream.Writer) error {
-			_, err := values.NewMapSerializer(wvarnum.Int, wvarnum.Int).Marshal(
+			_, err := values.NewMapSerializer(wvarint.Int, wvarint.Int).Marshal(
 				map[int]int{1: 2}, w)
 			return err
 		}},
@@ -124,39 +124,39 @@ func TestUnmarshalTruncatedStreams(t *testing.T) {
 			return err
 		}},
 		{"slice length", func() error {
-			_, _, err := values.NewSliceSerializer(wvarnum.Int).Unmarshal(reader())
+			_, _, err := values.NewSliceSerializer(wvarint.Int).Unmarshal(reader())
 			return err
 		}},
 		{"slice elements", func() error {
-			_, _, err := values.NewSliceSerializer(wvarnum.Int).Unmarshal(reader(2, 2))
+			_, _, err := values.NewSliceSerializer(wvarint.Int).Unmarshal(reader(2, 2))
 			return err
 		}},
 		{"map length", func() error {
-			_, _, err := values.NewMapSerializer(wvarnum.Int, wvarnum.Int).Unmarshal(reader())
+			_, _, err := values.NewMapSerializer(wvarint.Int, wvarint.Int).Unmarshal(reader())
 			return err
 		}},
 		{"map key", func() error {
-			_, _, err := values.NewMapSerializer(wvarnum.Int, wvarnum.Int).Unmarshal(reader(1))
+			_, _, err := values.NewMapSerializer(wvarint.Int, wvarint.Int).Unmarshal(reader(1))
 			return err
 		}},
 		{"map value", func() error {
-			_, _, err := values.NewMapSerializer(wvarnum.Int, wvarnum.Int).Unmarshal(reader(1, 2))
+			_, _, err := values.NewMapSerializer(wvarint.Int, wvarint.Int).Unmarshal(reader(1, 2))
 			return err
 		}},
 		{"ptr flag", func() error {
-			_, _, err := values.NewPtrSerializer(wvarnum.Int).Unmarshal(reader())
+			_, _, err := values.NewPtrSerializer(wvarint.Int).Unmarshal(reader())
 			return err
 		}},
 		{"ptr data", func() error {
-			_, _, err := values.NewPtrSerializer(wvarnum.Int).Unmarshal(reader(0))
+			_, _, err := values.NewPtrSerializer(wvarint.Int).Unmarshal(reader(0))
 			return err
 		}},
 		{"valid slice", func() error {
-			_, _, err := values.NewSliceSerializer(wvarnum.Int).Unmarshal(reader(2, 2))
+			_, _, err := values.NewSliceSerializer(wvarint.Int).Unmarshal(reader(2, 2))
 			return err
 		}},
 		{"valid map", func() error {
-			_, _, err := values.NewMapSerializer(wvarnum.Int, wvarnum.Int).Unmarshal(reader(1, 2))
+			_, _, err := values.NewMapSerializer(wvarint.Int, wvarint.Int).Unmarshal(reader(1, 2))
 			return err
 		}},
 	}
@@ -189,27 +189,27 @@ func TestSkipTruncatedStreams(t *testing.T) {
 			return err
 		}},
 		{"slice length", func() error {
-			_, err := values.NewSliceSerializer(wvarnum.Int).Skip(reader())
+			_, err := values.NewSliceSerializer(wvarint.Int).Skip(reader())
 			return err
 		}},
 		{"slice elements", func() error {
-			_, err := values.NewSliceSerializer(wvarnum.Int).Skip(reader(2, 2))
+			_, err := values.NewSliceSerializer(wvarint.Int).Skip(reader(2, 2))
 			return err
 		}},
 		{"map length", func() error {
-			_, err := values.NewMapSerializer(wvarnum.Int, wvarnum.Int).Skip(reader())
+			_, err := values.NewMapSerializer(wvarint.Int, wvarint.Int).Skip(reader())
 			return err
 		}},
 		{"map entries", func() error {
-			_, err := values.NewMapSerializer(wvarnum.Int, wvarnum.Int).Skip(reader(1, 2))
+			_, err := values.NewMapSerializer(wvarint.Int, wvarint.Int).Skip(reader(1, 2))
 			return err
 		}},
 		{"ptr flag", func() error {
-			_, err := values.NewPtrSerializer(wvarnum.Int).Skip(reader())
+			_, err := values.NewPtrSerializer(wvarint.Int).Skip(reader())
 			return err
 		}},
 		{"ptr data", func() error {
-			_, err := values.NewPtrSerializer(wvarnum.Int).Skip(reader(0))
+			_, err := values.NewPtrSerializer(wvarint.Int).Skip(reader(0))
 			return err
 		}},
 	}

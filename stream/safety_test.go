@@ -15,7 +15,7 @@ import (
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
 	wvalues "github.com/malivvan/binco/stream/values"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
 )
 
 // timeValue is the timestamp the time codecs round-trip.
@@ -37,8 +37,8 @@ type streamCase struct {
 // streamCases returns one representative value per streaming codec family.
 func streamCases() []streamCase {
 	sl := wvalues.NewSliceSerializer[int32](wscalar.Int32)
-	mp := wvalues.NewMapSerializer[int, int](wvarnum.Int, wvarnum.Int)
-	typed := wtypeid.NewSerializer(binco.Type(7), wvarnum.Int32)
+	mp := wvalues.NewMapSerializer[int, int](wvarint.Int, wvarint.Int)
+	typed := wtypeid.NewSerializer(binco.Type(7), wvarint.Int32)
 	return []streamCase{
 		{
 			name:           "values.String",
@@ -64,14 +64,14 @@ func streamCases() []streamCase {
 			name:           "value slice of int",
 			lengthPrefixed: true,
 			encode: func(w stream.Writer) (int, error) {
-				return wvalues.NewSliceSerializer[int](wvarnum.Int).Marshal([]int{1, 2, 300}, w)
+				return wvalues.NewSliceSerializer[int](wvarint.Int).Marshal([]int{1, 2, 300}, w)
 			},
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wvalues.NewSliceSerializer[int](wvarnum.Int).Unmarshal(r)
+				_, n, err := wvalues.NewSliceSerializer[int](wvarint.Int).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) {
-				return wvalues.NewSliceSerializer[int](wvarnum.Int).Skip(r)
+				return wvalues.NewSliceSerializer[int](wvarint.Int).Skip(r)
 			},
 		},
 		{

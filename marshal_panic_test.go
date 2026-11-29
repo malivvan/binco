@@ -7,7 +7,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestMarshalPanicsWithOneSentinel covers the D5 note that Marshal panicked
@@ -18,20 +18,20 @@ func TestMarshalPanicsWithOneSentinel(t *testing.T) {
 		name string
 		fn   func()
 	}{
-		{"varnum.Int", func() { varnum.Int.Marshal(300, nil) }},
+		{"varint.Int", func() { varint.Int.Marshal(300, nil) }},
 		{"scalar.Int64", func() { scalar.Int64.Marshal(1, nil) }},
 		{"values.Bool", func() { values.Bool.Marshal(true, nil) }},
 		{"values.String", func() { values.String.Marshal("abcd", make([]byte, 2)) }},
 		{"values.ByteSlice", func() { values.ByteSlice.Marshal([]byte{1, 2}, make([]byte, 1)) }},
 		{"values.Slice", func() {
-			values.NewSliceSerializer(varnum.Int).Marshal([]int{1, 2, 3}, make([]byte, 2))
+			values.NewSliceSerializer(varint.Int).Marshal([]int{1, 2, 3}, make([]byte, 2))
 		}},
 		{"values.Map", func() {
-			values.NewMapSerializer(varnum.Int, varnum.Int).Marshal(map[int]int{1: 1}, nil)
+			values.NewMapSerializer(varint.Int, varint.Int).Marshal(map[int]int{1: 1}, nil)
 		}},
 		{"values.Ptr", func() {
 			v := 1
-			values.NewPtrSerializer(varnum.Int).Marshal(&v, nil)
+			values.NewPtrSerializer(varint.Int).Marshal(&v, nil)
 		}},
 	}
 	for _, tc := range tests {

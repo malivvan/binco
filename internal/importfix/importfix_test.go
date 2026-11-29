@@ -30,14 +30,14 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/scalar"
 )
 
-func f(v int, bs []byte) int { return varnum.Int.Marshal(v, bs) }
+func f(v int, bs []byte) int { return varint.Int.Marshal(v, bs) }
 `
 	got := process(t, src)
-	if !strings.Contains(got, `"github.com/malivvan/binco/varnum"`) {
+	if !strings.Contains(got, `"github.com/malivvan/binco/varint"`) {
 		t.Fatalf("the used import was removed:\n%s", got)
 	}
 	for _, unused := range []string{`"fmt"`, `"strings"`, `"github.com/malivvan/binco/scalar"`} {
@@ -76,16 +76,16 @@ import (
 	_ "embed"
 	. "strings"
 	sc "github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 func f(bs []byte) int {
 	_ = Contains
-	return sc.Int.Size(0) + varnum.Int.Size(0)
+	return sc.Int.Size(0) + varint.Int.Size(0)
 }
 `
 	got := process(t, src)
-	for _, want := range []string{`_ "embed"`, `. "strings"`, `sc "github.com/malivvan/binco/scalar"`, `"github.com/malivvan/binco/varnum"`} {
+	for _, want := range []string{`_ "embed"`, `. "strings"`, `sc "github.com/malivvan/binco/scalar"`, `"github.com/malivvan/binco/varint"`} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("import %s was removed:\n%s", want, got)
 		}
@@ -118,7 +118,7 @@ func TestGroupsStandardLibraryFirst(t *testing.T) {
 	src := `package p
 
 import (
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 	"time"
 	"fmt"
 )
@@ -126,13 +126,13 @@ import (
 func f(bs []byte) int {
 	_ = time.Now
 	_ = fmt.Sprint
-	return varnum.Int.Size(0)
+	return varint.Int.Size(0)
 }
 `
 	got := process(t, src)
 	fmtIndex := strings.Index(got, `"fmt"`)
 	timeIndex := strings.Index(got, `"time"`)
-	bincoIndex := strings.Index(got, `"github.com/malivvan/binco/varnum"`)
+	bincoIndex := strings.Index(got, `"github.com/malivvan/binco/varint"`)
 	if fmtIndex < 0 || timeIndex < 0 || bincoIndex < 0 {
 		t.Fatalf("an import is missing:\n%s", got)
 	}

@@ -15,9 +15,9 @@ import (
 	stropts "github.com/malivvan/binco/stream/config/string"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	"github.com/malivvan/binco/stream/values"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
 	bord "github.com/malivvan/binco/values"
-	bvarint "github.com/malivvan/binco/varnum"
+	bvarint "github.com/malivvan/binco/varint"
 )
 
 func encode[T any](t *testing.T, s stream.Serializer[T], v T) []byte {
@@ -189,7 +189,7 @@ func TestByteSlice(t *testing.T) {
 }
 
 func TestPtr(t *testing.T) {
-	serializer := values.NewPtrSerializer(wvarnum.Int)
+	serializer := values.NewPtrSerializer(wvarint.Int)
 
 	var nilPtr *int
 	if bs := encode(t, serializer, nilPtr); !bytes.Equal(bs, []byte{byte(binco.PointerNil)}) {
@@ -231,7 +231,7 @@ func TestPtr(t *testing.T) {
 }
 
 func TestSlice(t *testing.T) {
-	serializer := values.NewSliceSerializer(wvarnum.Int)
+	serializer := values.NewSliceSerializer(wvarint.Int)
 	for _, v := range [][]int{nil, {}, {0}, {1, -1, 300}} {
 		bs := encode(t, serializer, v)
 		if want := binco.Encode(bord.NewSliceSerializer(bvarint.Int), v); !bytes.Equal(bs, want) {
@@ -256,7 +256,7 @@ func TestSlice(t *testing.T) {
 	}
 
 	lenErr, elemErr := errors.New("len"), errors.New("elem")
-	valid := values.NewSliceSerializer(wvarnum.Int,
+	valid := values.NewSliceSerializer(wvarint.Int,
 		slopts.WithLenValidator[int](binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
@@ -276,14 +276,14 @@ func TestSlice(t *testing.T) {
 		t.Fatalf("element validator returned %v", err)
 	}
 
-	rawLen := values.NewSliceSerializer(wvarnum.Int, slopts.WithLenSerializer[int](wscalar.Int))
+	rawLen := values.NewSliceSerializer(wvarint.Int, slopts.WithLenSerializer[int](wscalar.Int))
 	if bs := encode(t, rawLen, []int{7}); len(bs) != 9 || bs[0] != 1 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 }
 
 func TestMap(t *testing.T) {
-	serializer := values.NewMapSerializer(values.String, wvarnum.Int)
+	serializer := values.NewMapSerializer(values.String, wvarint.Int)
 	for _, v := range []map[string]int{{}, {"a": 1}, {"a": 1, "b": -2}} {
 		bs := encode(t, serializer, v)
 		got, n, err := serializer.Unmarshal(reader(bs...))
@@ -302,20 +302,20 @@ func TestMap(t *testing.T) {
 	}
 
 	keyErr, valErr := errors.New("key"), errors.New("value")
-	failingKey := values.NewMapSerializer(failingElemSerializer{err: keyErr}, wvarnum.Int)
+	failingKey := values.NewMapSerializer(failingElemSerializer{err: keyErr}, wvarint.Int)
 	if _, _, err := failingKey.Unmarshal(reader(1, 0)); !errors.Is(err, keyErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, keyErr)
 	}
 	if _, err := failingKey.Skip(reader(1, 0)); !errors.Is(err, keyErr) {
 		t.Fatalf("Skip returned %v, want %v", err, keyErr)
 	}
-	failingValue := values.NewMapSerializer(wvarnum.Int, failingElemSerializer{err: valErr})
+	failingValue := values.NewMapSerializer(wvarint.Int, failingElemSerializer{err: valErr})
 	if _, _, err := failingValue.Unmarshal(reader(1, 0)); !errors.Is(err, valErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, valErr)
 	}
 
 	lenErr := errors.New("len")
-	valid := values.NewMapSerializer(wvarnum.Int, wvarnum.Int,
+	valid := values.NewMapSerializer(wvarint.Int, wvarint.Int,
 		mapopts.WithLenValidator[int, int](binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
@@ -335,7 +335,7 @@ func TestMap(t *testing.T) {
 			return nil
 		})))
 
-	intMap := values.NewMapSerializer(wvarnum.Int, wvarnum.Int)
+	intMap := values.NewMapSerializer(wvarint.Int, wvarint.Int)
 	if _, _, err := valid.Unmarshal(reader(encode(t, intMap, map[int]int{1: 1, 2: 2})...)); !errors.Is(err, lenErr) {
 		t.Fatalf("length validator returned %v", err)
 	}
@@ -346,7 +346,7 @@ func TestMap(t *testing.T) {
 		t.Fatalf("value validator returned %v", err)
 	}
 
-	rawLen := values.NewMapSerializer(wvarnum.Int, wvarnum.Int, mapopts.WithLenSerializer[int, int](wscalar.Int))
+	rawLen := values.NewMapSerializer(wvarint.Int, wvarint.Int, mapopts.WithLenSerializer[int, int](wscalar.Int))
 	if bs := encode(t, rawLen, map[int]int{1: 2}); len(bs) < 9 || bs[0] != 1 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
@@ -366,11 +366,11 @@ func TestNegativeLength(t *testing.T) {
 			return err
 		}},
 		{"slice", func() error {
-			_, _, err := values.NewSliceSerializer(wvarnum.Int, slopts.WithLenSerializer[int](failingLenSerializer{})).Unmarshal(reader(0))
+			_, _, err := values.NewSliceSerializer(wvarint.Int, slopts.WithLenSerializer[int](failingLenSerializer{})).Unmarshal(reader(0))
 			return err
 		}},
 		{"map", func() error {
-			_, _, err := values.NewMapSerializer(wvarnum.Int, wvarnum.Int,
+			_, _, err := values.NewMapSerializer(wvarint.Int, wvarint.Int,
 				mapopts.WithLenSerializer[int, int](failingLenSerializer{})).Unmarshal(reader(0))
 			return err
 		}},
@@ -409,15 +409,15 @@ func TestWriterErrors(t *testing.T) {
 		}},
 		{"ptr", func(w stream.Writer) error {
 			v := 5
-			_, err := values.NewPtrSerializer(wvarnum.Int).Marshal(&v, w)
+			_, err := values.NewPtrSerializer(wvarint.Int).Marshal(&v, w)
 			return err
 		}},
 		{"slice", func(w stream.Writer) error {
-			_, err := values.NewSliceSerializer(wvarnum.Int).Marshal([]int{1}, w)
+			_, err := values.NewSliceSerializer(wvarint.Int).Marshal([]int{1}, w)
 			return err
 		}},
 		{"map", func(w stream.Writer) error {
-			_, err := values.NewMapSerializer(wvarnum.Int, wvarnum.Int).Marshal(map[int]int{1: 2}, w)
+			_, err := values.NewMapSerializer(wvarint.Int, wvarint.Int).Marshal(map[int]int{1: 2}, w)
 			return err
 		}},
 	}

@@ -20,7 +20,7 @@ type NumEncoding int
 func (e NumEncoding) Package() (pkg string) {
 	switch e {
 	case NumEncodingUndefined, NumEncodingVarint, NumEncodingVarintPositive:
-		return "varnum"
+		return "varint"
 	case NumEncodingRaw:
 		return "scalar"
 	default:
@@ -32,9 +32,9 @@ func (e NumEncoding) Package() (pkg string) {
 func (e NumEncoding) LenSerializer() string {
 	switch e {
 	case NumEncodingUndefined, NumEncodingVarintPositive:
-		return "varnum.PositiveInt"
+		return "varint.PositiveInt"
 	case NumEncodingVarint:
-		return "varnum.Int"
+		return "varint.Int"
 	case NumEncodingRaw:
 		return "scalar.Int"
 	default:

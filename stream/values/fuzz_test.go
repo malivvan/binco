@@ -15,7 +15,7 @@ import (
 	slopts "github.com/malivvan/binco/stream/config/slice"
 	stropts "github.com/malivvan/binco/stream/config/string"
 	"github.com/malivvan/binco/stream/values"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // maxFuzzLength bounds every decoded length. Without a bound, a fuzzed length
@@ -25,8 +25,8 @@ const maxFuzzLength = 1 << 12
 var (
 	fuzzString    stream.Serializer[string]      = values.NewStringSerializer(stropts.WithLenValidator(lengthLimit()))
 	fuzzByteSlice stream.Serializer[[]byte]      = values.NewByteSliceSerializer(bslopts.WithLenValidator(lengthLimit()))
-	fuzzSlice     stream.Serializer[[]int]       = values.NewSliceSerializer(varnum.Int, slopts.WithLenValidator[int](lengthLimit()))
-	fuzzMap       stream.Serializer[map[int]int] = values.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenValidator[int, int](lengthLimit()))
+	fuzzSlice     stream.Serializer[[]int]       = values.NewSliceSerializer(varint.Int, slopts.WithLenValidator[int](lengthLimit()))
+	fuzzMap       stream.Serializer[map[int]int] = values.NewMapSerializer(varint.Int, varint.Int, mapopts.WithLenValidator[int, int](lengthLimit()))
 )
 
 func lengthLimit() binco.Validator[int] {

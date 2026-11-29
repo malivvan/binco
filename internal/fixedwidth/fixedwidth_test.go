@@ -6,7 +6,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/internal/fixedwidth"
 	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestOfAcceptsRawScalars checks the codecs that write a raw little-endian
@@ -33,7 +33,7 @@ func TestOfAcceptsRawScalars(t *testing.T) {
 // element-by-element path.
 func TestOfRejectsMismatches(t *testing.T) {
 	// Not a fixed-width codec.
-	if _, ok := fixedwidth.Of[int](varnum.Int); ok {
+	if _, ok := fixedwidth.Of[int](varint.Int); ok {
 		t.Fatal("Of accepted a varint codec")
 	}
 	// Fixed width, but not the size of the Go type.

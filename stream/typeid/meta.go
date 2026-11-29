@@ -5,7 +5,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // DTMSerializer reads and writes type identifiers.
@@ -20,11 +20,11 @@ func (s metaCodec) Marshal(dtm binco.Type, w stream.Writer) (n int, err error) {
 	if dtm == 0 {
 		return 0, binco.ErrOverflow
 	}
-	return varnum.PositiveInt64.Marshal(int64(dtm), w)
+	return varint.PositiveInt64.Marshal(int64(dtm), w)
 }
 
 func (s metaCodec) Unmarshal(r stream.Reader) (dtm binco.Type, n int, err error) {
-	num, n, err := varnum.PositiveInt64.Unmarshal(r)
+	num, n, err := varint.PositiveInt64.Unmarshal(r)
 	if err != nil {
 		return
 	}
@@ -39,7 +39,7 @@ func (s metaCodec) Size(dtm binco.Type) (size int) {
 	if dtm == 0 {
 		panic(binco.ErrOverflow)
 	}
-	return varnum.PositiveInt64.Size(int64(dtm))
+	return varint.PositiveInt64.Size(int64(dtm))
 }
 
 func (s metaCodec) Skip(r stream.Reader) (n int, err error) {
@@ -61,11 +61,11 @@ var OptionalDTMSerializer = optionalMetaCodec{}
 type optionalMetaCodec struct{}
 
 func (optionalMetaCodec) Marshal(dtm binco.Type, w stream.Writer) (n int, err error) {
-	return varnum.PositiveInt64.Marshal(int64(dtm), w)
+	return varint.PositiveInt64.Marshal(int64(dtm), w)
 }
 
 func (optionalMetaCodec) Unmarshal(r stream.Reader) (dtm binco.Type, n int, err error) {
-	num, n, err := varnum.Uint64.Unmarshal(r)
+	num, n, err := varint.Uint64.Unmarshal(r)
 	if err != nil {
 		return
 	}
@@ -79,7 +79,7 @@ func (optionalMetaCodec) Unmarshal(r stream.Reader) (dtm binco.Type, n int, err 
 }
 
 func (optionalMetaCodec) Size(dtm binco.Type) (size int) {
-	return varnum.PositiveInt64.Size(int64(dtm))
+	return varint.PositiveInt64.Size(int64(dtm))
 }
 
 func (optionalMetaCodec) Skip(r stream.Reader) (n int, err error) {

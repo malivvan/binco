@@ -9,7 +9,7 @@ import (
 	slopts "github.com/malivvan/binco/config/slice"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestFixedWidthFastPathMatchesTheSlowPath covers P3: the bulk path for slices
@@ -25,7 +25,7 @@ func TestFixedWidthFastPathMatchesTheSlowPath(t *testing.T) {
 	bs := binco.Encode(serializer, v)
 
 	// Reference: length prefix followed by the elements written one by one.
-	want := binco.Encode(varnum.PositiveInt, len(v))
+	want := binco.Encode(varint.PositiveInt, len(v))
 	for _, e := range v {
 		want = append(want, binco.Encode(scalar.Int32, e)...)
 	}
@@ -70,8 +70,8 @@ func TestFixedWidthPathStillValidates(t *testing.T) {
 // and write exactly the encoded value into the tail.
 func TestAppendHelpers(t *testing.T) {
 	dst := []byte{0xAA}
-	dst = binco.AppendEncode(dst, varnum.Int, 300)
-	if want := append([]byte{0xAA}, binco.Encode(varnum.Int, 300)...); !bytes.Equal(dst, want) {
+	dst = binco.AppendEncode(dst, varint.Int, 300)
+	if want := append([]byte{0xAA}, binco.Encode(varint.Int, 300)...); !bytes.Equal(dst, want) {
 		t.Fatalf("AppendEncode = %v, want %v", dst, want)
 	}
 	type selfMarshalling struct{}

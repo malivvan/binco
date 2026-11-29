@@ -4,7 +4,7 @@
 // eight bytes for 64-bit types, four for 32-bit, two for 16-bit and one for
 // 8-bit types. int and uint are always encoded as eight bytes, whatever the host
 // word size is, so a payload written on one architecture reads back on another.
-// Fixed-width encoding costs more space than varnum for small numbers but needs
+// Fixed-width encoding costs more space than varint for small numbers but needs
 // no bit manipulation, which makes it the faster choice when payload size is not
 // the bottleneck. Time values are stored as Unix timestamps and always decode to
 // UTC.

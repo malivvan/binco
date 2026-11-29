@@ -9,7 +9,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
 	"github.com/malivvan/binco/stream/typeid"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
 )
 
 const dtm binco.Type = 7
@@ -33,7 +33,7 @@ func encode[T any](t *testing.T, s stream.Serializer[T], v T) []byte {
 }
 
 func TestSerializer(t *testing.T) {
-	serializer := typeid.NewSerializer(dtm, wvarnum.Int)
+	serializer := typeid.NewSerializer(dtm, wvarint.Int)
 	if serializer.DTM() != dtm {
 		t.Fatalf("DTM returned %d", serializer.DTM())
 	}
@@ -62,8 +62,8 @@ func TestSerializer(t *testing.T) {
 }
 
 func TestWrongDTM(t *testing.T) {
-	serializer := typeid.NewSerializer(dtm, wvarnum.Int)
-	bs := encode(t, typeid.NewSerializer(dtm+1, wvarnum.Int), 1)
+	serializer := typeid.NewSerializer(dtm, wvarint.Int)
+	bs := encode(t, typeid.NewSerializer(dtm+1, wvarint.Int), 1)
 
 	_, n, err := serializer.Unmarshal(reader(bs...))
 	if err == nil {
@@ -122,7 +122,7 @@ func TestWriterErrors(t *testing.T) {
 	if _, err := typeid.DTMSerializer.Marshal(dtm, w); !errors.Is(err, want) {
 		t.Fatalf("DTMSerializer.Marshal returned %v, want %v", err, want)
 	}
-	if _, err := typeid.NewSerializer(dtm, wvarnum.Int).Marshal(1, w); !errors.Is(err, want) {
+	if _, err := typeid.NewSerializer(dtm, wvarint.Int).Marshal(1, w); !errors.Is(err, want) {
 		t.Fatalf("Serializer.Marshal returned %v, want %v", err, want)
 	}
 }

@@ -147,9 +147,9 @@ func TestGenerateStruct(t *testing.T) {
 
 	mustContain(t, src,
 		"var SimpleStructBinco = simpleStructBinco{}",
-		"n = varnum.Int.Marshal(v.Num, bs)",
+		"n = varint.Int.Marshal(v.Num, bs)",
 		"return n + values.String.Marshal(v.Str, bs[n:])",
-		"v.Num, n, err = varnum.Int.Unmarshal(bs)",
+		"v.Num, n, err = varint.Int.Unmarshal(bs)",
 		"var IgnoredFieldStructBinco = ignoredFieldStructBinco{}",
 		"var TimeBinco = timeBinco{}",
 		"scalar.TimeUnixMilli.Marshal(time.Time(v), bs)",
@@ -548,7 +548,7 @@ func main() {
 	le := testdata.LengthEncodings{A: []int{1, 2}, B: []int{7}}
 	leBS := binco.Encode(testdata.LengthEncodingsBinco, le)
 	// A uses the default length (PositiveInt: 2 -> 2); B uses the field option
-	// (varnum.Int zig-zags the length: 1 -> 2), then the elements.
+	// (varint.Int zig-zags the length: 1 -> 2), then the elements.
 	if fmt.Sprint(leBS) != "[2 2 4 2 14]" {
 		fail("length encodings = %v", leBS)
 	}

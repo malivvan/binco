@@ -11,7 +11,7 @@ import (
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // TestBlobDecodersReportATruncatedLength checks the error return every
@@ -27,11 +27,11 @@ func TestBlobDecodersReportATruncatedLength(t *testing.T) {
 		{"String.Unmarshal", func() error { _, _, err := values.String.Unmarshal(nil); return err }},
 		{"String.Unmarshal long", func() error { _, _, err := values.String.Unmarshal([]byte{5, 'a'}); return err }},
 		{"ByteSlice.Unmarshal long", func() error { _, _, err := values.ByteSlice.Unmarshal([]byte{5, 1}); return err }},
-		{"SkipString", func() error { _, err := values.SkipString(varnum.PositiveInt, nil); return err }},
+		{"SkipString", func() error { _, err := values.SkipString(varint.PositiveInt, nil); return err }},
 		{"ByteSlice.Unmarshal", func() error { _, _, err := values.ByteSlice.Unmarshal(nil); return err }},
 		{"checkedText.Unmarshal", func() error { _, _, err := checkedText.Unmarshal(nil); return err }},
 		{"checkedBlob.Unmarshal", func() error { _, _, err := checkedBlob.Unmarshal(nil); return err }},
-		{"SkipByteSlice", func() error { _, err := values.SkipByteSlice(varnum.PositiveInt, nil); return err }},
+		{"SkipByteSlice", func() error { _, err := values.SkipByteSlice(varint.PositiveInt, nil); return err }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -46,7 +46,7 @@ func TestBlobDecodersReportATruncatedLength(t *testing.T) {
 // through the ordinary map codec, so its payloads are symmetric.
 func TestSortedMapUnmarshalAndSkip(t *testing.T) {
 	m := map[int]string{1: "a", 2: "b"}
-	sorted := values.NewSortedMapSerializer(varnum.Int, values.String)
+	sorted := values.NewSortedMapSerializer(varint.Int, values.String)
 	bs := binco.Encode(sorted, m)
 
 	got, n, err := sorted.Unmarshal(bs)
@@ -72,7 +72,7 @@ func (errorSerializer) Skip(bs []byte) (n int, err error) { return 0, binco.ErrW
 // consume nothing, and the cap that keeps a huge length from spinning.
 func TestZeroSizeElementsFillInsteadOfLooping(t *testing.T) {
 	slice := values.NewSliceSerializer[struct{}](zeroSerializer{})
-	payload := binco.Encode(varnum.PositiveInt, 3)
+	payload := binco.Encode(varint.PositiveInt, 3)
 
 	v, n, err := slice.Unmarshal(payload)
 	if err != nil || len(v) != 3 || n != len(payload) {
@@ -82,7 +82,7 @@ func TestZeroSizeElementsFillInsteadOfLooping(t *testing.T) {
 		t.Fatalf("Skip = (%d, %v)", n, err)
 	}
 
-	tooMany := binco.Encode(varnum.PositiveInt, binco.MaxZeroSizeElements+1)
+	tooMany := binco.Encode(varint.PositiveInt, binco.MaxZeroSizeElements+1)
 	if _, _, err := slice.Unmarshal(tooMany); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Unmarshal above the cap = %v, want ErrTooLargeLength", err)
 	}
@@ -95,7 +95,7 @@ func TestZeroSizeElementsFillInsteadOfLooping(t *testing.T) {
 // values stops after the first pair instead of spinning on the declared length.
 func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
 	m := values.NewMapSerializer[struct{}, struct{}](zeroSerializer{}, zeroSerializer{})
-	payload := binco.Encode(varnum.PositiveInt, 3)
+	payload := binco.Encode(varint.PositiveInt, 3)
 
 	v, n, err := m.Unmarshal(payload)
 	if err != nil || len(v) != 1 || n != len(payload) {
@@ -110,16 +110,16 @@ func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
 // handling: a failed length read and a negative length.
 func TestCheckedMapLengthErrors(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checked := values.NewMapSerializer(varnum.Int, varnum.Int,
+	checked := values.NewMapSerializer(varint.Int, varint.Int,
 		mapopts.WithLenValidator[int, int](never))
 	if _, _, err := checked.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Unmarshal of an empty input = %v, want ErrTruncated", err)
 	}
 
-	negative := values.NewMapSerializer(varnum.Int, varnum.Int,
-		mapopts.WithLenSerializer[int, int](varnum.Int),
+	negative := values.NewMapSerializer(varint.Int, varint.Int,
+		mapopts.WithLenSerializer[int, int](varint.Int),
 		mapopts.WithLenValidator[int, int](never))
-	if _, _, err := negative.Unmarshal(binco.Encode(varnum.Int, -1)); !errors.Is(err, binco.ErrNegativeLength) {
+	if _, _, err := negative.Unmarshal(binco.Encode(varint.Int, -1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
 }
@@ -131,7 +131,7 @@ func TestSliceLengthErrors(t *testing.T) {
 		t.Fatalf("empty fixed-width slice = %v, want just the length", bs)
 	}
 
-	negative := values.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](varnum.Int))
+	negative := values.NewSliceSerializer(varint.Int, slopts.WithLenSerializer[int](varint.Int))
 	if _, _, err := negative.Unmarshal([]byte{0x01}); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -160,40 +160,40 @@ func TestSliceLengthErrors(t *testing.T) {
 // TestUnmarshalValidSliceErrorPaths covers every early return of the validating
 // slice decoder.
 func TestUnmarshalValidSliceErrorPaths(t *testing.T) {
-	payload := binco.Encode(varnum.PositiveInt, 1)
+	payload := binco.Encode(varint.PositiveInt, 1)
 	// One element needs one byte after the length.
-	withElement := append(binco.Encode(varnum.PositiveInt, 1), 0x02)
+	withElement := append(binco.Encode(varint.PositiveInt, 1), 0x02)
 	reject := binco.ValidatorFn[int](func(int) error { return binco.ErrWrongFormat })
 
-	if _, _, err := values.UnmarshalValidSlice[int](nil, varnum.Int, varnum.PositiveInt, nil, nil); !errors.Is(err, binco.ErrTruncated) {
+	if _, _, err := values.UnmarshalValidSlice[int](nil, varint.Int, varint.PositiveInt, nil, nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("truncated length = %v, want ErrTruncated", err)
 	}
-	if _, _, err := values.UnmarshalValidSlice[int](binco.Encode(varnum.Int, -1), varnum.Int, varnum.Int, nil, nil); !errors.Is(err, binco.ErrNegativeLength) {
+	if _, _, err := values.UnmarshalValidSlice[int](binco.Encode(varint.Int, -1), varint.Int, varint.Int, nil, nil); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative length = %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := values.UnmarshalValidSlice[int](payload, varnum.Int, varnum.PositiveInt, reject, nil); !errors.Is(err, binco.ErrWrongFormat) {
+	if _, _, err := values.UnmarshalValidSlice[int](payload, varint.Int, varint.PositiveInt, reject, nil); !errors.Is(err, binco.ErrWrongFormat) {
 		t.Fatalf("length validator = %v, want ErrWrongFormat", err)
 	}
-	if _, _, err := values.UnmarshalValidSlice[int](withElement, errorSerializer{}, varnum.PositiveInt, nil, nil); !errors.Is(err, binco.ErrWrongFormat) {
+	if _, _, err := values.UnmarshalValidSlice[int](withElement, errorSerializer{}, varint.PositiveInt, nil, nil); !errors.Is(err, binco.ErrWrongFormat) {
 		t.Fatalf("element decoder = %v, want ErrWrongFormat", err)
 	}
-	if _, _, err := values.UnmarshalValidSlice[int](withElement, varnum.Int, varnum.PositiveInt, nil, reject); !errors.Is(err, binco.ErrWrongFormat) {
+	if _, _, err := values.UnmarshalValidSlice[int](withElement, varint.Int, varint.PositiveInt, nil, reject); !errors.Is(err, binco.ErrWrongFormat) {
 		t.Fatalf("element validator = %v, want ErrWrongFormat", err)
 	}
 
 	// A clean decode reaches the end of the loop.
-	valid, _, err := values.UnmarshalValidSlice[int](withElement, varnum.Int, varnum.PositiveInt, nil, nil)
+	valid, _, err := values.UnmarshalValidSlice[int](withElement, varint.Int, varint.PositiveInt, nil, nil)
 	if err != nil || len(valid) != 1 {
 		t.Fatalf("valid decode = (%v, %v)", valid, err)
 	}
 
-	zeroPayload := binco.Encode(varnum.PositiveInt, 3)
-	v, n, err := values.UnmarshalValidSlice[struct{}](zeroPayload, zeroSerializer{}, varnum.PositiveInt, nil, nil)
+	zeroPayload := binco.Encode(varint.PositiveInt, 3)
+	v, n, err := values.UnmarshalValidSlice[struct{}](zeroPayload, zeroSerializer{}, varint.PositiveInt, nil, nil)
 	if err != nil || len(v) != 3 || n != len(zeroPayload) {
 		t.Fatalf("zero-size elements = (%v, %d, %v)", v, n, err)
 	}
-	tooMany := binco.Encode(varnum.PositiveInt, binco.MaxZeroSizeElements+1)
-	if _, _, err := values.UnmarshalValidSlice[struct{}](tooMany, zeroSerializer{}, varnum.PositiveInt, nil, nil); !errors.Is(err, binco.ErrTooLargeLength) {
+	tooMany := binco.Encode(varint.PositiveInt, binco.MaxZeroSizeElements+1)
+	if _, _, err := values.UnmarshalValidSlice[struct{}](tooMany, zeroSerializer{}, varint.PositiveInt, nil, nil); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("zero-size elements above the cap = %v, want ErrTooLargeLength", err)
 	}
 }

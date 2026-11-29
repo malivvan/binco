@@ -200,13 +200,13 @@ jobs:
             target: FuzzDTM
           - package: ./typeid
             target: FuzzTyped
-          - package: ./varnum
+          - package: ./varint
             target: FuzzUnmarshal
           - package: ./stream
             target: FuzzStreamDecode
-          - package: ./stream/varnum
+          - package: ./stream/varint
             target: FuzzUnmarshal
-          - package: ./stream/varnum
+          - package: ./stream/varint
             target: FuzzSkip
           - package: ./stream/scalar
             target: FuzzFixedWidth

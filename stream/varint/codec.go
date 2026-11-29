@@ -1,4 +1,4 @@
-package varnum
+package varint
 
 import (
 	"io"
@@ -82,7 +82,7 @@ func unsignedLen[T binco.Unsigned](t T) (size int) {
 	return (bits.Len64(uint64(t)|1) + 6) / 7
 }
 
-// skipUnsigned advances over one encoded unsigned varnum.
+// skipUnsigned advances over one encoded unsigned varint.
 func skipUnsigned(maxVarintLen int, maxLastByte byte, r stream.Reader) (n int,
 	err error,
 ) {

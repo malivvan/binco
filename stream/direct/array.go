@@ -9,7 +9,7 @@ import (
 	"github.com/malivvan/binco/stream"
 	arropts "github.com/malivvan/binco/stream/config/array"
 	"github.com/malivvan/binco/stream/values"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // NewArraySerializer returns a serializer for the array type T, whose elements are encoded with the element serializer.
@@ -30,7 +30,7 @@ func newArrayView[T, V any](elemSerializer stream.Serializer[V],
 	o arropts.Options[V],
 ) arrayView[T, V] {
 	length := validateArrayType[T, V]()
-	var lenSerializer stream.Serializer[int] = varnum.PositiveInt
+	var lenSerializer stream.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}

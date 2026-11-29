@@ -10,7 +10,7 @@ import (
 	"github.com/malivvan/binco/stream"
 	wpointer "github.com/malivvan/binco/stream/pointer"
 	"github.com/malivvan/binco/stream/values"
-	wvarnum "github.com/malivvan/binco/stream/varnum"
+	wvarint "github.com/malivvan/binco/stream/varint"
 )
 
 func encode[T any](t *testing.T, s stream.Serializer[T], v T) []byte {
@@ -35,7 +35,7 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrCodec = wpointer.NewPtrSerializer(ptrMap, revPointerMap, wvarnum.Int)
+	var ptrCodec = wpointer.NewPtrSerializer(ptrMap, revPointerMap, wvarint.Int)
 
 	var listSerializer = wpointer.Wrap(ptrMap, revPointerMap, values.NewSliceSerializer(ptrCodec))
 
@@ -87,7 +87,7 @@ type nodeSerializer struct {
 }
 
 func (s *nodeSerializer) Marshal(v node, w stream.Writer) (n int, err error) {
-	n, err = wvarnum.Int.Marshal(v.Value, w)
+	n, err = wvarint.Int.Marshal(v.Value, w)
 	if err != nil {
 		return
 	}
@@ -97,7 +97,7 @@ func (s *nodeSerializer) Marshal(v node, w stream.Writer) (n int, err error) {
 }
 
 func (s *nodeSerializer) Unmarshal(r stream.Reader) (v node, n int, err error) {
-	v.Value, n, err = wvarnum.Int.Unmarshal(r)
+	v.Value, n, err = wvarint.Int.Unmarshal(r)
 	if err != nil {
 		return
 	}
@@ -108,11 +108,11 @@ func (s *nodeSerializer) Unmarshal(r stream.Reader) (v node, n int, err error) {
 }
 
 func (s *nodeSerializer) Size(v node) (size int) {
-	return wvarnum.Int.Size(v.Value) + s.next.Size(v.Next)
+	return wvarint.Int.Size(v.Value) + s.next.Size(v.Next)
 }
 
 func (s *nodeSerializer) Skip(r stream.Reader) (n int, err error) {
-	n, err = wvarnum.Int.Skip(r)
+	n, err = wvarint.Int.Skip(r)
 	if err != nil {
 		return
 	}
@@ -155,7 +155,7 @@ func TestCyclicGraph(t *testing.T) {
 }
 
 func TestPtrErrors(t *testing.T) {
-	serializer := wpointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarnum.Int)
+	serializer := wpointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarint.Int)
 	if _, _, err := serializer.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream returned %v", err)
 	}
@@ -179,7 +179,7 @@ func TestPtrErrors(t *testing.T) {
 func TestWriterErrors(t *testing.T) {
 	want := errors.New("write failed")
 	serializer := wpointer.Wrap(binco.NewPointerMap(), binco.NewReversePointerMap(),
-		wpointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarnum.Int))
+		wpointer.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarint.Int))
 	v := 1
 	if _, err := serializer.Marshal(&v, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)

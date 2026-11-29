@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/pointer"
-	"github.com/malivvan/binco/varnum"
+	"github.com/malivvan/binco/varint"
 )
 
 // chain is a recursive type: its codec delegates the next pointer to the same
@@ -40,7 +40,7 @@ func TestSkipBoundsTheReferenceDepth(t *testing.T) {
 	var payload []byte
 	for id := range binco.MaxDepth + 2 {
 		payload = append(payload, byte(binco.PointerMapping))
-		payload = append(payload, binco.Encode(varnum.PositiveInt, id)...)
+		payload = append(payload, binco.Encode(varint.PositiveInt, id)...)
 	}
 	if _, err := c.Skip(payload); !errors.Is(err, binco.ErrTooDeep) {
 		t.Fatalf("Skip returned %v, want ErrTooDeep", err)

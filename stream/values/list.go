@@ -9,7 +9,7 @@ import (
 	"github.com/malivvan/binco/internal/streamio"
 	"github.com/malivvan/binco/stream"
 	slopts "github.com/malivvan/binco/stream/config/slice"
-	"github.com/malivvan/binco/stream/varnum"
+	"github.com/malivvan/binco/stream/varint"
 )
 
 // NewSliceSerializer returns a slice serializer that encodes elements with elemSerializer.
@@ -30,7 +30,7 @@ func NewSliceSerializer[T any](elemSerializer stream.Serializer[T], opts ...slop
 func newListCodec[T any](elemSerializer stream.Serializer[T], o slopts.Options[T]) (
 	s listCodec[T],
 ) {
-	var lenSerializer stream.Serializer[int] = varnum.PositiveInt
+	var lenSerializer stream.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}
