@@ -34,6 +34,7 @@ var aliases = map[string]string{
 	"sscalar": "stream/scalar",
 	"svarint": "stream/varint",
 	"gen":     "gen",
+	"rpc":     "rpc",
 }
 
 // retiredNames must not come back: they describe removed API or old spellings.
@@ -547,11 +548,14 @@ func runDocCheck(root string) error {
 
 // runExamples compiles and runs every complete README program.
 func runExamples(root string) error {
-	readme, err := os.ReadFile(filepath.Join(root, "README.md"))
-	if err != nil {
-		return err
+	var blocks []Block
+	for _, name := range []string{"README.md", filepath.Join("gen", "README.md")} {
+		readme, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			return err
+		}
+		blocks = append(blocks, Parse(readme)...)
 	}
-	blocks := Parse(readme)
 	seen := map[string]bool{}
 	for _, b := range blocks {
 		if !b.FullProgram() {

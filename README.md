@@ -25,28 +25,16 @@ conventions and commands if you are changing the library itself.
 
 ## Install the CLI
 
-The `binco` CLI applies the code generator to your packages. It is the main
-package `./cmd` of this module, so the usual command installs it:
+The `binco` CLI applies the code generator to your packages. It is the
+main package `./cmd` of this module:
 
 ```bash
 go install github.com/malivvan/binco/cmd@latest
 ```
 
-Every release also publishes the uncompressed binary for each target in the CLI
-release matrix (`CLI_TARGETS` in the Makefile, mirrored in the publish workflow)
-next to a `checksums.txt`. A downloaded binary is the executable itself: on Linux
-and macOS run `chmod +x binco_linux_amd64` first, and on Windows use the `.exe`
-asset. From a checkout, build the working tree instead:
-
-```bash
-make cli-build        # builds ./binco from the checkout
-binco ./...           # generate the serializers of every package
-```
-
-The [binco CLI](#711-the-binco-cli) section documents the flags and the
-read-only modes. The library needs no tooling on its own:
-[Install and requirements](#2-install-and-requirements).
-
+Releases publish the uncompressed binary for each target in the CLI matrix next
+to `checksums.txt`. See [cmd/README.md](cmd/README.md) for the flags, the
+release matrix and the read-only modes.
 ## Getting started
 
 | Goal | Where to look |
@@ -58,6 +46,8 @@ read-only modes. The library needs no tooling on its own:
 | Decode untrusted input safely | [Validating untrusted input](#612-validating-untrusted-input), [Correctness guarantees and security](#11-correctness-guarantees-and-security) |
 | Look up an error, a symbol or the bytes | [Error reference](#10-error-reference), [Package guide](#8-package-guide), [The stream format](#13-the-stream-format) |
 | Change the library itself | [AGENTS.md](./AGENTS.md) |
+
+Subpackage guides: [rpc](rpc/README.md) - bidirectional RPC on binco streams; [gen](gen/README.md) - the code generator; [cmd](cmd/README.md) - the CLI.
 
 ## Contents
 
@@ -103,17 +93,6 @@ read-only modes. The library needs no tooling on its own:
   * [Testing your codecs](#619-testing-your-codecs)
   * [Interoperability](#620-interoperability)
 * [Code generation](#7-code-generation)
-  * [Getting started](#71-getting-started)
-  * [Generator configuration](#72-generator-configuration)
-  * [Generator methods](#73-generator-methods)
-  * [Generated code and naming](#74-generated-code-and-naming)
-  * [Serialization options](#75-serialization-options)
-  * [Interfaces](#76-interfaces)
-  * [Versioned types](#77-versioned-types)
-  * [Multi-package and cross-package generation](#78-multi-package-and-cross-package-generation)
-  * [Stream mode](#79-stream-mode)
-  * [Workflow and troubleshooting](#710-workflow-and-troubleshooting)
-  * [The binco CLI](#711-the-binco-cli)
 
 **Reference**
 
@@ -123,6 +102,7 @@ read-only modes. The library needs no tooling on its own:
   * [scalar](#83-scalar)
   * [values](#84-values)
   * [stream](#85-stream)
+  * [rpc](#86-rpc)
 * [Cheat sheet](#9-cheat-sheet)
 * [Error reference](#10-error-reference)
 * [Correctness guarantees and security](#11-correctness-guarantees-and-security)
@@ -357,8 +337,8 @@ if err = os.WriteFile("person_binco.gen.go", bs, 0o644); err != nil {
 `go generate` now produces `PersonBinco`, a `binco.Serializer[Person]` with the
 same behaviour as the hand-written codec. The complete program - types,
 generator, generated file and the code that uses it - is in
-[Getting started](#71-getting-started); the options are in
-[Generator configuration](#72-generator-configuration).
+[Getting started](gen/README.md#71-getting-started); the options are in
+[Generator configuration](gen/README.md#72-generator-configuration).
 
 ### 3.5 Over a stream
 
@@ -2615,7 +2595,7 @@ func NewPairSerializer[A, B any](first binco.Serializer[A], second binco.Seriali
 writing a codec: a defined type with an `int` underlying type is a two-line
 wrapper around `varint.Int` (see [Custom codecs](#615-custom-codecs)), and the
 generator writes exactly that code for `AddDefinedType` (see
-[Generator methods](#73-generator-methods)).
+[Generator methods](gen/README.md#73-generator-methods)).
 
 ### 6.17 Zero-allocation encoding
 
@@ -2837,889 +2817,13 @@ Any implementation that follows them interoperates.
 
 ## 7. Code generation
 
-`binco/gen` writes the serializer code you would otherwise write by hand. It
-inspects types through reflection **once**, at generation time; the generated
-code contains no reflection.
-
-### 7.1 Getting started
-
-The generator inspects types through `reflect` and writes the serializers you
-would write by hand, for the buffer API or (with `GeneratorConfig.Stream`) for the
-stream API. The complete program below is a real generator setup: the types,
-the generator program, the `//go:generate` directive, the generated file and the
-code that uses it.
-
-The layout is:
-
-```
-app/
-  go.mod
-  main.go              // uses the generated serializers; holds go:generate
-  pkg/types.go         // the types
-  pkg/binco.gen.go     // generated, committed
-  gen/main.go          // the generator program
-```
-
-**`pkg/types.go`**
-
-```go
-// Package pkg declares the types the generator produces serializers for.
-package pkg
-
-type Int int
-
-type Foo[T any] struct {
-	S string
-	T T
-}
-```
-
-**`gen/main.go`**
-
-```go
-// Command gen writes the serializers of the pkg package. Run it through go generate.
-package main
-
-import (
-	"log"
-	"os"
-	"reflect"
-
-	"example.com/app/pkg"
-
-	"github.com/malivvan/binco/gen"
-)
-
-func main() {
-
-	g, err := gen.NewGenerator(&genGeneratorConfig{PkgPath: "example.com/app/pkg"})
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	if err = g.AddDefinedType(reflect.TypeFor[pkg.Int](), gen.TypeConfig{}); err != nil {
-		log.Fatal(err)
-	}
-
-	if err = g.AddStruct(reflect.TypeFor[pkg.Foo[pkg.Int]](), gen.StructConfig{}); err != nil {
-		log.Fatal(err)
-	}
-
-	bs, err := g.Generate()
-	if err != nil {
-
-		if writeErr := os.WriteFile("failed.gen.go", bs, 0o644); writeErr != nil {
-			log.Fatal(writeErr)
-		}
-		log.Fatal(err)
-	}
-	if err = os.WriteFile("./pkg/binco.gen.go", bs, 0o644); err != nil {
-		log.Fatal(err)
-	}
-}
-```
-
-**`pkg/binco.gen.go (generated)`**
-
-```go
-// Code generated by binco/gen. DO NOT EDIT.
-
-package pkg
-
-import (
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
-)
-
-var IntBinco = intBinco{}
-
-type intBinco struct{}
-
-func (s intBinco) Marshal(v Int, bs []byte) (n int) {
-	return varint.Int.Marshal(int(v), bs)
-}
-
-func (s intBinco) Unmarshal(bs []byte) (v Int, n int, err error) {
-	tmp, n, err := varint.Int.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	v = Int(tmp)
-	return
-}
-
-func (s intBinco) Size(v Int) (size int) {
-	return varint.Int.Size(int(v))
-}
-
-func (s intBinco) Skip(bs []byte) (n int, err error) {
-	return varint.Int.Skip(bs)
-}
-
-// FooSchemaFingerprint identifies the stream layout of Foo[Int]: a hash
-// of its field names and types in declaration order. The format is positional,
-// so reordering fields silently changes what a stored payload means; compare
-// this constant with the value the writer used to detect that.
-const FooSchemaFingerprint = "d36b2f28fcf4f7a73be3a18964b84d190205fe57d41e1203788fc330875a874c"
-
-var FooBinco = fooBinco{}
-
-type fooBinco struct{}
-
-func (s fooBinco) Marshal(v Foo[Int], bs []byte) (n int) {
-	n = values.String.Marshal(v.S, bs)
-	return n + IntBinco.Marshal(v.T, bs[n:])
-}
-
-func (s fooBinco) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
-	v.S, n, err = values.String.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.T, n1, err = IntBinco.Unmarshal(bs[n:])
-	n += n1
-	return
-}
-
-func (s fooBinco) Size(v Foo[Int]) (size int) {
-	size = values.String.Size(v.S)
-	return size + IntBinco.Size(v.T)
-}
-
-func (s fooBinco) Skip(bs []byte) (n int, err error) {
-	n, err = values.String.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = IntBinco.Skip(bs[n:])
-	n += n1
-	return
-}
-```
-
-**`main.go`**
-
-```go
-//go:generate go run ./gen
-
-// Command gen uses the serializers generated into pkg.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco"
-	"example.com/app/pkg"
-)
-
-func main() {
-
-	num := pkg.Int(300)
-	fmt.Printf("Int:     %v (varint)\n", binco.Encode(pkg.IntBinco, num))
-
-	foo := pkg.Foo[pkg.Int]{S: "hello world", T: 5}
-	bs := make([]byte, pkg.FooBinco.Size(foo))
-	n := pkg.FooBinco.Marshal(foo, bs)
-	fmt.Printf("Foo:     %v (%d bytes)\n", bs, n)
-
-	back, n, err := pkg.FooBinco.Unmarshal(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("decoded: %+v (read %d bytes)\n", back, n)
-
-	n, err = pkg.FooBinco.Skip(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("skipped: %d bytes\n", n)
-
-	var serializer binco.Serializer[pkg.Int] = pkg.IntBinco
-	fmt.Printf("through binco.Serializer[int]: size=%d\n", serializer.Size(num))
-}
-```
-
-Output:
-
-```text
-Int:     [216 4] (varint)
-Foo:     [11 104 101 108 108 111 32 119 111 114 108 100 10] (13 bytes)
-decoded: {S:hello world T:5} (read 13 bytes)
-skipped: 13 bytes
-through binco.Serializer[int]: size=2
-```
-
-`go generate` runs the directive at the top of `main.go`
-(`//go:generate go run ./gen`). `gen.GeneratorConfig.PkgPath` is the only
-required field: it is the import path of the package the generated file belongs
-to.
-
-Naming: the serializer variable is `<Type>Binco` and its type is the
-lower-case `<type>Binco`. Use `GeneratorConfig.SerializerNames` to change it
-(see [Serialization options](#75-serialization-options)).
-
-### 7.2 Generator configuration
-
-```go
-cfg := gen.GeneratorConfig{
-	PkgPath: "github.com/user/project/pkg", // required
-	Package: "pkg",                        // package name
-	Imports: []gen.Import{                 // extra imports
-		{Path: "time"},
-		{Path: "github.com/x/y", Alias: "y"},
-	},
-	SerializerNames: map[reflect.Type]string{
-		reflect.TypeFor[other.Type](): "other.CustomSerializer",
-	},
-	Logger: logger,           // destination of warnings
-	Stream: true,             // generate for io.Writer/io.Reader
-	Mode:   gen.ModeUnsafe,   // use the zero-copy codecs; gen.ModeHybrid keeps the copying string codec
-}
-g, err := gen.NewGenerator(&cfg)
-```
-
-| Field | Effect |
-|-------|--------|
-| `PkgPath` | import path of the package the generated file belongs to (required) |
-| `Package` | name of that package (default: the last path element) |
-| `Imports` | extra imports; an alias also resolves cross-package type names |
-| `SerializerNames` | custom serializer name for a type |
-| `Logger` | receive the generator's warnings; the default discards them |
-| `Stream` | generate stream codecs |
-| `Mode` | `ModeUnsafe` for the fixed-width and zero-copy codecs everywhere, `ModeHybrid` for the same with the copying string codec |
-
-**Modes**
-
-* *Cross* (default): `varint`, `scalar`, `values`, which build on every host.
-  No `unsafe` package at all.
-* *Unsafe*: fixed-width `scalar` codecs for numbers and time, `values.StringView`
-  and `values.ByteSliceView` for strings and byte slices. A stream has no view
-  codec, so generated stream code stays with `stream/values`.
-* *Hybrid* (`Mode: gen.ModeHybrid`): like unsafe, but strings use the copying
-  `values` codec, which removes the zero-copy side effects.
-
-`Generate` wraps `ErrCodeGenFailed` around the real cause, so
-`errors.Is(err, gen.ErrCodeGenFailed)` matches and the message names the
-template, the invalid expression or the name collision that failed. The returned
-bytes are still useful to see what went wrong. Bad validator and migration
-expressions, an unexported field of a foreign struct and two types that would be
-generated under the same name are all reported when the type is added, not as a
-compile error inside the output.
-
-### 7.3 Generator methods
-
-```go
-g.AddDefinedType(t reflect.Type, conf gen.TypeConfig) error
-g.AddStruct(t reflect.Type, conf gen.StructConfig) error
-g.Generate() ([]byte, error)
-```
-
-**AddDefinedType** - a type whose underlying type is a number, string, array,
-slice, map or pointer:
-
-```go
-type Int int
-type Names []string
-type Lookup map[string]int
-type UintPtr *uint
-
-g.AddDefinedType(reflect.TypeFor[Int](), gen.TypeConfig{
-	NumEncoding: gen.NumEncodingFixed, // scalar.Int for the underlying int
-	Validator:   "ValidateInt",        // called after decoding
-})
-```
-
-**AddStruct** - a defined struct:
-
-```go
-g.AddStruct(reflect.TypeFor[Order](), gen.StructConfig{
-	Validator: "ValidateOrder",
-	// One entry per field, in declaration order:
-	Fields: []gen.FieldConfig{
-		{},
-		{Ignore: true},
-		{LenValidator: "ValidateNoteLength"},
-	},
-})
-```
-
-`StructConfig.Fields` carries exactly one entry per field; the generator
-rejects a mismatch.
-
-A `time.Time` wrapper sets `UnderlyingTime`:
-
-```go
-type Timestamp time.Time
-
-g.AddStruct(reflect.TypeFor[Timestamp](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{Unit: gen.TimeUnitMilli}})
-```
-
-### 7.4 Generated code and naming
-
-For each added type the generator writes:
-
-```go
-var OrderBinco = orderBinco{}
-
-type orderBinco struct{}
-
-func (s orderBinco) Marshal(v Order, bs []byte) (n int)              { ... }
-func (s orderBinco) Unmarshal(bs []byte) (v Order, n int, err error) { ... }
-func (s orderBinco) Size(v Order) (size int)                         { ... }
-func (s orderBinco) Skip(bs []byte) (n int, err error)               { ... }
-```
-
-| Symbol | Name |
-|--------|------|
-| serializer variable | `<Type>Binco` |
-| serializer type | `<type>Binco` (unexported) |
-| anonymous container codec | hashed name, one per distinct type + options |
-
-The file starts with
-
-```go
-// Code generated by binco/gen. DO NOT EDIT.
-```
-
-so tooling treats it as generated. Anonymous codecs (the serializer of a
-`[]Item` field, for example) are declared once in a single `var (...)` block at
-the top of the file.
-
-### 7.5 Serialization options
-
-Options are fields of a type config (`gen.TypeConfig`) and, per field, of
-`gen.FieldConfig`.
-
-```go
-gen.TypeConfig{NumEncoding: gen.NumEncodingVarint}          // varint.Int
-gen.TypeConfig{NumEncoding: gen.NumEncodingVarintPositive}  // varint.PositiveInt
-gen.TypeConfig{NumEncoding: gen.NumEncodingFixed}           // scalar.Int
-gen.TypeConfig{TimeUnit: gen.TimeUnitMilli}
-gen.TypeConfig{Validator: "Validate"}
-gen.TypeConfig{LenEncoding: gen.NumEncodingFixed}
-gen.TypeConfig{LenValidator: "ValidateLength"}
-gen.TypeConfig{ElemValidator: "ValidateElem"}
-gen.TypeConfig{KeyValidator: "ValidateKey"}
-```
-
-| Type | Applicable fields |
-|------|-------------------|
-| numbers | `NumEncoding`, `Validator` |
-| `string` | `LenEncoding`, `LenValidator`, `Validator` |
-| array | `LenEncoding`, `ElemValidator`, `Validator` |
-| slice | `LenEncoding`, `LenValidator`, `ElemValidator`, `Validator` |
-| map | `LenEncoding`, `LenValidator`, `KeyValidator`, `ElemValidator`, `Validator` |
-| `time.Time` | `TimeUnit`, `Validator` |
-
-Fields that do not apply to a type are ignored, so one config type per call is
-enough. Validators are referenced by Go expression, which means the
-function or variable must be visible in the target package:
-
-```go
-func ValidateNoteLength(n int) error {
-	if n > 1024 {
-		return errors.New("note too long")
-	}
-	return nil
-}
-```
-
-#### Complete example
-
-The program below applies three options to one struct: a custom serializer name,
-fixed-width encoding for a number, and a length validator for a string. The
-generated file shows the effect directly.
-
-**`pkg/types.go`**
-
-```go
-// Package pkg declares the type generated with a custom serializer name and per-field options.
-package pkg
-
-import (
-	"errors"
-	"fmt"
-)
-
-const MaxStrLen = 100
-
-var ErrTooLong = errors.New("string too long")
-
-type Foo struct {
-	Num int
-	Str string
-}
-
-func ValidateLength(length int) error {
-	if length > MaxStrLen {
-		return fmt.Errorf("%w: %d > %d", ErrTooLong, length, MaxStrLen)
-	}
-	return nil
-}
-```
-
-**`gen/main.go`**
-
-```go
-// Command gen writes a serializer with per-field options. Run it through go generate.
-package main
-
-import (
-	"log"
-	"os"
-	"reflect"
-
-	"example.com/app/pkg"
-
-	"github.com/malivvan/binco/gen"
-)
-
-func main() {
-	g, err := gen.NewGenerator(&genGeneratorConfig{PkgPath: "example.com/app/pkg", SerializerNames: map[reflect.Type]string{reflect.TypeFor[pkg.Foo](): "CustomFoo"}})
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	if err = g.AddStruct(reflect.TypeFor[pkg.Foo](), gen.StructConfig{gen.FieldConfig{NumEncoding: gen.NumEncodingFixed}, gen.FieldConfig{LenValidator: "ValidateLength"}}); err != nil {
-		log.Fatal(err)
-	}
-
-	bs, err := g.Generate()
-	if err != nil {
-		if writeErr := os.WriteFile("failed.gen.go", bs, 0o644); writeErr != nil {
-			log.Fatal(writeErr)
-		}
-		log.Fatal(err)
-	}
-	if err = os.WriteFile("./pkg/binco.gen.go", bs, 0o644); err != nil {
-		log.Fatal(err)
-	}
-}
-```
-
-**`pkg/binco.gen.go (generated)`**
-
-```go
-// Code generated by binco/gen. DO NOT EDIT.
-
-package pkg
-
-import (
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/values"
-)
-
-var (
-	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(&values.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
-)
-
-// CustomFooSchemaFingerprint identifies the stream layout of Foo: a hash
-// of its field names and types in declaration order. The format is positional,
-// so reordering fields silently changes what a stored payload means; compare
-// this constant with the value the writer used to detect that.
-const CustomFooSchemaFingerprint = "03437121bdc167620d9f71555cda4157489041a513ae756be640d3851eaa580d"
-
-var CustomFooBinco = customFooBinco{}
-
-type customFooBinco struct{}
-
-func (s customFooBinco) Marshal(v Foo, bs []byte) (n int) {
-	n = scalar.Int.Marshal(v.Num, bs)
-	return n + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Marshal(v.Str, bs[n:])
-}
-
-func (s customFooBinco) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	v.Num, n, err = scalar.Int.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Str, n1, err = stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Unmarshal(bs[n:])
-	n += n1
-	return
-}
-
-func (s customFooBinco) Size(v Foo) (size int) {
-	size = scalar.Int.Size(v.Num)
-	return size + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Size(v.Str)
-}
-
-func (s customFooBinco) Skip(bs []byte) (n int, err error) {
-	n, err = scalar.Int.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Skip(bs[n:])
-	n += n1
-	return
-}
-```
-
-**`main.go`**
-
-```go
-//go:generate go run ./gen
-
-// Command gen_options uses a serializer generated with a custom name, a fixed-width number codec and a length validator.
-package main
-
-import (
-	"errors"
-	"fmt"
-	"strings"
-
-	"github.com/malivvan/binco"
-	"example.com/app/pkg"
-)
-
-func main() {
-
-	foo := pkg.Foo{Num: 1, Str: "hello"}
-	bs := binco.Encode(pkg.CustomFooBinco, foo)
-	fmt.Printf("value:   %+v\n", foo)
-	fmt.Printf("size:    %d bytes (Num alone takes 8: raw, not varint)\n", len(bs))
-	fmt.Printf("encoded: %v\n", bs)
-
-	back, err := binco.Decode(pkg.CustomFooBinco, bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("decoded: %+v\n\n", back)
-
-	long := pkg.Foo{Num: 1, Str: strings.Repeat("a", pkg.MaxStrLen+1)}
-	longBS := binco.Encode(pkg.CustomFooBinco, long)
-	_, err = binco.Decode(pkg.CustomFooBinco, longBS)
-	fmt.Printf("string of %d characters: %v\n", len(long.Str), err)
-	fmt.Printf("errors.Is(err, pkg.ErrTooLong): %v\n", errors.Is(err, pkg.ErrTooLong))
-
-	ok := pkg.Foo{Num: 2, Str: strings.Repeat("a", pkg.MaxStrLen)}
-	back, err = binco.Decode(pkg.CustomFooBinco, binco.Encode(pkg.CustomFooBinco, ok))
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("string of %d characters: accepted, %q…\n", len(back.Str), back.Str[:8])
-}
-```
-
-Output:
-
-```text
-value:   {Num:1 Str:hello}
-size:    14 bytes (Num alone takes 8: raw, not varint)
-encoded: [1 0 0 0 0 0 0 0 5 104 101 108 108 111]
-decoded: {Num:1 Str:hello}
-
-string of 101 characters: string too long: 101 > 100
-errors.Is(err, pkg.ErrTooLong): true
-string of 100 characters: accepted, "aaaaaaaa"…
-```
-
-
-### 7.6 Interfaces
-
-The generator does not emit codecs for interface declarations. An interface
-field has no single runtime encoding; add a concrete tag field and dispatch in
-application code instead.
-
-### 7.7 Versioned types
-
-The generator does not emit versioned dispatchers. Model a version as a field
-and generate one serializer per version, or keep separate message types and
-select the codec from the version field.
-
-### 7.8 Multi-package and cross-package generation
-
-By default the generator assumes that `bar.Bar`'s serializer lives in package
-`bar` and is called `BarBinco`. If it lives elsewhere, say so:
-
-```go
-g, _ := gen.NewGenerator(&genGeneratorConfig{PkgPath: "example.com/foo", Imports: []genImport{genImport{Path: "example.com/serializers", Alias: "serializers"}}, SerializerNames: map[reflect.Type]string{reflect.TypeFor[bar.Bar](): "serializers.CustomBar"}})
-```
-
-Generated references then use `serializers.CustomBarBinco`.
-
-To generate a serializer **for** a type from another package, point
-`PkgPath` at the destination and add the type as usual. The generated import
-block is built from the packages of every type the generator resolved, so a
-`time.Time` field or a type from another package imports itself. Add
-`Imports` for a package that appears only inside a
-validator or migration expression, since no type refers to it. Unused imports are
-pruned and the result is gofmt-formatted.
-
-### 7.9 Stream mode
-
-`GeneratorConfig.Stream` changes the signatures:
-
-```go
-func (s orderBinco) Marshal(v Order, w stream.Writer) (n int, err error)
-func (s orderBinco) Unmarshal(r stream.Reader) (v Order, n int, err error)
-func (s orderBinco) Size(v Order) (size int)
-func (s orderBinco) Skip(r stream.Reader) (n int, err error)
-```
-
-and the imports become `binco/stream/...`. Byte slices are encoded with
-`binco/stream/values` (a stream cannot hand out a view of unread bytes); everything
-else mirrors the buffer codecs. A stream codec can also be used in the buffer
-API by copying through a `bytes.Buffer`, but normally you pick one mode per
-package.
-
-### 7.10 Workflow and troubleshooting
-
-**Recommended workflow**
-
-1. Add the `//go:generate go run ./gen` directive to the file that declares the
-   generated types.
-2. Write `gen/main.go`, run `go generate ./...`.
-3. Commit the generated file: builds stay hermetic and diffs show schema
-   changes.
-4. Run the generator in CI and fail when the output changes unexpectedly.
-
-**Common problems**
-
-| Symptom | Cause and fix |
-|---------|---------------|
-| `code generation failed` and the source looks unfinished | a missing import; add it to `GeneratorConfig.Imports` and inspect the returned bytes |
-| `use the Generator.AddStruct method` | a struct was passed to `AddDefinedType` (or vice versa) |
-| `not enough field configs` | one `FieldConfig` per field, always |
-| generated code refers to a package that does not exist | the target package path is wrong, or the field type needs an `Imports` entry with an alias |
-| `cannot get a serializer for ...` error | a field type has no codec; add a defined type, a `SerializerNames` entry, or change the schema |
-| `generated name collision` | two types with the same bare name; give one an entry in `gen.GeneratorConfig.SerializerNames` |
-| `... is not a Go expression` | a validator or migration option contains a typo |
-| `... has the unexported field ...` | a struct from another package must export every field to be generated |
-
-
-### 7.11 The binco CLI
-
-`binco` is a command line front end for the generator: it reads `//binco:`
-comments out of your types, renders the usual `gen.Generator` program,
-runs it, and writes `binco.gen.go` next to the package. The implementation is
-the main package `./cmd` of this module, so it links the library and its single
-generator dependency, and `go install` builds it like any other command.
-
-```bash
-go install github.com/malivvan/binco/cmd@latest
-make cli-build                  # or: cd cmd && go build -o ../binco .
-cd cmd && go run . ./...        # run from a checkout without installing
-binco ./...                     # every package in the module
-binco ./pkg/people              # one package
-binco .                         # the current directory (the default)
-```
-
-The selector has the same meaning as the argument of `go test`: `.`, `./...`,
-an import path, a wildcard or `all`. Every flag accepts both the Go-style
-single-dash spelling and the GNU double-dash one (`-debug` or `--debug`).
-
-| Flag | Meaning |
-|------|---------|
-| `-o`, `-output` | generated file name, relative to each package directory (default `binco.gen.go`) |
-| `-verbose` | verbose logging: also show debug events |
-| `-debug` | keep the temporary generator program on disk, and continue after a failing package |
-| `-dry-run` | dry run: scan, render and validate, but change nothing |
-| `-check` | verify that generated files are up to date, write nothing, and exit nonzero when stale or missing |
-| `-scan` | read-only audit of the selected packages for encodings binco could replace |
-| `-version` | print the version and exit |
-| `-h`, `-help` | print the full usage and exit |
-
-Logs are plain console lines on stderr; `-verbose` adds debug events. Every
-generation run ends with an aligned table on stdout listing each package,
-whether it was written, skipped or failed, the size of the result and its path;
-a dry run shows `would write`.
-
-**Read-only modes.** `-dry-run`, `-check` and `-scan` never modify the selected
-packages: they write no generated file, no `binco.failed.gen.go` diagnostic and
-no kept generator (even when `-debug` is also set, which logs a warning), and
-they resolve packages with `-mod=readonly` so `go.mod` stays untouched. A
-package without directives is skipped; a failing package stops the run at the
-first error, and `-debug` lets the run continue across packages for triage.
-
-**Directive syntax**
-
-The same reference is printed by `binco --help`: the syntax, scopes, every key
-per scope, the accepted values, type references and examples all live in the
-command's help text, so the comment format is available without this file.
-
-A directive is a line comment whose text begins with `binco:`; both
-`//binco:...` and `// binco:...` are accepted. The payload is a `;`-separated
-list of bare flags and `key=value` settings. Values may not contain whitespace,
-a trailing `;` is ignored, and several consecutive `//binco:` lines in one
-comment group are concatenated. A package or type directive applies to the
-declaration immediately below it, with no blank line in between; a field
-directive is a trailing comment on the field's own line.
-
-| Scope | Attached to |
-|-------|-------------|
-| package | the `package` clause |
-| type | a `type` declaration |
-| field | the field's line, as a trailing comment |
-
-**Package keys**
-
-| Key | Generated code |
-|-----|----------------|
-| `stream` | `Stream: true` |
-| `unsafe` | `Mode: gen.ModeUnsafe` |
-| `hybrid` | `Mode: gen.ModeHybrid` |
-| `path=<import path>` | `PkgPath: ...`, overriding the detected path |
-| `package=<name>` | `Package: ...` |
-| `import=<path>` / `import=<path>:<alias>` | `Imports: []gen.Import{{Path: ...}}` with an optional `Alias` |
-
-`stream`, `unsafe` and `hybrid` are mutually exclusive and generator-wide: a
-mode flag on a type is hoisted to the package, and two different flags in one
-package are an error. `import` may be repeated. The
-type-option keys below are also accepted at package scope, where they become
-the defaults of every directed type.
-
-**Type keys**
-
-| Key | Generated code |
-|-----|----------------|
-| `stream`, `unsafe`, `hybrid` | hoisted to the package (see above) |
-| `serializer=<name>` | `SerializerNames: map[reflect.Type]string{...}` |
-| `validator=<name>` | `Validator: ...` on the struct or type config |
-| `num=<enc>` | `NumEncoding: ...` |
-| `lenenc=<enc>` | `LenEncoding: ...` |
-| `lenvalidator=<name>` | `LenValidator: ...` |
-| `elemvalidator=<name>` | `ElemValidator: ...` |
-| `keyvalidator=<name>` | `KeyValidator: ...` |
-| `time=<unit>` | `TimeUnit: ...` |
-| `underlyingtime` / `underlyingtime=<unit>` | `UnderlyingTime: &gen.UnderlyingTimeConfig{...}` for a `time.Time` wrapper |
-| `instances=<TypeRef>[:<Name>]` | one concrete instantiation of a generic type |
-
-The numeric encodings are `varint`, `varintpositive`, `fixed` and `undefined`;
-the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
-(`secutc` decodes to UTC). `numenc`, `len`, `lenval`, `elemval` and `keyval`
-are accepted as shorter spellings of `num`, `lenenc`, `lenvalidator`,
-`elemvalidator` and `keyvalidator`.
-
-**Field keys**
-
-| Key | Generated code inside `gen.FieldConfig{...}` |
-|-----|-----------------------------------------------|
-| `ignore` | `Ignore: true` |
-| `validator=<name>` | `Validator: ...` |
-| `num=<enc>`, `lenenc=<enc>`, `time=<unit>` | `NumEncoding`, `LenEncoding`, `TimeUnit` |
-| `lenvalidator`, `elemvalidator`, `keyvalidator` | `LenValidator`, `ElemValidator`, `KeyValidator` |
-
-`gen.StructConfig.Fields` is positional: the CLI emits exactly one entry per struct
-field, in declaration order, including ignored fields. A multi-name field
-(`A, B string`) gets one call per name. Write a field directive after the
-field, as in `Born time.Time //binco:time=secutc`.
-
-**Auditing a codebase**
-
-`binco -scan <selector>` does not generate anything: it walks the selected
-packages, finds imports of common encodings binco could replace, counts their
-selector uses and prints a detailed report on stdout:
-
-```
-$ binco -scan ./...
-binco devel · encoding scan
-selector ./... · 12 package(s), 84 file(s), 3 already import binco
-
-JSON - 4 import(s), 31 use(s)
-PACKAGE                  LOCATION             ALIAS  USES  FIRST USE             IMPORT
-example.com/app/client   client/client.go:9   json      18  client/client.go:41   encoding/json
-example.com/app/store    store/state.go:6     json       7  store/state.go:20     encoding/json
-...
-keep JSON at external interfaces; use binco for internal payloads
-
-Summary
-FORMAT  IMPORTS  USES
-Gob           1     2
-JSON          4    31
-
-5 import(s) of known non-binco encodings, 33 selector use(s)
-binco is a schema-driven binary format for typed values: a good fit for internal
-stream formats and storage; JSON, YAML, XML and CSV usually stay at external boundaries.
-```
-
-The scan covers the standard `encoding` packages relevant to data (JSON, gob,
-XML, CSV, ASN.1, binary, base64 and hex) plus YAML, MessagePack, CBOR,
-protobuf, Thrift, Avro and BSON, including their common third-party packages.
-It reports imports and `<alias>.Name` uses in the same file, so a finding is
-evidence to review, not a guess; a package that already imports binco is
-marked in the header so a partial migration is visible.
-
-**Type references**
-
-A type reference is a local identifier, optionally instantiated (`Person`,
-`Foo[Int]`), or a foreign reference whose import path comes before the last `.`
-(`example.com/app/impl.Envelope`, `example.com/app/pair.Pair[A,B]`). Generic
-arguments are references too.
-
-**A complete example**
-
-`pkg/people/types.go`:
-
-```go
-// Package people declares the people types.
-//
-//binco:stream
-package people
-
-import "time"
-
-//binco:validator=validatePerson
-type Person struct {
-	internalID uint64    //binco:ignore
-	Born       time.Time //binco:time=secutc
-	Name       string
-}
-
-func validatePerson(Person) error { return nil }
-
-//binco:num=fixed
-type Count int
-```
-
-```bash
-binco ./pkg/people
-```
-
-writes `pkg/people/binco.gen.go`, the file the generator program from
-[Getting started](#71-getting-started) would produce:
-
-```go
-// Code generated by binco/gen. DO NOT EDIT.
-
-package people
-
-var PersonBinco = personBinco{}
-var CountBinco = countBinco{}
-```
-
-Because `stream` is set, the serializers take a `stream.Reader` and a
-`stream.Writer`; without it they take `[]byte`, exactly as in
-[Stream mode](#79-stream-mode). The result is ordinary generated code:
-commit it and run the CLI in CI to fail when it drifts.
-
-Release binaries are built with `-trimpath -ldflags='-s -w'` and report the
-release tag (`-X main.version=<tag>`): `make cli-build` and
-`make cli-release GOOS=… GOARCH=… OUT=… CLI_VERSION=…` always pass them, and the
-release job builds every target through `cli-release`. Local builds report the
-nearest git tag (via `git describe`), and a `-ldflags` value always wins.
-
-The CLI release matrix is the 9 OS/architecture pairs (Linux amd64/arm64/386/arm,
-Darwin amd64/arm64, Windows amd64/arm64/386). It is declared as `CLI_TARGETS` in
-the Makefile and, because the publish job does not read the Makefile's
-variables, as `CLI_TARGETS` in `.github/workflows/ci.yml` as well.
-`make cli-targets` prints it, `make cli-cross` builds it, the CI `Build` job
-compiles every package for each entry as a matrix, and the `CLI matrix` job fails
-when the two lists differ, so the published assets cannot drift from the
-declared contract. Every target also builds as a
-`go install` from source. wasm, plan9, aix, mips, loong64, riscv64, s390x and the
-BSDs are not shipped as CLI binaries.
-
-The release runs the repository benchmarks first and appends a styled
-benchmark table to the draft release body. Every target's binary is then built
-and uploaded as it is - no archive, so a download is the executable - a
-`checksums.txt` is generated from those binaries, and only then is the draft
-published. A failed CLI build therefore leaves an invisible draft instead of a
-public tag with no binaries.
+The generator writes a `binco.Serializer[T]` and the
+`MarshalBinco`/`SizeBinco` methods for a type. The complete guide -
+configuration, methods, modes, interfaces, versioned types, multi-package
+generation and troubleshooting - is in [gen/README.md](gen/README.md).
+
+The CLI that applies the generator to your packages is documented in
+[cmd/README.md](cmd/README.md).
 
 ## 8. Package guide
 
@@ -4030,6 +3134,38 @@ type Marshaller interface {
 Subpackages: `stream/varint`, `stream/scalar` and `stream/values`.
 `stream/values` has no view codec: a stream cannot hand out a view of bytes it has not
 read, so every string and byte slice is copied while decoding.
+
+### 8.6 rpc
+
+`rpc` is a bidirectional RPC framework built on the stream tree. Both ends of a
+connection can call, notify and stream; calls can be synchronous, asynchronous
+or de-duplicated, and the writer can send one message at a time, batch, or use
+`writev`. The package is standard-library only, like the rest of binco.
+
+The body format is not configurable: there is no codec option and no JSON or
+gob fallback. A body is one binco stream value. `[]byte`, `string` and `error`
+are raw; scalars and `time.Time` use `stream/scalar` or `stream/varint`; any
+other type implements `MarshalBinco`/`SizeBinco` (`stream.Marshaller`) and
+`rpc.Unmarshaler`, or is adapted from a generated serializer with
+`rpc.NewMarshaler` and `rpc.NewUnmarshaler`.
+
+```go
+server := rpc.NewServer()
+server.Handler.Handle("Echo", func(ctx *rpc.Request) {
+	var v string
+	if err := ctx.Bind(&v); err != nil {
+		ctx.Error(err)
+		return
+	}
+	ctx.Write("echo: " + v)
+})
+```
+
+A fixed set of clients is an `rpc.Pool`, built by `rpc.NewPool` or
+`rpc.NewPoolFromDialers`. The logger lives in the same package: `rpc.SetLevel`,
+`rpc.SetLogger`, `rpc.Info` and friends. See
+[rpc/README.md](rpc/README.md) for the client, server, stream, pool and handler
+reference.
 
 
 ## 9. Cheat sheet

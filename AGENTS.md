@@ -16,8 +16,10 @@ tests and generated files with any change.
 | understand the layout | §3 Repository map |
 | understand how a codec works | §4 Architecture |
 | add or change a codec | §8 Adding to the library |
-| touch the generator or templates | §7 The code generator |
+| touch the generator or templates | §7 The code generator, [gen/README.md](./gen/README.md) |
 | change the bytes on the stream | §6 Stream format and compatibility |
+| use the CLI or add a flag | [cmd/README.md](./cmd/README.md) |
+| call a service over RPC | [rpc/README.md](./rpc/README.md) |
 | run the checks before finishing | §2 Commands, §9 Testing |
 | prepare a release | §12 CI and release |
 
@@ -91,6 +93,7 @@ prints it.
 ├── varint/, scalar/, values/
 ├── stream/              stream counterparts and stream helpers
 ├── gen/                 generator API, options, pipeline stages, templates, fixtures
+├── rpc/                 bidirectional RPC on binco streams
 ├── cmd/                 CLI main package
 ├── main.go              build-ignored docs/example tooling
 ├── Makefile             build, test and release entry points
@@ -103,6 +106,11 @@ prints it.
 the Makefile and as `CLI_TARGETS` in `.github/workflows/ci.yml` - because the
 publish job reads the workflow, not the Makefile. `make cli-targets` prints it,
 and the `CLI matrix` job fails when the two lists differ.
+
+Each large subpackage has its own guide next to the code: [gen/README.md](./gen/README.md)
+for code generation, [cmd/README.md](./cmd/README.md) for the CLI and
+[rpc/README.md](./rpc/README.md) for the RPC framework. The root README is the
+overview and links to them.
 
 ### The two trees
 
@@ -167,6 +175,7 @@ user code ──► gen ──► res/*.tmpl ──► generated source
 user code ──► values ──► varint, scalar ──► binco
                  │
                  └─► stream ──► stream/values, stream/scalar ──► binco
+user code ──► rpc ──► stream ──► binco
 ```
 
 `gen` is one package: the stages the generator runs are files in it, not
@@ -245,6 +254,29 @@ and only what two packages share is exported.
 normal (importable) package, so the generated-code test can name its types from
 the temporary module it builds.
 
+### 4.7 The rpc package
+
+`rpc` is a bidirectional RPC framework layered on the stream tree. It is one
+package: the logger (`log.go`) and the body helpers (`body.go`) live in it, not
+in subpackages.
+
+* **Encoding is not pluggable.** There is no `Codec`, no `DefaultCodec` and no
+  JSON or gob path. A body is one binco stream value: raw for `[]byte`,
+  `string` and `error`; the matching `stream/scalar` or `stream/varint` codec
+  for scalars and `time.Time`; and `MarshalBinco`/`SizeBinco`
+  (`stream.Marshaller`) plus `UnmarshalBinco` (`rpc.Unmarshaler`) for
+  everything else. A generated serializer is adapted with
+  `rpc.NewMarshaler` and `rpc.NewUnmarshaler`.
+* **Framing is frozen.** `proto.go` defines the 16-byte header and the
+  `Message` methods read and write it in place. A received body length is
+  bounded by `Handler.MaxBodyLen` before the buffer is allocated.
+* **Naming.** The middleware unit is `Request`: it carries an incoming
+  `Message` and the `Client` it came from. A fixed set of clients is `Pool`,
+  built by `rpc.NewPool` or `rpc.NewPoolFromDialers`. The logger is
+  `rpc.Logger`/`rpc.DefaultLogger`.
+* **Only the stream tree.** `rpc` consumes `stream`, `stream/scalar`,
+  `stream/values` and `stream/varint`; it never imports the buffer codecs.
+
 ## 5. Errors and panics
 
 | Error | Meaning |
@@ -304,6 +336,11 @@ The format is specified in README §13. Repository-side rules:
   field names and types in declaration order). Changing field order changes it -
   the early warning the README promises.
 ## 7. The code generator
+
+The full user guide - configuration, modes, interfaces, versioned types,
+multi-package generation and troubleshooting - is in
+[gen/README.md](./gen/README.md). This section covers the repository side: the
+pipeline, the files and where a change belongs.
 
 ### Pipeline
 
@@ -405,7 +442,9 @@ The suite is table-driven and lives next to the code. It covers:
   collisions, schema fingerprints, and a full generate →
   compile → run cycle in a temporary module;
 * the empty interface: registration order, missing registration, map keys, nil
-  identifiers, and both trees.
+  identifiers, and both trees;
+* `rpc`: every write mode (sync, async, batch, writev), coders, pools, streams,
+  singleflight, reconnect, and the binco stream body encode/decode paths.
 
 ### Fuzz targets (build tag `fuzz`)
 
@@ -518,6 +557,9 @@ drift.
   after it that carries the package doc.
 * **Keep the README honest.** If a sentence becomes wrong, fix it in the same
   change; docs drift is a bug.
+* **Do not rebuild `rpc/log` or `rpc/util`.** The logger belongs in
+  `rpc/log.go` and the body helpers in `rpc/body.go`; a subpackage would make
+  the body encoder import a parent package.
 
 ## 12. CI and release
 

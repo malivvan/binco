@@ -1,134 +1,23 @@
-# ARPC - More Effective Network Communication 
+# rpc
 
-[![Slack][1]][2]
+Bidirectional RPC for Go, built on [binco](../README.md) stream encoding.
 
-[![Mentioned in Awesome Go][3]][4] [![MIT licensed][5]][6] [![Build Status][7]][8] [![Go Report Card][9]][10] [![Coverage Statusd][11]][12]
+Both ends of a connection can call each other, send one-way notifications and
+open streams. Calls can be synchronous, asynchronous or de-duplicated with
+singleflight; messages can be written one by one, batched or with `writev`.
+The package is standard-library only, like the rest of binco.
 
-[1]: https://img.shields.io/badge/join-us%20on%20slack-gray.svg?longCache=true&logo=slack&colorB=green
-[2]: https://join.slack.com/t/arpcnbio/shared_invite/zt-1esuz619h-SbKacrYHNdbkNmO9SV~X1A
-[3]: https://awesome.re/mentioned-badge-flat.svg
-[4]: https://github.com/avelino/awesome-go#distributed-systems
-[5]: https://img.shields.io/badge/license-MIT-blue.svg
-[6]: LICENSE
-[7]: https://img.shields.io/github/actions/workflow/status/lesismal/arpc/ci.yml?branch=master&style=flat-square&logo=github-actions
-[8]: https://github.com/lesismal/arpc/actions/workflows/ci.yml
-[9]: https://goreportcard.com/badge/github.com/lesismal/arpc
-[10]: https://goreportcard.com/report/github.com/lesismal/arpc
-[11]: https://codecov.io/gh/lesismal/arpc/branch/master/graph/badge.svg
-[12]: https://codecov.io/gh/lesismal/arpc
-[13]: https://godoc.org/github.com/lesismal/arpc?status.svg
-[14]: https://godoc.org/github.com/lesismal/arpc
-
-
-
-## Contents
-
-- [ARPC - More Effective Network Communication](#arpc---more-effective-network-communication)
-	- [Contents](#contents)
-	- [Features](#features)
-	- [Performance](#performance)
-	- [Header Layout](#header-layout)
-	- [Installation](#installation)
-	- [Quick Start](#quick-start)
-	- [API Examples](#api-examples)
-		- [Register Routers](#register-routers)
-		- [Register Service Methods](#register-service-methods)
-		- [Router Middleware](#router-middleware)
-		- [Coder Middleware](#coder-middleware)
-		- [Client Call, CallAsync, Notify](#client-call-callasync-notify)
-		- [Singleflight (Call De-duplication)](#singleflight-call-de-duplication)
-		- [Server Call, CallAsync, Notify](#server-call-callasync-notify)
-		- [Broadcast - Notify](#broadcast---notify)
-		- [Async Response](#async-response)
-		- [Handle New Connection](#handle-new-connection)
-		- [Handle Disconnected](#handle-disconnected)
-		- [Handle Client's reconnect](#handle-clients-reconnect)
-		- [Handle Client's send queue overstock](#handle-clients-send-queue-overstock)
-		- [Custom Net Protocol](#custom-net-protocol)
-		- [Message Bodies](#message-bodies)
-		- [Custom Logger](#custom-logger)
-		- [Custom operations before conn's recv and send](#custom-operations-before-conns-recv-and-send)
-		- [Custom arpc.Client's Reader by wrapping net.Conn](#custom-arpcclients-reader-by-wrapping-netconn)
-		- [Custom arpc.Client's send queue capacity](#custom-arpcclients-send-queue-capacity)
-	- [Web Chat Examples](#web-chat-examples)
-	- [Pub/Sub Examples](#pubsub-examples)
-	- [More Examples](#more-examples)
-
-## Features
-- [x] Two-Way Calling
-- [x] Two-Way Notify
-- [x] Sync and Async Calling
-- [x] Sync and Async Response
-- [x] Singleflight Call De-duplication
-- [x] Batch Write | Writev | net.Buffers 
-- [x] Broadcast
-- [x] Middleware
-- [x] Pub/Sub
-
-| Pattern | Interactive Directions       | Description              |
-| ------- | ---------------------------- | ------------------------ |
-| call    | two-way:<br>c -> s<br>s -> c | request and response     |
-| notify  | two-way:<br>c -> s<br>s -> c | request without response |
-
-
-## Performance
-
-Here are some thirdparty benchmark including arpc, **although these repos have provide the performance report, but I suggest you run the code yourself and get the real result, other than just believe other people's doc**:
-- [go-rpc-framework-benchmark](https://github.com/micro-svc/go-rpc-framework-benchmark)
-- [rpcx-benchmark](https://github.com/rpcxio/rpcx-benchmark)
-- [kitex-benchmark](https://github.com/cloudwego/kitex-benchmark)
-
-
-## Header Layout
-
-- LittleEndian
-
-| bodyLen | reserved | cmd    | flag    | methodLen | sequence | method          | body                    |
-| ------- | -------- | ------ | ------- | --------- | -------- | --------------- | ----------------------- |
-| 4 bytes | 1 byte   | 1 byte | 1 bytes | 1 bytes   | 8 bytes  | methodLen bytes | bodyLen-methodLen bytes |
-
-
-
-## Installation
-
-1. Get and install arpc
+## Install
 
 ```sh
-$ go get -u github.com/lesismal/arpc
+go get github.com/malivvan/binco/rpc
 ```
-
-2. Import in your code:
 
 ```go
-import "github.com/lesismal/arpc"
+import "github.com/malivvan/binco/rpc"
 ```
 
-
-## Quick Start
- 
-- start a [server](https://github.com/lesismal/arpcex/blob/master/examples/rpc/server/server.go)
-
-```go
-package main
-
-import "github.com/lesismal/arpc"
-
-func main() {
-	server := arpc.NewServer()
-
-	// register router
-	server.Handler.Handle("/echo", func(ctx *arpc.Context) {
-		str := ""
-		if err := ctx.Bind(&str); err == nil {
-			ctx.Write(str)
-		}
-	})
-
-	server.Run("localhost:8888")
-}
-```
-
-- start a [client](https://github.com/lesismal/arpcex/blob/master/examples/rpc/client/client.go)
+## Quick start
 
 ```go
 package main
@@ -138,603 +27,263 @@ import (
 	"net"
 	"time"
 
-	"github.com/lesismal/arpc"
+	"github.com/malivvan/binco/rpc"
 )
 
 func main() {
-	client, err := arpc.NewClient(func() (net.Conn, error) {
-		return net.DialTimeout("tcp", "localhost:8888", time.Second*3)
-	})
-	if err != nil {
-		panic(err)
-	}
-	defer client.Stop()
-
-	req := "hello"
-	rsp := ""
-	err = client.Call("/echo", &req, &rsp, time.Second*5)
-	if err != nil {
-		log.Fatalf("Call failed: %v", err)
-	} else {
-		log.Printf("Call Response: \"%v\"", rsp)
-	}
-}
-```
-
-
-
-## API Examples
-
-### Register Routers
-
-```golang
-var handler arpc.Handler
-
-// package
-handler = arpc.DefaultHandler
-// server
-handler = server.Handler
-// client
-handler = client.Handler
-
-// message would be default handled one by one  in the same conn reader goroutine
-handler.Handle("/route", func(ctx *arpc.Context) { ... })
-handler.Handle("/route2", func(ctx *arpc.Context) { ... })
-
-// this make message handled by a new goroutine
-async := true
-handler.Handle("/asyncResponse", func(ctx *arpc.Context) { ... }, async)
-```
-
-### Register Service Methods
-
-Instead of registering each route by hand, `handler.Register(m, svc)` reflects
-over the struct value `svc` and registers all of its eligible methods at once,
-each under the `"Service.Method"` route name `m + "." + <MethodName>` (or just
-`<MethodName>` when `m` is empty). If no method is registered, `Register` panics.
-
-There are two method shapes that `Register` recognizes:
-
-- **The first shape**(a typed request/response method): an exported method with
-  the signature `func(ctx context.Context, req *Request, rsp *Response)` and no
-  return values, where `req`/`rsp` are pointers to structs.
-- **The second shape**(an `arpc.HandlerFunc` method): an exported method of type
-  `func(*arpc.Context)`.
-
-`Register` handles three cases, summarized here and shown in the examples below:
-
-| Case | Methods on the struct | Registered handler | Reflection at call time? | Performance |
-| ---- | --------------------- | ------------------ | ------------------------ | ----------- |
-| 1. First shape alone | `Foo(ctx, req, rsp)` only | an **auto-generated** handler that news `req`/`rsp`, binds the request, calls `Foo`, then writes the response | **Yes** — `reflect.New` + `reflect.Value.Call` on every request | Slower |
-| 2. Second shape alone | `Bar(ctx *arpc.Context)` only (any name, it does **not** have to end with `Binding`) | the method itself | **No** — a plain function call | Fast |
-| 3. Both, paired | `Foo(ctx, req, rsp)` + `FooBinding(ctx *arpc.Context)` | the `FooBinding` method, registered under the route name `Foo` | **No** — a plain function call | Fast |
-
-> Note: `Register` always uses reflection while **registering**(a one-time cost
-> at startup). The table above is about the **call-time / per-request** path:
-> only case 1's auto-generated handler keeps using reflection on every request,
-> so prefer case 2 or case 3 on hot paths.
-
-In case 3 the two methods must be paired by name: the second method is named
-`<FirstMethodName>Binding`. It is registered under the first method's name, and
-lets you write the binding/response logic yourself instead of relying on the
-reflection-based auto-generated handler.
-
-```golang
-type Echo struct{}
-
-type EchoReq struct{ Message string }
-type EchoRsp struct{ Message string }
-
-// Case 1: first shape alone(no "HelloBinding"). Register auto-generates a
-// reflection-based handler that binds the request, calls Hello and writes the
-// response, registered as "Echo.Hello".
-func (e *Echo) Hello(ctx context.Context, req *EchoReq, rsp *EchoRsp) {
-	rsp.Message = "hello, " + req.Message
-}
-
-// Case 2: second shape alone. A plain arpc.HandlerFunc method, registered as
-// "Echo.Ping". The name need not end with "Binding".
-func (e *Echo) Ping(ctx *arpc.Context) {
-	ctx.Write("pong")
-}
-
-// Case 3: paired. Say is the first shape, SayBinding is the second shape named
-// after it. SayBinding is registered under the first method's name "Echo.Say",
-// and the call path is a plain function call(no reflection).
-// arpc.Context implements context.Context, so it can be passed through directly.
-func (e *Echo) Say(ctx context.Context, req *EchoReq, rsp *EchoRsp) {
-	rsp.Message = req.Message
-}
-func (e *Echo) SayBinding(ctx *arpc.Context) {
-	req := &EchoReq{}
-	rsp := &EchoRsp{}
-	if err := ctx.Bind(req); err != nil {
-		ctx.Error(err)
-		return
-	}
-	e.Say(ctx, req, rsp)
-	ctx.Write(rsp)
-}
-
-var handler arpc.Handler
-
-// package
-handler = arpc.DefaultHandler
-// server
-handler = server.Handler
-// client
-handler = client.Handler
-
-// registers "Echo.Hello"(case 1, auto-generated), "Echo.Ping"(case 2) and
-// "Echo.Say"(case 3, via SayBinding)
-if err := handler.Register("Echo", &Echo{}); err != nil {
-	log.Fatal(err)
-}
-```
-
-### Router Middleware
-
-See [router middleware](https://github.com/lesismal/arpc/tree/master/extension/middleware/router), it's easy to implement middlewares yourself
-
-```golang
-import "github.com/lesismal/arpcex/extension/middleware/router"
-
-var handler arpc.Handler
-
-// package
-handler = arpc.DefaultHandler
-// server
-handler = server.Handler
-// client
-handler = client.Handler
-
-handler.Use(router.Recover())
-handler.Use(router.Logger())
-handler.Use(func(ctx *arpc.Context) { ... })
-handler.Handle("/echo", func(ctx *arpc.Context) { ... })
-handler.Use(func(ctx *arpc.Context) { ... })
-```
-
-
-### Coder Middleware
-
-- Coder Middleware is used for converting a message data to your designed format, e.g encrypt/decrypt and compress/uncompress
-
-```golang
-import "github.com/lesismal/arpcex/extension/middleware/coder/gzip"
-
-var handler arpc.Handler
-
-// package
-handler = arpc.DefaultHandler
-// server
-handler = server.Handler
-// client
-handler = client.Handler
-
-handler.UseCoder(gzip.New())
-handler.Handle("/echo", func(ctx *arpc.Context) { ... })
-```
-
-
-
-### Client Call, CallAsync, Notify
-
-1. Call (Block, with timeout/context)
-
-```golang
-request := &Echo{...}
-response := &Echo{}
-timeout := time.Second*5
-err := client.Call("/call/echo", request, response, timeout)
-// ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-// defer cancel()
-// err := client.CallWith(ctx, "/call/echo", request, response)
-```
-
-2. CallAsync (Nonblock, with callback and timeout/context)
-
-```golang
-request := &Echo{...}
-
-timeout := time.Second*5
-err := client.CallAsync("/call/echo", request, func(ctx *arpc.Context) {
-	response := &Echo{}
-	ctx.Bind(response)
-	...	
-}, timeout)
-```
-
-3. Notify (same as CallAsync with timeout/context, without callback)
-
-```golang
-data := &Notify{...}
-client.Notify("/notify", data, time.Second)
-// ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-// defer cancel()
-// client.NotifyWith(ctx, "/notify", data)
-```
-
-### Singleflight (Call De-duplication)
-
-Enable singleflight on a router/method to de-duplicate concurrent calls: when
-several goroutines call the same method with the same key at the same time,
-only one request is actually sent to the server and all of them share its
-response. This cuts duplicated round-trips and server load for hot, identical
-requests. It applies to `Call`, `CallContext`/`CallWith` and `CallAsync`.
-
-Only methods you register are optimized; every other method behaves exactly as
-before.
-
-```golang
-// Configure it on the Handler used by your Client (or use the package-level
-// arpc.Singleflight(...) which applies to arpc.DefaultHandler).
-
-// 1) Default key: req.String() when req implements fmt.Stringer,
-//    otherwise fmt.Sprintf("%v", req).
-handler.Singleflight("/call/echo")
-
-// 2) Or provide a custom func that computes the de-dup key from the req.
-handler.Singleflight("/user/get", func(req interface{}) string {
-	return req.(*GetUserReq).ID
-})
-
-// Create the Client with that Handler, then call as usual; concurrent calls
-// sharing the same key are collapsed into a single request.
-client, _ := arpc.NewClient(dialer, handler)
-err := client.Call("/call/echo", request, response, time.Second*5)
-```
-
-Notes:
-
-- The leader performs the real round-trip; followers wait for it and each
-  decodes the shared response into their own `rsp`. The blocking path decodes
-  the payload only once and shares the decoded value, so the shared response
-  should be treated as read-only.
-- Every caller still honors its own timeout/context while waiting.
-- `Call` and `CallContext` de-duplicate together; `CallAsync` de-duplicates
-  within its own kind and each follower's callback is invoked with the shared
-  response (or its own timeout).
-
-### Server Call, CallAsync, Notify
-
-1. Get client and keep it in your application
-
-```golang
-var client *arpc.Client
-server.Handler.Handle("/route", func(ctx *arpc.Context) {
-	client = ctx.Client
-	// release client
-	client.OnDisconnected(func(c *arpc.Client){
-		client = nil
-	})
-})
-
-go func() {
-	for {
-		time.Sleep(time.Second)
-		if client != nil {
-			client.Call(...)
-			client.CallAsync(...)
-			client.Notify(...)
+	server := rpc.NewServer()
+	server.Handler.Handle("Echo", func(ctx *rpc.Request) {
+		var v string
+		if err := ctx.Bind(&v); err != nil {
+			ctx.Error(err)
+			return
 		}
+		ctx.Write("echo: " + v)
+	})
+
+	ln, err := net.Listen("tcp", "127.0.0.1:8888")
+	if err != nil {
+		log.Fatal(err)
 	}
-}()
-```
+	go server.Serve(ln)
 
-2. Then Call/CallAsync/Notify
-
-- [See Previous](#client-call-callasync-notify)
-
-### Broadcast - Notify
-
-- for more details:	[**server**](https://github.com/lesismal/arpcex/blob/master/examples/broadcast/server/server.go) [**client**](https://github.com/lesismal/arpcex/blob/master/examples/broadcast/client/client.go)
-
-```golang
-var mux = sync.RWMutex{}
-var clientMap = make(map[*arpc.Client]struct{})
-
-func broadcast() {
-	var svr *arpc.Server = ... 
-	msg := svr.NewMessage(arpc.CmdNotify, "/broadcast", fmt.Sprintf("broadcast msg %d", i))
-	mux.RLock()
-	for client := range clientMap {
-		client.PushMsg(msg, arpc.TimeZero)
+	client, err := rpc.NewClient(func() (net.Conn, error) {
+		return net.Dial("tcp", "127.0.0.1:8888")
+	})
+	if err != nil {
+		log.Fatal(err)
 	}
-	mux.RUnlock()
+
+	var rsp string
+	if err := client.Call("Echo", "hello", &rsp, time.Second); err != nil {
+		log.Fatal(err)
+	}
+	log.Println(rsp) // echo: hello
 }
 ```
 
-### Async Response
-
-```golang
-var handler arpc.Handler
-
-// package
-handler = arpc.DefaultHandler
-// server
-handler = server.Handler
-// client
-handler = client.Handler
-
-asyncResponse := true // default is true, or set false
-handler.Handle("/echo", func(ctx *arpc.Context) {
-	req := ...
-	err := ctx.Bind(req)
-	if err == nil {
-		ctx.Write(data)
-	}
-}, asyncResponse)
-```
-
-
-### Handle New Connection
-
-```golang
-// package
-arpc.DefaultHandler.HandleConnected(func(c *arpc.Client) {
-	...
-})
-
-// server
-svr := arpc.NewServer()
-svr.Handler.HandleConnected(func(c *arpc.Client) {
-	...
-})
-
-// client
-client, err := arpc.NewClient(...)
-client.Handler.HandleConnected(func(c *arpc.Client) {
-	...
-})
-```
-
-### Handle Disconnected
-
-```golang
-// package
-arpc.DefaultHandler.HandleDisconnected(func(c *arpc.Client) {
-	...
-})
-
-// server
-svr := arpc.NewServer()
-svr.Handler.HandleDisconnected(func(c *arpc.Client) {
-	...
-})
-
-// client
-client, err := arpc.NewClient(...)
-client.Handler.HandleDisconnected(func(c *arpc.Client) {
-	...
-})
-```
-
-### Handle Client's reconnect
-
-Called after every reconnect attempt of a client-role Client, whether it succeeds or not.
-
-```golang
-client, err := arpc.NewClient(...)
-client.Handler.HandleReconnect(func(c *arpc.Client, info *arpc.ReconnectInfo) {
-	// info.Times:    1-based attempt number in the current reconnect round
-	// info.MaxTimes: Handler.MaxReconnectTimes(), <= 0 means unlimited
-	// info.Addr:     remote address of the lost connection
-	// info.Success:  whether the Dial succeeded
-	// info.Err:      Dial error, nil on success
-	...
-})
-```
-
-### Handle Client's send queue overstock
-
-```golang
-// package
-arpc.DefaultHandler.HandleOverstock(func(c *arpc.Client) {
-	...
-})
-
-// server
-svr := arpc.NewServer()
-svr.Handler.HandleOverstock(func(c *arpc.Client) {
-	...
-})
-
-// client
-client, err := arpc.NewClient(...)
-client.Handler.HandleOverstock(func(c *arpc.Client) {
-	...
-})
-```
-
-### Custom Net Protocol
-
-```golang
-// server
-var ln net.Listener = ...
-svr := arpc.NewServer()
-svr.Serve(ln)
-
-// client
-dialer := func() (net.Conn, error) { 
-	return ... 
-}
-client, err := arpc.NewClient(dialer)
-```
- 
-### Message Bodies
+## Message bodies
 
 Serialization is not pluggable: there is no codec option and no JSON or gob
-fallback. Every message body is one
-[binco](https://github.com/malivvan/binco) stream value.
+fallback. Every message body is one binco stream value.
 
-- `[]byte`, `string`, `error` and pointers to them are sent as the raw body.
-- Booleans, numbers, complex numbers and `time.Time` use the matching codec of
+* `[]byte`, `string`, `error` and pointers to them are sent as the raw body.
+* Booleans, numbers, complex numbers and `time.Time` use the matching codec of
   `github.com/malivvan/binco/stream`.
-- Any other value writes itself with `MarshalBinco`/`SizeBinco`
+* Any other value writes itself with `MarshalBinco`/`SizeBinco`
   (`stream.Marshaller`) and reads itself with `UnmarshalBinco`
-  (`rpc.Unmarshaler`). A serializer generated by binco's `gen` package is
-  adapted with `rpc.NewMarshaler` and `rpc.NewUnmarshaler`.
+  (`rpc.Unmarshaler`).
 
-```golang
-var req MyRequest
-ctx.Bind(rpc.NewUnmarshaler(MyRequestBinco, &req))
-ctx.Write(rpc.NewMarshaler(MyResponseBinco, rsp))
+A serializer generated by binco's `gen` package is adapted with
+`rpc.NewMarshaler` and `rpc.NewUnmarshaler`:
+
+```go
+// Generated by binco: var UserBinco stream.Serializer[User]
+var user User
+var req UserRequest
+
+// Server side
+if err := ctx.Bind(rpc.NewUnmarshaler(UserRequestBinco, &req)); err != nil {
+	ctx.Error(err)
+	return
+}
+ctx.Write(rpc.NewMarshaler(UserBinco, user))
+
+// Client side
+var rsp User
+err := client.Call("User.Get", rpc.NewMarshaler(UserRequestBinco, req),
+	rpc.NewUnmarshaler(UserBinco, &rsp), time.Second)
 ```
 
-### Custom Logger
+`rpc.NewMarshaler` and `rpc.NewUnmarshaler` are all you need when the type has a
+generated serializer. A hand-written type can implement the two methods
+directly.
 
-```golang
-var logger rpc.Logger = ...
-rpc.SetLogger(logger) // rpc.DefaultLogger = logger
-``` 
+## Header layout
 
-### Custom operations before conn's recv and send
+All multi-byte fields are little endian.
 
-```golang
-arpc.DefaultHandler.BeforeRecv(func(conn net.Conn) error) {
-	// ...
+| bodyLen | reserved | cmd | flag | methodLen | sequence | method          | body                    |
+|---------|----------|-----|------|-----------|----------|-----------------|-------------------------|
+| 4 bytes | 1 byte   | 1   | 1    | 1         | 8 bytes  | methodLen bytes | bodyLen-methodLen bytes |
+
+`cmd` is `CmdRequest`, `CmdResponse`, `CmdNotify`, `CmdPing`, `CmdPong` or
+`CmdStream`; bit 6 marks the last message of a stream half and bit 7 marks a
+message from the stream's creator. `flag` carries the error and async bits. The
+reserved byte is free for callers (`Message.SetFlagBit`).
+
+## Client
+
+```go
+client, err := rpc.NewClient(dialer, handler) // handler is optional
+```
+
+`NewClient` dials once and reconnects with the same dialer when the conn breaks.
+Stop it with `client.Stop()`; `client.Restart()` rebuilds the state after a
+connection loss.
+
+| Method | Purpose |
+|--------|---------|
+| `Call(method, req, rsp, timeout, args...)` | Send a request and decode the response. |
+| `CallContext(ctx, method, req, rsp, args...)` | The same, bounded by a context. |
+| `CallAsync(method, req, handler, timeout, args...)` | Send a request and return; the handler gets the response, `ErrTimeout` or `ErrClientReconnecting`. |
+| `Notify(method, data, timeout, args...)` | Send a one-way message. |
+| `NotifyContext(ctx, method, data, args...)` | The same, bounded by a context. |
+| `PushMsg(msg, timeout)` | Send a prepared `Message`. |
+| `NewStream(method)` | Open a bidirectional `Stream`. |
+
+`args[0]`, when present, is a `map[interface{}]interface{}` of message values.
+Values stay local: they are attached to the `Message` and never written to the
+wire.
+
+## Server
+
+```go
+server := rpc.NewServer()
+server.Handler.Handle("Echo", handler)
+server.Run("127.0.0.1:8888") // or server.Serve(listener)
+```
+
+`Server.Broadcast` and `Server.BroadcastWithFilter` send a notify to every
+connected client (or those the filter accepts). `Server.ForEach` iterates the
+connected clients. `Stop` closes the listener, `Shutdown` waits for the accept
+loop and all connections.
+
+## Request
+
+`Request` carries an incoming `Message` and the `Client` it came from through
+the middleware chain. It also implements `context.Context`, though it never
+expires.
+
+| Method | Purpose |
+|--------|---------|
+| `Bind(v)` | Decode the body into `v` (raw types, scalars, or an `Unmarshaler`). |
+| `Body()` | The raw body. |
+| `Write(v)` / `WriteWithTimeout(v, d)` | Send the response. |
+| `Error(v)` | Send an error response. |
+| `Next()` / `Abort()` | Continue or stop the handler chain. |
+| `Get`, `Set`, `Values` | Per-message local values. |
+| `Release` | Release the message and return the `Request` to its pool. |
+
+## Handler
+
+`Handler` holds the routes, middleware, coders, callbacks and settings shared by
+connections. Configure it before it is used.
+
+```go
+handler := rpc.NewHandler()
+
+handler.Handle("Echo", func(ctx *rpc.Request) { /* ... */ })
+handler.Use(func(ctx *rpc.Request) {
+	start := time.Now()
+	ctx.Next()
+	log.Printf("handled in %v", time.Since(start))
 })
+```
 
-arpc.DefaultHandler.BeforeSend(func(conn net.Conn) error) {
-	// ...
+`Register(service, impl)` registers the eligible methods of a service with
+route names `Service.Method`:
+
+```go
+type Calc struct{}
+
+func (s *Calc) Add(ctx context.Context, req *AddRequest, rsp *AddResponse) {
+	rsp.Sum = req.A + req.B
+}
+
+rpc.DefaultHandler.Register("Calc", &Calc{})
+```
+
+The method signature is `func(context.Context, *RequestType, *ResponseType)`.
+Both types must be structs with a generated `UnmarshalBinco`/`MarshalBinco` (or
+hand-written ones). A method named `<Name>Binding` of type `func(*rpc.Request)`
+replaces the generated binding for `<Name>`.
+
+Other Handler hooks:
+
+* `HandleConnected`, `HandleDisconnected`, `HandleReconnect`;
+* `HandleMessageDone`, `HandleMessageDropped`, `HandleSessionMiss`;
+* `HandleRequestDone`, which releases a pooled `Request`;
+* `BeforeRecv` / `BeforeSend` for I/O hooks;
+* `UseCoder` for message coders (compression, encryption) applied to the whole
+  frame, in order on encode and reverse order on decode;
+* `Singleflight(method, keyFunc...)` to de-duplicate concurrent calls;
+* `Use`, `Handle`, `HandleStream`, `HandleNotFound`;
+* the transport and queue settings (`SetAsyncWrite`, `SetAsyncWritev`,
+  `SetBatchRecv`, `SetBatchSend`, `SetSendQueueSize`, `SetReadTimeout`, ...).
+
+`EnablePool(true)` allocates message buffers from `DefaultAllocator` and returns
+messages and requests to their pools when done. With pooling enabled a handler
+must not keep a `Message` after returning unless it calls `Retain`.
+
+## Streams
+
+Both ends can open a stream for a method. Each side closes its send and receive
+half separately.
+
+```go
+stream := client.NewStream("Chat")
+defer stream.CloseSend()
+
+stream.Send("hello")
+var rsp string
+if err := stream.Recv(&rsp); err == io.EOF {
+	// the peer closed its send half
+}
+```
+
+`RecvContext`/`SendContext` add cancellation; `SendAndClose` marks the last
+message of the send half. The peer's `HandleStream` callback receives the
+`Stream` on its first message.
+
+## Pool
+
+```go
+pool, err := rpc.NewPool(dialer, 4, handler)
+client := pool.Next() // round robin over running clients
+pool.Stop()
+```
+
+`NewPoolFromDialers` takes one dialer per client. Both constructors share one
+`Handler` unless one is passed.
+
+## Singleflight
+
+```go
+handler.Singleflight("User.Get", func(req interface{}) string {
+	return fmt.Sprintf("user:%d", req.(*UserRequest).ID)
 })
 ```
 
-### Custom arpc.Client's Reader by wrapping net.Conn 
+Concurrent calls with the same key send one request; the followers share its
+decoded response. Without a key function the key is `req.String()` for a
+`fmt.Stringer` and `fmt.Sprintf("%v", req)` otherwise.
 
-```golang
-arpc.DefaultHandler.SetReaderWrapper(func(conn net.Conn) io.Reader) {
-	// ...
-})
+## Logging
+
+The logger lives in this package: `rpc.SetLevel`, `rpc.SetLogger`,
+`rpc.DefaultLogger`, `rpc.Debug`, `rpc.Info`, `rpc.Warn` and `rpc.Error`.
+
+```go
+rpc.SetLevel(rpc.LevelDebug)
+rpc.SetLogger(myLogger) // implements rpc.Logger
 ```
 
-### Custom arpc.Client's send queue capacity 
+## Async execution
 
-```golang
-arpc.DefaultHandler.SetSendQueueSize(4096)
-```
+Handlers registered with `AsyncResponse` (the default) run through
+`Handler.AsyncExecute`, which uses a new goroutine with panic recovery unless
+`SetAsyncExecutor` installs a pool. Return an async response with
+`Request.Write`/`Error`; the `Handler` keeps the request alive until the
+response is queued.
 
-## Web Chat Examples
+## Compatibility
 
-- See [webchat](https://github.com/lesismal/arpcex/tree/master/examples/webchat)
+The framing and the body format are frozen per major version. A change to the
+header or to the body encoding is a format change: update the documentation and
+the release notes.
 
+## License
 
-## Pub/Sub Examples
-
-- start a server
-```golang
-import "github.com/lesismal/arpcex/extension/pubsub"
-
-var (
-	address = "localhost:8888"
-
-	password = "123qwe"
-
-	topicName = "Broadcast"
-)
-
-func main() {
-	s := pubsub.NewServer()
-	s.Password = password
-
-	// server publish to all clients
-	go func() {
-		for i := 0; true; i++ {
-			time.Sleep(time.Second)
-			s.Publish(topicName, fmt.Sprintf("message from server %v", i))
-		}
-	}()
-
-	s.Run(address)
-}
-```
-
-- start a subscribe client
-```golang
-import "github.com/lesismal/arpc/log"
-import "github.com/lesismal/arpcex/extension/pubsub"
-
-var (
-	address = "localhost:8888"
-
-	password = "123qwe"
-
-	topicName = "Broadcast"
-)
-
-func onTopic(topic *pubsub.Topic) {
-	log.Info("[OnTopic] [%v] \"%v\", [%v]",
-		topic.Name,
-		string(topic.Data),
-		time.Unix(topic.Timestamp/1000000000, topic.Timestamp%1000000000).Format("2006-01-02 15:04:05.000"))
-}
-
-func main() {
-	client, err := pubsub.NewClient(func() (net.Conn, error) {
-		return net.DialTimeout("tcp", address, time.Second*3)
-	})
-	if err != nil {
-		panic(err)
-	}
-	client.Password = password
-
-	// authentication
-	err = client.Authenticate()
-	if err != nil {
-		panic(err)
-	}
-
-	// subscribe topic
-	if err := client.Subscribe(topicName, onTopic, time.Second); err != nil {
-		panic(err)
-	}
-
-	<-make(chan int)
-}
-```
-
-- start a publish client
-```golang
-import "github.com/lesismal/arpcex/extension/pubsub"
-
-var (
-	address = "localhost:8888"
-
-	password = "123qwe"
-
-	topicName = "Broadcast"
-)
-
-func main() {
-	client, err := pubsub.NewClient(func() (net.Conn, error) {
-		return net.DialTimeout("tcp", address, time.Second*3)
-	})
-	if err != nil {
-		panic(err)
-	}
-	client.Password = password
-
-	// authentication
-	err = client.Authenticate()
-	if err != nil {
-		panic(err)
-	}
-
-	for i := 0; true; i++ {
-		if i%5 == 0 {
-			// publish msg to all clients
-			client.Publish(topicName, fmt.Sprintf("message from client %d", i), time.Second)
-		} else {
-			// publish msg to only one client
-			client.PublishToOne(topicName, fmt.Sprintf("message from client %d", i), time.Second)
-		}
-		time.Sleep(time.Second)
-	}
-}
-```
-
-
-## More Examples
-
-- See [examples](https://github.com/lesismal/arpcex/tree/master/examples)
+The implementation is derived from [arpc](https://github.com/lesismal/arpc) by
+lesismal, under the MIT license; see `LICENSE`.
