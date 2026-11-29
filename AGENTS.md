@@ -129,7 +129,7 @@ it, and delete it if a stray copy is left behind.
 ├── cmd/                the binco CLI: a nested module (cmd/go.mod)
 ├── internal/           shared implementation details (see §4.6)
 ├── testdata/           fixture types used by the generator tests
-├── scripts/            doccheck.py (docs), portable.sh (every target)
+├── tools/              doccheck (docs) and portable (every target) Go tools
 ├── Makefile            build/test/cover/lint entry points
 └── .github/workflows/  CI
 ```
@@ -474,7 +474,8 @@ already committed under `varnum/testdata/fuzz`).
 
 ### Portability
 
-* `scripts/portable.sh` cross-compiles every target in `go tool dist list`
+* `tools/portable` (run with `go run ./tools/portable`) cross-compiles every
+target in `go tool dist list`
   (`go build ./...`), then compiles the test files on a representative
   cross-section with `go test -exec=/bin/true`: both byte orders (ppc64, s390x,
   mips, mips64), 32-bit hosts, Windows, the BSDs and both wasm environments.
@@ -507,7 +508,7 @@ row when you add a codec family.
 
 ### Documentation
 
-`scripts/doccheck.py` (also `make doc-check`; the `Docs` CI job) verifies that the
+`tools/doccheck` (also `make doc-check`; the `Docs` CI job) verifies that the
 two documents match the code:
 
 * every internal link in README.md resolves to a heading;
@@ -570,8 +571,8 @@ README does not exist, so it cannot drift.
 |-----|--------------|
 | `Test` | gofmt check, `go vet`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `go build ./...`, Codecov upload |
 | `Test (GOARCH=386)` | `GOARCH=386 go test ./...` on 32-bit |
-| `Portability` | `scripts/portable.sh`: build every Go target, test-compile the cross-section |
-| `Docs` | `python3 scripts/doccheck.py`: links, documented symbols, numbering, retired names |
+| `Portability` | `go run ./tools/portable`: build every Go target, test-compile the cross-section |
+| `Docs` | `go run ./tools/doccheck`: links, documented symbols, numbering, retired names |
 | `Lint` | `golangci-lint run --build-tags=fuzz` |
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
 | `Test CLI (cmd)` | `go build`, `go vet` and `go test` in the nested `cmd` module |

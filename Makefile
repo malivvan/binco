@@ -33,15 +33,15 @@ cover:
 # a representative cross-section (both byte orders, 32-bit, wasm). Slow: CI runs
 # it on every push, locally run it before a release.
 portable:
-	sh scripts/portable.sh
+	go run ./tools/portable
 
 portable-quick:
-	sh scripts/portable.sh --quick
+	go run ./tools/portable -quick
 
 # README.md and AGENTS.md are part of the contract: this checks their links,
 # documented symbols, numbering and table of contents.
 doc-check:
-	python3 scripts/doccheck.py
+	go run ./tools/doccheck
 
 # The CLI is a nested module (cmd/go.mod), so the targets above do not see it.
 cli-build:

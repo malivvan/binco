@@ -107,7 +107,7 @@ jobs:
           cache-dependency-path: go.mod
 
       - name: Build and test-compile every target
-        run: sh scripts/portable.sh
+        run: go run ./tools/portable
 
   lint:
     name: Lint
@@ -135,7 +135,7 @@ jobs:
   # README.md and AGENTS.md are part of the contract. This job verifies every
   # internal link, every documented symbol (through `go doc`), the section
   # numbering, the table of contents and that no retired name survives; see
-  # scripts/doccheck.py.
+  # tools/doccheck.
   docs:
     name: Docs
     runs-on: ubuntu-latest
@@ -151,7 +151,7 @@ jobs:
           cache-dependency-path: go.mod
 
       - name: Check documentation
-        run: python3 scripts/doccheck.py
+        run: go run ./tools/doccheck
 
   # Fuzz targets live behind the "fuzz" build tag, so `go test ./...` does not
   # run them. Each target gets a short run here; run them longer with
