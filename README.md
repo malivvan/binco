@@ -4965,6 +4965,7 @@ single-dash spelling and the GNU double-dash one (`-debug` or `--debug`).
 | `-o`, `-output` | generated file name, relative to each package directory (default `binco.gen.go`) |
 | `-debug` | verbose logging, and keep the temporary generator program on disk |
 | `-dry` | dry run: scan, render and validate, but write no file |
+| `-scan` | audit the selected packages for encodings binco could replace, instead of generating |
 | `-logfile=<path>` | also write the log to this file as JSON |
 | `-loglevel=<level>` | minimum level: `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `panic` or `disabled` (default `info`) |
 
@@ -5053,6 +5054,41 @@ the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
 `stopts.WithField` is positional: the CLI emits exactly one call per struct
 field, in declaration order, including ignored fields. A multi-name field
 (`A, B string`) gets one call per name.
+
+**Auditing a codebase**
+
+`binco -scan <selector>` does not generate anything: it walks the selected
+packages, finds imports of common encodings binco could replace, counts their
+selector uses and prints a detailed report on stdout:
+
+```
+$ binco -scan ./...
+binco devel · encoding scan
+selector ./... · 12 package(s), 84 file(s), 3 already import binco
+
+JSON — 4 import(s), 31 use(s)
+PACKAGE                  LOCATION             ALIAS  USES  FIRST USE             IMPORT
+example.com/app/client   client/client.go:9   json      18  client/client.go:41   encoding/json
+example.com/app/store    store/state.go:6     json       7  store/state.go:20     encoding/json
+...
+keep JSON at external interfaces; use binco for internal payloads
+
+Summary
+FORMAT  IMPORTS  USES
+Gob           1     2
+JSON          4    31
+
+5 import(s) of known non-binco encodings, 33 selector use(s)
+binco is a schema-driven binary format for typed values: a good fit for internal
+wire formats and storage; JSON, YAML, XML and CSV usually stay at external boundaries.
+```
+
+The scan covers the standard `encoding` packages relevant to data (JSON, gob,
+XML, CSV, ASN.1, binary, base64 and hex) plus YAML, MessagePack, CBOR,
+protobuf, Thrift, Avro and BSON, including their common third-party packages.
+It reports imports and `<alias>.Name` uses in the same file, so a finding is
+evidence to review, not a guess; a package that already imports binco is
+marked in the header so a partial migration is visible.
 
 **Type references**
 

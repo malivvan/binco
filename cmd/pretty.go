@@ -101,13 +101,16 @@ func (p *pretty) table(header []string, rows [][]string) {
 	}
 	head := make([]string, len(header))
 	for i, cell := range header {
-		head[i] = padRight(p.paint(ansiBold, cell), widths[i])
+		if i < len(widths)-1 {
+			cell = padRight(cell, widths[i])
+		}
+		head[i] = p.paint(ansiBold, cell)
 	}
 	fmt.Fprintln(p.w, strings.Join(head, "  "))
 	for _, row := range rows {
 		cells := make([]string, len(row))
 		for i, cell := range row {
-			if i < len(widths) {
+			if i < len(widths)-1 {
 				cell = padRight(cell, widths[i])
 			}
 			cells[i] = cell

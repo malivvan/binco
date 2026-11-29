@@ -14,6 +14,7 @@ var logClose = func() {}
 type cliOptions struct {
 	debug    bool
 	dry      bool
+	scan     bool
 	logFile  string
 	logLevel string
 	outName  string
@@ -33,7 +34,12 @@ codegen.Generator program, runs it, and writes the generated serializers to
 binco.gen.go in each package.
 
 The selector has the same meaning as the argument of "go test": ".", "./...",
-an import path, a wildcard or "all". It defaults to ".".`,
+an import path, a wildcard or "all". It defaults to ".".
+
+With -scan the tool does not generate: it looks for imports of common
+encodings (JSON, gob, XML, YAML, MessagePack, CBOR, protobuf, ...) that binco
+could replace and prints a detailed report. With -dry the generation pipeline
+runs but no file is written.`,
 		Args:    cobra.MaximumNArgs(1),
 		Version: version,
 		CompletionOptions: cobra.CompletionOptions{
@@ -59,6 +65,9 @@ an import path, a wildcard or "all". It defaults to ".".`,
 			if len(args) == 1 {
 				selector = args[0]
 			}
+			if opts.scan {
+				return runScan(cmd.Context(), selector)
+			}
 			return runGenerate(cmd.Context(), selector, opts.outName, generateOptions{
 				Debug: opts.debug,
 				Dry:   opts.dry,
@@ -69,6 +78,8 @@ an import path, a wildcard or "all". It defaults to ".".`,
 		"verbose logging; keep the temporary generator program")
 	cmd.PersistentFlags().BoolVar(&opts.dry, "dry", false,
 		"report what would be generated without writing any file")
+	cmd.PersistentFlags().BoolVar(&opts.scan, "scan", false,
+		"scan for encodings binco could replace instead of generating")
 	cmd.PersistentFlags().StringVar(&opts.logFile, "logfile", "",
 		"write a JSON log to this file, in addition to the console")
 	cmd.PersistentFlags().StringVar(&opts.logLevel, "loglevel", "info",
