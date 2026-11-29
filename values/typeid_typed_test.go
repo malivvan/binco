@@ -1,19 +1,19 @@
-package typeid_test
+package values_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/typeid"
+	values "github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
 
-const typ binco.Type = 7
+const typeidTyp binco.Type = 7
 
 func TestSerializer(t *testing.T) {
-	serializer := typeid.NewSerializer(typ, varint.Int)
-	if serializer.Type() != typ {
+	serializer := values.NewTypedSerializer(typeidTyp, varint.Int)
+	if serializer.Type() != typeidTyp {
 		t.Fatalf("Type returned %d", serializer.Type())
 	}
 	bs := binco.Encode(serializer, 300)
@@ -41,8 +41,8 @@ func TestSerializer(t *testing.T) {
 }
 
 func TestWrongType(t *testing.T) {
-	serializer := typeid.NewSerializer(typ, varint.Int)
-	bs := binco.Encode(typeid.NewSerializer(typ+1, varint.Int), 1)
+	serializer := values.NewTypedSerializer(typeidTyp, varint.Int)
+	bs := binco.Encode(values.NewTypedSerializer(typeidTyp+1, varint.Int), 1)
 
 	_, n, err := serializer.Unmarshal(bs)
 	if err == nil {
@@ -52,7 +52,7 @@ func TestWrongType(t *testing.T) {
 	if !ok {
 		t.Fatalf("Unmarshal returned %v, want WrongTypeError", err)
 	}
-	if wrong.Expected() != typ || wrong.Actual() != typ+1 {
+	if wrong.Expected() != typeidTyp || wrong.Actual() != typeidTyp+1 {
 		t.Fatalf("WrongTypeError carries (%d, %d)", wrong.Expected(), wrong.Actual())
 	}
 	if n != 1 {
@@ -69,15 +69,15 @@ func TestWrongType(t *testing.T) {
 
 func TestTypeSerializer(t *testing.T) {
 	for _, v := range []binco.Type{1, 300, binco.Type(1 << 20)} {
-		bs := binco.Encode(typeid.TypeSerializer, v)
-		if len(bs) != typeid.TypeSerializer.Size(v) {
-			t.Fatalf("Size = %d, Marshal wrote %d", typeid.TypeSerializer.Size(v), len(bs))
+		bs := binco.Encode(values.TypeID, v)
+		if len(bs) != values.TypeID.Size(v) {
+			t.Fatalf("Size = %d, Marshal wrote %d", values.TypeID.Size(v), len(bs))
 		}
-		got, n, err := typeid.TypeSerializer.Unmarshal(bs)
+		got, n, err := values.TypeID.Unmarshal(bs)
 		if err != nil || n != len(bs) || got != v {
 			t.Fatalf("Unmarshal(%v) = (%d, %d, %v)", bs, got, n, err)
 		}
-		if n, err = typeid.TypeSerializer.Skip(bs); err != nil || n != len(bs) {
+		if n, err = values.TypeID.Skip(bs); err != nil || n != len(bs) {
 			t.Fatalf("Skip = (%d, %v)", n, err)
 		}
 	}

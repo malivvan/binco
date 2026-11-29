@@ -13,7 +13,6 @@ import (
 	"github.com/malivvan/binco/wire"
 	wdirect "github.com/malivvan/binco/wire/direct"
 	wscalar "github.com/malivvan/binco/wire/scalar"
-	wtypeid "github.com/malivvan/binco/wire/typeid"
 	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
@@ -38,7 +37,7 @@ type wireCase struct {
 func wireCases() []wireCase {
 	sl := wvalues.NewSliceSerializer[int32](wscalar.Int32)
 	mp := wvalues.NewMapSerializer[int, int](wvarint.Int, wvarint.Int)
-	typed := wtypeid.NewSerializer(binco.Type(7), wvarint.Int32)
+	typed := wvalues.NewTypedSerializer(binco.Type(7), wvarint.Int32)
 	return []wireCase{
 		{
 			name:           "values.String",
@@ -117,14 +116,14 @@ func wireCases() []wireCase {
 		{
 			name: "typeid optional typ",
 			encode: func(w wire.Writer) (int, error) {
-				return wtypeid.OptionalTypeSerializer.Marshal(binco.Type(0), w)
+				return wvalues.OptionalTypeID.Marshal(binco.Type(0), w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wtypeid.OptionalTypeSerializer.Unmarshal(r)
+				_, n, err := wvalues.OptionalTypeID.Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wtypeid.OptionalTypeSerializer.Skip(r)
+				return wvalues.OptionalTypeID.Skip(r)
 			},
 		},
 		{

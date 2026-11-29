@@ -197,9 +197,9 @@ jobs:
             target: FuzzPointer
           - package: ./pointer
             target: FuzzPointerSlice
-          - package: ./typeid
+          - package: ./values
             target: FuzzType
-          - package: ./typeid
+          - package: ./values
             target: FuzzTyped
           - package: ./varint
             target: FuzzUnmarshal
@@ -223,9 +223,9 @@ jobs:
             target: FuzzPointer
           - package: ./wire/pointer
             target: FuzzPointerSlice
-          - package: ./wire/typeid
+          - package: ./wire/values
             target: FuzzType
-          - package: ./wire/typeid
+          - package: ./wire/values
             target: FuzzTyped
           - package: ./wire/values
             target: FuzzString

@@ -9,14 +9,12 @@ import (
 		"github.com/malivvan/binco/wire/scalar"
 		"github.com/malivvan/binco/wire/direct"
 		"github.com/malivvan/binco/wire/varint"
-		"github.com/malivvan/binco/wire/typeid"
 	{{- else }}
 		"github.com/malivvan/binco"
 		"github.com/malivvan/binco/values"
 		"github.com/malivvan/binco/scalar"
 		"github.com/malivvan/binco/direct"
 		"github.com/malivvan/binco/varint"
-		"github.com/malivvan/binco/typeid"
 	{{- end }}
 	{{- if .Imports }}
 		{{- range $i, $imp := .Imports }}

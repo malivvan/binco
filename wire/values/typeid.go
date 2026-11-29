@@ -1,10 +1,13 @@
-// Package typeid prefixes wire payloads with a type identifier.
+// Type identifiers prefix a payload with the binco.Type it was encoded as.
 //
-// Reading the identifier first tells the receiver which serializer comes next,
-// which is what makes a single connection able to carry messages of different
-// types. Use UnmarshalData and SkipData once the identifier has been read.
-
-package typeid
+// A payload alone carries no hint about what it holds. Writing a binco.Type in
+// front of it names the type, which is what makes polymorphic fields, versioned
+// types and heterogeneous wires possible: the reader pulls the identifier off
+// the wire and then knows which serializer to use.
+//
+// Identifiers are positive. The code generator emits them as literal constants;
+// pin them with genopts.WithType when payloads have to outlive a build.
+package values
 
 import (
 	"math"
@@ -14,11 +17,11 @@ import (
 	"github.com/malivvan/binco/wire/varint"
 )
 
-// TypeSerializer reads and writes type identifiers.
+// TypeID reads and writes type identifiers.
 //
 // Identifiers are positive: Marshal returns binco.ErrOverflow for a zero or
 // zero value, which would otherwise be written as a huge unsigned number.
-var TypeSerializer = metaCodec{}
+var TypeID = metaCodec{}
 
 type metaCodec struct{}
 
@@ -55,14 +58,14 @@ func (s metaCodec) Skip(r wire.Reader) (n int, err error) {
 	return
 }
 
-// OptionalTypeSerializer reads and writes the identifier an interface payload
+// OptionalTypeID reads and writes the identifier an interface payload
 // carries.
 //
-// It is TypeSerializer with one difference: identifier zero is reserved for a nil
+// It is TypeID with one difference: identifier zero is reserved for a nil
 // interface value, so it is written and decoded instead of being rejected. Every
-// non-zero identifier behaves exactly like TypeSerializer and produces the same
+// non-zero identifier behaves exactly like TypeID and produces the same
 // bytes.
-var OptionalTypeSerializer = optionalMetaCodec{}
+var OptionalTypeID = optionalMetaCodec{}
 
 type optionalMetaCodec struct{}
 

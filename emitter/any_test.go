@@ -38,12 +38,12 @@ func TestGenerateAnyInterface(t *testing.T) {
 		"var anyBinco = anyBincoImpl{depth: new(binco.DepthCounter)}",
 		"func (s anyBincoImpl) Marshal(v any, bs []byte) (n int)",
 		"func (s anyBincoImpl) Unmarshal(bs []byte) (v any, n int, err error)",
-		"return typeid.OptionalTypeSerializer.Marshal(0, bs)",
-		"typ, n, err := typeid.OptionalTypeSerializer.Unmarshal(bs)",
+		"return values.OptionalTypeID.Marshal(0, bs)",
+		"typ, n, err := values.OptionalTypeID.Unmarshal(bs)",
 		"case 0:\n\t\t// The writer stored a nil interface value.\n\t\treturn nil, n, nil",
 		"case AnyRecordType:",
 		"case AnyNumberType:",
-		"var AnyRecordTypedBinco = typeid.NewSerializer(AnyRecordType, AnyRecordBinco)",
+		"var AnyRecordTypedBinco = values.NewTypedSerializer(AnyRecordType, AnyRecordBinco)",
 		"anyBinco.Marshal(v.Payload, bs[n:])",
 		"values.NewMapSerializer[string, any](values.String, anyBinco",
 		"values.NewSliceSerializer[any](anyBinco)",
@@ -159,9 +159,9 @@ func TestGenerateWireAny(t *testing.T) {
 	mustContain(t, src,
 		"func (s anyBincoImpl) Marshal(v any, w wire.Writer) (n int, err error)",
 		"func (s anyBincoImpl) Unmarshal(r wire.Reader) (v any, n int, err error)",
-		"return typeid.OptionalTypeSerializer.Marshal(0, w)",
+		"return values.OptionalTypeID.Marshal(0, w)",
 		"anyBinco.Marshal(v.Payload, w)",
-		"\"github.com/malivvan/binco/wire/typeid\"",
+		"\"github.com/malivvan/binco/wire/values\"",
 	)
 }
 

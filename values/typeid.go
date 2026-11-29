@@ -1,4 +1,4 @@
-// Package typeid prefixes payloads with a type identifier.
+// Type identifiers prefix a payload with the binco.Type it was encoded as.
 //
 // A payload alone carries no hint about what it holds. Writing a binco.Type in
 // front of it names the type, which is what makes polymorphic fields, versioned
@@ -7,8 +7,7 @@
 //
 // Identifiers are positive. The code generator emits them as literal constants;
 // pin them with genopts.WithType when payloads have to outlive a build.
-
-package typeid
+package values
 
 import (
 	"math"
@@ -17,12 +16,12 @@ import (
 	"github.com/malivvan/binco/varint"
 )
 
-// TypeSerializer encodes and decodes type identifiers.
+// TypeID encodes and decodes type identifiers.
 //
 // Identifiers are positive: Marshal panics with binco.ErrOverflow for zero,
 // which would otherwise be written as a huge unsigned number and never match on
 // decode.
-var TypeSerializer = metaCodec{}
+var TypeID = metaCodec{}
 
 type metaCodec struct{}
 
@@ -59,14 +58,14 @@ func (s metaCodec) Skip(bs []byte) (n int, err error) {
 	return
 }
 
-// OptionalTypeSerializer reads and writes the identifier an interface payload
+// OptionalTypeID reads and writes the identifier an interface payload
 // carries.
 //
-// It is TypeSerializer with one difference: identifier zero is reserved for a nil
+// It is TypeID with one difference: identifier zero is reserved for a nil
 // interface value, so it is written and decoded instead of being rejected. Every
-// non-zero identifier behaves exactly like TypeSerializer and produces the same
+// non-zero identifier behaves exactly like TypeID and produces the same
 // bytes.
-var OptionalTypeSerializer = optionalMetaCodec{}
+var OptionalTypeID = optionalMetaCodec{}
 
 type optionalMetaCodec struct{}
 

@@ -6,7 +6,7 @@ if err = s.depth.Enter(); err != nil {
 	return
 }
 defer s.depth.Leave()
-typ, n, err := typeid.OptionalTypeSerializer.Unmarshal({{ $fulp }})
+typ, n, err := values.OptionalTypeID.Unmarshal({{ $fulp }})
 if err != nil {
 	return
 }

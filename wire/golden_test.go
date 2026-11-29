@@ -9,13 +9,11 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
 	wdirect "github.com/malivvan/binco/wire/direct"
 	wscalar "github.com/malivvan/binco/wire/scalar"
-	wtypeid "github.com/malivvan/binco/wire/typeid"
 	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
@@ -132,31 +130,31 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 		{
 			name: "typeid optional typ nil",
 			buffer: func() []byte {
-				return binco.Encode(typeid.OptionalTypeSerializer, binco.Type(0))
+				return binco.Encode(values.OptionalTypeID, binco.Type(0))
 			},
 			wire: func() []byte {
-				return wireBytes(t, wtypeid.OptionalTypeSerializer, binco.Type(0))
+				return wireBytes(t, wvalues.OptionalTypeID, binco.Type(0))
 			},
 			decodeWire: func(bs []byte) error {
-				return decodeWire(t, wtypeid.OptionalTypeSerializer, bs, binco.Type(0))
+				return decodeWire(t, wvalues.OptionalTypeID, bs, binco.Type(0))
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, typeid.OptionalTypeSerializer, bs, binco.Type(0))
+				return decodeBuffer(t, values.OptionalTypeID, bs, binco.Type(0))
 			},
 		},
 		{
 			name: "typeid optional typ 300",
 			buffer: func() []byte {
-				return binco.Encode(typeid.OptionalTypeSerializer, binco.Type(300))
+				return binco.Encode(values.OptionalTypeID, binco.Type(300))
 			},
 			wire: func() []byte {
-				return wireBytes(t, wtypeid.OptionalTypeSerializer, binco.Type(300))
+				return wireBytes(t, wvalues.OptionalTypeID, binco.Type(300))
 			},
 			decodeWire: func(bs []byte) error {
-				return decodeWire(t, wtypeid.OptionalTypeSerializer, bs, binco.Type(300))
+				return decodeWire(t, wvalues.OptionalTypeID, bs, binco.Type(300))
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, typeid.OptionalTypeSerializer, bs, binco.Type(300))
+				return decodeBuffer(t, values.OptionalTypeID, bs, binco.Type(300))
 			},
 		},
 		{

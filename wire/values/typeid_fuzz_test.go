@@ -1,6 +1,6 @@
 //go:build fuzz
 
-package typeid_test
+package values_test
 
 import (
 	"bytes"
@@ -8,15 +8,15 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	"github.com/malivvan/binco/wire/typeid"
+	wvalues "github.com/malivvan/binco/wire/values"
 )
 
-func FuzzType(f *testing.F) {
-	for _, seed := range [][]byte{{}, {0}, {1}, {3}, {0x80}, {0x80, 0x01}} {
+func typeidFuzzType(f *testing.F) {
+	for typeid_, seed := range [][]byte{{}, {0}, {1}, {3}, {0x80}, {0x80, 0x01}} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		typ, n, err := typeid.TypeSerializer.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
+		typ, n, err := wvalues.TypeID.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
 		if n < 0 || n > len(bs) {
 			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
 		}
@@ -24,20 +24,20 @@ func FuzzType(f *testing.F) {
 			t.Fatalf("non-positive identifier %d", typ)
 		}
 		if err == nil {
-			if skipN, skipErr := typeid.TypeSerializer.Skip(wire.NewReader(bytes.NewReader(bs))); skipErr != nil || skipN != n {
+			if skipN, skipErr := wvalues.TypeID.Skip(wire.NewReader(bytes.NewReader(bs))); skipErr != nil || skipN != n {
 				t.Fatalf("Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
 			}
 		}
 	})
 }
 
-func FuzzTyped(f *testing.F) {
-	for _, seed := range [][]byte{{}, {0}, {1}, {7, 2}, {7}, {8, 2}, {7, 0x80}} {
+func typeidFuzzTyped(f *testing.F) {
+	for typeid_, seed := range [][]byte{{}, {0}, {1}, {7, 2}, {7}, {8, 2}, {7, 0x80}} {
 		f.Add(seed)
 	}
-	ser := typeid.NewSerializer[binco.Type](7, typeid.TypeSerializer)
+	ser := wvalues.NewTypedSerializer[binco.Type](7, wvalues.TypeID)
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		_, n, err := ser.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
+		typeid_, n, err := ser.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
 		if n < 0 || n > len(bs) {
 			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
 		}
@@ -49,4 +49,4 @@ func FuzzTyped(f *testing.F) {
 	})
 }
 
-var _ = wire.Reader(nil)
+var typeid_ = wire.Reader(nil)

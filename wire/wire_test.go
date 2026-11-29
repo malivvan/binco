@@ -11,14 +11,12 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
 	snative "github.com/malivvan/binco/wire/direct"
 	wpointer "github.com/malivvan/binco/wire/pointer"
 	wscalar "github.com/malivvan/binco/wire/scalar"
-	wtypeid "github.com/malivvan/binco/wire/typeid"
 	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
@@ -91,8 +89,8 @@ func TestParityWithBuffer(t *testing.T) {
 	checkParity(t, "map", encode(t, wvalues.NewMapSerializer(wvalues.String, wvarint.Int), map[string]int{"a": 1}),
 		binco.Encode(values.NewMapSerializer(values.String, varint.Int), map[string]int{"a": 1}))
 
-	checkParity(t, "typed", encode(t, wtypeid.NewSerializer(7, wvarint.Int), 300),
-		binco.Encode(typeid.NewSerializer(7, varint.Int), 300))
+	checkParity(t, "typed", encode(t, wvalues.NewTypedSerializer(7, wvarint.Int), 300),
+		binco.Encode(values.NewTypedSerializer(7, varint.Int), 300))
 }
 
 func TestRoundTrip(t *testing.T) {
@@ -198,7 +196,7 @@ func TestPointerMapping(t *testing.T) {
 }
 
 func TestTyped(t *testing.T) {
-	serializer := wtypeid.NewSerializer(7, wvarint.Int)
+	serializer := wvalues.NewTypedSerializer(7, wvarint.Int)
 	bs := encode(t, serializer, 300)
 	if len(bs) != 3 || bs[0] != 7 {
 		t.Fatalf("Marshal = %v", bs)
@@ -208,7 +206,7 @@ func TestTyped(t *testing.T) {
 		t.Fatalf("Unmarshal = (%d, %v)", got, err)
 	}
 
-	foreign := encode(t, wtypeid.NewSerializer(8, wvarint.Int), 1)
+	foreign := encode(t, wvalues.NewTypedSerializer(8, wvarint.Int), 1)
 	_, _, err = serializer.Unmarshal(wire.NewReader(bytes.NewReader(foreign)))
 	wrong, ok := errors.AsType[binco.WrongTypeError](err)
 	if !ok {

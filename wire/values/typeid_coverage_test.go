@@ -1,4 +1,4 @@
-package typeid_test
+package values_test
 
 import (
 	"bytes"
@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/wire/typeid"
+	wvalues "github.com/malivvan/binco/wire/values"
 	"github.com/malivvan/binco/wire/varint"
 )
 
@@ -19,7 +19,7 @@ func TestTypeSerializerRejectsNonPositiveIdentifiers(t *testing.T) {
 		name string
 		call func() (int, error)
 	}{
-		{"Marshal zero", func() (int, error) { return typeid.TypeSerializer.Marshal(0, &bytes.Buffer{}) }},
+		{"Marshal zero", func() (int, error) { return wvalues.TypeID.Marshal(0, &bytes.Buffer{}) }},
 	}
 	for _, tc := range calls {
 		t.Run(tc.name, func(t *testing.T) {
@@ -35,19 +35,19 @@ func TestTypeSerializerRejectsNonPositiveIdentifiers(t *testing.T) {
 			t.Fatalf("panic value %v, want ErrOverflow", err)
 		}
 	}()
-	typeid.TypeSerializer.Size(0)
+	wvalues.TypeID.Size(0)
 }
 
 // TestTypeSerializerRejectsBadInput checks the decode-side rule: a missing
 // identifier is a clean end of wire, and identifier zero is out of range.
 func TestTypeSerializerRejectsBadInput(t *testing.T) {
-	if _, _, err := typeid.TypeSerializer.Unmarshal(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
+	if _, _, err := wvalues.TypeID.Unmarshal(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty wire = %v, want io.EOF", err)
 	}
-	if _, _, err := typeid.TypeSerializer.Unmarshal(bytes.NewReader([]byte{0})); !errors.Is(err, binco.ErrOverflow) {
+	if _, _, err := wvalues.TypeID.Unmarshal(bytes.NewReader([]byte{0})); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("Unmarshal of identifier 0 = %v, want ErrOverflow", err)
 	}
-	if _, err := typeid.TypeSerializer.Skip(bytes.NewReader([]byte{0})); !errors.Is(err, binco.ErrOverflow) {
+	if _, err := wvalues.TypeID.Skip(bytes.NewReader([]byte{0})); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("Skip of identifier 0 = %v, want ErrOverflow", err)
 	}
 }
@@ -55,7 +55,7 @@ func TestTypeSerializerRejectsBadInput(t *testing.T) {
 // TestTypedSkipReportsAnEmptyWire checks the typed serializer's skip of a
 // wire that ends before the identifier.
 func TestTypedSkipReportsAnEmptyWire(t *testing.T) {
-	typed := typeid.NewSerializer(1, varint.Int)
+	typed := wvalues.NewTypedSerializer(1, varint.Int)
 	if _, err := typed.Skip(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
 		t.Fatalf("Skip of an empty wire = %v, want io.EOF", err)
 	}

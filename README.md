@@ -100,7 +100,7 @@ conventions and commands if you are changing the library itself.
   * [values](#84-values)
   * [direct](#85-direct)
   * [pointer](#86-pointer)
-  * [typeid](#87-typeid)
+  * [type identifiers](#87-type-identifiers)
   * [config](#88-config)
   * [wire](#89-wire)
 * [Cheat sheet](#9-cheat-sheet)
@@ -209,7 +209,6 @@ import (
 	"github.com/malivvan/binco/values"  // bool, string, []byte, pointers, slices, maps
 	"github.com/malivvan/binco/direct"  // zero-copy scalars and containers
 	"github.com/malivvan/binco/pointer" // pointer mapping
-	"github.com/malivvan/binco/typeid"  // type identifiers
 	"github.com/malivvan/binco/wire"  // wire API
 )
 ```
@@ -404,7 +403,7 @@ type Serializer[T any] interface {
 Codecs are values, not functions with hidden state. The exported ones are
 package-level variables (`varint.Int`, `values.String`, `scalar.Uint64`,
 `direct.Int32`, ...) and constructors (`values.NewSliceSerializer`, `pointer.NewPtrSerializer`,
-`typeid.NewSerializer`, ...). Because the interface is generic, codecs combine: a slice
+`values.NewTypedSerializer`, ...). Because the interface is generic, codecs combine: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
 
@@ -2006,7 +2005,6 @@ package main
 import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -2021,8 +2019,8 @@ var (
 )
 
 var (
-	FooTypedSerializer = typeid.NewSerializer[Foo](FooType, FooSerializer)
-	BarTypedSerializer = typeid.NewSerializer[Bar](BarType, BarSerializer)
+	FooTypedSerializer = values.NewTypedSerializer[Foo](FooType, FooSerializer)
+	BarTypedSerializer = values.NewTypedSerializer[Bar](BarType, BarSerializer)
 )
 
 type fooSerializer struct{}
@@ -2075,7 +2073,6 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/typeid"
 )
 
 func main() {
@@ -2097,7 +2094,7 @@ func main() {
 			wrong.Expected(), wrong.Actual())
 	}
 
-	typ, n, err := typeid.TypeSerializer.Unmarshal(fooBS)
+	typ, n, err := values.TypeID.Unmarshal(fooBS)
 	if err != nil {
 		panic(err)
 	}
@@ -2106,7 +2103,7 @@ func main() {
 
 func receive(bs []byte) (err error) {
 
-	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
+	typ, n, err := values.TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2206,7 +2203,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -2219,8 +2215,8 @@ var (
 	CopySerializer   = copySerializer{}
 	InsertSerializer = insertSerializer{}
 
-	CopyTypedSerializer   = typeid.NewSerializer[Copy](CopyType, CopySerializer)
-	InsertTypedSerializer = typeid.NewSerializer[Insert](InsertType, InsertSerializer)
+	CopyTypedSerializer   = values.NewTypedSerializer[Copy](CopyType, CopySerializer)
+	InsertTypedSerializer = values.NewTypedSerializer[Insert](InsertType, InsertSerializer)
 
 	InstructionSerializer = instructionSerializer{}
 )
@@ -2295,7 +2291,7 @@ func (instructionSerializer) Size(v Instruction) (size int) {
 }
 
 func (instructionSerializer) Unmarshal(bs []byte) (v Instruction, n int, err error) {
-	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
+	typ, n, err := values.TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2313,7 +2309,7 @@ func (instructionSerializer) Unmarshal(bs []byte) (v Instruction, n int, err err
 }
 
 func (instructionSerializer) Skip(bs []byte) (n int, err error) {
-	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
+	typ, n, err := values.TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2481,7 +2477,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -2494,8 +2489,8 @@ var (
 	FooV1Serializer = fooV1Serializer{}
 	FooV2Serializer = fooV2Serializer{}
 
-	FooV1TypedSerializer = typeid.NewSerializer[FooV1](FooV1Type, FooV1Serializer)
-	FooV2TypedSerializer = typeid.NewSerializer[FooV2](FooV2Type, FooV2Serializer)
+	FooV1TypedSerializer = values.NewTypedSerializer[FooV1](FooV1Type, FooV1Serializer)
+	FooV2TypedSerializer = values.NewTypedSerializer[FooV2](FooV2Type, FooV2Serializer)
 
 	FooSerializer = fooSerializer{}
 )
@@ -2549,7 +2544,7 @@ func (fooSerializer) Size(v Foo) (size int) {
 }
 
 func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
+	typ, n, err := values.TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2574,7 +2569,7 @@ func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
 }
 
 func (fooSerializer) Skip(bs []byte) (n int, err error) {
-	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
+	typ, n, err := values.TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -2709,7 +2704,6 @@ import (
 	"github.com/malivvan/binco/wire"
 	wvalues "github.com/malivvan/binco/wire/values"
 	wscalar "github.com/malivvan/binco/wire/scalar"
-	wtypeid "github.com/malivvan/binco/wire/typeid"
 )
 
 const (
@@ -2750,9 +2744,9 @@ func (m Upload) writeTo(w wire.Writer) (n int, err error) {
 }
 
 var (
-	LoginTyped  = wtypeid.NewSerializer(LoginType, loginSerializer{})
-	ChatTyped   = wtypeid.NewSerializer(ChatType, chatSerializer{})
-	UploadTyped = wtypeid.NewSerializer(UploadType, uploadSerializer{})
+	LoginTyped  = wvalues.NewTypedSerializer(LoginType, loginSerializer{})
+	ChatTyped   = wvalues.NewTypedSerializer(ChatType, chatSerializer{})
+	UploadTyped = wvalues.NewTypedSerializer(UploadType, uploadSerializer{})
 )
 
 type loginSerializer struct{}
@@ -2881,7 +2875,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	wtypeid "github.com/malivvan/binco/wire/typeid"
 )
 
 func main() {
@@ -2942,7 +2935,7 @@ func receive(r wire.Reader) (stats, error) {
 	var st stats
 	for {
 
-		typ, n, err := wtypeid.TypeSerializer.Unmarshal(r)
+		typ, n, err := wvalues.TypeID.Unmarshal(r)
 		if errors.Is(err, io.EOF) {
 			return st, nil
 		}
@@ -3002,7 +2995,7 @@ type unknownMessage struct{}
 
 func (unknownMessage) writeTo(w wire.Writer) (n int, err error) {
 
-	if n, err = wtypeid.TypeSerializer.Marshal(binco.Type(99), w); err != nil {
+	if n, err = wvalues.TypeID.Marshal(binco.Type(99), w); err != nil {
 		return
 	}
 	var n1 int
@@ -3705,7 +3698,6 @@ package main
 import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -3715,7 +3707,7 @@ var (
 	FooSerializer = fooSerializer{}
 	BarSerializer = barSerializer{}
 
-	FooTypedSerializer = typeid.NewSerializer[Foo](FooType, FooSerializer)
+	FooTypedSerializer = values.NewTypedSerializer[Foo](FooType, FooSerializer)
 )
 
 type fooSerializer struct{}
@@ -5169,7 +5161,7 @@ const (
 )
 
 var PersonBinco = personBinco{}
-var PersonTypedBinco = typeid.NewSerializer(PersonType, PersonBinco)
+var PersonTypedBinco = values.NewTypedSerializer(PersonType, PersonBinco)
 var CountBinco = countBinco{}
 var KindBinco = kindBinco{}
 ```
@@ -5201,7 +5193,7 @@ public tag with no binaries.
 ## 8. Package guide
 
 The public codec packages are `varint`, `scalar`, `values`, `direct`, `pointer`
-and `typeid`; `wire` mirrors each of them for readers and writers, and
+`values` also owns the type identifiers; `wire` mirrors each of them for readers and writers, and
 `emitter` is the code generator covered in [Code generation](#7-code-generation).
 
 ### 8.1 binco
@@ -5443,21 +5435,21 @@ instead of
 being cast with `unsafe.Pointer`. Recursive references stop at
 `binco.MaxDepth` with `binco.ErrTooDeep`.
 
-### 8.7 typeid
+### 8.7 type identifiers
 
 Type identifiers in front of payloads.
 
 ```go
-typeid.TypeSerializer                                 // binco.Serializer[binco.Type]
-typeid.OptionalTypeSerializer                         // the same, with 0 reserved for a nil interface
-typeid.NewSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) typeid.Serializer[T]
+values.TypeID                                 // binco.Serializer[binco.Type]
+values.OptionalTypeID                         // the same, with 0 reserved for a nil interface
+values.NewTypedSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) values.TypedSerializer[T]
 
 serializer.Type() binco.Type
 serializer.UnmarshalData(bs []byte) (T, int, error)  // data only
 serializer.SkipData(bs []byte) (int, error)
 ```
 
-`typeid.Serializer[T]` itself implements `binco.Serializer[T]`, so it drops into any position
+`values.TypedSerializer[T]` itself implements `binco.Serializer[T]`, so it drops into any position
 where a codec is expected, including inside slices and maps.
 
 `TypeSerializer` rejects a zero identifier because an identifier on the wire is
@@ -5563,7 +5555,7 @@ type MarshallerTyped interface {
 ```
 
 Subpackages: `wire/varint`, `wire/scalar`, `wire/values`, `wire/direct`,
-`wire/pointer`, `wire/typeid`, `wire/config/*`. `wire/direct` has no byte slice
+`wire/pointer`. `wire/direct` has no byte slice
 codec: a wire cannot hand out a view of bytes it has not read yet, so byte slices
 go through `wire/values`.
 
@@ -5593,8 +5585,8 @@ values.NewSliceSerializer(elem, values.WithSliceLenValidator[int](vl), values.Wi
 values.NewMapSerializer(k, v, values.WithMapLenValidator[K, V](vl), values.WithMapKeyValidator[K, V](kvl))
 
 // Type identifiers
-typeid.NewSerializer(MyType, myCodec)
-typeid.TypeSerializer.Unmarshal(bs)
+values.NewTypedSerializer(MyType, myCodec)
+values.TypeID.Unmarshal(bs)
 serializer.UnmarshalData(bs) / serializer.SkipData(bs)
 
 // Pointer mapping
@@ -5645,7 +5637,7 @@ bs, err := g.Generate()
 | `binco.ErrUnsupportedArch` | kept for compatibility; `direct` supports every byte order, only the bulk fast path is gated by `HostLittleEndian` |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
 | `binco.UnexpectedTypeError` | a dispatcher read an unknown type identifier |
-| `binco.WrongTypeError` | `typeid.Serializer` read a different identifier than its own |
+| `binco.WrongTypeError` | `values.TypedSerializer` read a different identifier than its own |
 | `io.EOF` (wires) | the wire ended cleanly between values |
 | `io.ErrUnexpectedEOF` (wires) | the wire ended inside a value |
 | `ErrCodeGenFailed` (`emitter`) | the generated source does not parse |
@@ -5969,7 +5961,7 @@ It is written with `varint.PositiveInt`, so ids below 128 cost one byte. The
 receiver reads the id first and dispatches to the matching codec:
 
 ```go
-typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
+typ, n, err := values.TypeID.Unmarshal(bs)
 switch typ {
 case LoginType:
 	// decode the rest with the Login codec
@@ -5989,11 +5981,11 @@ identifier
 of the concrete type followed by that type's payload, and the reserved identifier
 `0` means nil. The bytes are identical to a named interface, and a reader that
 does not know the concrete type reports `binco.UnexpectedTypeError`. Interface
-codecs read and write the identifier through `typeid.OptionalTypeSerializer`,
-which accepts the zero marker; `typeid.TypeSerializer` keeps rejecting it.
+codecs read and write the identifier through `values.OptionalTypeID`,
+which accepts the zero marker; `values.TypeID` keeps rejecting it.
 
 Ids are positive: a zero or negative id would be written as a huge unsigned
-number, so `typeid.TypeSerializer` rejects it with `binco.ErrOverflow`. In the
+number, so `values.TypeID` rejects it with `binco.ErrOverflow`. In the
 generator, pin the id of every registered type with `genopts.WithType`; without it
 the generator numbers the types in registration order, and adding or removing one
 renumbers the others. Generated constants carry literal values, duplicate ids are

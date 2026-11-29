@@ -184,8 +184,8 @@ func TestGenerateInterface(t *testing.T) {
 		"StructImplType  binco.Type = 1",
 		"DefinedImplType binco.Type = 2",
 		"var UniversalBinco = universalBinco{depth: new(binco.DepthCounter)}",
-		"var StructImplTypedBinco = typeid.NewSerializer(StructImplType, StructImplBinco)",
-		"var DefinedImplTypedBinco = typeid.NewSerializer(DefinedImplType, DefinedImplBinco)",
+		"var StructImplTypedBinco = values.NewTypedSerializer(StructImplType, StructImplBinco)",
+		"var DefinedImplTypedBinco = values.NewTypedSerializer(DefinedImplType, DefinedImplBinco)",
 		"case StructImplType:",
 		"binco.NewUnexpectedTypeError(typ)",
 	)

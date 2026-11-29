@@ -1,33 +1,33 @@
-package typeid
+package values
 
 import "github.com/malivvan/binco"
 
-// Serializer pairs a serializer with the type identifier written in front of its payloads.
-type Serializer[T any] struct {
+// TypedSerializer pairs a serializer with the type identifier written in front of its payloads.
+type TypedSerializer[T any] struct {
 	typ        binco.Type
 	serializer binco.Serializer[T]
 }
 
-// NewSerializer returns a typed serializer for typ that delegates the data to the wrapped serializer.
-func NewSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) Serializer[T] {
-	return Serializer[T]{typ, serializer}
+// NewTypedSerializer returns a typed serializer for typ that delegates the data to the wrapped serializer.
+func NewTypedSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) TypedSerializer[T] {
+	return TypedSerializer[T]{typ, serializer}
 }
 
 // Type returns the identifier the serializer writes.
-func (d Serializer[T]) Type() binco.Type {
+func (d TypedSerializer[T]) Type() binco.Type {
 	return d.typ
 }
 
 // Marshal writes the identifier followed by the values.
-func (d Serializer[T]) Marshal(t T, bs []byte) (n int) {
-	n = TypeSerializer.Marshal(d.typ, bs)
+func (d TypedSerializer[T]) Marshal(t T, bs []byte) (n int) {
+	n = TypeID.Marshal(d.typ, bs)
 	n += d.serializer.Marshal(t, bs[n:])
 	return
 }
 
 // Unmarshal reads the identifier, checks it and decodes the values.
-func (d Serializer[T]) Unmarshal(bs []byte) (t T, n int, err error) {
-	typ, n, err := TypeSerializer.Unmarshal(bs)
+func (d TypedSerializer[T]) Unmarshal(bs []byte) (t T, n int, err error) {
+	typ, n, err := TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -42,14 +42,14 @@ func (d Serializer[T]) Unmarshal(bs []byte) (t T, n int, err error) {
 }
 
 // Size reports the encoded size of the identifier plus the values.
-func (d Serializer[T]) Size(t T) (size int) {
-	size = TypeSerializer.Size(d.typ)
+func (d TypedSerializer[T]) Size(t T) (size int) {
+	size = TypeID.Size(d.typ)
 	return size + d.serializer.Size(t)
 }
 
 // Skip advances over the identifier and the values.
-func (d Serializer[T]) Skip(bs []byte) (n int, err error) {
-	typ, n, err := TypeSerializer.Unmarshal(bs)
+func (d TypedSerializer[T]) Skip(bs []byte) (n int, err error) {
+	typ, n, err := TypeID.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -64,11 +64,11 @@ func (d Serializer[T]) Skip(bs []byte) (n int, err error) {
 }
 
 // UnmarshalData decodes the value, assuming the identifier has already been read.
-func (d Serializer[T]) UnmarshalData(bs []byte) (t T, n int, err error) {
+func (d TypedSerializer[T]) UnmarshalData(bs []byte) (t T, n int, err error) {
 	return d.serializer.Unmarshal(bs)
 }
 
 // SkipData advances over the value, assuming the identifier has already been read.
-func (d Serializer[T]) SkipData(bs []byte) (n int, err error) {
+func (d TypedSerializer[T]) SkipData(bs []byte) (n int, err error) {
 	return d.serializer.Skip(bs)
 }

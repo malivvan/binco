@@ -1,7 +1,7 @@
 {{/* spec.VersionedType */}}
 {{- $fulp := Tmpl.UnmarshalLastParam true .Gops }}
 {{- $ulp := Tmpl.UnmarshalLastParam false .Gops }}
-typ, n, err := typeid.TypeSerializer.Unmarshal({{ $fulp }})
+typ, n, err := values.TypeID.Unmarshal({{ $fulp }})
 if err != nil {
 	return
 }

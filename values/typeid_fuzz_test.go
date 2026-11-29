@@ -1,18 +1,18 @@
 //go:build fuzz
 
-package typeid_test
+package values_test
 
 import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/typeid"
+	values "github.com/malivvan/binco/values"
 )
 
-// FuzzType decodes arbitrary bytes as a type identifier. Identifiers are
+// typeidFuzzType decodes arbitrary bytes as a type identifier. Identifiers are
 // positive, and an overlong or zero value must be rejected rather than wrapped.
 // It also checks the optional serializer, which accepts zero for nil.
-func FuzzType(f *testing.F) {
+func typeidFuzzType(f *testing.F) {
 	for _, seed := range [][]byte{
 		{}, {0}, {1}, {3}, {0x80}, {0x80, 0x01},
 		{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f},
@@ -20,16 +20,16 @@ func FuzzType(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		checkType(t, bs)
-		checkOptionalType(t, bs)
+		typeidCheckType(t, bs)
+		typeidCheckOptionalType(t, bs)
 	})
 }
 
-// checkType checks the plain identifier: positive, Skip/Unmarshal agreement and
+// typeidCheckType checks the plain identifier: positive, Skip/Unmarshal agreement and
 // an exact round trip.
-func checkType(t *testing.T, bs []byte) {
+func typeidCheckType(t *testing.T, bs []byte) {
 	t.Helper()
-	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
+	typ, n, err := values.TypeID.Unmarshal(bs)
 	if n < 0 || n > len(bs) {
 		t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
 	}
@@ -39,54 +39,54 @@ func checkType(t *testing.T, bs []byte) {
 	if err != nil {
 		return
 	}
-	if skipN, skipErr := typeid.TypeSerializer.Skip(bs); skipErr != nil || skipN != n {
+	if skipN, skipErr := values.TypeID.Skip(bs); skipErr != nil || skipN != n {
 		t.Fatalf("Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
 	}
-	size := typeid.TypeSerializer.Size(typ)
+	size := values.TypeID.Size(typ)
 	out := make([]byte, size)
-	if written := typeid.TypeSerializer.Marshal(typ, out); written != size {
+	if written := values.TypeID.Marshal(typ, out); written != size {
 		t.Fatalf("Marshal wrote %d, Size reported %d", written, size)
 	}
-	got, _, err := typeid.TypeSerializer.Unmarshal(out)
+	got, _, err := values.TypeID.Unmarshal(out)
 	if err != nil || got != typ {
 		t.Fatalf("round trip = (%d, %v), want %d", got, err, typ)
 	}
 }
 
-// checkOptionalType checks the optional identifier: zero is the reserved nil
+// typeidCheckOptionalType checks the optional identifier: zero is the reserved nil
 // marker, negative identifiers are rejected, and Skip agrees with Unmarshal.
-func checkOptionalType(t *testing.T, bs []byte) {
+func typeidCheckOptionalType(t *testing.T, bs []byte) {
 	t.Helper()
-	typ, n, err := typeid.OptionalTypeSerializer.Unmarshal(bs)
+	typ, n, err := values.OptionalTypeID.Unmarshal(bs)
 	if n < 0 || n > len(bs) {
 		t.Fatalf("optional Unmarshal consumed %d of %d bytes", n, len(bs))
 	}
 	if err != nil {
 		return
 	}
-	if skipN, skipErr := typeid.OptionalTypeSerializer.Skip(bs); skipErr != nil || skipN != n {
+	if skipN, skipErr := values.OptionalTypeID.Skip(bs); skipErr != nil || skipN != n {
 		t.Fatalf("optional Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
 	}
-	size := typeid.OptionalTypeSerializer.Size(typ)
+	size := values.OptionalTypeID.Size(typ)
 	out := make([]byte, size)
-	if written := typeid.OptionalTypeSerializer.Marshal(typ, out); written != size {
+	if written := values.OptionalTypeID.Marshal(typ, out); written != size {
 		t.Fatalf("optional Marshal wrote %d, Size reported %d", written, size)
 	}
-	got, _, err := typeid.OptionalTypeSerializer.Unmarshal(out)
+	got, _, err := values.OptionalTypeID.Unmarshal(out)
 	if err != nil || got != typ {
 		t.Fatalf("optional round trip = (%d, %v), want %d", got, err, typ)
 	}
 }
 
-// FuzzTyped decodes arbitrary bytes as a typed payload and checks that a
+// typeidFuzzTyped decodes arbitrary bytes as a typed payload and checks that a
 // foreign identifier is rejected instead of being decoded as data.
-func FuzzTyped(f *testing.F) {
+func typeidFuzzTyped(f *testing.F) {
 	for _, seed := range [][]byte{
 		{}, {0}, {1}, {7, 2}, {7}, {8, 2}, {7, 0x80},
 	} {
 		f.Add(seed)
 	}
-	serializer := typeid.NewSerializer[binco.Type](7, typeid.TypeSerializer)
+	serializer := values.NewTypedSerializer[binco.Type](7, values.TypeID)
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {

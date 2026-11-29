@@ -85,7 +85,7 @@ exclude the nested `cmd/` module - use the `cli-*` targets.
 .
 ├── binco.go, codec.go, errors.go, length.go, numbers.go
 ├── budget.go, schema.go, pointer.go
-├── varint/, scalar/, values/, direct/, pointer/, typeid/
+├── varint/, scalar/, values/, direct/, pointer/
 ├── config/{array,bytes,map,slice,string}/
 ├── wire/              wire counterparts and wire helpers
 ├── emitter/             generator API, specs, templates and scanner
@@ -103,8 +103,8 @@ from a checkout with `make cli-build` or `cd cmd && go install .`.
 ### The two trees
 
 Every codec package has a wire twin that emits and accepts identical bytes:
-`binco` ↔ `wire`, and `varint`, `scalar`, `values`, `direct`, `pointer` and
-`typeid` ↔ the same name under `wire/`. `config/*` ↔ `wire/config/*` hold
+`binco` ↔ `wire`, and `varint`, `scalar`, `values`, `direct` and `pointer`
+↔ the same name under `wire/`. `config/*` ↔ `wire/config/*` hold
 options and have no wire bytes. The wire tree is a separate implementation, not
 a wrapper: a buffer codec knows the whole input, a wire codec must cope with
 what has arrived. `wire/golden_test.go` guards that duplication - it encodes
@@ -157,7 +157,7 @@ emitter ──► templates ──► internal
    │
    ├─► spec ◄── spec/builder ◄── scanner, classifier, typename
    └─► spec/converter
-user code ──► pointer, typeid ──► values, direct ──► varint, scalar ──► binco
+user code ──► pointer ──► values, direct ──► varint, scalar ──► binco
                                     │
                               config/* options
 ```
@@ -165,7 +165,7 @@ user code ──► pointer, typeid ──► values, direct ──► varint, s
 `binco` knows nothing about the codec packages: it defines the contract, the error
 values and the safety helpers. `varint`/`scalar`/`values`/`direct` depend only on
 `binco`, `config/*` and each other where a container needs an element codec.
-`pointer` and `typeid` combine codecs and add no wire type of their own.
+`pointer` combines codecs and adds no wire type of its own.
 `wire/*` mirrors the same layering, and `emitter` consumes the library and never
 the reverse.
 
@@ -178,7 +178,6 @@ the reverse.
 | `values` | length-prefixed containers and pointers | per-element interface dispatch |
 | `direct` | aliasing strings/blobs, arrays | scalars via `encoding/binary`; arrays validated at construction |
 | `pointer` | pointer identity, cycles | typed ids, per-value depth limit, `Wrap` clears the maps |
-| `typeid` | type-identifier dispatch | positive ids only; the typed serializer embeds the id |
 
 Siblings must agree byte for byte: `varint`/`scalar`/`direct` on numbers,
 `values`/`direct` on strings and blobs, buffer and wire everywhere.
@@ -290,7 +289,7 @@ The format is specified in README §13. Repository-side rules:
   the early warning the README promises.
 * **An interface payload writes the concrete type's identifier then its payload**,
   and nil is the reserved identifier `0`. The identifier is read through
-  `typeid.OptionalTypeSerializer`, which accepts zero; `typeid.TypeSerializer` keeps
+  `values.OptionalTypeID`, which accepts zero; `values.TypeID` keeps
   rejecting it. `any` adds no bytes of its own and no new wire type.
 
 ## 7. The code generator
@@ -399,19 +398,17 @@ The suite is table-driven and lives next to the code. It covers:
 
 | Package | Targets |
 |---------|---------|
-| `values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr` |
+| `values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzType`, `FuzzTyped` |
 | `direct` | `FuzzString`, `FuzzBytes`, `FuzzArray`, `FuzzScalars` |
 | `scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `pointer` | `FuzzPointer`, `FuzzPointerSlice` |
-| `typeid` | `FuzzType`, `FuzzTyped` |
 | `varint` | `FuzzUnmarshal` |
 | `wire` | `FuzzWireDecode` (one value per wire family: no panic, no over-read, `Skip` agreement) |
 | `wire/varint` | `FuzzUnmarshal`, `FuzzSkip` |
-| `wire/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap` |
+| `wire/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzType`, `FuzzTyped` |
 | `wire/scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `wire/direct` | `FuzzString`, `FuzzArray`, `FuzzScalars` |
 | `wire/pointer` | `FuzzPointer`, `FuzzPointerSlice` |
-| `wire/typeid` | `FuzzType`, `FuzzTyped` |
 | `emitter/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the consumed
@@ -505,7 +502,7 @@ drift.
 * **Aliases** in imports: `genopts` (generator), `tpopts`, `stopts`, `fldopts`,
   `veropts`, `intropts`, `arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`, and
   `w…` for the wire packages in hand-written code (`wvalues`, `wdirect`,
-  `wscalar`, `wvarint`, `wpointer`, `wtypeid`).
+  `wscalar`, `wvarint`, `wpointer`).
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named
   after it that carries the package doc.
