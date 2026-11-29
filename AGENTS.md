@@ -317,9 +317,10 @@ import it.
 | `emitter.ErrCodeGenFailed`, `emitter.ErrNameCollision` | generator failures; `Generate` wraps the cause, including a name collision, with `%w` |
 | `emitter.ErrNoAnySerializer` | a struct or defined type holds `any` before `RegisterInterface(reflect.TypeFor[any](), ...)` registered its implementations |
 
-`binco.ErrNilInterface`, `ErrSchemaMismatch`, `ErrUnsupportedArch` and
-`ErrUnsupportedIntSize` are reserved: no code path raises them today, but the
-names are stable and documented for callers that switch on them.
+`binco.ErrSchemaMismatch` is raised by `NewSchemaSerializer` when the 64-byte
+fingerprint prefix does not match. `ErrNilInterface`, `ErrUnsupportedArch` and
+`ErrUnsupportedIntSize` are reserved: no code path raises them, but the names are
+stable and documented for callers that switch on them.
 
 Rules:
 

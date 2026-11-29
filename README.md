@@ -5591,12 +5591,13 @@ bs, err := g.Generate()
 | `binco.ErrWrongType` | a pointer identifier was defined by another type |
 | `binco.ErrTrailingBytes` | `binco.DecodeExact` read a complete value followed by more bytes |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` was built with mismatched type parameters |
-| `binco.ErrNilInterface` | reserved for a nil interface where a value was required |
+| `binco.ErrNilInterface` | reserved for custom codecs; generated codecs encode nil as DTM 0 |
 | `binco.ErrDuplicateDTM` | the generator assigned the same type identifier twice |
 | `emitter.ErrNameCollision` | two types would be generated under the same name |
 | `emitter.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
 | `binco.ErrUnsupportedIntSize` | kept for compatibility; no code path raises it now that `int` has a fixed wire width |
-| `binco.ErrUnsupportedArch` | kept for compatibility; `direct` no longer requires a little-endian host |
+| `binco.ErrUnsupportedArch` | kept for compatibility; `direct` supports every byte order, only the bulk fast path is gated by `HostLittleEndian` |
+| `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
 | `binco.UnexpectedDTMError` | a dispatcher read an unknown type identifier |
 | `binco.WrongDTMError` | `typeid.Serializer` read a different identifier than its own |
 | `io.EOF` (streams) | the stream ended cleanly between values |

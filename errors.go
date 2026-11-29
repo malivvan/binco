@@ -41,7 +41,8 @@ var ErrTrailingBytes = errors.New(ErrorPrefix + "trailing bytes")
 var ErrWrongType = errors.New(ErrorPrefix + "wrong type")
 
 // ErrNilInterface reports a nil interface value where a concrete
-// implementation was required.
+// implementation was required. It is reserved for custom codecs; generated
+// codecs encode a nil interface as the reserved DTM 0.
 var ErrNilInterface = errors.New(ErrorPrefix + "nil interface")
 
 // ErrWrongArrayType reports that NewArraySerializer was built with type
@@ -49,7 +50,7 @@ var ErrNilInterface = errors.New(ErrorPrefix + "nil interface")
 var ErrWrongArrayType = errors.New(ErrorPrefix + "wrong array type")
 
 // ErrSchemaMismatch reports a payload whose schema fingerprint does not match
-// the one the serializer was generated for.
+// the one the serializer was generated for. NewSchemaSerializer raises it.
 var ErrSchemaMismatch = errors.New(ErrorPrefix + "schema mismatch")
 
 // ErrDuplicateDTM reports two types that were assigned the same type
@@ -94,7 +95,9 @@ var ErrBufferTooSmall = errors.New(ErrorPrefix + "buffer too small")
 // ErrWrongLength reports a length that does not match the type, such as a short array.
 var ErrWrongLength = errors.New(ErrorPrefix + "wrong length")
 
-// ErrUnsupportedArch reports a big-endian host, which package direct cannot serve.
+// ErrUnsupportedArch is retained for compatibility. Package direct supports
+// every byte order; only the fixed-width bulk copy path is gated by
+// HostLittleEndian.
 var ErrUnsupportedArch = errors.New(ErrorPrefix + "unsupported architecture, " +
 	"little-endian byte order is required")
 

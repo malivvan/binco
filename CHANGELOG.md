@@ -9,6 +9,13 @@ from it.
 
 ### Added
 
+- `binco.NewSchemaSerializer` and `stream.NewSchemaSerializer`: an opt-in
+  64-byte ASCII fingerprint envelope that returns `binco.ErrSchemaMismatch` when
+  a payload was written for a different schema. The reserved-error docs for
+  `ErrNilInterface` and `ErrUnsupportedArch` now match the code.
+
+### Added
+
 - Benchmarks (`make bench`) for the buffer, fixed-width bulk-slice, zero-copy
   and streaming paths, with allocation tests for the steady-state zero-allocation
   claims.

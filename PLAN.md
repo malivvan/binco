@@ -2372,3 +2372,6 @@ steps in each task.
   documentation.
 - [x] REL-17 — benchmarks and allocation tests for the buffer, bulk-slice,
   zero-copy and streaming paths; `make bench` documented.
+- [x] REL-16 — opt-in schema envelope (`NewSchemaSerializer`) in both trees,
+  `ErrSchemaMismatch` reachable, and corrected `ErrNilInterface`/
+  `ErrUnsupportedArch` docs.
