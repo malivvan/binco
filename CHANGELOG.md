@@ -12,7 +12,7 @@ from it.
 - CLI flag `-scan`, an audit mode that finds imports of common encodings
   (JSON, gob, XML, YAML, MessagePack, CBOR, protobuf, ...) binco could replace
   and prints a detailed, grouped report with per-import use counts.
-- CLI flag `-dry`, which runs the whole pipeline but reports what would be
+- CLI flag `-dry-run`, which runs the whole pipeline but reports what would be
   written instead of touching the filesystem, and a pretty-printed per-package
   summary table at the end of every run.
 - CLI flags `-logfile` (a JSON log file) and `-loglevel` (trace to disabled);

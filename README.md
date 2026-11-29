@@ -4964,7 +4964,7 @@ single-dash spelling and the GNU double-dash one (`-debug` or `--debug`).
 |------|---------|
 | `-o`, `-output` | generated file name, relative to each package directory (default `binco.gen.go`) |
 | `-debug` | verbose logging, and keep the temporary generator program on disk |
-| `-dry` | dry run: scan, render and validate, but write no file |
+| `-dry-run` | dry run: scan, render and validate, but write no file |
 | `-scan` | audit the selected packages for encodings binco could replace, instead of generating |
 | `-logfile=<path>` | also write the log to this file as JSON |
 | `-loglevel=<level>` | minimum level: `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `panic` or `disabled` (default `info`) |

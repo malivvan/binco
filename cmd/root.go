@@ -13,7 +13,7 @@ var logClose = func() {}
 // cliOptions holds the flags of the root command.
 type cliOptions struct {
 	debug    bool
-	dry      bool
+	dryRun   bool
 	scan     bool
 	logFile  string
 	logLevel string
@@ -38,8 +38,8 @@ an import path, a wildcard or "all". It defaults to ".".
 
 With -scan the tool does not generate: it looks for imports of common
 encodings (JSON, gob, XML, YAML, MessagePack, CBOR, protobuf, ...) that binco
-could replace and prints a detailed report. With -dry the generation pipeline
-runs but no file is written.`,
+could replace and prints a detailed report. With -dry-run the generation
+pipeline runs but no file is written.`,
 		Args:    cobra.MaximumNArgs(1),
 		Version: version,
 		CompletionOptions: cobra.CompletionOptions{
@@ -70,13 +70,13 @@ runs but no file is written.`,
 			}
 			return runGenerate(cmd.Context(), selector, opts.outName, generateOptions{
 				Debug: opts.debug,
-				Dry:   opts.dry,
+				Dry:   opts.dryRun,
 			})
 		},
 	}
 	cmd.PersistentFlags().BoolVar(&opts.debug, "debug", false,
 		"verbose logging; keep the temporary generator program")
-	cmd.PersistentFlags().BoolVar(&opts.dry, "dry", false,
+	cmd.PersistentFlags().BoolVar(&opts.dryRun, "dry-run", false,
 		"report what would be generated without writing any file")
 	cmd.PersistentFlags().BoolVar(&opts.scan, "scan", false,
 		"scan for encodings binco could replace instead of generating")

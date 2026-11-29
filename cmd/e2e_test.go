@@ -125,7 +125,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err = runGenerate(ctx, "./...", "binco.gen.go", generateOptions{Dry: true}); err != nil {
-		t.Fatalf("runGenerate --dry: %v", err)
+		t.Fatalf("runGenerate --dry-run: %v", err)
 	}
 	if _, err = os.Stat(out); !os.IsNotExist(err) {
 		t.Fatalf("a dry run wrote %s", out)

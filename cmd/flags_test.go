@@ -14,6 +14,8 @@ func TestNormalizeFlagSpelling(t *testing.T) {
 		{[]string{}, nil},
 		{[]string{"./..."}, []string{"./..."}},
 		{[]string{"-debug"}, []string{"--debug"}},
+		{[]string{"-dry-run"}, []string{"--dry-run"}},
+		{[]string{"-scan"}, []string{"--scan"}},
 		{[]string{"-logfile", "x.log"}, []string{"--logfile", "x.log"}},
 		{[]string{"-loglevel=warn"}, []string{"--loglevel=warn"}},
 		{[]string{"-output", "out.go"}, []string{"--output", "out.go"}},
