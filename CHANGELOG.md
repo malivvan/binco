@@ -9,6 +9,9 @@ from it.
 
 ### Added
 
+- CLI flags `-logfile` (a JSON log file) and `-loglevel` (trace to disabled);
+  the console output is always zerolog's console format, with colors on a
+  terminal, and long flags accept both `-flag` and `--flag`.
 - `cmd/binco`, a CLI that generates serializers from `//binco:` comments
   attached to the package clause, type declarations and struct fields. It
   renders the usual `codegen.Generator` program, runs it, and writes

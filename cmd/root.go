@@ -7,12 +7,20 @@ import (
 // version is the reported CLI version; override with -ldflags at release time.
 var version = "devel"
 
+// logClose closes the JSON log file, when one was opened.
+var logClose = func() {}
+
+// cliOptions holds the flags of the root command.
+type cliOptions struct {
+	debug    bool
+	logFile  string
+	logLevel string
+	outName  string
+}
+
 // newRootCmd builds the `binco` command.
 func newRootCmd() *cobra.Command {
-	var (
-		debug   bool
-		outName string
-	)
+	opts := &cliOptions{}
 	cmd := &cobra.Command{
 		Use:   "binco [flags] [selector]",
 		Short: "Generate binco serializers from //binco: comments",
@@ -32,20 +40,34 @@ an import path, a wildcard or "all". It defaults to ".".`,
 		},
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		PersistentPreRun: func(*cobra.Command, []string) {
-			setupLogging(debug)
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			closeFile, err := setupLogging(logOptions{
+				Level:         opts.logLevel,
+				LevelExplicit: flagChanged(cmd, "loglevel"),
+				File:          opts.logFile,
+				Debug:         opts.debug,
+			})
+			if err != nil {
+				return err
+			}
+			logClose = closeFile
+			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			selector := "."
 			if len(args) == 1 {
 				selector = args[0]
 			}
-			return runGenerate(cmd.Context(), selector, outName, debug)
+			return runGenerate(cmd.Context(), selector, opts.outName, opts.debug)
 		},
 	}
-	cmd.PersistentFlags().BoolVar(&debug, "debug", false,
+	cmd.PersistentFlags().BoolVar(&opts.debug, "debug", false,
 		"verbose logging; keep the temporary generator program")
-	cmd.Flags().StringVarP(&outName, "output", "o", "binco.gen.go",
+	cmd.PersistentFlags().StringVar(&opts.logFile, "logfile", "",
+		"write a JSON log to this file, in addition to the console")
+	cmd.PersistentFlags().StringVar(&opts.logLevel, "loglevel", "info",
+		"minimum log level: trace, debug, info, warn, error, fatal, panic or disabled")
+	cmd.Flags().StringVarP(&opts.outName, "output", "o", "binco.gen.go",
 		"generated file name, relative to each package directory")
 	return cmd
 }

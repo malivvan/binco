@@ -14,8 +14,13 @@ import (
 )
 
 func main() {
-	if err := newRootCmd().Execute(); err != nil {
+	root := newRootCmd()
+	root.SetArgs(normalizeFlagSpelling(os.Args[1:], root))
+	code := 0
+	if err := root.Execute(); err != nil {
 		log.Error().Err(err).Msg("binco failed")
-		os.Exit(1)
+		code = 1
 	}
+	logClose()
+	os.Exit(code)
 }
