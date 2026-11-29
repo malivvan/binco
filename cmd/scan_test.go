@@ -260,7 +260,7 @@ func TestScanPackageErrors(t *testing.T) {
 		{
 			name: "generic declaration",
 			src:  "package p\n\n//binco:dtm=1\ntype G[T any] struct{ A T }\n",
-			want: "generic type declarations are not supported",
+			want: "needs at least one instances=",
 		},
 		{
 			name: "two mode flags in one directive",

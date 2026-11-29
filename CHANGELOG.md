@@ -9,6 +9,12 @@ from it.
 
 ### Added
 
+- CLI support for concrete generic instantiations:
+  `//binco:instances=Pair[int,string]:PairIntString` on a generic struct or
+  defined type generates a serializer for each listed instantiation.
+
+### Added
+
 - `complex64` and `complex128` codecs in `scalar`, `direct` and their streaming
   twins, plus generator support. The wire format is real then imaginary, both
   little-endian IEEE 754; `uintptr`, `chan`, `func` and `unsafe.Pointer` remain

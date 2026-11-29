@@ -157,6 +157,9 @@ func (r *renderer) collectImports() {
 		walk(ref)
 	}
 	for _, ty := range r.pkg.Types {
+		for _, inst := range ty.Instances {
+			walk(inst.Ref)
+		}
 		for _, ref := range ty.Impls {
 			walk(ref)
 		}
@@ -225,6 +228,19 @@ func (r *renderer) genOptLines() []string {
 		out = append(out, fmt.Sprintf("genopts.WithImport(%s)", quote(imp.Path)))
 	}
 	for _, ty := range r.pkg.Types {
+		if len(ty.Instances) > 0 {
+			for _, inst := range ty.Instances {
+				name := inst.Serializer
+				if name == "" && len(ty.Instances) == 1 {
+					name = ty.Serializer
+				}
+				if name != "" {
+					out = append(out, fmt.Sprintf("genopts.WithSerializer(reflect.TypeFor[%s](), %s)",
+						r.typeExpr(inst.Ref), quote(name)))
+				}
+			}
+			continue
+		}
 		if ty.Serializer == "" {
 			continue
 		}
@@ -232,7 +248,7 @@ func (r *renderer) genOptLines() []string {
 			r.typeExpr(ty.Ref), quote(ty.Serializer)))
 	}
 	for _, ty := range r.pkg.Types {
-		if ty.DTM <= 0 {
+		if len(ty.Instances) > 0 || ty.DTM <= 0 {
 			continue
 		}
 		out = append(out, fmt.Sprintf("genopts.WithDTM(reflect.TypeFor[%s](), %d)",
@@ -263,22 +279,28 @@ func (r *renderer) calls() []string {
 
 // typeCalls renders every generator call for one directed type.
 func (r *renderer) typeCalls(ty *Type) []string {
-	var (
-		out  []string
-		expr = r.typeExpr(ty.Ref)
-	)
-	switch {
-	case ty.Versioned:
-		out = append(out, r.versionedCall(ty, expr))
-	case ty.Interface:
-		out = append(out, r.interfaceCall(ty, expr))
-	case ty.Kind == KindStruct:
-		out = append(out, r.structCall(ty, expr))
-	default:
-		out = append(out, r.definedCall(ty, expr))
+	var out []string
+	exprs := []string{r.typeExpr(ty.Ref)}
+	if len(ty.Instances) > 0 {
+		exprs = exprs[:0]
+		for _, inst := range ty.Instances {
+			exprs = append(exprs, r.typeExpr(inst.Ref))
+		}
 	}
-	if ty.Typed {
-		out = append(out, r.call("AddTyped", expr, nil))
+	for _, expr := range exprs {
+		switch {
+		case ty.Versioned:
+			out = append(out, r.versionedCall(ty, expr))
+		case ty.Interface:
+			out = append(out, r.interfaceCall(ty, expr))
+		case ty.Kind == KindStruct:
+			out = append(out, r.structCall(ty, expr))
+		default:
+			out = append(out, r.definedCall(ty, expr))
+		}
+		if ty.Typed {
+			out = append(out, r.call("AddTyped", expr, nil))
+		}
 	}
 	return out
 }
@@ -425,12 +447,26 @@ func (r *renderer) call(fn, expr string, opts []string) string {
 	return b.String()
 }
 
+// isPredeclaredType reports whether name is a built-in type that must not be
+// qualified with the target package when it appears as a generic argument.
+func isPredeclaredType(name string) bool {
+	switch name {
+	case "bool", "byte", "complex64", "complex128", "error", "float32", "float64",
+		"int", "int8", "int16", "int32", "int64", "rune", "string", "uint", "uint8",
+		"uint16", "uint32", "uint64", "uintptr", "any":
+		return true
+	}
+	return false
+}
+
 // typeExpr renders a type reference as a Go expression in the generator
 // program.
 func (r *renderer) typeExpr(ref TypeRef) string {
 	var b strings.Builder
-	switch ref.ImportPath {
-	case "", r.path:
+	switch {
+	case ref.ImportPath == "" && isPredeclaredType(ref.Name):
+		b.WriteString(ref.Name)
+	case ref.ImportPath == "" || ref.ImportPath == r.path:
 		b.WriteString("pkg.")
 		b.WriteString(ref.Name)
 		r.needPkg = true

@@ -114,8 +114,17 @@ type Type struct {
 	Versioned bool
 	Versions  []Version
 
+	// Instances lists the concrete instantiations of a generic declaration.
+	Instances []Instance
+
 	// Fields lists every struct field in declaration order, directed or not.
 	Fields []*Field
+}
+
+// Instance is one concrete instantiation of a generic type declaration.
+type Instance struct {
+	Ref        TypeRef
+	Serializer string
 }
 
 // TypeOptions is the subset of type options a directive can set.
@@ -198,6 +207,22 @@ func parseTypeRef(s string) (TypeRef, error) {
 	}
 	local.ImportPath = path
 	return local, nil
+}
+
+// parseInstance parses <TypeRef>[:<SerializerName>].
+func parseInstance(s string) (Instance, error) {
+	refText, name := s, ""
+	if i := strings.LastIndexByte(s, ':'); i >= 0 {
+		refText, name = s[:i], s[i+1:]
+		if !token.IsIdentifier(name) {
+			return Instance{}, fmt.Errorf("%q is not a serializer identifier", name)
+		}
+	}
+	ref, err := parseTypeRef(refText)
+	if err != nil {
+		return Instance{}, err
+	}
+	return Instance{Ref: ref, Serializer: name}, nil
 }
 
 // lastTopLevelDot returns the index of the last '.' outside brackets, or -1.
@@ -500,6 +525,13 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 		return false, false, false, err
 	}
 
+	for _, v := range ps.getAll("instances") {
+		inst, instErr := parseInstance(v)
+		if instErr != nil {
+			return false, false, false, fmt.Errorf("instances: %w", instErr)
+		}
+		t.Instances = append(t.Instances, inst)
+	}
 	if t.Typed && (t.Kind == KindInterface || t.Versioned) {
 		return false, false, false, fmt.Errorf("typed does not apply to %s declarations", t.Kind)
 	}

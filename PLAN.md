@@ -2359,3 +2359,5 @@ steps in each task.
 - [x] REL-10 — streaming helper parity implemented and tested.
 - [x] REL-18 — complex64/complex128 codecs in scalar, direct and streaming
   twins, classifier/scanner/generator support, tests and CHANGELOG entry.
+- [x] REL-02 — repeatable `instances=TypeRef[:Name]` type directive, generic
+  declaration validation, per-instance rendering and tests.

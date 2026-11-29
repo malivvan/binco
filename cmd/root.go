@@ -152,6 +152,9 @@ TYPE SCOPE
                               intropts.WithRegisterMarshaller
   versions=<ref[:migration],...>
                               veropts.WithVersion / WithCurrentVersion
+  instances=<TypeRef>[:<Name>]
+                              one concrete instantiation of a generic type;
+                              repeatable, structs/defined types only
 
 An interface declaration must carry interface or versioned. register,
 marshaller and impls require interface; definedimpls requires interface and

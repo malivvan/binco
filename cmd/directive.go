@@ -75,7 +75,7 @@ var allowedKeys = map[scope]map[string]bool{
 		"num": true, "lenenc": true, "lenvalidator": true,
 		"elemvalidator": true, "keyvalidator": true, "time": true,
 		"underlyingtime": true, "impls": true, "definedimpls": true,
-		"versions": true,
+		"versions": true, "instances": true,
 	},
 	scopeField: {
 		"validator": true, "num": true, "lenenc": true,
@@ -88,7 +88,7 @@ var allowedKeys = map[scope]map[string]bool{
 // key is a single-value setting.
 var repeatableKeys = map[string]bool{
 	"import": true, "any": true, "anydefined": true,
-	"impls": true, "definedimpls": true, "versions": true,
+	"impls": true, "definedimpls": true, "versions": true, "instances": true,
 }
 
 // keyAliases maps the accepted spellings to the canonical key.

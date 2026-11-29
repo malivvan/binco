@@ -169,13 +169,12 @@ func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
 			return fmt.Errorf("%s: an interface needs the interface or versioned flag", ts.Name.Name)
 		}
 	}
-	if ts.TypeParams != nil && len(ts.TypeParams.List) > 0 {
-		return fmt.Errorf("%s: generic type declarations are not supported; declare a concrete alias instead", ts.Name.Name)
-	}
-
 	stream, unsafe, notUnsafe, err := applyTypeParams(ty, validated)
 	if err != nil {
 		return fmt.Errorf("%s: %w", ts.Name.Name, err)
+	}
+	if err = validateGenericDecl(ts, ty); err != nil {
+		return err
 	}
 	if err = mode.add(stream, unsafe, notUnsafe, "the directive of "+ts.Name.Name); err != nil {
 		return err
@@ -323,4 +322,73 @@ func isGeneratedSource(src []byte) bool {
 		return strings.HasPrefix(line, "// Code generated ") && strings.HasSuffix(line, " DO NOT EDIT.")
 	}
 	return false
+}
+
+// genericParamNames returns the names declared in a type parameter list.
+func genericParamNames(ts *ast.TypeSpec) []string {
+	var names []string
+	if ts.TypeParams == nil {
+		return names
+	}
+	for _, field := range ts.TypeParams.List {
+		for _, name := range field.Names {
+			names = append(names, name.Name)
+		}
+	}
+	return names
+}
+
+// usesTypeParam reports whether ref mentions one of the declaration's type
+// parameters anywhere in its argument list.
+func usesTypeParam(ref TypeRef, params map[string]bool) bool {
+	if params[ref.Name] {
+		return true
+	}
+	for _, arg := range ref.Args {
+		if usesTypeParam(arg, params) {
+			return true
+		}
+	}
+	return false
+}
+
+// validateGenericDecl checks the instances of a generic declaration.
+func validateGenericDecl(ts *ast.TypeSpec, ty *Type) error {
+	params := genericParamNames(ts)
+	if len(params) == 0 {
+		if len(ty.Instances) > 0 {
+			return fmt.Errorf("%s: instances= requires a generic type declaration", ts.Name.Name)
+		}
+		return nil
+	}
+	if len(ty.Instances) == 0 {
+		return fmt.Errorf("%s: a generic declaration needs at least one instances=Pair[int,string] entry", ts.Name.Name)
+	}
+	if ty.Interface || ty.Versioned {
+		return fmt.Errorf("%s: generic interfaces and versioned types are not supported", ts.Name.Name)
+	}
+	if ty.DTM != 0 {
+		return fmt.Errorf("%s: dtm= is not allowed on a generic declaration; use a concrete alias when pinning an identifier", ts.Name.Name)
+	}
+	if ty.Serializer != "" && len(ty.Instances) > 1 {
+		return fmt.Errorf("%s: serializer= is ambiguous with several instances; use instances=Pair[int,string]:Name", ts.Name.Name)
+	}
+	set := make(map[string]bool, len(params))
+	for _, p := range params {
+		set[p] = true
+	}
+	for _, inst := range ty.Instances {
+		if inst.Ref.ImportPath != "" || inst.Ref.Name != ts.Name.Name {
+			return fmt.Errorf("%s: instance %s must name the declared type", ts.Name.Name, inst.Ref)
+		}
+		if len(inst.Ref.Args) != len(params) {
+			return fmt.Errorf("%s: instance %s has %d type argument(s), want %d", ts.Name.Name, inst.Ref, len(inst.Ref.Args), len(params))
+		}
+		for _, arg := range inst.Ref.Args {
+			if usesTypeParam(arg, set) {
+				return fmt.Errorf("%s: instance %s uses a type parameter; use concrete arguments", ts.Name.Name, inst.Ref)
+			}
+		}
+	}
+	return nil
 }
