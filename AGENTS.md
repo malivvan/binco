@@ -86,7 +86,7 @@ exclude the nested `cmd/` module - use the `cli-*` targets.
 .
 ├── binco.go, codec.go, errors.go, length.go, numbers.go
 ├── budget.go, schema.go, pointer.go
-├── varint/, scalar/, value/
+├── varint/, scalar/, values/
 ├── wire/              wire counterparts and wire helpers
 ├── gen/                 generator API, options, pipeline stages, templates, fixtures
 ├── cmd/                 CLI in a nested Go module
@@ -102,10 +102,10 @@ from a checkout with `make cli-build` or `cd cmd && go install .`.
 ### The two trees
 
 Every codec package has a wire twin that emits and accepts identical bytes:
-`binco` ↔ `wire`, and `varint`, `scalar` and `value` ↔ the same name under
+`binco` ↔ `wire`, and `varint`, `scalar` and `values` ↔ the same name under
 `wire/`. The wire tree is a separate implementation, not a wrapper: a
 buffer codec knows the whole input, a wire codec must cope with what has
-arrived. The one deliberate exception is the zero-copy half of `value`: a wire
+arrived. The one deliberate exception is the zero-copy half of `values`: a wire
 cannot hand out a view of bytes it has not read yet, so `values.StringView` and
 `values.ByteSliceView` have no wire twin - `wire/values` copies. `wire/golden_test.go` guards that duplication - it encodes
 with one side and decodes with the other, both ways, and compares the bytes. Add a
@@ -159,7 +159,7 @@ user code ──► gen ──► res/*.tmpl ──► generated source
                  ├─► builder (reflect type → Specification)
                  ├─► converter (complete ⇄ full ⇄ relative name)
                  └─► imports + path validation
-user code ──► value ──► varint, scalar ──► binco
+user code ──► values ──► varint, scalar ──► binco
                  │
                  └─► wire ──► wire/values, wire/scalar ──► binco
 ```
@@ -168,16 +168,16 @@ user code ──► value ──► varint, scalar ──► binco
 imports, because each stage reads the same option types the public API takes.
 
 The options of a container (`SliceOptions`, `MapOptions`, `BytesOptions`,
-`StringOptions`, `ArrayOptions`) live in `value` next to the codecs that read
+`StringOptions`, `ArrayOptions`) live in `values` next to the codecs that read
 them.
 
 `binco` knows nothing about the codec packages: it defines the contract, the error
 values and the safety helpers, including `binco.FixedWidthOf`, which the slice
 codecs use to decide whether they can copy a whole slice. `varint`/`scalar`/
-`value` depend only on `binco` and each other where a container needs an element
+`values` depend only on `binco` and each other where a container needs an element
 codec; each one writes its own little-endian bytes (`encoding/binary`), and the
 wire tree reads its fixed-size values through `wire.ReadFull`.
-Pointer identity is a codec inside `value` that combines other codecs and adds
+Pointer identity is a codec inside `values` that combines other codecs and adds
 no wire type of its own. `wire/*` mirrors the same layering, and `gen` consumes the library and never
 the reverse.
 
@@ -187,9 +187,9 @@ the reverse.
 |---------|------|-------|
 | `varint` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
 | `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
-| `value` | bools, length-prefixed containers, pointers and arrays | per-element dispatch; `StringView`/`ByteSliceView` alias the buffer, the plain codecs copy; `PointerSerializer` keeps pointer identity |
+| `values` | bools, length-prefixed containers, pointers and arrays | per-element dispatch; `StringView`/`ByteSliceView` alias the buffer, the plain codecs copy; `PointerSerializer` keeps pointer identity |
 
-Siblings must agree byte for byte: `varint`/`scalar` on numbers, `value` on
+Siblings must agree byte for byte: `varint`/`scalar` on numbers, `values` on
 strings and blobs, buffer and wire everywhere.
 
 An `any` (empty interface) field has no runtime codec. The generator emits a
@@ -200,7 +200,7 @@ the union before it can render a type that holds `any`.
 
 ### 4.4 Options
 
-`value` holds the option structs of its container codecs - `SliceOptions`,
+`values` holds the option structs of its container codecs - `SliceOptions`,
 `ArrayOptions`, `BytesOptions`, `MapOptions` and `StringOptions` - one `With…`
 function per field and one `Apply…Options` helper each. The plain `New*`
 constructors honour every validator, so there is no second constructor family:
@@ -237,7 +237,7 @@ and only what two packages share is exported.
 | little-endian byte coding (`putLE*`, `readLE*`, `SkipInteger*`, word helpers) | `scalar/integer.go` | the `scalar` codecs |
 | little-endian wire coding (`writeLE*`, `readLE*`, `SkipInteger*`, word helpers) | `wire/scalar/memory.go` | the `wire/scalar` codecs |
 | bounded wire reads (`CopyN`, `ReadFull`, `ReadFixed`, `DiscardFixed`) | `wire/io.go` | `wire`, `wire/scalar`, `wire/values` |
-| fixed-width bulk decision (`binco.FixedWidthOf`) | `numbers.go` | `value`, `wire/values` |
+| fixed-width bulk decision (`binco.FixedWidthOf`) | `numbers.go` | `values`, `wire/values` |
 | import pruning (`processImports`) and path validation (`checkModulePath`, `checkImportPath`) | `gen/imports.go`, `gen/path.go` | `gen` |
 
 `gen/test` holds the fixture types the generator tests reflect over; it is a
@@ -391,7 +391,7 @@ first (`gen.ErrNoAnySerializer`).
 
 Generator options live in `gen`, one group per thing they configure
 (`GeneratorOptions`, `TypeOptions`, `FieldOptions`, `StructOptions`,
-`InterfaceOptions`, `VersionOptions`); runtime options live in `value`. An option
+`InterfaceOptions`, `VersionOptions`); runtime options live in `values`. An option
 is a field on the group's option struct plus a `With…` function; the constructor
 reads it in one place and the wire twin does the same. Never silently ignore an
 option: honour it or reject it.
@@ -422,7 +422,7 @@ The suite is table-driven and lives next to the code. It covers:
 
 | Package | Targets |
 |---------|---------|
-| `value` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzType`, `FuzzTyped`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
+| `values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzType`, `FuzzTyped`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
 | `scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `varint` | `FuzzUnmarshal` |
 | `wire` | `FuzzWireDecode` (one value per wire family: no panic, no over-read, `Skip` agreement) |
@@ -434,7 +434,7 @@ The suite is table-driven and lives next to the code. It covers:
 Every target asserts the same properties: arbitrary bytes never panic, the consumed
 count stays inside the input, `Skip` matches `Unmarshal`, and a decoded value
 round-trips with an exact `Size`. The container targets and the zero-copy
-`value` targets run under a memory limit, so an allocation regression fails
+`values` targets run under a memory limit, so an allocation regression fails
 instead of killing the runner. The fuzzer writes a crasher to
 `<package>/testdata/fuzz/<target>`; commit it as a seed. The sample crasher kept in
 `varint/test/fuzz` predates that layout, so its bytes are also a seed in

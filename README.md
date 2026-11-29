@@ -97,7 +97,7 @@ conventions and commands if you are changing the library itself.
   * [binco](#81-binco)
   * [varint](#82-varint)
   * [scalar](#83-scalar)
-  * [value](#84-value)
+  * [values](#84-values)
   * [type identifiers](#85-type-identifiers)
   * [config](#86-config)
   * [wire](#87-wire)
@@ -500,7 +500,7 @@ a family:
 | `varint` | LEB128, ZigZag for signed | small and medium numbers, ids, counters |
 | `scalar` | fixed width, little-endian | large numbers, random-access data, speed |
 
-`value` encodes everything that is not a number: bools, strings, byte slices,
+`values` encodes everything that is not a number: bools, strings, byte slices,
 pointers, containers and arrays. It also holds the zero-copy pair
 (`values.StringView`, `values.ByteSliceView`), which emits the same bytes as
 `values.String` and `values.ByteSlice`, so switching between them never changes
@@ -3968,7 +3968,7 @@ func writeOrder(w io.Writer, v Order) error {
 `values.StringView`/`values.ByteSliceView` are the only zero-allocation decoders,
 and `Skip` is the only way to decode nothing. For a fixed-size message, decode into
 reused fields (a slice's backing array can be reused by decoding into
-`v.Items[:0]` and appending, which is what `value` cannot do for you - it
+`v.Items[:0]` and appending, which is what `values` cannot do for you - it
 allocates a new slice each time).
 
 ### 6.18 Concurrency
@@ -4367,11 +4367,11 @@ g, err := gen.NewGenerator(
 
 **Modes**
 
-* *Portable* (default): `varint`, `scalar`, `value`. No `unsafe` package at all.
+* *Portable* (default): `varint`, `scalar`, `values`. No `unsafe` package at all.
 * *Unsafe*: fixed-width `scalar` codecs for numbers and time, `values.StringView`
   and `values.ByteSliceView` for strings and byte slices. A wire has no view
   codec, so generated wire code stays with `wire/values`.
-* *Not unsafe*: like unsafe, but strings use the copying `value` codec, which
+* *Not unsafe*: like unsafe, but strings use the copying `values` codec, which
   removes the zero-copy side effects.
 
 `Generate` wraps `ErrCodeGenFailed` around the real cause, so
@@ -5188,8 +5188,8 @@ public tag with no binaries.
 
 ## 8. Package guide
 
-The public codec packages are `varint`, `scalar` and `value`.
-`value` also owns the type identifiers and the option structs of its containers;
+The public codec packages are `varint`, `scalar` and `values`.
+`values` also owns the type identifiers and the option structs of its containers;
 `wire` mirrors each of them for readers and writers, and `gen` is the code
 generator covered in [Code generation](#7-code-generation).
 
@@ -5338,9 +5338,9 @@ scalar.TimeUnixUTC, scalar.TimeUnixMilliUTC, scalar.TimeUnixMicroUTC, scalar.Tim
 scalar.SkipInteger8, scalar.SkipInteger16, scalar.SkipInteger32, scalar.SkipInteger64
 ```
 
-### 8.4 value
+### 8.4 values
 
-`value` holds the codecs for values that are not fixed-width scalars: bools,
+`values` holds the codecs for values that are not fixed-width scalars: bools,
 strings, byte slices, pointers, the container codecs (slices and maps) and
 arrays. It also holds the option structs those constructors take.
 
@@ -5702,7 +5702,7 @@ if errors.As(err, &wrong) {
   `ErrTooDeep` instead of exhausting the stack. Containers whose elements consume
   no bytes are capped by `binco.MaxZeroSizeElements`.
 * `scalar` converts fixed-width values explicitly, so it is safe on any byte order
-  and at unaligned offsets. The `value` view codecs still alias the input buffer,
+  and at unaligned offsets. The `values` view codecs still alias the input buffer,
   and the array codec reinterprets memory only after checking its type
   parameters.
 * The generator validates validator and migration expressions before it emits
