@@ -62,7 +62,7 @@ func scanPackage(dir string) (*Package, error) {
 	return pkg, nil
 }
 
-// modeSelection tracks the wire/unsafe/notunsafe flags, which are
+// modeSelection tracks the wire/unsafe/hybrid flags, which are
 // generator-wide even when they appear on a type.
 type modeSelection struct {
 	set       bool
@@ -98,7 +98,7 @@ func (m *modeSelection) apply(pkg *Package) {
 	case m.unsafe:
 		pkg.Gen.Mode = gen.ModeUnsafe
 	case m.notUnsafe:
-		pkg.Gen.Mode = gen.ModeNotUnsafe
+		pkg.Gen.Mode = gen.ModeHybrid
 	}
 }
 
@@ -114,7 +114,7 @@ func scanFile(fset *token.FileSet, file *ast.File, pkg *Package, mode *modeSelec
 		if err = applyGenParams(&pkg.Gen, validated); err != nil {
 			return err
 		}
-		if err = mode.add(validated.has("wire"), validated.has("unsafe"), validated.has("notunsafe"),
+		if err = mode.add(validated.has("wire"), validated.has("unsafe"), validated.has("hybrid"),
 			"the package directive"); err != nil {
 			return err
 		}

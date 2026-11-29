@@ -161,7 +161,7 @@ func TestValidateParams(t *testing.T) {
 		{
 			name:   "duplicate through an alias",
 			sc:     scopeType,
-			params: []param{{Key: "num", Value: "varint"}, {Key: "numenc", Value: "raw"}},
+			params: []param{{Key: "num", Value: "varint"}, {Key: "numenc", Value: "fixed"}},
 			want:   `duplicate type key "numenc"`,
 		},
 		{
@@ -194,7 +194,7 @@ func TestValidateParams(t *testing.T) {
 func TestValidateParamsCanonicalizesAliases(t *testing.T) {
 	t.Parallel()
 	got, err := validateParams(scopeField, []param{
-		{Key: "numenc", Value: "raw"},
+		{Key: "numenc", Value: "fixed"},
 		{Key: "len", Value: "varint"},
 		{Key: "lenval", Value: "checkLen"},
 	})
@@ -202,7 +202,7 @@ func TestValidateParamsCanonicalizesAliases(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []param{
-		{Key: "num", Value: "raw"},
+		{Key: "num", Value: "fixed"},
 		{Key: "lenenc", Value: "varint"},
 		{Key: "lenvalidator", Value: "checkLen"},
 	}

@@ -131,7 +131,7 @@ func TestRenderStructFieldDefaults(t *testing.T) {
 
 func TestRenderDefinedType(t *testing.T) {
 	t.Parallel()
-	raw := genNumEncoding(t, "raw")
+	fixed := genNumEncoding(t, "fixed")
 	src := renderString(t, &Package{
 		ImportPath: "example.com/app",
 		Types: []*Type{{
@@ -139,14 +139,14 @@ func TestRenderDefinedType(t *testing.T) {
 			Kind: KindDefined,
 			Ref:  TypeRef{Name: "Count"},
 			TypeOpts: TypeOptions{
-				NumEncoding: &raw,
+				NumEncoding: &fixed,
 				Validator:   "validateCount",
 			},
 		}},
 	})
 	wantFragments(t, src,
 		`if err = g.AddDefinedType(reflect.TypeFor[pkg.Count](),`,
-		`gen.WithNumEncoding(gen.NumEncodingRaw)`,
+		`gen.WithNumEncoding(gen.NumEncodingFixed)`,
 		`gen.WithTypeValidator("validateCount")`,
 	)
 }
@@ -283,7 +283,7 @@ func TestRenderModes(t *testing.T) {
 		want string
 	}{
 		{gen.ModeUnsafe, "gen.WithUnsafe()"},
-		{gen.ModeNotUnsafe, "gen.WithNotUnsafe()"},
+		{gen.ModeHybrid, "gen.WithHybrid()"},
 	}
 	for _, tt := range tests {
 		src := renderString(t, &Package{

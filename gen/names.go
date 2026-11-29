@@ -252,7 +252,7 @@ func (f SerializerFns) Of(fullName FullName, tops TypeOptions,
 	switch opts.Mode {
 	case ModeSafe:
 		rules = portableRules(tops)
-	case ModeNotUnsafe:
+	case ModeHybrid:
 		rules = hybridRules(tops, opts)
 	case ModeUnsafe:
 		rules = nativeRules(tops, opts)

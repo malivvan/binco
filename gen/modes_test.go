@@ -8,12 +8,12 @@ import (
 // number encoding, a pinned time unit, and the wire byte-slice codec.
 func TestNativeRulesHonoursPerTypeOptions(t *testing.T) {
 	tops := TypeOptions{
-		NumEncoding: NumEncodingRaw,
+		NumEncoding: NumEncodingFixed,
 		TimeUnit:    TimeUnitNano,
 	}
 	rules := nativeRules(tops, GeneratorOptions{Wire: true})
-	if got := rules["int64"].pkg; got != NumEncodingRaw.Package() {
-		t.Fatalf("int64 rule = %q, want %q", got, NumEncodingRaw.Package())
+	if got := rules["int64"].pkg; got != NumEncodingFixed.Package() {
+		t.Fatalf("int64 rule = %q, want %q", got, NumEncodingFixed.Package())
 	}
 	if got := rules[timeSerializerRule].name; got != TimeUnitNano.Serializer() {
 		t.Fatalf("time rule = %q, want %q", got, TimeUnitNano.Serializer())

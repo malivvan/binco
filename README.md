@@ -523,7 +523,7 @@ extra and remove the local-time surprise.
 
 **Generator modes** apply the same choice per type:
 
-| Go type | safe (default) | `WithUnsafe` | `WithNotUnsafe` |
+| Go type | safe (default) | `WithUnsafe` | `WithHybrid` |
 |---------|----------------|--------------|-----------------|
 | `int`, `int64`, `int32`, `int16`, `uint`, ... | `varint` | `scalar` | `scalar` |
 | `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `scalar` | `scalar` |
@@ -4348,7 +4348,7 @@ g, err := gen.NewGenerator(
 	gen.WithLogger(logger),                          // destination of warnings
 	gen.WithWire(), // generate for io.Writer/io.Reader
 	gen.WithUnsafe(), // use the zero-copy codecs
-	// gen.WithNotUnsafe(), // zero-copy except for strings
+	// gen.WithHybrid(), // zero-copy except for strings
 )
 ```
 
@@ -4363,7 +4363,7 @@ g, err := gen.NewGenerator(
 | `WithLogger` | receive the generator's warnings; the default discards them |
 | `WithWire` | generate wire codecs |
 | `WithUnsafe` | generate with the fixed-width and zero-copy codecs everywhere |
-| `WithNotUnsafe` | `WithUnsafe`, except that strings keep the copying codec |
+| `WithHybrid` | `WithUnsafe`, except that strings keep the copying codec |
 
 **Modes**
 
@@ -4406,7 +4406,7 @@ type Lookup map[string]int
 type UintPtr *uint
 
 g.AddDefinedType(reflect.TypeFor[Int](),
-	gen.WithNumEncoding(gen.NumEncodingRaw), // scalar.Int for the underlying int
+	gen.WithNumEncoding(gen.NumEncodingFixed), // scalar.Int for the underlying int
 	gen.WithTypeValidator("ValidateInt"),           // called after decoding
 )
 ```
@@ -4541,10 +4541,10 @@ Options are attached to a type, then to a field with
 ```go
 gen.WithNumEncoding(gen.NumEncodingVarint)          // varint.Int
 gen.WithNumEncoding(gen.NumEncodingVarintPositive)  // varint.PositiveInt
-gen.WithNumEncoding(gen.NumEncodingRaw)             // scalar.Int
+gen.WithNumEncoding(gen.NumEncodingFixed)             // scalar.Int
 gen.WithTimeUnit(gen.TimeUnitMilli)
 gen.WithTypeValidator("Validate")
-gen.WithLenEncoding(gen.NumEncodingRaw)
+gen.WithLenEncoding(gen.NumEncodingFixed)
 gen.WithLenValidator("ValidateLength")
 gen.WithElemValidator("ValidateElem")
 gen.WithKeyValidator("ValidateKey")
@@ -4635,7 +4635,7 @@ func main() {
 	if err = g.AddStruct(reflect.TypeFor[pkg.Foo](),
 
 		gen.WithField(
-			gen.WithFieldType(gen.WithNumEncoding(gen.NumEncodingRaw)),
+			gen.WithFieldType(gen.WithNumEncoding(gen.NumEncodingFixed)),
 		),
 
 		gen.WithField(
@@ -5011,14 +5011,14 @@ directive is a trailing comment on the field's own line.
 |-----|----------------|
 | `wire` | `gen.WithWire()` |
 | `unsafe` | `gen.WithUnsafe()` |
-| `notunsafe` | `gen.WithNotUnsafe()` |
+| `hybrid` | `gen.WithHybrid()` |
 | `path=<import path>` | `gen.WithPath(...)`, overriding the detected path |
 | `package=<name>` | `gen.WithPackage(...)` |
 | `import=<path>` / `import=<path>:<alias>` | `gen.WithImport(...)` / `gen.WithImportAlias(...)` |
 | `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), gen.WithStructImpl(...))` |
 | `anydefined=<TypeRef,...>` | the same, with `gen.WithDefinedTypeImpl(...)` |
 
-`wire`, `unsafe` and `notunsafe` are mutually exclusive and generator-wide: a
+`wire`, `unsafe` and `hybrid` are mutually exclusive and generator-wide: a
 mode flag on a type is hoisted to the package, and two different flags in one
 package are an error. `import`, `any` and `anydefined` may be repeated. The
 type-option keys below are also accepted at package scope, where they become
@@ -5028,7 +5028,7 @@ the defaults of every directed type.
 
 | Key | Generated code |
 |-----|----------------|
-| `wire`, `unsafe`, `notunsafe` | hoisted to the package (see above) |
+| `wire`, `unsafe`, `hybrid` | hoisted to the package (see above) |
 | `interface` | a dispatcher for an interface declaration |
 | `versioned` | a versioned dispatcher |
 | `typed` | an additional `g.AddTyped(...)` |
@@ -5047,7 +5047,7 @@ the defaults of every directed type.
 | `marshaller` | `gen.WithMarshaller()` or `gen.WithRegisterMarshaller()` |
 | `versions=<TypeRef[:migration],...>` | `gen.WithVersion(...)` and `gen.WithCurrentVersion(...)` |
 
-The numeric encodings are `varint`, `varintpositive`, `raw` and `undefined`;
+The numeric encodings are `varint`, `varintpositive`, `fixed` and `undefined`;
 the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
 (`secutc` decodes to UTC). `versions` needs exactly one entry without a
 `:migration`, which is the current version. `numenc`, `len`, `lenval`,
@@ -5133,7 +5133,7 @@ func (Person) kind() string { return "person" }
 
 func validatePerson(Person) error { return nil }
 
-//binco:num=raw
+//binco:num=fixed
 type Count int
 
 //binco:interface;impls=Person;marshaller

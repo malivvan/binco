@@ -80,7 +80,7 @@ func TestParseEnums(t *testing.T) {
 	nums := map[string]gen.NumEncoding{
 		"varint":         gen.NumEncodingVarint,
 		"varintpositive": gen.NumEncodingVarintPositive,
-		"raw":            gen.NumEncodingRaw,
+		"fixed":          gen.NumEncodingFixed,
 		"undefined":      gen.NumEncodingUndefined,
 	}
 	for in, want := range nums {
@@ -161,7 +161,7 @@ func TestApplyTypeParams(t *testing.T) {
 func TestApplyTypeParamsVersioned(t *testing.T) {
 	t.Parallel()
 	ps, err := validateParams(scopeType, mustParse(t,
-		"versioned;versions=PersonV1:toV2,PersonV2;type=3;serializer=PersonCodec;num=raw"))
+		"versioned;versions=PersonV1:toV2,PersonV2;type=3;serializer=PersonCodec;num=fixed"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestApplyTypeParamsVersioned(t *testing.T) {
 	if ty.Type != 3 || ty.Serializer != "PersonCodec" {
 		t.Errorf("typ/serializer = %d/%q", ty.Type, ty.Serializer)
 	}
-	if ty.TypeOpts.NumEncoding == nil || *ty.TypeOpts.NumEncoding != gen.NumEncodingRaw {
+	if ty.TypeOpts.NumEncoding == nil || *ty.TypeOpts.NumEncoding != gen.NumEncodingFixed {
 		t.Errorf("num encoding = %v", ty.TypeOpts.NumEncoding)
 	}
 }
@@ -224,7 +224,7 @@ func TestApplyTypeParamsErrors(t *testing.T) {
 
 func TestApplyFieldParams(t *testing.T) {
 	t.Parallel()
-	ps, err := validateParams(scopeField, mustParse(t, "validator=validateBorn;time=secutc;lenenc=raw"))
+	ps, err := validateParams(scopeField, mustParse(t, "validator=validateBorn;time=secutc;lenenc=fixed"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestApplyFieldParams(t *testing.T) {
 	if f.TypeOpts.TimeUnit == nil || *f.TypeOpts.TimeUnit != gen.TimeUnitSecUTC {
 		t.Errorf("time unit = %v", f.TypeOpts.TimeUnit)
 	}
-	if f.TypeOpts.LenEnc == nil || *f.TypeOpts.LenEnc != gen.NumEncodingRaw {
+	if f.TypeOpts.LenEnc == nil || *f.TypeOpts.LenEnc != gen.NumEncodingFixed {
 		t.Errorf("len encoding = %v", f.TypeOpts.LenEnc)
 	}
 
@@ -256,7 +256,7 @@ func TestApplyFieldParams(t *testing.T) {
 
 func TestMergeOptions(t *testing.T) {
 	t.Parallel()
-	num := gen.NumEncodingRaw
+	num := gen.NumEncodingFixed
 	unit := gen.TimeUnitMilli
 	base := TypeOptions{NumEncoding: &num, Validator: "base"}
 	got := mergeOptions(base, TypeOptions{TimeUnit: &unit})

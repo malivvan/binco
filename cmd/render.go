@@ -196,8 +196,8 @@ func (r *renderer) genOptLines() []string {
 		out = append(out, "gen.WithWire()")
 	case r.pkg.Gen.Mode == gen.ModeUnsafe:
 		out = append(out, "gen.WithUnsafe()")
-	case r.pkg.Gen.Mode == gen.ModeNotUnsafe:
-		out = append(out, "gen.WithNotUnsafe()")
+	case r.pkg.Gen.Mode == gen.ModeHybrid:
+		out = append(out, "gen.WithHybrid()")
 	}
 	for _, imp := range r.pkg.Gen.Imports {
 		if imp.Alias != "" {
@@ -463,8 +463,8 @@ func numEncodingName(e gen.NumEncoding) string {
 		return "NumEncodingVarint"
 	case gen.NumEncodingVarintPositive:
 		return "NumEncodingVarintPositive"
-	case gen.NumEncodingRaw:
-		return "NumEncodingRaw"
+	case gen.NumEncodingFixed:
+		return "NumEncodingFixed"
 	default:
 		return "NumEncodingUndefined"
 	}

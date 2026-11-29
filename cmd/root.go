@@ -68,7 +68,7 @@ A directive is a line comment whose text begins with binco:, either
 "//binco:..." or "// binco:...". The payload after the prefix is a
 semicolon-separated list of parameters. A parameter is one of:
 
-  flag        a bare lowercase identifier: wire, unsafe, notunsafe,
+  flag        a bare lowercase identifier: wire, unsafe, hybrid,
               interface, versioned, typed, register, marshaller, ignore,
               underlyingtime
   key=value   split on the first '=', the key a lowercase identifier; the
@@ -107,7 +107,7 @@ PACKAGE SCOPE
 
   wire                        gen.WithWire()
   unsafe                      gen.WithUnsafe()
-  notunsafe                   gen.WithNotUnsafe()
+  hybrid                   gen.WithHybrid()
   path=<import path>          gen.WithPath(...); overrides go list
   package=<name>              gen.WithPackage(...); overrides go list
   import=<path>               gen.WithImport(...)
@@ -122,7 +122,7 @@ PACKAGE SCOPE
   keyvalidator=<name>         default gen.WithKeyValidator(...)
   time=<unit>                 default gen.WithTimeUnit(...)
 
-import, any and anydefined may be repeated. wire, unsafe and notunsafe are
+import, any and anydefined may be repeated. wire, unsafe and hybrid are
 mutually exclusive and generator-wide; the check covers flags hoisted from
 types. The type-option keys are defaults: a type or field setting overrides
 them. A package-scope validator becomes the validator of each struct or
@@ -130,7 +130,7 @@ defined type, not of its fields.
 
 TYPE SCOPE
 
-  wire, unsafe, notunsafe     hoisted to the package (see above)
+  wire, unsafe, hybrid     hoisted to the package (see above)
   interface                   an interface dispatcher
   versioned                   a versioned dispatcher
   typed                       an additional g.AddTyped(...)
@@ -180,7 +180,7 @@ with other field options.
 
 VALUES
 
-  num, lenenc   varint | varintpositive | raw | undefined
+  num, lenenc   varint | varintpositive | fixed | undefined
   time          sec | milli | micro | nano | secutc | milliutc | microutc |
                 nanoutc
 

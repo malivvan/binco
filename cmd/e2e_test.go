@@ -85,7 +85,7 @@ func (Person) kind() string { return "person" }
 
 func validatePerson(p Person) error { return nil }
 
-//binco:type=2;num=raw
+//binco:type=2;num=fixed
 type Count int
 
 //binco:interface;impls=Person;marshaller

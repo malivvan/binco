@@ -100,7 +100,7 @@ func TestGenerateDefinedType(t *testing.T) {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
 	if err := g.AddDefinedType(reflect.TypeFor[testdata.IntSlice](),
-		gen.WithLenEncoding(gen.NumEncodingRaw),
+		gen.WithLenEncoding(gen.NumEncodingFixed),
 		gen.WithElemValidator("ValidateElem")); err != nil {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
@@ -233,7 +233,7 @@ func TestGenerateUnsafeModes(t *testing.T) {
 		"values.StringView.Marshal(v.Str, bs[n:])",
 	)
 
-	g = newGenerator(t, gen.WithNotUnsafe())
+	g = newGenerator(t, gen.WithHybrid())
 	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
@@ -860,10 +860,10 @@ func TestGeneratedCodeCompilesInEveryMode(t *testing.T) {
 	}{
 		{"safe", nil},
 		{"unsafe", []gen.GeneratorOption{gen.WithUnsafe()}},
-		{"notunsafe", []gen.GeneratorOption{gen.WithNotUnsafe()}},
+		{"hybrid", []gen.GeneratorOption{gen.WithHybrid()}},
 		{"wire", []gen.GeneratorOption{gen.WithWire()}},
 		{"wire-unsafe", []gen.GeneratorOption{gen.WithWire(), gen.WithUnsafe()}},
-		{"wire-notunsafe", []gen.GeneratorOption{gen.WithWire(), gen.WithNotUnsafe()}},
+		{"wire-hybrid", []gen.GeneratorOption{gen.WithWire(), gen.WithHybrid()}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -301,13 +301,13 @@ func (p *refParser) ident() string {
 // checkModeFlags rejects a directive that selects more than one mode.
 func checkModeFlags(ps params) error {
 	n := 0
-	for _, flag := range []string{"wire", "unsafe", "notunsafe"} {
+	for _, flag := range []string{"wire", "unsafe", "hybrid"} {
 		if ps.has(flag) {
 			n++
 		}
 	}
 	if n > 1 {
-		return fmt.Errorf("wire, unsafe and notunsafe are mutually exclusive")
+		return fmt.Errorf("wire, unsafe and hybrid are mutually exclusive")
 	}
 	return nil
 }
@@ -319,8 +319,8 @@ func parseNumEncoding(s string) (gen.NumEncoding, error) {
 		return gen.NumEncodingVarint, nil
 	case "varintpositive":
 		return gen.NumEncodingVarintPositive, nil
-	case "raw":
-		return gen.NumEncodingRaw, nil
+	case "fixed":
+		return gen.NumEncodingFixed, nil
 	case "undefined":
 		return gen.NumEncodingUndefined, nil
 	default:
@@ -471,7 +471,7 @@ func applyTypeParams(t *Type, ps params) (wire, unsafe, notUnsafe bool, err erro
 	if err = checkModeFlags(ps); err != nil {
 		return false, false, false, err
 	}
-	wire, unsafe, notUnsafe = ps.has("wire"), ps.has("unsafe"), ps.has("notunsafe")
+	wire, unsafe, notUnsafe = ps.has("wire"), ps.has("unsafe"), ps.has("hybrid")
 	t.Interface = ps.has("interface")
 	t.Versioned = ps.has("versioned")
 	t.Typed = ps.has("typed")

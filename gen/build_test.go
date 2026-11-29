@@ -27,7 +27,7 @@ func TestBuildDefinedType(t *testing.T) {
 	b := newBuilder(t)
 
 	got, err := b.BuildDefinedType(reflect.TypeFor[testdata.Int](),
-		gen.TypeOptions{NumEncoding: gen.NumEncodingRaw})
+		gen.TypeOptions{NumEncoding: gen.NumEncodingFixed})
 	if err != nil {
 		t.Fatalf("BuildDefinedType: %v", err)
 	}
@@ -37,7 +37,7 @@ func TestBuildDefinedType(t *testing.T) {
 	if got.UnderlyingTypeName != "int" {
 		t.Fatalf("UnderlyingTypeName = %q", got.UnderlyingTypeName)
 	}
-	if got.Tops.NumEncoding != gen.NumEncodingRaw {
+	if got.Tops.NumEncoding != gen.NumEncodingFixed {
 		t.Fatalf("Tops were not copied: %+v", got.Tops)
 	}
 	if got.Gops.PkgPath != pkgPath {
@@ -275,26 +275,26 @@ func TestCollectContainerAnonTypes(t *testing.T) {
 	}{
 		{"array", "[3]int", gen.TypeOptions{}, []gen.AnonKind{gen.AnonKindArray}},
 		{"array with options", "[3]int", gen.TypeOptions{
-			LenEnc: gen.NumEncodingRaw, ElemValidator: "ValidateElem",
+			LenEnc: gen.NumEncodingFixed, ElemValidator: "ValidateElem",
 		}, []gen.AnonKind{gen.AnonKindArray}},
 		{"byte slice with validator", "[]byte", gen.TypeOptions{
 			LenValidator: "ValidateLength",
 		}, []gen.AnonKind{gen.AnonKindByteSlice}},
 		{"byte slice without options", "[]byte", gen.TypeOptions{}, nil},
 		{"string with length encoding", "string", gen.TypeOptions{
-			LenEnc: gen.NumEncodingRaw,
+			LenEnc: gen.NumEncodingFixed,
 		}, []gen.AnonKind{gen.AnonKindString}},
 		{"string with validator", "string", gen.TypeOptions{
 			LenValidator: "ValidateLength",
 		}, []gen.AnonKind{gen.AnonKindString}},
 		{"string without options", "string", gen.TypeOptions{}, nil},
 		{"slice with all options", "[]int", gen.TypeOptions{
-			LenEnc:        gen.NumEncodingRaw,
+			LenEnc:        gen.NumEncodingFixed,
 			LenValidator:  "ValidateLength",
 			ElemValidator: "ValidateElem",
 		}, []gen.AnonKind{gen.AnonKindSlice}},
 		{"map with all options", "map[string]int", gen.TypeOptions{
-			LenEnc:        gen.NumEncodingRaw,
+			LenEnc:        gen.NumEncodingFixed,
 			LenValidator:  "ValidateLength",
 			KeyValidator:  "ValidateKey",
 			ElemValidator: "ValidateElem",
@@ -706,7 +706,7 @@ func TestCollectAnonTypesDrivesTheScanner(t *testing.T) {
 		}
 	}
 	if err := b.CollectAnonTypes("[]byte", m,
-		gen.TypeOptions{LenEnc: gen.NumEncodingRaw}); err != nil {
+		gen.TypeOptions{LenEnc: gen.NumEncodingFixed}); err != nil {
 		t.Fatalf("CollectAnonTypes with a length encoding: %v", err)
 	}
 	if len(m) == 0 {

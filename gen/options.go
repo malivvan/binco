@@ -171,10 +171,10 @@ func WithUnsafe() GeneratorOption {
 	}
 }
 
-// WithNotUnsafe switches to the zero-copy codecs but keeps the copying string codec.
-func WithNotUnsafe() GeneratorOption {
+// WithHybrid switches to the zero-copy codecs but keeps the copying string codec.
+func WithHybrid() GeneratorOption {
 	return func(o *GeneratorOptions) (err error) {
-		o.Mode = ModeNotUnsafe
+		o.Mode = ModeHybrid
 		return
 	}
 }
@@ -234,8 +234,8 @@ const (
 	ModeSafe Mode = iota
 	// ModeUnsafe selects the zero-copy codecs.
 	ModeUnsafe
-	// ModeNotUnsafe selects the zero-copy codecs with the copying string codec.
-	ModeNotUnsafe
+	// ModeHybrid selects the zero-copy codecs with the copying string codec.
+	ModeHybrid
 )
 
 // The numeric encodings a type can use.
@@ -246,7 +246,7 @@ const (
 
 	NumEncodingVarintPositive
 
-	NumEncodingRaw
+	NumEncodingFixed
 )
 
 // NumEncoding selects how a number is written.
@@ -257,7 +257,7 @@ func (e NumEncoding) Package() (pkg string) {
 	switch e {
 	case NumEncodingUndefined, NumEncodingVarint, NumEncodingVarintPositive:
 		return "varint"
-	case NumEncodingRaw:
+	case NumEncodingFixed:
 		return "scalar"
 	default:
 		panic(fmt.Errorf("undefined %d NumEncoding", e))
@@ -271,7 +271,7 @@ func (e NumEncoding) LenSerializer() string {
 		return "varint.PositiveInt"
 	case NumEncodingVarint:
 		return "varint.Int"
-	case NumEncodingRaw:
+	case NumEncodingFixed:
 		return "scalar.Int"
 	default:
 		panic(fmt.Errorf("undefined %d NumEncoding", e))

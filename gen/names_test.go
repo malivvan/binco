@@ -101,7 +101,7 @@ func TestSerializerFnsOf(t *testing.T) {
 		{"int64", TypeOptions{}, "varint.Int64"},
 		{"int32", TypeOptions{}, "varint.Int32"},
 		{"int16", TypeOptions{}, "varint.Int16"},
-		{"int", TypeOptions{NumEncoding: NumEncodingRaw}, "scalar.Int"},
+		{"int", TypeOptions{NumEncoding: NumEncodingFixed}, "scalar.Int"},
 		{"int", TypeOptions{NumEncoding: NumEncodingVarintPositive},
 			"varint.PositiveInt"},
 		{"int8", TypeOptions{}, "scalar.Int8"},
@@ -148,7 +148,7 @@ func TestSerializerFnsOf(t *testing.T) {
 		}
 	}
 
-	notUnsafe := newTestSerializerFns(t, WithNotUnsafe())
+	notUnsafe := newTestSerializerFns(t, WithHybrid())
 	if value, err := notUnsafe.Of("int", TypeOptions{}, notUnsafe.gopts); err != nil || value != "scalar.Int" {
 		t.Fatalf("not-unsafe Of(int) = (%q, %v)", value, err)
 	}

@@ -73,8 +73,8 @@ func TestGeneratorOptions(t *testing.T) {
 	if err := gen.WithUnsafe()(&o); err != nil || o.Mode != gen.ModeUnsafe {
 		t.Fatalf("WithUnsafe = (%v, %v)", o.Mode, err)
 	}
-	if err := gen.WithNotUnsafe()(&o); err != nil || o.Mode != gen.ModeNotUnsafe {
-		t.Fatalf("WithNotUnsafe = (%v, %v)", o.Mode, err)
+	if err := gen.WithHybrid()(&o); err != nil || o.Mode != gen.ModeHybrid {
+		t.Fatalf("WithHybrid = (%v, %v)", o.Mode, err)
 	}
 	if err := gen.WithWire()(&o); err != nil || !o.Wire {
 		t.Fatalf("WithWire = (%v, %v)", o.Wire, err)
@@ -271,13 +271,13 @@ func TestWithFieldType(t *testing.T) {
 	o := gen.FieldOptions{}
 	gen.ApplyFieldOptions(&o,
 		gen.WithFieldType(
-			gen.WithNumEncoding(gen.NumEncodingRaw),
+			gen.WithNumEncoding(gen.NumEncodingFixed),
 			gen.WithLenValidator("ValidateLength"),
 			gen.WithElemValidator("ValidateElem"),
 		),
 		nil,
 	)
-	if o.Type.NumEncoding != gen.NumEncodingRaw {
+	if o.Type.NumEncoding != gen.NumEncodingFixed {
 		t.Fatalf("NumEncoding = %v", o.Type.NumEncoding)
 	}
 	if o.Type.LenValidator != "ValidateLength" || o.Type.ElemValidator != "ValidateElem" {
@@ -320,7 +320,7 @@ func TestRegisterOptions(t *testing.T) {
 	o := gen.NewInterfaceRegisterOptions()
 	gen.ApplyInterfaceRegisterOptions(&o,
 		gen.WithStructImpl(structImpl, gen.WithStructValidator("Validate")),
-		gen.WithDefinedTypeImpl(definedImpl, gen.WithNumEncoding(gen.NumEncodingRaw)),
+		gen.WithDefinedTypeImpl(definedImpl, gen.WithNumEncoding(gen.NumEncodingFixed)),
 		gen.WithRegisterMarshaller(),
 		nil,
 	)
@@ -388,7 +388,7 @@ func TestNumEncoding(t *testing.T) {
 		{gen.NumEncodingUndefined, "varint", "varint.PositiveInt"},
 		{gen.NumEncodingVarint, "varint", "varint.Int"},
 		{gen.NumEncodingVarintPositive, "varint", "varint.PositiveInt"},
-		{gen.NumEncodingRaw, "scalar", "scalar.Int"},
+		{gen.NumEncodingFixed, "scalar", "scalar.Int"},
 	}
 	for _, tc := range tests {
 		if got := tc.enc.Package(); got != tc.pkg {
@@ -427,7 +427,7 @@ func TestTimeUnit(t *testing.T) {
 func TestTypeOptions(t *testing.T) {
 	o := gen.TypeOptions{}
 	gen.ApplyTypeOptions(&o,
-		gen.WithNumEncoding(gen.NumEncodingRaw),
+		gen.WithNumEncoding(gen.NumEncodingFixed),
 		gen.WithTimeUnit(gen.TimeUnitNano),
 		gen.WithTypeValidator("Validate"),
 		gen.WithLenEncoding(gen.NumEncodingVarint),
@@ -436,7 +436,7 @@ func TestTypeOptions(t *testing.T) {
 		gen.WithKeyValidator("ValidateKey"),
 		nil,
 	)
-	if o.NumEncoding != gen.NumEncodingRaw || o.TimeUnit != gen.TimeUnitNano ||
+	if o.NumEncoding != gen.NumEncodingFixed || o.TimeUnit != gen.TimeUnitNano ||
 		o.Validator != "Validate" || o.LenEnc != gen.NumEncodingVarint ||
 		o.LenValidator != "ValidateLen" || o.ElemValidator != "ValidateElem" ||
 		o.KeyValidator != "ValidateKey" {
