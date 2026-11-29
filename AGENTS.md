@@ -559,7 +559,8 @@ README does not exist, so it cannot drift.
   `PtrMap`, `ReversePtrMap` (per-value, documented) and the generator (per run).
 * **Aliases** in imports: `genopts` (generator), `tpopts`, `stopts`, `fldopts`,
   `veropts`, `intropts`, `arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`,
-  and `w…` for the streaming packages in hand-written code.
+  and `w…` for the streaming packages in hand-written code (`wcompose`,
+  `wdirect`, `wscalar`, `wvarnum`, `wptrmap`, `wtypeid`).
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named
   after it with the package doc.

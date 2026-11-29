@@ -35,6 +35,10 @@ from it.
 
 ### Changed
 
+- The packages were renamed before 1.0.0: `codegen` → `emitter`, `wirefmt` →
+  `stream`, `zerocopy` → `direct`, `composite` → `compose`. The wire bytes are
+  unchanged; only import paths, package names and the customary `w…` aliases
+  moved.
 - Field directives are now written as trailing comments on the field's line
   (`Born time.Time //binco:time=secutc`); the scanner reads that comment first
   and still accepts a directive in the comment group above the field. Package
