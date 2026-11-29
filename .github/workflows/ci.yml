@@ -205,6 +205,24 @@ jobs:
             target: FuzzUnmarshal
           - package: ./stream/varnum
             target: FuzzSkip
+          - package: ./stream/scalar
+            target: FuzzFixedWidth
+          - package: ./stream/scalar
+            target: FuzzTime
+          - package: ./stream/direct
+            target: FuzzString
+          - package: ./stream/direct
+            target: FuzzArray
+          - package: ./stream/direct
+            target: FuzzScalars
+          - package: ./stream/ptrmap
+            target: FuzzPointer
+          - package: ./stream/ptrmap
+            target: FuzzPointerSlice
+          - package: ./stream/typeid
+            target: FuzzDTM
+          - package: ./stream/typeid
+            target: FuzzTyped
           - package: ./stream/value
             target: FuzzString
           - package: ./stream/value

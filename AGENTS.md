@@ -472,6 +472,10 @@ The suite is table-driven and lives next to the code. What it covers:
 | `stream` | `FuzzStreamDecode` (one value per streaming family: no panic, no over-read, `Skip` agreement) |
 | `stream/varnum` | `FuzzUnmarshal`, `FuzzSkip` |
 | `stream/value` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
+| `stream/scalar` | `FuzzFixedWidth`, `FuzzTime` |
+| `stream/direct` | `FuzzString`, `FuzzArray`, `FuzzScalars` |
+| `stream/ptrmap` | `FuzzPointer`, `FuzzPointerSlice` |
+| `stream/typeid` | `FuzzDTM`, `FuzzTyped` |
 | `emitter/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the

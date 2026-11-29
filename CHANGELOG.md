@@ -9,6 +9,12 @@ from it.
 
 ### Added
 
+- Fuzz targets for `stream/scalar`, `stream/direct`, `stream/ptrmap` and
+  `stream/typeid`, matching the buffer families; the CI fuzz matrix and
+  AGENTS table list them.
+
+### Added
+
 - CLI flag `-check`: renders the generated file, compares it byte for byte with
   the committed file, writes nothing, and exits nonzero when a file is stale or
   missing.

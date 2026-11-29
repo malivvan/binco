@@ -2363,3 +2363,5 @@ steps in each task.
   declaration validation, per-instance rendering and tests.
 - [x] REL-09 — `-check` read-only mode with missing/up-to-date/stale handling,
   conflict checks, help flag and end-to-end tests.
+- [x] REL-12 — streaming fuzz targets for scalar, direct, ptrmap and typeid,
+  CI matrix and AGENTS table updated.
