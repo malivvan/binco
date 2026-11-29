@@ -1,6 +1,6 @@
 //go:build fuzz
 
-package compose_test
+package value_test
 
 import (
 	"bytes"
@@ -10,11 +10,11 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/compose"
 	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
 	mapopts "github.com/malivvan/binco/stream/config/map"
 	slopts "github.com/malivvan/binco/stream/config/slice"
 	stropts "github.com/malivvan/binco/stream/config/string"
+	"github.com/malivvan/binco/stream/value"
 	"github.com/malivvan/binco/stream/varnum"
 )
 
@@ -23,10 +23,10 @@ import (
 const maxFuzzLength = 1 << 12
 
 var (
-	fuzzString    stream.Serializer[string]      = compose.NewStringSerializer(stropts.WithLenValidator(lengthLimit()))
-	fuzzByteSlice stream.Serializer[[]byte]      = compose.NewByteSliceSerializer(bslopts.WithLenValidator(lengthLimit()))
-	fuzzSlice     stream.Serializer[[]int]       = compose.NewSliceSerializer(varnum.Int, slopts.WithLenValidator[int](lengthLimit()))
-	fuzzMap       stream.Serializer[map[int]int] = compose.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenValidator[int, int](lengthLimit()))
+	fuzzString    stream.Serializer[string]      = value.NewStringSerializer(stropts.WithLenValidator(lengthLimit()))
+	fuzzByteSlice stream.Serializer[[]byte]      = value.NewByteSliceSerializer(bslopts.WithLenValidator(lengthLimit()))
+	fuzzSlice     stream.Serializer[[]int]       = value.NewSliceSerializer(varnum.Int, slopts.WithLenValidator[int](lengthLimit()))
+	fuzzMap       stream.Serializer[map[int]int] = value.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenValidator[int, int](lengthLimit()))
 )
 
 func lengthLimit() binco.Validator[int] {

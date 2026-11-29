@@ -1,4 +1,4 @@
-package compose_test
+package value_test
 
 import (
 	"bytes"
@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/compose"
 	slopts "github.com/malivvan/binco/config/slice"
 	"github.com/malivvan/binco/scalar"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -21,7 +21,7 @@ func TestFixedWidthFastPathMatchesTheSlowPath(t *testing.T) {
 	}
 
 	v := []int32{0, 1, -1, 1 << 20, -1 << 20}
-	serializer := compose.NewSliceSerializer(scalar.Int32)
+	serializer := value.NewSliceSerializer(scalar.Int32)
 	bs := binco.Encode(serializer, v)
 
 	// Reference: length prefix followed by the elements written one by one.
@@ -58,9 +58,9 @@ func TestFixedWidthPathStillValidates(t *testing.T) {
 		}
 		return nil
 	})
-	serializer := compose.NewSliceSerializer(scalar.Int32,
+	serializer := value.NewSliceSerializer(scalar.Int32,
 		slopts.WithElemValidator[int32](notNegative))
-	bs := binco.Encode(compose.NewSliceSerializer(scalar.Int32), []int32{1, -1})
+	bs := binco.Encode(value.NewSliceSerializer(scalar.Int32), []int32{1, -1})
 	if _, _, err := serializer.Unmarshal(bs); err == nil {
 		t.Fatal("the element validator was not called")
 	}

@@ -89,8 +89,8 @@ func TestOfNamesTheDocumentedTypes(t *testing.T) {
 		{"int64", tpopts.Options{}, "varnum.Int64"},
 		{"int64", tpopts.Options{NumEncoding: tpopts.NumEncodingVarintPositive}, "varnum.PositiveInt64"},
 		{"uint32", tpopts.Options{}, "varnum.Uint32"},
-		{"string", tpopts.Options{}, "compose.String"},
-		{"[]byte", tpopts.Options{}, "compose.ByteSlice"},
+		{"string", tpopts.Options{}, "value.String"},
+		{"[]byte", tpopts.Options{}, "value.ByteSlice"},
 		{"time.Time", tpopts.Options{}, "scalar.TimeUnixUTC"},
 	} {
 		got, err := f.Of(typename.FullName(tc.name), tc.tops, genopts.Options{})

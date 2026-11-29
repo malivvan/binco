@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/ptrmap"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -17,7 +17,7 @@ func TestPointerMapping(t *testing.T) {
 
 	var ptrCodec = ptrmap.NewPtrSerializer(ptrMap, revPtrMap, varnum.Int)
 
-	var listSerializer = ptrmap.Wrap(ptrMap, revPtrMap, compose.NewSliceSerializer(ptrCodec))
+	var listSerializer = ptrmap.Wrap(ptrMap, revPtrMap, value.NewSliceSerializer(ptrCodec))
 
 	a, b := 10, 20
 	v := []*int{&a, &a, &b}

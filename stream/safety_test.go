@@ -11,10 +11,10 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	wcompose "github.com/malivvan/binco/stream/compose"
 	wdirect "github.com/malivvan/binco/stream/direct"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
+	wvalue "github.com/malivvan/binco/stream/value"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
 )
 
@@ -36,46 +36,46 @@ type streamCase struct {
 
 // streamCases returns one representative value per streaming codec family.
 func streamCases() []streamCase {
-	sl := wcompose.NewSliceSerializer[int32](wscalar.Int32)
-	mp := wcompose.NewMapSerializer[int, int](wvarnum.Int, wvarnum.Int)
+	sl := wvalue.NewSliceSerializer[int32](wscalar.Int32)
+	mp := wvalue.NewMapSerializer[int, int](wvarnum.Int, wvarnum.Int)
 	typed := wtypeid.NewSerializer(binco.DTM(7), wvarnum.Int32)
 	return []streamCase{
 		{
-			name:           "compose.String",
+			name:           "value.String",
 			lengthPrefixed: true,
-			encode:         func(w stream.Writer) (int, error) { return wcompose.String.Marshal("hello world", w) },
+			encode:         func(w stream.Writer) (int, error) { return wvalue.String.Marshal("hello world", w) },
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wcompose.String.Unmarshal(r)
+				_, n, err := wvalue.String.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r stream.Reader) (int, error) { return wcompose.String.Skip(r) },
+			skip: func(r stream.Reader) (int, error) { return wvalue.String.Skip(r) },
 		},
 		{
-			name:           "compose.ByteSlice",
+			name:           "value.ByteSlice",
 			lengthPrefixed: true,
-			encode:         func(w stream.Writer) (int, error) { return wcompose.ByteSlice.Marshal([]byte{1, 2, 3}, w) },
+			encode:         func(w stream.Writer) (int, error) { return wvalue.ByteSlice.Marshal([]byte{1, 2, 3}, w) },
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wcompose.ByteSlice.Unmarshal(r)
+				_, n, err := wvalue.ByteSlice.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r stream.Reader) (int, error) { return wcompose.ByteSlice.Skip(r) },
+			skip: func(r stream.Reader) (int, error) { return wvalue.ByteSlice.Skip(r) },
 		},
 		{
-			name:           "compose slice of int",
+			name:           "value slice of int",
 			lengthPrefixed: true,
 			encode: func(w stream.Writer) (int, error) {
-				return wcompose.NewSliceSerializer[int](wvarnum.Int).Marshal([]int{1, 2, 300}, w)
+				return wvalue.NewSliceSerializer[int](wvarnum.Int).Marshal([]int{1, 2, 300}, w)
 			},
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wcompose.NewSliceSerializer[int](wvarnum.Int).Unmarshal(r)
+				_, n, err := wvalue.NewSliceSerializer[int](wvarnum.Int).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) {
-				return wcompose.NewSliceSerializer[int](wvarnum.Int).Skip(r)
+				return wvalue.NewSliceSerializer[int](wvarnum.Int).Skip(r)
 			},
 		},
 		{
-			name:           "compose slice of int32",
+			name:           "value slice of int32",
 			lengthPrefixed: true,
 			encode:         func(w stream.Writer) (int, error) { return sl.Marshal([]int32{1, -2}, w) },
 			decode: func(r stream.Reader) (int, error) {
@@ -85,7 +85,7 @@ func streamCases() []streamCase {
 			skip: func(r stream.Reader) (int, error) { return sl.Skip(r) },
 		},
 		{
-			name:           "compose map",
+			name:           "value map",
 			lengthPrefixed: true,
 			encode:         func(w stream.Writer) (int, error) { return mp.Marshal(map[int]int{1: 2}, w) },
 			decode: func(r stream.Reader) (int, error) {
@@ -144,17 +144,17 @@ func streamCases() []streamCase {
 			},
 		},
 		{
-			name: "compose.Ptr",
+			name: "value.Ptr",
 			encode: func(w stream.Writer) (int, error) {
 				v := int32(-7)
-				return wcompose.NewPtrSerializer(wscalar.Int32).Marshal(&v, w)
+				return wvalue.NewPtrSerializer(wscalar.Int32).Marshal(&v, w)
 			},
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wcompose.NewPtrSerializer(wscalar.Int32).Unmarshal(r)
+				_, n, err := wvalue.NewPtrSerializer(wscalar.Int32).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) {
-				return wcompose.NewPtrSerializer(wscalar.Int32).Skip(r)
+				return wvalue.NewPtrSerializer(wscalar.Int32).Skip(r)
 			},
 		},
 		{

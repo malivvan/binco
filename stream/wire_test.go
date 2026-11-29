@@ -10,17 +10,17 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/stream"
-	wcompose "github.com/malivvan/binco/stream/compose"
 	sstropts "github.com/malivvan/binco/stream/config/string"
 	snative "github.com/malivvan/binco/stream/direct"
 	wptrmap "github.com/malivvan/binco/stream/ptrmap"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
+	wvalue "github.com/malivvan/binco/stream/value"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
 	"github.com/malivvan/binco/typeid"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -70,10 +70,10 @@ func checkParity(t *testing.T, name string, got, want []byte) {
 }
 
 func TestParityWithBuffer(t *testing.T) {
-	checkParity(t, "bool", encode(t, wcompose.Bool, true), binco.Encode(compose.Bool, true))
-	checkParity(t, "string", encode(t, wcompose.String, "hello"), binco.Encode(compose.String, "hello"))
-	checkParity(t, "byte slice", encode(t, wcompose.ByteSlice, []byte{1, 2}),
-		binco.Encode(compose.ByteSlice, []byte{1, 2}))
+	checkParity(t, "bool", encode(t, wvalue.Bool, true), binco.Encode(value.Bool, true))
+	checkParity(t, "string", encode(t, wvalue.String, "hello"), binco.Encode(value.String, "hello"))
+	checkParity(t, "byte slice", encode(t, wvalue.ByteSlice, []byte{1, 2}),
+		binco.Encode(value.ByteSlice, []byte{1, 2}))
 	checkParity(t, "varint int64", encode(t, wvarnum.Int64, -300), binco.Encode(varnum.Int64, -300))
 	checkParity(t, "varint uint64", encode(t, wvarnum.Uint64, 1<<40), binco.Encode(varnum.Uint64, uint64(1<<40)))
 	checkParity(t, "raw int64", encode(t, wscalar.Int64, -300), binco.Encode(scalar.Int64, -300))
@@ -83,27 +83,27 @@ func TestParityWithBuffer(t *testing.T) {
 	checkParity(t, "time", encode(t, wscalar.TimeUnixUTC, ts), binco.Encode(scalar.TimeUnixUTC, ts))
 
 	ptr := 7
-	checkParity(t, "ptr", encode(t, wcompose.NewPtrSerializer(wvarnum.Int), &ptr),
-		binco.Encode(compose.NewPtrSerializer(varnum.Int), &ptr))
+	checkParity(t, "ptr", encode(t, wvalue.NewPtrSerializer(wvarnum.Int), &ptr),
+		binco.Encode(value.NewPtrSerializer(varnum.Int), &ptr))
 
-	checkParity(t, "slice", encode(t, wcompose.NewSliceSerializer(wvarnum.Int), []int{1, -1, 300}),
-		binco.Encode(compose.NewSliceSerializer(varnum.Int), []int{1, -1, 300}))
+	checkParity(t, "slice", encode(t, wvalue.NewSliceSerializer(wvarnum.Int), []int{1, -1, 300}),
+		binco.Encode(value.NewSliceSerializer(varnum.Int), []int{1, -1, 300}))
 
-	checkParity(t, "map", encode(t, wcompose.NewMapSerializer(wcompose.String, wvarnum.Int), map[string]int{"a": 1}),
-		binco.Encode(compose.NewMapSerializer(compose.String, varnum.Int), map[string]int{"a": 1}))
+	checkParity(t, "map", encode(t, wvalue.NewMapSerializer(wvalue.String, wvarnum.Int), map[string]int{"a": 1}),
+		binco.Encode(value.NewMapSerializer(value.String, varnum.Int), map[string]int{"a": 1}))
 
 	checkParity(t, "typed", encode(t, wtypeid.NewSerializer(7, wvarnum.Int), 300),
 		binco.Encode(typeid.NewSerializer(7, varnum.Int), 300))
 }
 
 func TestRoundTrip(t *testing.T) {
-	if got := roundTrip(t, wcompose.Bool, false); got != false {
+	if got := roundTrip(t, wvalue.Bool, false); got != false {
 		t.Fatalf("bool round trip returned %v", got)
 	}
-	if got := roundTrip(t, wcompose.String, "héllo"); got != "héllo" {
+	if got := roundTrip(t, wvalue.String, "héllo"); got != "héllo" {
 		t.Fatalf("string round trip returned %q", got)
 	}
-	if got := roundTrip(t, wcompose.ByteSlice, []byte{1, 2, 3}); !reflect.DeepEqual(got, []byte{1, 2, 3}) {
+	if got := roundTrip(t, wvalue.ByteSlice, []byte{1, 2, 3}); !reflect.DeepEqual(got, []byte{1, 2, 3}) {
 		t.Fatalf("byte slice round trip returned %v", got)
 	}
 	if got := roundTrip(t, wvarnum.Int64, -1); got != -1 {
@@ -112,10 +112,10 @@ func TestRoundTrip(t *testing.T) {
 	if got := roundTrip(t, wvarnum.Float32, 1.5); got != 1.5 {
 		t.Fatalf("float32 round trip returned %v", got)
 	}
-	if got := roundTrip(t, wcompose.NewSliceSerializer(wvarnum.Int), []int{1, 2}); !reflect.DeepEqual(got, []int{1, 2}) {
+	if got := roundTrip(t, wvalue.NewSliceSerializer(wvarnum.Int), []int{1, 2}); !reflect.DeepEqual(got, []int{1, 2}) {
 		t.Fatalf("slice round trip returned %v", got)
 	}
-	if got := roundTrip(t, wcompose.NewMapSerializer(wcompose.String, wvarnum.Int), map[string]int{"a": 1}); !reflect.DeepEqual(got, map[string]int{"a": 1}) {
+	if got := roundTrip(t, wvalue.NewMapSerializer(wvalue.String, wvarnum.Int), map[string]int{"a": 1}); !reflect.DeepEqual(got, map[string]int{"a": 1}) {
 		t.Fatalf("map round trip returned %v", got)
 	}
 }
@@ -131,7 +131,7 @@ func (r onlyReader) Read(p []byte) (int, error) { return r.r.Read(p) }
 func TestAdapters(t *testing.T) {
 	var buf bytes.Buffer
 	w := stream.NewWriter(onlyWriter{w: &buf})
-	s := wcompose.NewStringSerializer()
+	s := wvalue.NewStringSerializer()
 	if _, err := s.Marshal("abc", w); err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestEncodeDecodeHelpers(t *testing.T) {
 		t.Fatalf("Encode wrote %v", buf.Bytes())
 	}
 
-	if _, err = stream.Encode(wcompose.String, &buf, "hi"); err != nil {
+	if _, err = stream.Encode(wvalue.String, &buf, "hi"); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
 
@@ -164,7 +164,7 @@ func TestEncodeDecodeHelpers(t *testing.T) {
 	if err != nil || got != 300 || n != 2 {
 		t.Fatalf("Decode = (%d, %d, %v)", got, n, err)
 	}
-	s, n, err := stream.Decode(wcompose.String, &buf)
+	s, n, err := stream.Decode(wvalue.String, &buf)
 	if err != nil || s != "hi" || n != 3 {
 		t.Fatalf("Decode = (%q, %d, %v)", s, n, err)
 	}
@@ -177,7 +177,7 @@ func TestPointerMapping(t *testing.T) {
 
 	var ptrSerializer = wptrmap.NewPtrSerializer(ptrMap, revPtrMap, wvarnum.Int)
 
-	var listSerializer = wptrmap.Wrap(ptrMap, revPtrMap, wcompose.NewSliceSerializer(ptrSerializer))
+	var listSerializer = wptrmap.Wrap(ptrMap, revPtrMap, wvalue.NewSliceSerializer(ptrSerializer))
 
 	a, b := 10, 20
 	bs := encode(t, listSerializer, []*int{&a, &a, &b})
@@ -231,10 +231,10 @@ func TestWriterErrors(t *testing.T) {
 	if _, err := wscalar.Int64.Marshal(1, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
-	if _, err := wcompose.Bool.Marshal(true, failingWriter{err: want}); !errors.Is(err, want) {
+	if _, err := wvalue.Bool.Marshal(true, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
-	if _, err := wcompose.String.Marshal("abc", failingWriter{err: want}); !errors.Is(err, want) {
+	if _, err := wvalue.String.Marshal("abc", failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
 	if _, err := wvarnum.Uint64.Marshal(300, failingWriter{err: want}); !errors.Is(err, want) {
@@ -247,22 +247,22 @@ func TestReaderErrors(t *testing.T) {
 	if _, _, err := wscalar.Int64.Unmarshal(empty()); err == nil {
 		t.Fatal("Unmarshal of an empty stream returned no error")
 	}
-	if _, err := wcompose.String.Skip(empty()); err == nil {
+	if _, err := wvalue.String.Skip(empty()); err == nil {
 		t.Fatal("Skip of an empty stream returned no error")
 	}
-	if _, _, err := wcompose.Bool.Unmarshal(empty()); err == nil {
+	if _, _, err := wvalue.Bool.Unmarshal(empty()); err == nil {
 		t.Fatal("Unmarshal of an empty stream returned no error")
 	}
 
-	if _, _, err := wcompose.Bool.Unmarshal(stream.NewReader(bytes.NewReader([]byte{2}))); err != binco.ErrWrongFormat {
+	if _, _, err := wvalue.Bool.Unmarshal(stream.NewReader(bytes.NewReader([]byte{2}))); err != binco.ErrWrongFormat {
 		t.Fatalf("Unmarshal(2) returned %v", err)
 	}
 
-	if _, _, err := wcompose.String.Unmarshal(stream.NewReader(bytes.NewReader([]byte{5, 'a'}))); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, _, err := wvalue.String.Unmarshal(stream.NewReader(bytes.NewReader([]byte{5, 'a'}))); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("Unmarshal of a truncated string returned %v", err)
 	}
 
-	if _, _, err := wcompose.NewStringSerializer(sstropts.WithLenSerializer(streamStringLenSerializer{})).Unmarshal(
+	if _, _, err := wvalue.NewStringSerializer(sstropts.WithLenSerializer(streamStringLenSerializer{})).Unmarshal(
 		stream.NewReader(bytes.NewReader([]byte{0}))); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
@@ -301,9 +301,9 @@ func TestReaderAdapter(t *testing.T) {
 		t.Fatalf("Read returned (%d, %v), want (0, io.EOF)", n, err)
 	}
 
-	bs := encode(t, wcompose.String, "abc")
+	bs := encode(t, wvalue.String, "abc")
 	r = stream.NewReader(onlyReader{r: bytes.NewReader(append(append([]byte{}, bs...), 0xAA))})
-	got, n, err := wcompose.String.Unmarshal(r)
+	got, n, err := wvalue.String.Unmarshal(r)
 	if err != nil || n != len(bs) || got != "abc" {
 		t.Fatalf("Unmarshal = (%q, %d, %v)", got, n, err)
 	}
@@ -312,13 +312,13 @@ func TestReaderAdapter(t *testing.T) {
 func TestEncodePaths(t *testing.T) {
 
 	var plain bytes.Buffer
-	n, err := stream.Encode(wcompose.String, onlyWriter{w: &plain}, "hi")
+	n, err := stream.Encode(wvalue.String, onlyWriter{w: &plain}, "hi")
 	if err != nil || n != 3 || !bytes.Equal(plain.Bytes(), []byte{2, 'h', 'i'}) {
 		t.Fatalf("Encode = (%d, %v), buffer %v", n, err, plain.Bytes())
 	}
 
 	buffered := bufio.NewWriter(&plain)
-	if _, err = stream.Encode(wcompose.String, buffered, "ho"); err != nil {
+	if _, err = stream.Encode(wvalue.String, buffered, "ho"); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
 	if err = buffered.Flush(); err != nil {
@@ -326,29 +326,29 @@ func TestEncodePaths(t *testing.T) {
 	}
 
 	want := errors.New("boom")
-	if _, err = stream.Encode(wcompose.String, failingWriter{err: want}, "hi"); !errors.Is(err, want) {
+	if _, err = stream.Encode(wvalue.String, failingWriter{err: want}, "hi"); !errors.Is(err, want) {
 		t.Fatalf("Encode returned %v, want %v", err, want)
 	}
 
-	if _, err = stream.Encode(wcompose.String, onlyFailingWriter{err: want}, "hi"); !errors.Is(err, want) {
+	if _, err = stream.Encode(wvalue.String, onlyFailingWriter{err: want}, "hi"); !errors.Is(err, want) {
 		t.Fatalf("Encode returned %v, want %v", err, want)
 	}
 }
 
 func TestDecodePaths(t *testing.T) {
-	bs := encode(t, wcompose.String, "hi")
+	bs := encode(t, wvalue.String, "hi")
 
-	got, n, err := stream.Decode(wcompose.String, onlyReader{r: bytes.NewReader(bs)})
+	got, n, err := stream.Decode(wvalue.String, onlyReader{r: bytes.NewReader(bs)})
 	if err != nil || n != len(bs) || got != "hi" {
 		t.Fatalf("Decode = (%q, %d, %v)", got, n, err)
 	}
 
-	got, n, err = stream.Decode(wcompose.String, bytes.NewReader(bs))
+	got, n, err = stream.Decode(wvalue.String, bytes.NewReader(bs))
 	if err != nil || n != len(bs) || got != "hi" {
 		t.Fatalf("Decode = (%q, %d, %v)", got, n, err)
 	}
 
-	_, _, err = stream.Decode(wcompose.String, onlyReader{r: bytes.NewReader(nil)})
+	_, _, err = stream.Decode(wvalue.String, onlyReader{r: bytes.NewReader(nil)})
 	if !errors.Is(err, io.EOF) {
 		t.Fatalf("Decode returned %v, want io.EOF", err)
 	}

@@ -1,4 +1,4 @@
-// Package scanner decomposes Go type names.
+// Package scanner devalues Go type names.
 //
 // The generator never holds reflect values while rendering: it works on names
 // such as "[]pkg.Foo" or "map[string][]*pkg.Bar" and asks the scanner to report
@@ -24,7 +24,7 @@ func Scan[T QualifiedName](cfg Config, name T, op Op[T], tops tpopts.Options) (
 	return New(cfg, op, tops).Scan(name)
 }
 
-// Scanner decomposes type names, outermost type first.
+// Scanner devalues type names, outermost type first.
 type Scanner[T QualifiedName] struct {
 	cfg  Config
 	op   Op[T]

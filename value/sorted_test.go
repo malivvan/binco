@@ -1,4 +1,4 @@
-package compose_test
+package value_test
 
 import (
 	"bytes"
@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/compose"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -14,26 +14,26 @@ import (
 // same map produces the same bytes on every run, and the result still decodes
 // with an ordinary map codec.
 func TestSortedMapIsDeterministic(t *testing.T) {
-	value := map[int]string{3: "c", 1: "a", 2: "b"}
-	sorted := compose.NewSortedMapSerializer(varnum.Int, compose.String)
+	m := map[int]string{3: "c", 1: "a", 2: "b"}
+	sorted := value.NewSortedMapSerializer(varnum.Int, value.String)
 
-	want := binco.Encode(sorted, value)
+	want := binco.Encode(sorted, m)
 	for range 20 {
-		if got := binco.Encode(sorted, value); !bytes.Equal(got, want) {
+		if got := binco.Encode(sorted, m); !bytes.Equal(got, want) {
 			t.Fatalf("sorted map bytes changed: %v, want %v", got, want)
 		}
 	}
-	if got := sorted.Size(value); got != len(want) {
+	if got := sorted.Size(m); got != len(want) {
 		t.Fatalf("Size = %d, Marshal wrote %d", got, len(want))
 	}
-	decoded, err := binco.Decode(compose.NewMapSerializer(varnum.Int, compose.String), want)
+	decoded, err := binco.Decode(value.NewMapSerializer(varnum.Int, value.String), want)
 	if err != nil {
 		t.Fatalf("Decode with the ordinary map codec: %v", err)
 	}
-	if len(decoded) != len(value) {
-		t.Fatalf("Decode returned %d entries, want %d", len(decoded), len(value))
+	if len(decoded) != len(m) {
+		t.Fatalf("Decode returned %d entries, want %d", len(decoded), len(m))
 	}
-	for k, v := range value {
+	for k, v := range m {
 		if decoded[k] != v {
 			t.Fatalf("Decode[%d] = %q, want %q", k, decoded[k], v)
 		}
@@ -43,9 +43,9 @@ func TestSortedMapIsDeterministic(t *testing.T) {
 // TestSortedMapRejectsShortBuffer checks that a too-small buffer panics with the
 // usual sentinel instead of silently writing a truncated entry.
 func TestSortedMapRejectsShortBuffer(t *testing.T) {
-	value := map[int]int{1: 1, 2: 2}
-	sorted := compose.NewSortedMapSerializer(varnum.Int, varnum.Int)
-	bs := make([]byte, sorted.Size(value)-1)
+	m := map[int]int{1: 1, 2: 2}
+	sorted := value.NewSortedMapSerializer(varnum.Int, varnum.Int)
+	bs := make([]byte, sorted.Size(m)-1)
 
 	defer func() {
 		err, ok := recover().(error)
@@ -53,7 +53,7 @@ func TestSortedMapRejectsShortBuffer(t *testing.T) {
 			t.Fatalf("panic value %v, want ErrBufferTooSmall", err)
 		}
 	}()
-	sorted.Marshal(value, bs)
+	sorted.Marshal(m, bs)
 }
 
 // shortCodec reports two bytes for every value but writes one. It is a broken
@@ -71,7 +71,7 @@ func (shortCodec) Skip(bs []byte) (n int, err error)             { return 2, nil
 // TestSortedMapRejectsInconsistentSize checks that a codec whose Marshal
 // disagrees with its Size is reported rather than corrupting the payload.
 func TestSortedMapRejectsInconsistentSize(t *testing.T) {
-	sorted := compose.NewSortedMapSerializer(varnum.Int, shortCodec{})
+	sorted := value.NewSortedMapSerializer(varnum.Int, shortCodec{})
 
 	defer func() {
 		err, ok := recover().(error)

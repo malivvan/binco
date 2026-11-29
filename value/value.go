@@ -1,4 +1,4 @@
-// Package compose encodes the types that need more than a fixed-width number:
+// Package value encodes the types that need more than a fixed-width number:
 // bools, strings, byte slices, pointers, slices and maps.
 //
 // Lengths are written with varnum.PositiveInt unless a serializer passes another
@@ -11,4 +11,4 @@
 // elements consume no bytes at all is capped by binco.MaxZeroSizeElements.
 // Slices of fixed-width scalars take a bulk copy path when the element codec
 // reports binco.FixedWidth.
-package compose
+package value

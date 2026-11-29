@@ -164,15 +164,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - package: ./compose
+          - package: ./value
             target: FuzzString
-          - package: ./compose
+          - package: ./value
             target: FuzzByteSlice
-          - package: ./compose
+          - package: ./value
             target: FuzzSlice
-          - package: ./compose
+          - package: ./value
             target: FuzzMap
-          - package: ./compose
+          - package: ./value
             target: FuzzPtr
           - package: ./direct
             target: FuzzString
@@ -200,13 +200,13 @@ jobs:
             target: FuzzUnmarshal
           - package: ./stream/varnum
             target: FuzzSkip
-          - package: ./stream/compose
+          - package: ./stream/value
             target: FuzzString
-          - package: ./stream/compose
+          - package: ./stream/value
             target: FuzzByteSlice
-          - package: ./stream/compose
+          - package: ./stream/value
             target: FuzzSlice
-          - package: ./stream/compose
+          - package: ./stream/value
             target: FuzzMap
           - package: ./emitter/scanner
             target: FuzzParseDefinedType

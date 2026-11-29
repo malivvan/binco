@@ -12,11 +12,11 @@ import (
 	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/stream"
-	wcompose "github.com/malivvan/binco/stream/compose"
 	sarropts "github.com/malivvan/binco/stream/config/array"
 	sstropts "github.com/malivvan/binco/stream/config/string"
 	snative "github.com/malivvan/binco/stream/direct"
 	wscalar "github.com/malivvan/binco/stream/scalar"
+	wvalue "github.com/malivvan/binco/stream/value"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
 )
 
@@ -105,7 +105,7 @@ func TestArray(t *testing.T) {
 		t.Fatalf("Unmarshal = (%v, %d, %v)", got, n, err)
 	}
 
-	sliceSerializer := wcompose.NewSliceSerializer(wvarnum.Int)
+	sliceSerializer := wvalue.NewSliceSerializer(wvarnum.Int)
 	short := encodeStream(t, sliceSerializer, []int{1, 2})
 	if _, _, err = serializer.Unmarshal(stream.NewReader(bytes.NewReader(short))); err != binco.ErrWrongLength {
 		t.Fatalf("Unmarshal of a shorter array returned %v, want ErrWrongLength", err)

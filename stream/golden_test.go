@@ -7,16 +7,16 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/stream"
-	wcompose "github.com/malivvan/binco/stream/compose"
 	wdirect "github.com/malivvan/binco/stream/direct"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
+	wvalue "github.com/malivvan/binco/stream/value"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
 	"github.com/malivvan/binco/typeid"
+	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -76,56 +76,56 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 		},
 		{
 			name:         "bool",
-			buffer:       func() []byte { return binco.Encode(compose.Bool, true) },
-			stream:       func() []byte { return streamBytes(t, wcompose.Bool, true) },
-			decodeStream: func(bs []byte) error { return decodeStream(t, wcompose.Bool, bs, true) },
-			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, compose.Bool, bs, true) },
+			buffer:       func() []byte { return binco.Encode(value.Bool, true) },
+			stream:       func() []byte { return streamBytes(t, wvalue.Bool, true) },
+			decodeStream: func(bs []byte) error { return decodeStream(t, wvalue.Bool, bs, true) },
+			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, value.Bool, bs, true) },
 		},
 		{
 			name:         "string",
-			buffer:       func() []byte { return binco.Encode(compose.String, "hello") },
-			stream:       func() []byte { return streamBytes(t, wcompose.String, "hello") },
-			decodeStream: func(bs []byte) error { return decodeStream(t, wcompose.String, bs, "hello") },
-			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, compose.String, bs, "hello") },
+			buffer:       func() []byte { return binco.Encode(value.String, "hello") },
+			stream:       func() []byte { return streamBytes(t, wvalue.String, "hello") },
+			decodeStream: func(bs []byte) error { return decodeStream(t, wvalue.String, bs, "hello") },
+			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, value.String, bs, "hello") },
 		},
 		{
 			name:         "byte slice",
-			buffer:       func() []byte { return binco.Encode(compose.ByteSlice, []byte{1, 2, 3}) },
-			stream:       func() []byte { return streamBytes(t, wcompose.ByteSlice, []byte{1, 2, 3}) },
-			decodeStream: func(bs []byte) error { return decodeStream(t, wcompose.ByteSlice, bs, []byte{1, 2, 3}) },
-			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, compose.ByteSlice, bs, []byte{1, 2, 3}) },
+			buffer:       func() []byte { return binco.Encode(value.ByteSlice, []byte{1, 2, 3}) },
+			stream:       func() []byte { return streamBytes(t, wvalue.ByteSlice, []byte{1, 2, 3}) },
+			decodeStream: func(bs []byte) error { return decodeStream(t, wvalue.ByteSlice, bs, []byte{1, 2, 3}) },
+			decodeBuffer: func(bs []byte) error { return decodeBuffer(t, value.ByteSlice, bs, []byte{1, 2, 3}) },
 		},
 		{
 			name: "slice",
 			buffer: func() []byte {
-				return binco.Encode(compose.NewSliceSerializer(varnum.Int), []int{1, -1, 300})
+				return binco.Encode(value.NewSliceSerializer(varnum.Int), []int{1, -1, 300})
 			},
 			stream: func() []byte {
-				return streamBytes(t, wcompose.NewSliceSerializer(wvarnum.Int), []int{1, -1, 300})
+				return streamBytes(t, wvalue.NewSliceSerializer(wvarnum.Int), []int{1, -1, 300})
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, wcompose.NewSliceSerializer(wvarnum.Int), bs, []int{1, -1, 300})
+				return decodeStream(t, wvalue.NewSliceSerializer(wvarnum.Int), bs, []int{1, -1, 300})
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, compose.NewSliceSerializer(varnum.Int), bs, []int{1, -1, 300})
+				return decodeBuffer(t, value.NewSliceSerializer(varnum.Int), bs, []int{1, -1, 300})
 			},
 		},
 		{
 			name: "sorted map",
 			buffer: func() []byte {
-				return binco.Encode(compose.NewSortedMapSerializer(varnum.Int, varnum.Int),
+				return binco.Encode(value.NewSortedMapSerializer(varnum.Int, varnum.Int),
 					map[int]int{2: 20, 1: 10, 3: 30})
 			},
 			stream: func() []byte {
-				return streamBytes(t, wcompose.NewSortedMapSerializer(wvarnum.Int, wvarnum.Int),
+				return streamBytes(t, wvalue.NewSortedMapSerializer(wvarnum.Int, wvarnum.Int),
 					map[int]int{2: 20, 1: 10, 3: 30})
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, wcompose.NewSortedMapSerializer(wvarnum.Int, wvarnum.Int),
+				return decodeStream(t, wvalue.NewSortedMapSerializer(wvarnum.Int, wvarnum.Int),
 					bs, map[int]int{2: 20, 1: 10, 3: 30})
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, compose.NewSortedMapSerializer(varnum.Int, varnum.Int),
+				return decodeBuffer(t, value.NewSortedMapSerializer(varnum.Int, varnum.Int),
 					bs, map[int]int{2: 20, 1: 10, 3: 30})
 			},
 		},
@@ -182,19 +182,19 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 			name: "pointer",
 			buffer: func() []byte {
 				v := int32(-7)
-				return binco.Encode(compose.NewPtrSerializer(scalar.Int32), &v)
+				return binco.Encode(value.NewPtrSerializer(scalar.Int32), &v)
 			},
 			stream: func() []byte {
 				v := int32(-7)
-				return streamBytes(t, wcompose.NewPtrSerializer(wscalar.Int32), &v)
+				return streamBytes(t, wvalue.NewPtrSerializer(wscalar.Int32), &v)
 			},
 			decodeStream: func(bs []byte) error {
 				v := int32(-7)
-				return decodeStream(t, wcompose.NewPtrSerializer(wscalar.Int32), bs, &v)
+				return decodeStream(t, wvalue.NewPtrSerializer(wscalar.Int32), bs, &v)
 			},
 			decodeBuffer: func(bs []byte) error {
 				v := int32(-7)
-				return decodeBuffer(t, compose.NewPtrSerializer(scalar.Int32), bs, &v)
+				return decodeBuffer(t, value.NewPtrSerializer(scalar.Int32), bs, &v)
 			},
 		},
 	}

@@ -6,8 +6,8 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/compose"
 	"github.com/malivvan/binco/stream/scalar"
+	"github.com/malivvan/binco/stream/value"
 )
 
 // Bool serializes a bool.
@@ -39,11 +39,11 @@ func (s boolView) Unmarshal(r stream.Reader) (v bool, n int, err error) {
 }
 
 func (s boolView) Size(v bool) (n int) {
-	return compose.SizeBool(v)
+	return value.SizeBool(v)
 }
 
 func (s boolView) Skip(r stream.Reader) (n int, err error) {
-	return compose.SkipBool(r)
+	return value.SkipBool(r)
 }
 
 // Byte serializes a byte.

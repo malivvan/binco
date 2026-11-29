@@ -39,18 +39,18 @@ from it.
   `internal/streamio`. It is not public API; the exported behaviour of the
   streaming codecs is unchanged.
 - The packages were renamed before 1.0.0: `codegen` → `emitter`, `wirefmt` →
-  `stream`, `zerocopy` → `direct`, `composite` → `compose`. The wire bytes are
+  `stream`, `zerocopy` → `direct`, `composite` → `value`. The wire bytes are
   unchanged; only import paths, package names and the customary `w…` aliases
   moved.
 - Field directives are now written as trailing comments on the field's line
   (`Born time.Time //binco:time=secutc`); the scanner reads that comment first
   and still accepts a directive in the comment group above the field. Package
   and type directives stay on the line immediately above their declaration.
-- The container package moved from `composite` to `compose` (the
-  `emitter.ComposePkg` rule): import `github.com/malivvan/binco/compose` for
-  `compose.String`, `compose.ByteSlice`, the slices, maps and pointers. The
-  streaming flavour is `stream/compose` and its customary alias in hand-written
-  code is `wcompose`.
+- The container package moved from `composite` to `value` (briefly `compose`,
+  the `emitter.ValuePkg` rule): import `github.com/malivvan/binco/value` for
+  `value.String`, `value.ByteSlice`, the slices, maps and pointers. The
+  streaming flavour is `stream/value` and its customary alias in hand-written
+  code is `wvalue`.
 - The zero-copy package moved from `zerocopy` to `direct` (the
   `emitter.DirectPkg` rule): import `github.com/malivvan/binco/direct` for
   `direct.String`, `direct.ByteSlice`, the array codec and the fast scalars.

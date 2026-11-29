@@ -1,4 +1,4 @@
-package compose_test
+package value_test
 
 import (
 	"bytes"
@@ -7,11 +7,11 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/compose"
 	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
 	mapopts "github.com/malivvan/binco/stream/config/map"
 	slopts "github.com/malivvan/binco/stream/config/slice"
 	stropts "github.com/malivvan/binco/stream/config/string"
+	"github.com/malivvan/binco/stream/value"
 	"github.com/malivvan/binco/stream/varnum"
 )
 
@@ -36,25 +36,25 @@ func TestValidatedLengthsRejectBeforeReading(t *testing.T) {
 	}
 
 	t.Run("string", func(t *testing.T) {
-		ser := compose.NewStringSerializer(
+		ser := value.NewStringSerializer(
 			stropts.WithLenValidator(validator))
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 
 	t.Run("byte slice", func(t *testing.T) {
-		ser := compose.NewByteSliceSerializer(
+		ser := value.NewByteSliceSerializer(
 			bslopts.WithLenValidator(validator))
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 
 	t.Run("slice", func(t *testing.T) {
-		ser := compose.NewSliceSerializer(varnum.Int,
+		ser := value.NewSliceSerializer(varnum.Int,
 			slopts.WithLenValidator[int](validator))
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 
 	t.Run("map", func(t *testing.T) {
-		ser := compose.NewMapSerializer(varnum.Int, varnum.Int,
+		ser := value.NewMapSerializer(varnum.Int, varnum.Int,
 			mapopts.WithLenValidator[int, int](validator))
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})

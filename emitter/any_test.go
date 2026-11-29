@@ -45,8 +45,8 @@ func TestGenerateAnyInterface(t *testing.T) {
 		"case AnyNumberDTM:",
 		"var AnyRecordTypedBinco = typeid.NewSerializer(AnyRecordDTM, AnyRecordBinco)",
 		"anyBinco.Marshal(v.Payload, bs[n:])",
-		"compose.NewMapSerializer[string, any](compose.String, anyBinco",
-		"compose.NewSliceSerializer[any](anyBinco)",
+		"value.NewMapSerializer[string, any](value.String, anyBinco",
+		"value.NewSliceSerializer[any](anyBinco)",
 	)
 }
 
@@ -105,7 +105,7 @@ func TestAddDefinedTypeAnyNeedsRegistration(t *testing.T) {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
 	mustContain(t, generate(t, g),
-		"compose.NewSliceSerializer[any](anyBinco)",
+		"value.NewSliceSerializer[any](anyBinco)",
 		"[]any(v)",
 	)
 }
@@ -234,5 +234,5 @@ func TestGenerateAnyPointerField(t *testing.T) {
 	if err := g.AddStruct(reflect.TypeFor[testdata.AnyPointer]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	mustContain(t, generate(t, g), "compose.NewPtrSerializer[any](anyBinco)")
+	mustContain(t, generate(t, g), "value.NewPtrSerializer[any](anyBinco)")
 }

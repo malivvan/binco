@@ -4,8 +4,8 @@ import (
 	"math"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/scalar"
+	"github.com/malivvan/binco/value"
 )
 
 // Bool serializes a bool.
@@ -39,7 +39,7 @@ func (s boolView) Size(_ bool) (size int) {
 }
 
 func (s boolView) Skip(bs []byte) (n int, err error) {
-	return compose.SkipBool(bs)
+	return value.SkipBool(bs)
 }
 
 // Byte serializes a byte.

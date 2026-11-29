@@ -4,6 +4,6 @@
 // are converted through a small local buffer and written with one call instead
 // of one call per byte. Strings are allocated while decoding, because a wire
 // cannot expose bytes it has not read yet, so this package offers no aliasing
-// advantage over stream/compose; it exists so that generated code can name
+// advantage over stream/value; it exists so that generated code can name
 // the same package in both modes.
 package direct

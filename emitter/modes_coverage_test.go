@@ -21,7 +21,7 @@ func TestNativeRulesHonoursPerTypeOptions(t *testing.T) {
 	if got := rules[TimeSerializerRule]; got != tpopts.TimeUnitNano.Serializer() {
 		t.Fatalf("time rule = %q, want %q", got, tpopts.TimeUnitNano.Serializer())
 	}
-	if got := rules["[]byte"]; got != ComposePkg {
-		t.Fatalf("[]byte rule = %q, want %q", got, ComposePkg)
+	if got := rules["[]byte"]; got != ValuePkg {
+		t.Fatalf("[]byte rule = %q, want %q", got, ValuePkg)
 	}
 }

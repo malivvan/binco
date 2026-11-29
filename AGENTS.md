@@ -89,12 +89,12 @@ make cli-build                    # build the binary as ./binco from ./cmd
 make cli-test cli-vet             # the same checks the test-cli CI job runs
 
 # Faster iteration.
-go test ./compose/ -run TestSorted -v
+go test ./value/ -run TestSorted -v
 go test -short ./...             # skips the generated-code compilation test
 
 # Fuzz targets live behind the "fuzz" build tag.
 go test -tags=fuzz -run='^$' ./...                                  # compile them
-go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./compose
+go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./value
 go test -tags=fuzz -run='^$' -fuzz=FuzzUnmarshal -fuzztime=30s ./varnum
 
 # Offline check: the module must need no network.
@@ -121,7 +121,7 @@ it, and delete it if a stray copy is left behind.
 ├── datatype.go         DTM
 ├── varnum/             LEB128 + ZigZag codecs
 ├── scalar/             fixed-width little-endian codecs and time
-├── compose/            bool, string, []byte, pointer, slice, array-adjacent, map
+├── value/            bool, string, []byte, pointer, slice, array-adjacent, map
 ├── direct/             zero-copy strings/blobs, array codec, fast scalars
 ├── ptrmap/             shared pointers, cycles, Wrap
 ├── typeid/             DTM meta-codec and typed serializers
@@ -149,7 +149,7 @@ it. Build it with an explicit output name (`make cli-build` or
 | `binco` | `binco/stream` | identical |
 | `binco/varnum` | `binco/stream/varnum` | identical |
 | `binco/scalar` | `binco/stream/scalar` | identical |
-| `binco/compose` | `binco/stream/compose` | identical |
+| `binco/value` | `binco/stream/value` | identical |
 | `binco/direct` | `binco/stream/direct` | identical |
 | `binco/ptrmap` | `binco/stream/ptrmap` | identical |
 | `binco/typeid` | `binco/stream/typeid` | identical |
@@ -207,14 +207,14 @@ emitter ──► templates ──► internal/importfix
    │
    ├─► spec ◄── spec/builder ◄── scanner, classifier, typename
    └─► spec/converter
-user code ──► ptrmap, typeid ──► compose, direct ──► varnum, scalar ──► binco
+user code ──► ptrmap, typeid ──► value, direct ──► varnum, scalar ──► binco
                                     │
                               config/* options
 ```
 
 * `binco` knows nothing about the codec packages. It defines the contract, the
   error values and the safety helpers.
-* `varnum`/`scalar`/`compose`/`direct` depend only on `binco`, `config/*` and
+* `varnum`/`scalar`/`value`/`direct` depend only on `binco`, `config/*` and
   each other where a container needs an element codec.
 * `ptrmap` and `typeid` combine codecs; they do not add wire types of their own.
 * `stream/*` mirrors the same layering for streams.
@@ -226,13 +226,13 @@ user code ──► ptrmap, typeid ──► compose, direct ──► varnum, s
 |---------|------|-------|
 | `varnum` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
 | `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
-| `compose` | length-prefixed containers and pointers | per-element interface dispatch |
+| `value` | length-prefixed containers and pointers | per-element interface dispatch |
 | `direct` | aliasing strings/blobs, arrays | scalars converted with `encoding/binary`; arrays validated at construction |
 | `ptrmap` | pointer identity, cycles | typed ids, per-value depth limit, `Wrap` clears the maps |
 | `typeid` | DTM dispatch | positive ids only; typed serializer embeds the id |
 
 A codec family must agree byte for byte with its siblings:
-`varnum`/`scalar`/`direct` on numbers, `compose`/`direct` on strings and
+`varnum`/`scalar`/`direct` on numbers, `value`/`direct` on strings and
 blobs, buffer and stream everywhere.
 
 An `any` (empty interface) field has no runtime codec: the generator emits a DTM
@@ -250,7 +250,7 @@ stream constructor returns `stream.Serializer[T]`), which is all a caller needs.
 
 The generated code names the option packages through the aliases `arropts`,
 `bslopts`, `mapopts`, `slopts` and `stropts`, and the streaming libraries as
-`wcompose`, `wscalar`, ... in hand-written code; keep those spellings.
+`wvalue`, `wscalar`, ... in hand-written code; keep those spellings.
 
 ### 4.5 Limits and safety
 
@@ -277,7 +277,7 @@ import it.
 |---------|----------------|-----------|
 | `le` | little-endian fixed-width coding in a `[]byte` | `scalar`, `direct` |
 | `lew` | the same over an `io.Reader`/`io.Writer` | `stream/scalar`, `stream/direct` |
-| `fixedwidth` | decides whether a slice can be copied in bulk | both `compose` trees |
+| `fixedwidth` | decides whether a slice can be copied in bulk | both `value` trees |
 | `streamio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
 | `importfix` | prunes unused imports, dedupes, groups, gofmts | `emitter` |
 | `modpath` | module and import path validation | `emitter/typename`, `emitter/config/gen` |
@@ -370,7 +370,7 @@ Add*/Register*  ──► spec/builder ──► spec.* ──► text/template 
 | `spec` | the data the templates render |
 | `spec/builder` | reflect type → `spec`, validation of the registration |
 | `spec/converter` | complete name ⇄ full name ⇄ relative name; records referenced packages for imports |
-| `scanner` | decomposes type-name strings; does not use reflect |
+| `scanner` | devalues type-name strings; does not use reflect |
 | `typename` | name types and their parsing |
 | `classifier` | type predicates (defined, struct, interface, primitive, ...) |
 | `config/*` | the public option types |
@@ -455,7 +455,7 @@ The suite is table-driven and lives next to the code. What it covers:
 
 | Package | Targets |
 |---------|---------|
-| `compose` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap`, `FuzzPtr` |
+| `value` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap`, `FuzzPtr` |
 | `direct` | `FuzzString`, `FuzzByteSlice`, `FuzzArray`, `FuzzScalars` |
 | `scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `ptrmap` | `FuzzPointer`, `FuzzPointerSlice` |
@@ -463,7 +463,7 @@ The suite is table-driven and lives next to the code. What it covers:
 | `varnum` | `FuzzUnmarshal` |
 | `stream` | `FuzzStreamDecode` (one value per streaming family: no panic, no over-read, `Skip` agreement) |
 | `stream/varnum` | `FuzzUnmarshal`, `FuzzSkip` |
-| `stream/compose` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
+| `stream/value` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
 | `emitter/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the
@@ -559,7 +559,7 @@ README does not exist, so it cannot drift.
   `PtrMap`, `ReversePtrMap` (per-value, documented) and the generator (per run).
 * **Aliases** in imports: `genopts` (generator), `tpopts`, `stopts`, `fldopts`,
   `veropts`, `intropts`, `arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`,
-  and `w…` for the streaming packages in hand-written code (`wcompose`,
+  and `w…` for the streaming packages in hand-written code (`wvalue`,
   `wdirect`, `wscalar`, `wvarnum`, `wptrmap`, `wtypeid`).
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named
