@@ -337,7 +337,7 @@ func (b Builder) checkUnexported(t reflect.Type) error {
 	return nil
 }
 
-// schemaFingerprint hashes the field names and wire types in declaration order.
+// schemaFingerprint hashes the field names and stream types in declaration order.
 func schemaFingerprint(fields []FieldType) string {
 	var b strings.Builder
 	for _, f := range fields {

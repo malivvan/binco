@@ -68,7 +68,7 @@ A directive is a line comment whose text begins with binco:, either
 "//binco:..." or "// binco:...". The payload after the prefix is a
 semicolon-separated list of parameters. A parameter is one of:
 
-  flag        a bare lowercase identifier: wire, unsafe, hybrid,
+  flag        a bare lowercase identifier: stream, unsafe, hybrid,
               interface, versioned, typed, register, marshaller, ignore,
               underlyingtime
   key=value   split on the first '=', the key a lowercase identifier; the
@@ -87,7 +87,7 @@ first.
 
   // Package people declares the people types.
   //
-  //binco:wire
+  //binco:stream
   package people
 
   //binco:type=1;typed;validator=validatePerson
@@ -105,7 +105,7 @@ SCOPES
 
 PACKAGE SCOPE
 
-  wire                        gen.WithWire()
+  stream                        gen.WithStream()
   unsafe                      gen.WithUnsafe()
   hybrid                   gen.WithHybrid()
   path=<import path>          gen.WithPath(...); overrides go list
@@ -122,7 +122,7 @@ PACKAGE SCOPE
   keyvalidator=<name>         default gen.WithKeyValidator(...)
   time=<unit>                 default gen.WithTimeUnit(...)
 
-import, any and anydefined may be repeated. wire, unsafe and hybrid are
+import, any and anydefined may be repeated. stream, unsafe and hybrid are
 mutually exclusive and generator-wide; the check covers flags hoisted from
 types. The type-option keys are defaults: a type or field setting overrides
 them. A package-scope validator becomes the validator of each struct or
@@ -130,7 +130,7 @@ defined type, not of its fields.
 
 TYPE SCOPE
 
-  wire, unsafe, hybrid     hoisted to the package (see above)
+  stream, unsafe, hybrid     hoisted to the package (see above)
   interface                   an interface dispatcher
   versioned                   a versioned dispatcher
   typed                       an additional g.AddTyped(...)

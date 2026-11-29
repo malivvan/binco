@@ -144,20 +144,20 @@ func TestGenerateAnyIgnoredField(t *testing.T) {
 	mustContain(t, generate(t, g), "func (s anyEventBinco) Marshal(v AnyEvent, bs []byte) (n int) {\n\treturn\n}")
 }
 
-// TestGenerateWireAny checks the wire shape of the dispatcher.
-func TestGenerateWireAny(t *testing.T) {
-	g := newGenerator(t, gen.WithWire())
+// TestGenerateStreamAny checks the stream shape of the dispatcher.
+func TestGenerateStreamAny(t *testing.T) {
+	g := newGenerator(t, gen.WithStream())
 	registerAny(t, g)
 	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"func (s anyBincoImpl) Marshal(v any, w wire.Writer) (n int, err error)",
-		"func (s anyBincoImpl) Unmarshal(r wire.Reader) (v any, n int, err error)",
+		"func (s anyBincoImpl) Marshal(v any, w stream.Writer) (n int, err error)",
+		"func (s anyBincoImpl) Unmarshal(r stream.Reader) (v any, n int, err error)",
 		"return values.OptionalTypeID.Marshal(0, w)",
 		"anyBinco.Marshal(v.Payload, w)",
-		"\"github.com/malivvan/binco/wire/values\"",
+		"\"github.com/malivvan/binco/stream/values\"",
 	)
 }
 

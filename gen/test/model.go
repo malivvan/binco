@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
+	"github.com/malivvan/binco/stream"
+	svarint "github.com/malivvan/binco/stream/varint"
 	"github.com/malivvan/binco/varint"
-	"github.com/malivvan/binco/wire"
-	wvarint "github.com/malivvan/binco/wire/varint"
 )
 
 // Int is a defined integer.
@@ -136,29 +136,29 @@ func (s SelfSerialized) SizeTypedBinco() (size int) {
 	return varint.PositiveInt.Size(int(SelfSerializedType)) + s.SizeBinco()
 }
 
-// WireSelfSerialized implements the wire marshaller interfaces.
-type WireSelfSerialized struct {
+// StreamSelfSerialized implements the stream marshaller interfaces.
+type StreamSelfSerialized struct {
 	V int
 }
 
-// WireSelfSerializedType is its pinned identifier.
-const WireSelfSerializedType binco.Type = 43
+// StreamSelfSerializedType is its pinned identifier.
+const StreamSelfSerializedType binco.Type = 43
 
-func (WireSelfSerialized) Describe() string { return "wire-self" }
+func (StreamSelfSerialized) Describe() string { return "stream-self" }
 
-func (s WireSelfSerialized) MarshalTypedBinco(w wire.Writer) (n int, err error) {
-	n, err = wvarint.PositiveInt.Marshal(int(WireSelfSerializedType), w)
+func (s StreamSelfSerialized) MarshalTypedBinco(w stream.Writer) (n int, err error) {
+	n, err = svarint.PositiveInt.Marshal(int(StreamSelfSerializedType), w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvarint.PositiveInt.Marshal(s.V, w)
+	n1, err = svarint.PositiveInt.Marshal(s.V, w)
 	return n + n1, err
 }
 
-func (s WireSelfSerialized) SizeTypedBinco() (size int) {
-	return wvarint.PositiveInt.Size(int(WireSelfSerializedType)) +
-		wvarint.PositiveInt.Size(s.V)
+func (s StreamSelfSerialized) SizeTypedBinco() (size int) {
+	return svarint.PositiveInt.Size(int(StreamSelfSerializedType)) +
+		svarint.PositiveInt.Size(s.V)
 }
 
 // Namer is a named interface with two implementations.

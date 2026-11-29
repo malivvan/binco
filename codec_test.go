@@ -6,11 +6,11 @@ import (
 	"errors"
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/scalar"
+	"github.com/malivvan/binco/stream"
+	sscalar "github.com/malivvan/binco/stream/scalar"
+	svalues "github.com/malivvan/binco/stream/values"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
-	"github.com/malivvan/binco/wire"
-	wscalar "github.com/malivvan/binco/wire/scalar"
-	wvalues "github.com/malivvan/binco/wire/values"
 	"os/exec"
 	"reflect"
 	"testing"
@@ -338,10 +338,10 @@ func TestHostEndiannessMatchesStdlib(t *testing.T) {
 	}
 }
 
-// TestWireBytesAreLittleEndianOnEveryHost checks that the encoders do not depend
+// TestStreamBytesAreLittleEndianOnEveryHost checks that the encoders do not depend
 // on the host byte order: these are the bytes on a little-endian and on a
 // big-endian machine alike.
-func TestWireBytesAreLittleEndianOnEveryHost(t *testing.T) {
+func TestStreamBytesAreLittleEndianOnEveryHost(t *testing.T) {
 	cases := []struct {
 		name string
 		got  []byte
@@ -359,7 +359,7 @@ func TestWireBytesAreLittleEndianOnEveryHost(t *testing.T) {
 	}
 }
 
-// littleEndianInt32 returns the wire form of one int32, independent of the host.
+// littleEndianInt32 returns the stream form of one int32, independent of the host.
 func littleEndianInt32(v int32) []byte {
 	u := uint32(v)
 	return []byte{byte(u), byte(u >> 8), byte(u >> 16), byte(u >> 24)}
@@ -382,13 +382,13 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 	}
 
 	var buf [64]byte
-	w := wire.NewSliceWriter(buf[:])
-	n, err := wvalues.NewSliceSerializer[int32](wscalar.Int32).Marshal(vals, w)
+	w := stream.NewSliceWriter(buf[:])
+	n, err := svalues.NewSliceSerializer[int32](sscalar.Int32).Marshal(vals, w)
 	if err != nil {
-		t.Fatalf("wire Marshal: %v", err)
+		t.Fatalf("stream Marshal: %v", err)
 	}
 	if got := buf[:n]; !bytes.Equal(got, want) {
-		t.Fatalf("wire slice = %v, want %v", got, want)
+		t.Fatalf("stream slice = %v, want %v", got, want)
 	}
 
 	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32), want)
@@ -477,7 +477,7 @@ func TestArrayCodecIsHostIndependent(t *testing.T) {
 }
 
 // TestBigEndianHost runs only on a big-endian target (ppc64, s390x, mips,
-// mips64). It proves the three things the wire format promises there: the host
+// mips64). It proves the three things the stream format promises there: the host
 // is detected as big-endian, the bulk memory copy is disabled, and every codec
 // still writes little-endian bytes.
 func TestBigEndianHost(t *testing.T) {
@@ -680,7 +680,7 @@ func TestErrors(t *testing.T) {
 }
 
 // TestGoldenVectors pins the bytes of the primitive codecs. The format is a
-// compatibility surface, so a change to any of these vectors is a wire-format
+// compatibility surface, so a change to any of these vectors is a stream-format
 // change and must be deliberate.
 func TestGoldenVectors(t *testing.T) {
 	vectors := []struct {

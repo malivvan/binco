@@ -2,12 +2,12 @@
 import (
 	"fmt"
 	"reflect"
-	{{- if .Wire }}
+	{{- if .Stream }}
 		"github.com/malivvan/binco"
-		"github.com/malivvan/binco/wire"
-		"github.com/malivvan/binco/wire/scalar"
-		"github.com/malivvan/binco/wire/values"
-		"github.com/malivvan/binco/wire/varint"
+		"github.com/malivvan/binco/stream"
+		"github.com/malivvan/binco/stream/scalar"
+		"github.com/malivvan/binco/stream/values"
+		"github.com/malivvan/binco/stream/varint"
 	{{- else }}
 		"github.com/malivvan/binco"
 		"github.com/malivvan/binco/scalar"

@@ -29,7 +29,7 @@ func TestHelpDocumentsCommentFormat(t *testing.T) {
 		"VALUES",
 		"TYPE REFERENCES",
 		"EXAMPLES",
-		"wire, unsafe, hybrid",
+		"stream, unsafe, hybrid",
 		"-check",
 		"path=<import path>",
 		"anydefined=<ref,...>",

@@ -11,17 +11,17 @@ type TemplateFns struct {
 	tmpl *template.Template
 }
 
-// ModImportName is the package name of the API a template targets: binco or wire.
+// ModImportName is the package name of the API a template targets: binco or stream.
 func (f TemplateFns) ModImportName(opts GeneratorOptions) string {
-	if opts.Wire {
-		return "wire"
+	if opts.Stream {
+		return "stream"
 	}
 	return "binco"
 }
 
 // SkipLastParam is the argument a Skip call passes on.
 func (f TemplateFns) SkipLastParam(opts GeneratorOptions) string {
-	if opts.Wire {
+	if opts.Stream {
 		return "r"
 	}
 	return "bs[n:]"
@@ -29,15 +29,15 @@ func (f TemplateFns) SkipLastParam(opts GeneratorOptions) string {
 
 // SkipSignatureLastParam is the last parameter of a Skip signature.
 func (f TemplateFns) SkipSignatureLastParam(opts GeneratorOptions) string {
-	if opts.Wire {
-		return "r wire.Reader"
+	if opts.Stream {
+		return "r stream.Reader"
 	}
 	return "bs []byte"
 }
 
 // UnmarshalLastParam is the argument an Unmarshal call passes on.
 func (f TemplateFns) UnmarshalLastParam(first bool, opts GeneratorOptions) string {
-	if opts.Wire {
+	if opts.Stream {
 		return "r"
 	}
 	if first {
@@ -48,15 +48,15 @@ func (f TemplateFns) UnmarshalLastParam(first bool, opts GeneratorOptions) strin
 
 // UnmarshalSignatureLastParam is the last parameter of an Unmarshal signature.
 func (f TemplateFns) UnmarshalSignatureLastParam(opts GeneratorOptions) string {
-	if opts.Wire {
-		return "r wire.Reader"
+	if opts.Stream {
+		return "r stream.Reader"
 	}
 	return "bs []byte"
 }
 
 // MarshalLastParam is the argument a Marshal call passes on.
 func (f TemplateFns) MarshalLastParam(first bool, opts GeneratorOptions) string {
-	if opts.Wire {
+	if opts.Stream {
 		return "w"
 	}
 	if first {
@@ -67,8 +67,8 @@ func (f TemplateFns) MarshalLastParam(first bool, opts GeneratorOptions) string 
 
 // MarshalSignatureLastParam is the last parameter of a Marshal signature.
 func (f TemplateFns) MarshalSignatureLastParam(opts GeneratorOptions) string {
-	if opts.Wire {
-		return "w wire.Writer"
+	if opts.Stream {
+		return "w stream.Writer"
 	}
 	return "bs []byte"
 }
@@ -94,10 +94,10 @@ func (f TemplateFns) TimeSerializer(topts TypeOptions) string {
 	return topts.TimeUnit.Serializer()
 }
 
-// ByteSliceWire reports whether byte slices need the wire codec.
-func (f TemplateFns) ByteSliceWire(name FullName,
+// ByteSliceStream reports whether byte slices need the stream codec.
+func (f TemplateFns) ByteSliceStream(name FullName,
 	gopts GeneratorOptions) bool {
-	return gopts.Wire && (name == "[]byte" || name == "[]uint8")
+	return gopts.Stream && (name == "[]byte" || name == "[]uint8")
 }
 
 // Minus subtracts b from a, for templates that must compare indices.

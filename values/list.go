@@ -226,7 +226,7 @@ func UnmarshalSliceValidated[T any](bs []byte, elemSerializer binco.Serializer[T
 		}
 	}
 	// A fixed-width element with no element validator takes the same one-copy
-	// path the wire codec uses; the length validator has already run.
+	// path the stream codec uses; the length validator has already run.
 	if elemVl == nil {
 		if width, ok := binco.FixedWidthOf[T](elemSerializer); ok {
 			return unmarshalFixedSlice[T](bs, n, length, width)

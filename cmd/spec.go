@@ -25,7 +25,7 @@ func (p *Package) Directed() bool {
 
 // GenConfig is the package-scope configuration.
 type GenConfig struct {
-	Wire    bool
+	Stream  bool
 	Mode    gen.Mode
 	Path    string // "" means the import path reported by go list
 	Package string // "" means the package name reported by go list
@@ -77,7 +77,7 @@ type Type struct {
 
 	// Serializer is the WithSerializer name ("" means none).
 	Serializer string
-	// Type is the pinned wire identifier (0 means none).
+	// Type is the pinned stream identifier (0 means none).
 	Type int
 	// Typed adds the typed serializer after the base one.
 	Typed bool
@@ -301,13 +301,13 @@ func (p *refParser) ident() string {
 // checkModeFlags rejects a directive that selects more than one mode.
 func checkModeFlags(ps params) error {
 	n := 0
-	for _, flag := range []string{"wire", "unsafe", "hybrid"} {
+	for _, flag := range []string{"stream", "unsafe", "hybrid"} {
 		if ps.has(flag) {
 			n++
 		}
 	}
 	if n > 1 {
-		return fmt.Errorf("wire, unsafe and hybrid are mutually exclusive")
+		return fmt.Errorf("stream, unsafe and hybrid are mutually exclusive")
 	}
 	return nil
 }
@@ -467,11 +467,11 @@ func applyGenParams(gc *GenConfig, ps params) error {
 
 // applyTypeParams fills one type declaration. The mode flags are returned so the
 // package can hoist and reconcile them.
-func applyTypeParams(t *Type, ps params) (wire, unsafe, notUnsafe bool, err error) {
+func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err error) {
 	if err = checkModeFlags(ps); err != nil {
 		return false, false, false, err
 	}
-	wire, unsafe, notUnsafe = ps.has("wire"), ps.has("unsafe"), ps.has("hybrid")
+	stream, unsafe, notUnsafe = ps.has("stream"), ps.has("unsafe"), ps.has("hybrid")
 	t.Interface = ps.has("interface")
 	t.Versioned = ps.has("versioned")
 	t.Typed = ps.has("typed")
@@ -585,7 +585,7 @@ func applyTypeParams(t *Type, ps params) (wire, unsafe, notUnsafe bool, err erro
 			return false, false, false, fmt.Errorf("versions: exactly one current version is required, got %d", current)
 		}
 	}
-	return wire, unsafe, notUnsafe, nil
+	return stream, unsafe, notUnsafe, nil
 }
 
 // applyFieldParams fills one field's options.

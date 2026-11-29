@@ -15,7 +15,7 @@ import (
 // the compiler keeps a field option out of a struct call and a struct option out
 // of a type call:
 //
-//	GeneratorOption  NewGenerator: WithPath, WithPackage, WithImport, WithWire, ...
+//	GeneratorOption  NewGenerator: WithPath, WithPackage, WithImport, WithStream, ...
 //	TypeOption       AddDefinedType, AddTyped: WithNumEncoding, WithTimeUnit, ...
 //	FieldOption      one entry of StructOptions.Fields: WithFieldIgnore, WithFieldType
 //	StructOption     AddStruct: WithStructValidator, WithField, WithUnderlyingTime
@@ -38,14 +38,14 @@ type GeneratorOptions struct {
 
 	Imports         []string
 	SerializerNames map[reflect.Type]string
-	// Types pins the wire identifier of a type that is registered as a versioned
+	// Types pins the stream identifier of a type that is registered as a versioned
 	// type or as an interface implementation. Without it the generator numbers
 	// the types in registration order, so adding or removing one renumbers the
 	// others and old payloads decode as the wrong type.
 	Types map[reflect.Type]binco.Type
 
-	Mode Mode
-	Wire bool
+	Mode   Mode
+	Stream bool
 
 	// Logger receives the warnings the generator produces, such as a type
 	// parameter without an explicit import alias. Library code must not write to
@@ -144,7 +144,7 @@ func WithLogger(logger *log.Logger) GeneratorOption {
 	}
 }
 
-// WithType pins the wire identifier of a type that is registered as a versioned
+// WithType pins the stream identifier of a type that is registered as a versioned
 // type or as an interface implementation.
 //
 // Identifiers are written to the payload and cannot change without breaking
@@ -179,10 +179,10 @@ func WithHybrid() GeneratorOption {
 	}
 }
 
-// WithWire generates codecs for readers and writers instead of byte slices.
-func WithWire() GeneratorOption {
+// WithStream generates codecs for readers and writers instead of byte slices.
+func WithStream() GeneratorOption {
 	return func(o *GeneratorOptions) (err error) {
-		o.Wire = true
+		o.Stream = true
 		return
 	}
 }

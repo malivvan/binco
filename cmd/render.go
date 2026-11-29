@@ -192,8 +192,8 @@ func (r *renderer) genOptLines() []string {
 		out = append(out, fmt.Sprintf("gen.WithPackage(%s)", quote(r.pkg.Gen.Package)))
 	}
 	switch {
-	case r.pkg.Gen.Wire:
-		out = append(out, "gen.WithWire()")
+	case r.pkg.Gen.Stream:
+		out = append(out, "gen.WithStream()")
 	case r.pkg.Gen.Mode == gen.ModeUnsafe:
 		out = append(out, "gen.WithUnsafe()")
 	case r.pkg.Gen.Mode == gen.ModeHybrid:

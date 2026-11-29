@@ -69,7 +69,7 @@ func writeTestPackage(t *testing.T, moduleDir string) string {
 	}
 	src := `// Package people is the end-to-end fixture.
 //
-//binco:wire
+//binco:stream
 package people
 
 import "time"
@@ -171,7 +171,7 @@ func TestEndToEnd(t *testing.T) {
 	for _, want := range []string{
 		"PersonBinco", "PersonTypedBinco", "PersonType",
 		"CountBinco", "KindBinco",
-		"wire", // wire mode
+		"stream", // stream mode
 	} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("generated source does not contain %q", want)

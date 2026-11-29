@@ -76,8 +76,8 @@ func TestGeneratorOptions(t *testing.T) {
 	if err := gen.WithHybrid()(&o); err != nil || o.Mode != gen.ModeHybrid {
 		t.Fatalf("WithHybrid = (%v, %v)", o.Mode, err)
 	}
-	if err := gen.WithWire()(&o); err != nil || !o.Wire {
-		t.Fatalf("WithWire = (%v, %v)", o.Wire, err)
+	if err := gen.WithStream()(&o); err != nil || !o.Stream {
+		t.Fatalf("WithStream = (%v, %v)", o.Stream, err)
 	}
 }
 
@@ -96,13 +96,13 @@ func TestApplyGeneratorOptions(t *testing.T) {
 	o := gen.NewGeneratorOptions()
 	ops := []gen.GeneratorOption{
 		gen.WithPath("github.com/user/project"),
-		gen.WithWire(),
+		gen.WithStream(),
 		nil,
 	}
 	if err := gen.ApplyGeneratorOptions(ops, &o); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
-	if o.PkgPath != "github.com/user/project" || !o.Wire {
+	if o.PkgPath != "github.com/user/project" || !o.Stream {
 		t.Fatalf("unexpected options %+v", o)
 	}
 

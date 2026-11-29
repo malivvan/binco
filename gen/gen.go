@@ -4,14 +4,14 @@
 // write by hand: one method each for Marshal, Unmarshal, Size and Skip, with the
 // codecs of this module inlined. The output depends on the options given to
 // NewGenerator: the portable codecs by default, the zero-copy ones with
-// WithUnsafe or WithHybrid, and the wire signatures with WithWire.
+// WithUnsafe or WithHybrid, and the stream signatures with WithStream.
 //
 // Add types with AddDefinedType, AddStruct, AddInterface, AddVersioned and their
 // companions, then call Generate and write the returned bytes to a file.
 //
 // The generator reports problems instead of panicking: a malformed validator or
 // migration expression, an unexported field of a foreign struct, two types that
-// would receive the same name and two types that would receive the same wire
+// would receive the same name and two types that would receive the same stream
 // identifier all fail the Add* call or Generate with an error that wraps
 // ErrCodeGenFailed or ErrNameCollision. Every generated struct also carries a
 // SchemaFingerprint constant, a hash of its field names and types that makes a
@@ -259,7 +259,7 @@ func (g *Generator) templateImports() []string {
 	return imports
 }
 
-// addType records the wire identifiers of one registration group.
+// addType records the stream identifiers of one registration group.
 //
 // A type that AddTyped already wrapped had its identifier recorded in
 // typedTypes; the group now declares it, so the pending declaration is dropped.
@@ -270,7 +270,7 @@ func (g *Generator) addType(entries []typeEntry) {
 	g.typeGroups = append(g.typeGroups, entries)
 }
 
-// entryFor names one type that receives a wire identifier.
+// entryFor names one type that receives a stream identifier.
 func (g *Generator) entryFor(t reflect.Type) (entry typeEntry, err error) {
 	cname, err := TypeCompleteName(t)
 	if err != nil {
@@ -287,7 +287,7 @@ func (g *Generator) entryFor(t reflect.Type) (entry typeEntry, err error) {
 }
 
 // RegisterVersioned registers every version of t and generates the versioned
-// serializer: it adds the serializer for each version, gives each one a wire
+// serializer: it adds the serializer for each version, gives each one a stream
 // identifier, adds the typed serializers and then builds the dispatcher.
 //
 // It is the convenient form of AddStruct/AddDefinedType, AddTyped and
@@ -328,7 +328,7 @@ func (g *Generator) RegisterVersioned(t reflect.Type,
 
 // RegisterInterface registers the implementations of an interface and generates
 // its serializer: it adds the serializer for every implementation, gives each
-// one a wire identifier, adds the typed serializers and then builds the
+// one a stream identifier, adds the typed serializers and then builds the
 // dispatcher.
 //
 // It is the convenient form of AddStruct/AddDefinedType, AddTyped and
@@ -438,7 +438,7 @@ func (g *Generator) AddInterface(t reflect.Type, opts ...InterfaceOption) (
 	return
 }
 
-// AddTyped generates the typed serializer for t: the wire identifier followed by
+// AddTyped generates the typed serializer for t: the stream identifier followed by
 // the payload, and declares the identifier constant it refers to.
 //
 // The serializer for the type itself must already be registered.
@@ -619,7 +619,7 @@ type queuedTemplate struct {
 	typeData any
 }
 
-// typeEntry is one type that receives a wire identifier.
+// typeEntry is one type that receives a stream identifier.
 type typeEntry struct {
 	Name     string
 	FullName FullName

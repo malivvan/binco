@@ -62,26 +62,26 @@ func scanPackage(dir string) (*Package, error) {
 	return pkg, nil
 }
 
-// modeSelection tracks the wire/unsafe/hybrid flags, which are
+// modeSelection tracks the stream/unsafe/hybrid flags, which are
 // generator-wide even when they appear on a type.
 type modeSelection struct {
 	set       bool
-	wire      bool
+	stream    bool
 	unsafe    bool
 	notUnsafe bool
 	where     string
 }
 
 // add records the mode flags found in one directive group.
-func (m *modeSelection) add(wire, unsafe, notUnsafe bool, where string) error {
-	if !wire && !unsafe && !notUnsafe {
+func (m *modeSelection) add(stream, unsafe, notUnsafe bool, where string) error {
+	if !stream && !unsafe && !notUnsafe {
 		return nil
 	}
 	if !m.set {
-		*m = modeSelection{set: true, wire: wire, unsafe: unsafe, notUnsafe: notUnsafe, where: where}
+		*m = modeSelection{set: true, stream: stream, unsafe: unsafe, notUnsafe: notUnsafe, where: where}
 		return nil
 	}
-	if m.wire != wire || m.unsafe != unsafe || m.notUnsafe != notUnsafe {
+	if m.stream != stream || m.unsafe != unsafe || m.notUnsafe != notUnsafe {
 		return fmt.Errorf("conflicting mode flags: %s and %s", m.where, where)
 	}
 	return nil
@@ -93,8 +93,8 @@ func (m *modeSelection) apply(pkg *Package) {
 		return
 	}
 	switch {
-	case m.wire:
-		pkg.Gen.Wire = true
+	case m.stream:
+		pkg.Gen.Stream = true
 	case m.unsafe:
 		pkg.Gen.Mode = gen.ModeUnsafe
 	case m.notUnsafe:
@@ -114,7 +114,7 @@ func scanFile(fset *token.FileSet, file *ast.File, pkg *Package, mode *modeSelec
 		if err = applyGenParams(&pkg.Gen, validated); err != nil {
 			return err
 		}
-		if err = mode.add(validated.has("wire"), validated.has("unsafe"), validated.has("hybrid"),
+		if err = mode.add(validated.has("stream"), validated.has("unsafe"), validated.has("hybrid"),
 			"the package directive"); err != nil {
 			return err
 		}
@@ -171,14 +171,14 @@ func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
 			return fmt.Errorf("%s: an interface needs the interface or versioned flag", ts.Name.Name)
 		}
 	}
-	wire, unsafe, notUnsafe, err := applyTypeParams(ty, validated)
+	stream, unsafe, notUnsafe, err := applyTypeParams(ty, validated)
 	if err != nil {
 		return fmt.Errorf("%s: %w", ts.Name.Name, err)
 	}
 	if err = validateGenericDecl(ts, ty); err != nil {
 		return err
 	}
-	if err = mode.add(wire, unsafe, notUnsafe, "the directive of "+ts.Name.Name); err != nil {
+	if err = mode.add(stream, unsafe, notUnsafe, "the directive of "+ts.Name.Name); err != nil {
 		return err
 	}
 	switch ty.Kind {

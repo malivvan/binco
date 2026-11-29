@@ -19,7 +19,7 @@ type codecRef struct {
 }
 
 // stdlibDefinedTypes maps a defined standard-library type to the underlying
-// type whose codec is wire-compatible with it. The mapping is deliberately
+// type whose codec is stream-compatible with it. The mapping is deliberately
 // small: a user-defined type keeps the generated <Type>Binco convention, and a
 // standard-library type that is not listed is rejected by SerializerFns.Validate
 // instead of producing a dangling reference.
@@ -74,8 +74,8 @@ func portableRules(tops TypeOptions) map[string]codecRef {
 // nativeRules maps a Go type to the codec that encodes it in unsafe mode.
 //
 // The buffer tree has a zero-copy codec for strings and byte slices, so the
-// unsafe mode names StringView and ByteSliceView. A wire cannot hand out bytes
-// it has not read yet, so the wire rules keep the copying codec of wire/values.
+// unsafe mode names StringView and ByteSliceView. A stream cannot hand out bytes
+// it has not read yet, so the stream rules keep the copying codec of stream/values.
 func nativeRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
 	var (
 		m              = make(map[string]codecRef)
@@ -90,7 +90,7 @@ func nativeRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
 	if tops.TimeUnit != TimeUnitUndefined {
 		timeSerializer = tops.TimeUnit.Serializer()
 	}
-	if opts.Wire {
+	if opts.Stream {
 		stringRef = codecRef{pkg: valuesPkg}
 		byteSliceRef = codecRef{pkg: valuesPkg}
 	}

@@ -127,7 +127,7 @@ func (s u64Codec) Skip(bs []byte) (n int, err error) {
 	return SkipInteger64(bs)
 }
 
-// Uint serializes a uint. The wire width is always 64 bits, whatever the
+// Uint serializes a uint. The stream width is always 64 bits, whatever the
 // host word size is; values that do not fit the host uint are ErrOverflow.
 var Uint = uintWordCodec{}
 
@@ -253,7 +253,7 @@ func (s i64Codec) Skip(bs []byte) (n int, err error) {
 	return SkipInteger64(bs)
 }
 
-// Int serializes an int. The wire width is always 64 bits, whatever the
+// Int serializes an int. The stream width is always 64 bits, whatever the
 // host word size is; values that do not fit the host int are ErrOverflow.
 var Int = intWordCodec{}
 

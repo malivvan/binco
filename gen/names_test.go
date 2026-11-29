@@ -339,7 +339,7 @@ func TestSerializerFnsCustomNames(t *testing.T) {
 
 func TestTemplateFns(t *testing.T) {
 	f := TemplateFns{}
-	wire := GeneratorOptions{Wire: true}
+	stream := GeneratorOptions{Stream: true}
 
 	if !f.PtrType("*int") || f.PtrType("int") {
 		t.Fatal("PtrType misclassified a name")
@@ -353,11 +353,11 @@ func TestTemplateFns(t *testing.T) {
 	if f.Minus(5, 2) != 3 {
 		t.Fatal("Minus is wrong")
 	}
-	if !f.ByteSliceWire("[]byte", wire) || !f.ByteSliceWire("[]uint8", wire) {
-		t.Fatal("ByteSliceWire should be true for byte slices in wire mode")
+	if !f.ByteSliceStream("[]byte", stream) || !f.ByteSliceStream("[]uint8", stream) {
+		t.Fatal("ByteSliceStream should be true for byte slices in stream mode")
 	}
-	if f.ByteSliceWire("[]int", wire) || f.ByteSliceWire("[]byte", GeneratorOptions{}) {
-		t.Fatal("ByteSliceWire should be false otherwise")
+	if f.ByteSliceStream("[]int", stream) || f.ByteSliceStream("[]byte", GeneratorOptions{}) {
+		t.Fatal("ByteSliceStream should be false otherwise")
 	}
 	if got := f.TimeSerializer(TypeOptions{TimeUnit: TimeUnitNano}); got != "TimeUnixNano" {
 		t.Fatalf("TimeSerializer = %q", got)
@@ -369,16 +369,16 @@ func TestTemplateFns(t *testing.T) {
 	if got := f.MarshalSignatureLastParam(GeneratorOptions{}); got != "bs []byte" {
 		t.Fatalf("MarshalSignatureLastParam = %q", got)
 	}
-	if got := f.MarshalSignatureLastParam(wire); got != "w wire.Writer" {
+	if got := f.MarshalSignatureLastParam(stream); got != "w stream.Writer" {
 		t.Fatalf("MarshalSignatureLastParam = %q", got)
 	}
 	if got := f.UnmarshalSignatureLastParam(GeneratorOptions{}); got != "bs []byte" {
 		t.Fatalf("UnmarshalSignatureLastParam = %q", got)
 	}
-	if got := f.UnmarshalSignatureLastParam(wire); got != "r wire.Reader" {
+	if got := f.UnmarshalSignatureLastParam(stream); got != "r stream.Reader" {
 		t.Fatalf("UnmarshalSignatureLastParam = %q", got)
 	}
-	if got := f.SkipSignatureLastParam(wire); got != "r wire.Reader" {
+	if got := f.SkipSignatureLastParam(stream); got != "r stream.Reader" {
 		t.Fatalf("SkipSignatureLastParam = %q", got)
 	}
 	if got := f.MarshalLastParam(true, GeneratorOptions{}); got != "bs" {
@@ -387,7 +387,7 @@ func TestTemplateFns(t *testing.T) {
 	if got := f.MarshalLastParam(false, GeneratorOptions{}); got != "bs[n:]" {
 		t.Fatalf("MarshalLastParam = %q", got)
 	}
-	if got := f.MarshalLastParam(true, wire); got != "w" {
+	if got := f.MarshalLastParam(true, stream); got != "w" {
 		t.Fatalf("MarshalLastParam = %q", got)
 	}
 	if got := f.UnmarshalLastParam(true, GeneratorOptions{}); got != "bs" {
@@ -396,16 +396,16 @@ func TestTemplateFns(t *testing.T) {
 	if got := f.UnmarshalLastParam(false, GeneratorOptions{}); got != "bs[n:]" {
 		t.Fatalf("UnmarshalLastParam = %q", got)
 	}
-	if got := f.UnmarshalLastParam(false, wire); got != "r" {
+	if got := f.UnmarshalLastParam(false, stream); got != "r" {
 		t.Fatalf("UnmarshalLastParam = %q", got)
 	}
 	if got := f.SkipLastParam(GeneratorOptions{}); got != "bs[n:]" {
 		t.Fatalf("SkipLastParam = %q", got)
 	}
-	if got := f.SkipLastParam(wire); got != "r" {
+	if got := f.SkipLastParam(stream); got != "r" {
 		t.Fatalf("SkipLastParam = %q", got)
 	}
-	if got := f.ModImportName(wire); got != "wire" {
+	if got := f.ModImportName(stream); got != "stream" {
 		t.Fatalf("ModImportName = %q", got)
 	}
 	if got := f.ModImportName(GeneratorOptions{}); got != "binco" {

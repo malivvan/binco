@@ -8,8 +8,8 @@
 {{- if gt .Index 0 }}
 	{{- $nVar = "n1" }}
 {{- end }}
-{{- if .Gops.Wire }}
-{{ $nVar }}, err = wire.SkipBudget({{ $fieldSerializer }}, {{ $ulp }}, budget)
+{{- if .Gops.Stream }}
+{{ $nVar }}, err = stream.SkipBudget({{ $fieldSerializer }}, {{ $ulp }}, budget)
 {{- else }}
 {{ $nVar }}, err = binco.SkipBudget({{ $fieldSerializer }}, {{ $ulp }}, budget)
 {{- end }}

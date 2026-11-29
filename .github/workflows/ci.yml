@@ -65,7 +65,7 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
-  # int and uint use the same 64-bit wire width on every architecture; this job
+  # int and uint use the same 64-bit stream width on every architecture; this job
   # covers the 32-bit build, where the range checks that report ErrOverflow live,
   # without the race detector, which 386 does not support.
   test-386:
@@ -88,7 +88,7 @@ jobs:
       - name: Test
         run: go test ./...
 
-  # Every target Go supports must build. The wire format is little-endian and no
+  # Every target Go supports must build. The stream format is little-endian and no
   # codec assumes a host word size, but only a cross-build proves it: this job
   # compiles every entry of `go tool dist list` and then compiles the test files
   # on a representative cross-section, including big-endian hosts (ppc64, s390x,
@@ -208,37 +208,37 @@ jobs:
           # varint
           - package: ./varint
             target: FuzzUnmarshal
-          # wire
-          - package: ./wire
-            target: FuzzWireDecode
-          # wire/varint
-          - package: ./wire/varint
+          # stream
+          - package: ./stream
+            target: FuzzStreamDecode
+          # stream/varint
+          - package: ./stream/varint
             target: FuzzUnmarshal
-          - package: ./wire/varint
+          - package: ./stream/varint
             target: FuzzSkip
-          # wire/scalar
-          - package: ./wire/scalar
+          # stream/scalar
+          - package: ./stream/scalar
             target: FuzzFixedWidth
-          - package: ./wire/scalar
+          - package: ./stream/scalar
             target: FuzzTime
-          # wire/values
-          - package: ./wire/values
+          # stream/values
+          - package: ./stream/values
             target: FuzzString
-          - package: ./wire/values
+          - package: ./stream/values
             target: FuzzBytes
-          - package: ./wire/values
+          - package: ./stream/values
             target: FuzzSlice
-          - package: ./wire/values
+          - package: ./stream/values
             target: FuzzArray
-          - package: ./wire/values
+          - package: ./stream/values
             target: FuzzMap
-          - package: ./wire/values
+          - package: ./stream/values
             target: FuzzPointer
-          - package: ./wire/values
+          - package: ./stream/values
             target: FuzzPointerSlice
-          - package: ./wire/values
+          - package: ./stream/values
             target: FuzzType
-          - package: ./wire/values
+          - package: ./stream/values
             target: FuzzTyped
           # gen
           - package: ./gen

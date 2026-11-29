@@ -7,13 +7,13 @@ import (
 )
 
 // TestSkipSignatureParameter checks the byte-slice spelling used by the
-// non-wire templates.
+// non-stream templates.
 func TestSkipSignatureParameter(t *testing.T) {
 	if got := (gen.TemplateFns{}).SkipSignatureLastParam(gen.GeneratorOptions{}); got != "bs []byte" {
 		t.Fatalf("SkipSignatureLastParam = %q, want %q", got, "bs []byte")
 	}
-	if got := (gen.TemplateFns{}).SkipSignatureLastParam(gen.GeneratorOptions{Wire: true}); got != "r wire.Reader" {
-		t.Fatalf("SkipSignatureLastParam(wire) = %q", got)
+	if got := (gen.TemplateFns{}).SkipSignatureLastParam(gen.GeneratorOptions{Stream: true}); got != "r stream.Reader" {
+		t.Fatalf("SkipSignatureLastParam(stream) = %q", got)
 	}
 }
 

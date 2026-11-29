@@ -1,7 +1,7 @@
 {{/* gen.InterfaceType */}}
 {{- $v := Serializer.Val . }}
 {{- $mlp := Tmpl.MarshalLastParam true .Gops }}
-{{- if .Gops.Wire }}
+{{- if .Gops.Stream }}
 if err = s.depth.Enter(); err != nil {
 	return
 }

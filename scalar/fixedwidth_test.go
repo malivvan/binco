@@ -10,7 +10,7 @@ import (
 )
 
 // TestFixedWidth checks the value that lets a slice of fixed-width elements be
-// copied in one go. Every scalar and timestamp codec reports its wire width.
+// copied in one go. Every scalar and timestamp codec reports its stream width.
 func TestFixedWidth(t *testing.T) {
 	codecs := []struct {
 		name string

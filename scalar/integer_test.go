@@ -93,7 +93,7 @@ func TestShortInput(t *testing.T) {
 	}
 }
 
-// TestWord checks the host-width helpers: the wire width is always 64 bits, and
+// TestWord checks the host-width helpers: the stream width is always 64 bits, and
 // Skip applies the same overflow rule as the reader.
 
 func TestWord(t *testing.T) {
@@ -159,5 +159,5 @@ func TestPutShortBuffer(t *testing.T) {
 	}
 }
 
-// TestWriteRead checks every width: the wire and the buffer implementations
+// TestWriteRead checks every width: the stream and the buffer implementations
 // must produce the same bytes, and each value must read back.

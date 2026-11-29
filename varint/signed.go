@@ -122,7 +122,7 @@ func (s i64Codec) Skip(bs []byte) (n int, err error) {
 	return Uint64.Skip(bs)
 }
 
-// Int serializes an int. The wire width is always 64 bits, whatever the host
+// Int serializes an int. The stream width is always 64 bits, whatever the host
 // word size is, so a payload written on amd64 reads back on a 32-bit build.
 // Values that do not fit the host int are reported as ErrOverflow.
 var Int = intWordCodec{}

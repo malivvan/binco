@@ -82,7 +82,7 @@ const Uint16MaxLastByte byte = 3
 // Uint8MaxLastByte is the largest final byte of a uint8 varint.
 const Uint8MaxLastByte byte = 1
 
-// IntWordBits is the wire width of the int and uint codecs.
+// IntWordBits is the stream width of the int and uint codecs.
 //
 // The width does not follow the host: an int is always encoded and decoded as
 // a 64-bit value, and a 32-bit build reports ErrOverflow for values it cannot
@@ -90,10 +90,10 @@ const Uint8MaxLastByte byte = 1
 // every other one.
 const IntWordBits = 64
 
-// IntWordBytes is the wire width of int and uint in bytes.
+// IntWordBytes is the stream width of int and uint in bytes.
 const IntWordBytes = IntWordBits / 8
 
-// IntFromWord narrows a 64-bit wire value to the host int, reporting ErrOverflow
+// IntFromWord narrows a 64-bit stream value to the host int, reporting ErrOverflow
 // when it does not fit.
 //
 // width is the bit size of the destination int; callers pass strconv.IntSize.
@@ -106,7 +106,7 @@ func IntFromWord(raw int64, width int) (int, error) {
 	return int(raw), nil
 }
 
-// UintFromWord narrows a 64-bit wire value to the host uint, reporting ErrOverflow
+// UintFromWord narrows a 64-bit stream value to the host uint, reporting ErrOverflow
 // when it does not fit. It is the unsigned counterpart of IntFromWord.
 func UintFromWord(raw uint64, width int) (uint, error) {
 	if width <= 32 && raw > math.MaxUint32 {
@@ -130,7 +130,7 @@ type FixedWidth interface {
 // HostLittleEndian reports whether the host stores multi-byte values least
 // significant byte first.
 //
-// The bulk slice path copies memory directly, which is only the wire format on a
+// The bulk slice path copies memory directly, which is only the stream format on a
 // little-endian host; elsewhere the codecs fall back to the element serializer.
 //
 // The value comes from encoding/binary's build-tag-based NativeEndian, not from
@@ -142,7 +142,7 @@ var HostLittleEndian = binary.NativeEndian.Uint16([]byte{1, 0}) == 1
 // slice codecs to copy a whole slice in one step.
 //
 // It reports false when serializer does not implement FixedWidth, when the host
-// is big-endian (so the raw bytes are not the wire format), and when the width
+// is big-endian (so the raw bytes are not the stream format), and when the width
 // it reports is not the size of T.
 func FixedWidthOf[T any](serializer any) (width int, ok bool) {
 	codec, isFixed := serializer.(FixedWidth)

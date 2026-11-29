@@ -152,7 +152,7 @@ func (s posI64Codec) Skip(bs []byte) (n int, err error) {
 
 // PositiveInt serializes a non-negative int without ZigZag mapping.
 //
-// The wire width is always 64 bits. A value that does not fit the host int, or
+// The stream width is always 64 bits. A value that does not fit the host int, or
 // a negative value, is reported as ErrOverflow.
 var PositiveInt = positiveIntWordCodec{}
 

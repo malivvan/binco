@@ -18,7 +18,7 @@ var {{ $serializerVar }} = {{ $serializerType }}{}
 
 type {{ $serializerType }} struct{}
 
-func (s {{ $serializerType }}) Marshal({{ $v }} {{ $type }}, {{ $mslp }}) (n int {{ if .Gops.Wire }} , err error {{ end }}) {
+func (s {{ $serializerType }}) Marshal({{ $v }} {{ $type }}, {{ $mslp }}) (n int {{ if .Gops.Stream }} , err error {{ end }}) {
   return {{ $fieldSerializer }}.Marshal({{ $ft }}({{ $v }}), {{ $mlp }})
 }
 
@@ -35,8 +35,8 @@ func (s {{ $serializerType }}) Unmarshal({{ $uslp }}) ({{ $v }} {{ $type }}, n i
 }
 
 
-func (s {{ $serializerType }}) UnmarshalBudget({{ if .Gops.Wire }}r wire.Reader{{ else }}bs []byte{{ end }}, budget *binco.Budget) ({{ $v }} {{ $type }}, n int, err error) {
-  tmp, n, err := {{ if .Gops.Wire }}wire.UnmarshalBudget({{ $fieldSerializer }}, {{ $ulp }}, budget){{ else }}binco.UnmarshalBudget({{ $fieldSerializer }}, {{ $ulp }}, budget){{ end }}
+func (s {{ $serializerType }}) UnmarshalBudget({{ if .Gops.Stream }}r stream.Reader{{ else }}bs []byte{{ end }}, budget *binco.Budget) ({{ $v }} {{ $type }}, n int, err error) {
+  tmp, n, err := {{ if .Gops.Stream }}stream.UnmarshalBudget({{ $fieldSerializer }}, {{ $ulp }}, budget){{ else }}binco.UnmarshalBudget({{ $fieldSerializer }}, {{ $ulp }}, budget){{ end }}
   if err != nil {
     return
   }
@@ -47,8 +47,8 @@ func (s {{ $serializerType }}) UnmarshalBudget({{ if .Gops.Wire }}r wire.Reader{
   return
 }
 
-func (s {{ $serializerType }}) SkipBudget({{ if .Gops.Wire }}r wire.Reader{{ else }}bs []byte{{ end }}, budget *binco.Budget) (n int, err error) {
-  return {{ if .Gops.Wire }}wire.SkipBudget({{ $fieldSerializer }}, {{ $ulp }}, budget){{ else }}binco.SkipBudget({{ $fieldSerializer }}, {{ $ulp }}, budget){{ end }}
+func (s {{ $serializerType }}) SkipBudget({{ if .Gops.Stream }}r stream.Reader{{ else }}bs []byte{{ end }}, budget *binco.Budget) (n int, err error) {
+  return {{ if .Gops.Stream }}stream.SkipBudget({{ $fieldSerializer }}, {{ $ulp }}, budget){{ else }}binco.SkipBudget({{ $fieldSerializer }}, {{ $ulp }}, budget){{ end }}
 }
 
 func (s {{ $serializerType }}) Size({{ $v }} {{ $type }}) (size int) {

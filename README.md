@@ -2,7 +2,7 @@
 
 `binco` - short for **bin**ary **co**dec - is a fast and efficient binary encoding for golang:
 codecs for every built-in type, a zero-copy fast path, pointer mapping for
-graphs, type identifiers for polymorphic data, a wire API, and a code
+graphs, type identifiers for polymorphic data, a stream API, and a code
 generator that writes serializers for your own types.
 
 The format is schema-driven. Sender and receiver share the same type definitions,
@@ -30,9 +30,9 @@ conventions and commands if you are changing the library itself.
 | Encode and decode your first value | [Quick start](#3-quick-start) |
 | Choose an encoding for a field | [Choosing codecs](#5-choosing-codecs) |
 | Write or generate a codec for a struct | [Structs by hand](#63-structs-by-hand), [Code generation](#7-code-generation) |
-| Send values over a connection | [Wire protocols](#611-wire-protocols) |
+| Send values over a connection | [Stream protocols](#611-stream-protocols) |
 | Decode untrusted input safely | [Validating untrusted input](#612-validating-untrusted-input), [Correctness guarantees and security](#11-correctness-guarantees-and-security) |
-| Look up an error, a symbol or the bytes | [Error reference](#10-error-reference), [Package guide](#8-package-guide), [The wire format](#13-the-wire-format) |
+| Look up an error, a symbol or the bytes | [Error reference](#10-error-reference), [Package guide](#8-package-guide), [The stream format](#13-the-stream-format) |
 | Change the library itself | [AGENTS.md](./AGENTS.md) |
 
 ## Contents
@@ -46,10 +46,10 @@ conventions and commands if you are changing the library itself.
   * [A string](#32-a-string)
   * [A struct by hand](#33-a-struct-by-hand)
   * [The same struct from the generator](#34-the-same-struct-from-the-generator)
-  * [Over a wire](#35-over-a-wire)
+  * [Over a stream](#35-over-a-stream)
 * [Core concepts](#4-core-concepts)
   * [Codecs](#41-codecs)
-  * [Buffers and wires](#42-buffers-and-wires)
+  * [Buffers and streams](#42-buffers-and-streams)
   * [The schema is the contract](#43-the-schema-is-the-contract)
   * [Errors and panics](#44-errors-and-panics)
   * [Sizes skipping and the exactly-N-bytes invariant](#45-sizes-skipping-and-the-exactly-n-bytes-invariant)
@@ -68,7 +68,7 @@ conventions and commands if you are changing the library itself.
   * [Cycles linked lists trees graphs](#68-cycles-linked-lists-trees-graphs)
   * [Polymorphism with interfaces](#69-polymorphism-with-interfaces)
   * [Versioning and migration](#610-versioning-and-migration)
-  * [Wire protocols](#611-wire-protocols)
+  * [Stream protocols](#611-stream-protocols)
   * [Validating untrusted input](#612-validating-untrusted-input)
   * [Partial decoding and out-of-order reads](#613-partial-decoding-and-out-of-order-reads)
   * [Zero-copy hot paths](#614-zero-copy-hot-paths)
@@ -87,7 +87,7 @@ conventions and commands if you are changing the library itself.
   * [Interfaces](#76-interfaces)
   * [Versioned types](#77-versioned-types)
   * [Multi-package and cross-package generation](#78-multi-package-and-cross-package-generation)
-  * [Wire mode](#79-wire-mode)
+  * [Stream mode](#79-stream-mode)
   * [Workflow and troubleshooting](#710-workflow-and-troubleshooting)
   * [The binco CLI](#711-the-binco-cli)
 
@@ -99,12 +99,12 @@ conventions and commands if you are changing the library itself.
   * [scalar](#83-scalar)
   * [values](#84-values)
   * [type identifiers](#85-type-identifiers)
-  * [wire](#86-wire)
+  * [stream](#86-stream)
 * [Cheat sheet](#9-cheat-sheet)
 * [Error reference](#10-error-reference)
 * [Correctness guarantees and security](#11-correctness-guarantees-and-security)
 * [Performance guide](#12-performance-guide)
-* [The wire format](#13-the-wire-format)
+* [The stream format](#13-the-stream-format)
   * [Anatomy of a payload](#131-anatomy-of-a-payload)
   * [Booleans and bytes](#132-booleans-and-bytes)
   * [Varint](#133-varint)
@@ -150,14 +150,14 @@ nothing. `binco.Encode` is the convenient version that allocates for you.
 
 Numbers of every width, `bool`, `byte`, `complex64`/`complex128`, `string`,
 `[]byte`, arrays, slices, maps, pointers, `time.Time`, defined types, interfaces
-and several versions of one type - in memory and over wires, with validation,
+and several versions of one type - in memory and over streams, with validation,
 skipping, budgets, schema envelopes and optional zero-copy decoding. `uintptr`,
 `chan`, `func` and `unsafe.Pointer` are intentionally unsupported: they do not
 describe portable data.
 
-### Predictable on the wire
+### Predictable on the stream
 
-The format is documented below byte by byte. Buffer and wire codecs emit
+The format is documented below byte by byte. Buffer and stream codecs emit
 identical bytes, the zero-copy codecs are byte-compatible with the portable
 ones, and generation is reproducible for the same inputs and version, so two
 processes using different codec families still interoperate.
@@ -170,7 +170,7 @@ processes using different codec families still interoperate.
 * **No framing.** A payload has no overall length prefix or delimiter; add
   framing at the protocol layer. A type identifier can dispatch heterogeneous
   values but does not delimit an unknown payload
-  ([Wire protocols](#611-wire-protocols)).
+  ([Stream protocols](#611-stream-protocols)).
 * **No reflection at run time.** Reflection exists only in the code generator.
 * **No canonical map order by default.** A Go map iterates in a random order, so
   encoding one is not deterministic. `values.NewSortedMapSerializer` writes the
@@ -185,8 +185,8 @@ go get github.com/malivvan/binco@latest
 ```
 
 The project is preparing v1.0.0, its first stable release. Until that tag is
-published the API is not frozen; the wire format in
-[The wire format](#13-the-wire-format) is frozen from the v1 series on. Release
+published the API is not frozen; the stream format in
+[The stream format](#13-the-stream-format) is frozen from the v1 series on. Release
 notes are on [GitHub](https://github.com/malivvan/binco/releases).
 
 * Go 1.27.3 or newer.
@@ -205,7 +205,7 @@ import (
 	"github.com/malivvan/binco/varint" // variable-length numbers
 	"github.com/malivvan/binco/scalar" // fixed-width numbers and time
 	"github.com/malivvan/binco/values" // bool, string, []byte, pointers, containers, arrays
-	"github.com/malivvan/binco/wire"   // wire API
+	"github.com/malivvan/binco/stream"   // stream API
 )
 ```
 
@@ -339,28 +339,28 @@ generator, generated file and the code that uses it - is in
 [Getting started](#71-getting-started); the options are in
 [Generator configuration](#72-generator-configuration).
 
-### 3.5 Over a wire
+### 3.5 Over a stream
 
 ```go
 import (
-	"github.com/malivvan/binco/wire"
-	wvalues "github.com/malivvan/binco/wire/values"
+	"github.com/malivvan/binco/stream"
+	svalues "github.com/malivvan/binco/stream/values"
 )
 
 // Writing.
-if _, err := wire.Encode(wvalues.String, conn, "hello"); err != nil {
+if _, err := stream.Encode(svalues.String, conn, "hello"); err != nil {
 	return err
 }
 
 // Reading.
-msg, n, err := wire.Decode(wvalues.String, conn)
+msg, n, err := stream.Decode(svalues.String, conn)
 ```
 
-`wire.Encode` and `wire.Decode` accept any `io.Writer`/`io.Reader`.
+`stream.Encode` and `stream.Decode` accept any `io.Writer`/`io.Reader`.
 `Encode` buffers through a pooled `bufio.Writer`; `Decode` reads exactly the
 bytes it needs and never reads ahead, so it cannot swallow the next message of a
-shared wire. For a long-lived wire use `wire.NewEncoder` and
-`wire.NewDecoder`, which own one buffer each, or pass your own
+shared stream. For a long-lived stream use `stream.NewEncoder` and
+`stream.NewDecoder`, which own one buffer each, or pass your own
 `*bufio.Writer`/`*bufio.Reader`.
 
 **Where to go next**
@@ -409,20 +409,20 @@ rows := values.NewSliceSerializer(values.NewSliceSerializer(varint.Int)) // [][]
 byName := values.NewMapSerializer(values.String, varint.Int)             // map[string]int
 ```
 
-### 4.2 Buffers and wires
+### 4.2 Buffers and streams
 
-The module ships two parallel APIs with the same wire format:
+The module ships two parallel APIs with the same stream format:
 
-| | Buffer API | Wire API |
+| | Buffer API | Stream API |
 |---|---|---|
-| package | `binco` and its subpackages | `binco/wire` and its subpackages |
+| package | `binco` and its subpackages | `binco/stream` and its subpackages |
 | destination | `[]byte` you own | `io.Writer` |
 | source | `[]byte` | `io.Reader` |
-| interface | `Serializer[T]` | `wire.Serializer[T]` |
+| interface | `Serializer[T]` | `stream.Serializer[T]` |
 | errors | only data errors | data errors **and** I/O errors |
 | use when | the payload is a value (message, file, cache entry) | the payload is a flow (connection, pipe, large file) |
 
-Bytes written by a buffer codec are read by the matching wire codec, and vice
+Bytes written by a buffer codec are read by the matching stream codec, and vice
 versa. Only the plumbing differs; the format does not.
 
 ### 4.3 The schema is the contract
@@ -432,7 +432,7 @@ order. Nothing marks where a field ends: the receiver's code knows. Three
 consequences:
 
 1. **Field order is part of the format.** Reordering struct fields changes the
-   wire format. Add new versions instead (see
+   stream format. Add new versions instead (see
    [Versioning and migration](#610-versioning-and-migration)).
 2. **Both sides must agree on every field's codec.** A `varint.Int` field read
    by a `scalar.Int` parser produces garbage, not an error.
@@ -468,9 +468,9 @@ case errors.Is(err, binco.ErrNegativeLength):
 }
 ```
 
-Wire codecs additionally return whatever the `Writer` or `Reader` returned,
+Stream codecs additionally return whatever the `Writer` or `Reader` returned,
 unchanged and unwrapped, with one rule: `io.EOF` before the first byte of a value
-is a clean end of wire, and `io.ErrUnexpectedEOF` after it is a truncated
+is a clean end of stream, and `io.ErrUnexpectedEOF` after it is a truncated
 message. The two are distinguishable.
 
 `Skip` applies the same range checks as `Unmarshal`: a value that `Unmarshal`
@@ -510,7 +510,7 @@ the format, only the code.
 * Space: varint wins below the thresholds in [Fixed width](#134-fixed-width).
 * Speed: `scalar` wins, because it avoids branches and bit assembly.
 * Variance: `scalar` has constant size, which simplifies fixed-size records and
-  random access into a wire of records.
+  random access into a stream of records.
 
 **Length codecs** default to `varint.PositiveInt`. Replacing them with a
 fixed-width codec (`scalar.Int`) makes every length cost eight bytes instead of one
@@ -670,7 +670,7 @@ Read [Zero-copy hot paths](#614-zero-copy-hot-paths) before using it.
 A struct is the concatenation of its fields in declaration order, so a struct
 codec is the concatenation of its field codecs. `Size` is exact, `Skip` advances
 in step with `Unmarshal`, and the same four methods work in the buffer and the
-wire API.
+stream API.
 
 The complete program below defines a type, implements `binco.Serializer[Foo]`
 by hand, gives `Foo` the `MarshalBinco`/`SizeBinco` methods (so `binco.Marshal`
@@ -1082,7 +1082,7 @@ var profileSerializer = values.NewPtrSerializer(values.String) // use for Nickna
 A nil pointer costs one byte, a non-nil pointer costs one byte plus the value.
 
 **Sentinel value.** When the domain has a spare value (empty string, zero id),
-use it and document it. No extra byte on the wire.
+use it and document it. No extra byte on the stream.
 
 **Presence flag plus value.** When you need "set to empty" distinct from
 "unset", encode a bool:
@@ -1650,7 +1650,7 @@ skipped:  23 bytes
 ```
 
 **A graph.** A vertex points at its edges and every edge points back at a
-vertex, so the serializer graph itself is cyclic. The serializers are wired
+vertex, so the serializer graph itself is cyclic. The serializers are streamd
 through variables that are assigned at the end of the constructor.
 
 **`pm/graph/vertex.go`**
@@ -2679,9 +2679,9 @@ rather than successive revisions.
 * Migrations run while decoding; keep them allocation-free where possible.
 * Validate after migrating if the migration cannot fail.
 
-### 6.11 Wire protocols
+### 6.11 Stream protocols
 
-A wire has no structure of its own, so the codec supplies it. Three patterns
+A stream has no structure of its own, so the codec supplies it. Three patterns
 cover most protocols: a fixed sequence both sides know, type-tagged messages
 (each one starts with its type identifier), and length-prefixed frames.
 
@@ -2690,19 +2690,19 @@ upload (which the reader skips without allocating) and another chat message on
 one connection, then demonstrates that an unknown message type stops the
 reader.
 
-**`typed/wire/messages.go`**
+**`typed/stream/messages.go`**
 
 ```go
-// The messages of the wire share the connection; each one is written as identifier followed by data.
+// The messages of the stream share the connection; each one is written as identifier followed by data.
 package main
 
 import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/wire"
-	wvalues "github.com/malivvan/binco/wire/values"
-	wscalar "github.com/malivvan/binco/wire/scalar"
+	"github.com/malivvan/binco/stream"
+	svalues "github.com/malivvan/binco/stream/values"
+	sscalar "github.com/malivvan/binco/stream/scalar"
 )
 
 const (
@@ -2727,141 +2727,141 @@ type Upload struct {
 }
 
 type typedMessage interface {
-	writeTo(w wire.Writer) (n int, err error)
+	writeTo(w stream.Writer) (n int, err error)
 }
 
-func (m Login) writeTo(w wire.Writer) (n int, err error) {
+func (m Login) writeTo(w stream.Writer) (n int, err error) {
 	return LoginTyped.Marshal(m, w)
 }
 
-func (m Chat) writeTo(w wire.Writer) (n int, err error) {
+func (m Chat) writeTo(w stream.Writer) (n int, err error) {
 	return ChatTyped.Marshal(m, w)
 }
 
-func (m Upload) writeTo(w wire.Writer) (n int, err error) {
+func (m Upload) writeTo(w stream.Writer) (n int, err error) {
 	return UploadTyped.Marshal(m, w)
 }
 
 var (
-	LoginTyped  = wvalues.NewTypedSerializer(LoginType, loginSerializer{})
-	ChatTyped   = wvalues.NewTypedSerializer(ChatType, chatSerializer{})
-	UploadTyped = wvalues.NewTypedSerializer(UploadType, uploadSerializer{})
+	LoginTyped  = svalues.NewTypedSerializer(LoginType, loginSerializer{})
+	ChatTyped   = svalues.NewTypedSerializer(ChatType, chatSerializer{})
+	UploadTyped = svalues.NewTypedSerializer(UploadType, uploadSerializer{})
 )
 
 type loginSerializer struct{}
 
-func (loginSerializer) Marshal(v Login, w wire.Writer) (n int, err error) {
-	return wvalues.String.Marshal(v.User, w)
+func (loginSerializer) Marshal(v Login, w stream.Writer) (n int, err error) {
+	return svalues.String.Marshal(v.User, w)
 }
 
-func (loginSerializer) Unmarshal(r wire.Reader) (v Login, n int, err error) {
-	v.User, n, err = wvalues.String.Unmarshal(r)
+func (loginSerializer) Unmarshal(r stream.Reader) (v Login, n int, err error) {
+	v.User, n, err = svalues.String.Unmarshal(r)
 	return
 }
 
 func (loginSerializer) Size(v Login) (size int) {
-	return wvalues.String.Size(v.User)
+	return svalues.String.Size(v.User)
 }
 
-func (loginSerializer) Skip(r wire.Reader) (n int, err error) {
-	return wvalues.String.Skip(r)
+func (loginSerializer) Skip(r stream.Reader) (n int, err error) {
+	return svalues.String.Skip(r)
 }
 
 type chatSerializer struct{}
 
-func (chatSerializer) Marshal(v Chat, w wire.Writer) (n int, err error) {
-	n, err = wvalues.String.Marshal(v.From, w)
+func (chatSerializer) Marshal(v Chat, w stream.Writer) (n int, err error) {
+	n, err = svalues.String.Marshal(v.From, w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalues.String.Marshal(v.Text, w)
+	n1, err = svalues.String.Marshal(v.Text, w)
 	n += n1
 	if err != nil {
 		return
 	}
-	n1, err = wscalar.TimeUnixUTC.Marshal(v.At, w)
+	n1, err = sscalar.TimeUnixUTC.Marshal(v.At, w)
 	return n + n1, err
 }
 
-func (chatSerializer) Unmarshal(r wire.Reader) (v Chat, n int, err error) {
-	v.From, n, err = wvalues.String.Unmarshal(r)
+func (chatSerializer) Unmarshal(r stream.Reader) (v Chat, n int, err error) {
+	v.From, n, err = svalues.String.Unmarshal(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	v.Text, n1, err = wvalues.String.Unmarshal(r)
+	v.Text, n1, err = svalues.String.Unmarshal(r)
 	n += n1
 	if err != nil {
 		return
 	}
-	v.At, n1, err = wscalar.TimeUnixUTC.Unmarshal(r)
+	v.At, n1, err = sscalar.TimeUnixUTC.Unmarshal(r)
 	n += n1
 	return
 }
 
 func (chatSerializer) Size(v Chat) (size int) {
-	return wvalues.String.Size(v.From) + wvalues.String.Size(v.Text) +
-		wscalar.TimeUnixUTC.Size(v.At)
+	return svalues.String.Size(v.From) + svalues.String.Size(v.Text) +
+		sscalar.TimeUnixUTC.Size(v.At)
 }
 
-func (chatSerializer) Skip(r wire.Reader) (n int, err error) {
-	n, err = wvalues.String.Skip(r)
+func (chatSerializer) Skip(r stream.Reader) (n int, err error) {
+	n, err = svalues.String.Skip(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalues.String.Skip(r)
+	n1, err = svalues.String.Skip(r)
 	n += n1
 	if err != nil {
 		return
 	}
-	n1, err = wscalar.TimeUnixUTC.Skip(r)
+	n1, err = sscalar.TimeUnixUTC.Skip(r)
 	return n + n1, err
 }
 
 type uploadSerializer struct{}
 
-func (uploadSerializer) Marshal(v Upload, w wire.Writer) (n int, err error) {
-	n, err = wvalues.String.Marshal(v.Name, w)
+func (uploadSerializer) Marshal(v Upload, w stream.Writer) (n int, err error) {
+	n, err = svalues.String.Marshal(v.Name, w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalues.ByteSlice.Marshal(v.Data, w)
+	n1, err = svalues.ByteSlice.Marshal(v.Data, w)
 	return n + n1, err
 }
 
-func (uploadSerializer) Unmarshal(r wire.Reader) (v Upload, n int, err error) {
-	v.Name, n, err = wvalues.String.Unmarshal(r)
+func (uploadSerializer) Unmarshal(r stream.Reader) (v Upload, n int, err error) {
+	v.Name, n, err = svalues.String.Unmarshal(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	v.Data, n1, err = wvalues.ByteSlice.Unmarshal(r)
+	v.Data, n1, err = svalues.ByteSlice.Unmarshal(r)
 	n += n1
 	return
 }
 
 func (uploadSerializer) Size(v Upload) (size int) {
-	return wvalues.String.Size(v.Name) + wvalues.ByteSlice.Size(v.Data)
+	return svalues.String.Size(v.Name) + svalues.ByteSlice.Size(v.Data)
 }
 
-func (uploadSerializer) Skip(r wire.Reader) (n int, err error) {
-	n, err = wvalues.String.Skip(r)
+func (uploadSerializer) Skip(r stream.Reader) (n int, err error) {
+	n, err = svalues.String.Skip(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalues.ByteSlice.Skip(r)
+	n1, err = svalues.ByteSlice.Skip(r)
 	return n + n1, err
 }
 ```
 
-**`typed/wire/main.go`**
+**`typed/stream/main.go`**
 
 ```go
-// Command wire receives messages of different types over one connection, skipping the ones it does not need and stopping at an unknown type.
+// Command stream receives messages of different types over one connection, skipping the ones it does not need and stopping at an unknown type.
 package main
 
 import (
@@ -2873,11 +2873,11 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/wire"
+	"github.com/malivvan/binco/stream"
 )
 
 func main() {
-	fmt.Println("1. receiving a wire of typed messages")
+	fmt.Println("1. receiving a stream of typed messages")
 	stats, err := transfer(sampleMessages())
 	if err != nil {
 		panic(err)
@@ -2930,11 +2930,11 @@ type stats struct {
 	bytes    int
 }
 
-func receive(r wire.Reader) (stats, error) {
+func receive(r stream.Reader) (stats, error) {
 	var st stats
 	for {
 
-		typ, n, err := wvalues.TypeID.Unmarshal(r)
+		typ, n, err := svalues.TypeID.Unmarshal(r)
 		if errors.Is(err, io.EOF) {
 			return st, nil
 		}
@@ -2992,9 +2992,9 @@ func sampleMessages() []typedMessage {
 
 type unknownMessage struct{}
 
-func (unknownMessage) writeTo(w wire.Writer) (n int, err error) {
+func (unknownMessage) writeTo(w stream.Writer) (n int, err error) {
 
-	if n, err = wvalues.TypeID.Marshal(binco.Type(99), w); err != nil {
+	if n, err = svalues.TypeID.Marshal(binco.Type(99), w); err != nil {
 		return
 	}
 	var n1 int
@@ -3006,7 +3006,7 @@ func (unknownMessage) writeTo(w wire.Writer) (n int, err error) {
 Output:
 
 ```text
-1. receiving a wire of typed messages
+1. receiving a stream of typed messages
    login:  "alice" joined
    chat:   alice says "hello everyone" at 2024-05-06T07:08:09Z
    upload: skipped 16 bytes
@@ -3021,18 +3021,18 @@ Output:
 Three rules make a type-tagged protocol robust:
 
 * Treat `io.EOF` **between** messages as a clean shutdown;
-  `io.ErrUnexpectedEOF` **inside** a message is a truncated wire.
+  `io.ErrUnexpectedEOF` **inside** a message is a truncated stream.
 * Flush after each message if the peer should react to it immediately.
 * Never ignore an unknown type identifier: its length is unknowable, so skipping
   it would
-  desynchronise the wire. Report `binco.NewUnexpectedTypeError(typ)` and stop.
+  desynchronise the stream. Report `binco.NewUnexpectedTypeError(typ)` and stop.
 
 **Length-prefixed frames.** When you need to buffer a message before decoding
 it (for example to hand it to another goroutine), prefix it with its size:
 
 ```go
 payload := binco.Encode(OrderSerializer, order)
-wire.Encode(wvarint.PositiveInt, conn, len(payload))
+stream.Encode(svarint.PositiveInt, conn, len(payload))
 conn.Write(payload)
 ```
 
@@ -3303,7 +3303,7 @@ decode before its value is read.
 
 **Aggregate budgets.** Validators bound one length; `binco.NewBudget(maxBytes,
 maxElems)` bounds the total work of one decode. Use `binco.DecodeBudget` (or
-`wire.DecodeBudget`) and budget-aware built-in and generated codecs charge
+`stream.DecodeBudget`) and budget-aware built-in and generated codecs charge
 their nested values. A custom codec is accounted for only if it implements the
 budget-aware interfaces; otherwise it decodes without charging the budget.
 Exceeding a limit returns `binco.ErrBudgetExceeded`. The budget is caller-owned
@@ -3419,8 +3419,8 @@ only the score: 1234
 truncated payload: binco: truncated input
 ```
 
-The same works with the wire API, but only forwards: a wire cannot seek,
-so values are skipped to reach the next one. To read the fields of one wire
+The same works with the stream API, but only forwards: a stream cannot seek,
+so values are skipped to reach the next one. To read the fields of one stream
 value in reverse order, buffer that value first and use the buffer API.
 
 ### 6.14 Zero-copy hot paths
@@ -4076,13 +4076,13 @@ type User struct {
 	Age  int    `json:"age"`
 }
 
-bs := binco.Encode(UserBinco, user)         // wire format
+bs := binco.Encode(UserBinco, user)         // stream format
 js, _ := json.Marshal(user)               // human-facing
 ```
 
 **Protobuf-style encoding.** The primitives map directly: varint for numeric
 fields, length-prefixed values for `string`/`bytes`, a varint tag in
-front of each field if you want Protobuf's wire layout. The library does not
+front of each field if you want Protobuf's stream layout. The library does not
 implement Protobuf, but its codecs are a building block for such formats.
 
 **Files and object storage.** Prefix a file with a type identifier if it can
@@ -4103,7 +4103,7 @@ and version the schema with the identifier strategy. Keep the codec of every
 version for as long as rows can exist.
 
 **Across languages.** The format rules are in
-[The wire format](#13-the-wire-format): LEB128 varint, ZigZag for signed values,
+[The stream format](#13-the-stream-format): LEB128 varint, ZigZag for signed values,
 little-endian raw numbers, positive varints for lengths, and the pointer flags.
 Any implementation that follows them interoperates.
 
@@ -4116,8 +4116,8 @@ code contains no reflection.
 ### 7.1 Getting started
 
 The generator inspects types through `reflect` and writes the serializers you
-would write by hand, for the buffer API or (with `gen.WithWire`) for the
-wire API. The complete program below is a real generator setup: the types,
+would write by hand, for the buffer API or (with `gen.WithStream`) for the
+stream API. The complete program below is a real generator setup: the types,
 the generator program, the `//go:generate` directive, the generated file and the
 code that uses it.
 
@@ -4230,7 +4230,7 @@ func (s intBinco) Skip(bs []byte) (n int, err error) {
 	return varint.Int.Skip(bs)
 }
 
-// FooSchemaFingerprint identifies the wire layout of Foo[Int]: a hash
+// FooSchemaFingerprint identifies the stream layout of Foo[Int]: a hash
 // of its field names and types in declaration order. The format is positional,
 // so reordering fields silently changes what a stored payload means; compare
 // this constant with the value the writer used to detect that.
@@ -4343,9 +4343,9 @@ g, err := gen.NewGenerator(
 	gen.WithImport("time"),                      // extra import
 	gen.WithImportAlias("github.com/x/y", "y"),  // extra import + alias
 	gen.WithSerializer(reflect.TypeFor[other.Type](), "other.CustomSerializer"),
-	gen.WithType(reflect.TypeFor[event.Login](), 7), // pin a wire id
+	gen.WithType(reflect.TypeFor[event.Login](), 7), // pin a stream id
 	gen.WithLogger(logger),                          // destination of warnings
-	gen.WithWire(), // generate for io.Writer/io.Reader
+	gen.WithStream(), // generate for io.Writer/io.Reader
 	gen.WithUnsafe(), // use the zero-copy codecs
 	// gen.WithHybrid(), // zero-copy except for strings
 )
@@ -4358,9 +4358,9 @@ g, err := gen.NewGenerator(
 | `WithImport` | add an import path |
 | `WithImportAlias` | add an import path with an alias; also used to resolve cross-package type names |
 | `WithSerializer` | custom serializer name for a type (may carry a package) |
-| `WithType` | pin the wire identifier of a versioned type or interface implementation |
+| `WithType` | pin the stream identifier of a versioned type or interface implementation |
 | `WithLogger` | receive the generator's warnings; the default discards them |
-| `WithWire` | generate wire codecs |
+| `WithStream` | generate stream codecs |
 | `WithUnsafe` | generate with the fixed-width and zero-copy codecs everywhere |
 | `WithHybrid` | `WithUnsafe`, except that strings keep the copying codec |
 
@@ -4368,8 +4368,8 @@ g, err := gen.NewGenerator(
 
 * *Portable* (default): `varint`, `scalar`, `values`. No `unsafe` package at all.
 * *Unsafe*: fixed-width `scalar` codecs for numbers and time, `values.StringView`
-  and `values.ByteSliceView` for strings and byte slices. A wire has no view
-  codec, so generated wire code stays with `wire/values`.
+  and `values.ByteSliceView` for strings and byte slices. A stream has no view
+  codec, so generated stream code stays with `stream/values`.
 * *Hybrid* (`gen.WithHybrid`): like unsafe, but strings use the copying
   `values` codec, which removes the zero-copy side effects.
 
@@ -4392,7 +4392,7 @@ g.RegisterInterface(t reflect.Type, opts ...gen.InterfaceRegisterOption) error
 g.AddVersioned(t reflect.Type, opts ...gen.VersionOption) error
 g.RegisterVersioned(t reflect.Type, opts ...gen.VersionOption) error
 g.Generate() ([]byte, error)
-g.TypeRegistry() (map[string]binco.Type, error)   // type name -> wire id, for a golden file
+g.TypeRegistry() (map[string]binco.Type, error)   // type name -> stream id, for a golden file
 ```
 
 **AddDefinedType** - a type whose underlying type is a number, string, array,
@@ -4674,7 +4674,7 @@ var (
 	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(values.WithStringLenValidator(binco.ValidatorFn[int](ValidateLength)))
 )
 
-// CustomFooSchemaFingerprint identifies the wire layout of Foo: a hash
+// CustomFooSchemaFingerprint identifies the stream layout of Foo: a hash
 // of its field names and types in declaration order. The format is positional,
 // so reordering fields silently changes what a stored payload means; compare
 // this constant with the value the writer used to detect that.
@@ -4896,20 +4896,20 @@ block is built from the packages of every type the generator resolved, so a
 validator or migration expression, since no type refers to it. Unused imports are
 pruned and the result is gofmt-formatted.
 
-### 7.9 Wire mode
+### 7.9 Stream mode
 
-`gen.WithWire()` changes the signatures:
+`gen.WithStream()` changes the signatures:
 
 ```go
-func (s orderBinco) Marshal(v Order, w wire.Writer) (n int, err error)
-func (s orderBinco) Unmarshal(r wire.Reader) (v Order, n int, err error)
+func (s orderBinco) Marshal(v Order, w stream.Writer) (n int, err error)
+func (s orderBinco) Unmarshal(r stream.Reader) (v Order, n int, err error)
 func (s orderBinco) Size(v Order) (size int)
-func (s orderBinco) Skip(r wire.Reader) (n int, err error)
+func (s orderBinco) Skip(r stream.Reader) (n int, err error)
 ```
 
-and the imports become `binco/wire/...`. Byte slices are encoded with
-`binco/wire/values` (a wire cannot hand out a view of unread bytes); everything
-else mirrors the buffer codecs. A wire codec can also be used in the buffer
+and the imports become `binco/stream/...`. Byte slices are encoded with
+`binco/stream/values` (a stream cannot hand out a view of unread bytes); everything
+else mirrors the buffer codecs. A stream codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per
 package.
 
@@ -5008,7 +5008,7 @@ directive is a trailing comment on the field's own line.
 
 | Key | Generated code |
 |-----|----------------|
-| `wire` | `gen.WithWire()` |
+| `stream` | `gen.WithStream()` |
 | `unsafe` | `gen.WithUnsafe()` |
 | `hybrid` | `gen.WithHybrid()` |
 | `path=<import path>` | `gen.WithPath(...)`, overriding the detected path |
@@ -5017,7 +5017,7 @@ directive is a trailing comment on the field's own line.
 | `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), gen.WithStructImpl(...))` |
 | `anydefined=<TypeRef,...>` | the same, with `gen.WithDefinedTypeImpl(...)` |
 
-`wire`, `unsafe` and `hybrid` are mutually exclusive and generator-wide: a
+`stream`, `unsafe` and `hybrid` are mutually exclusive and generator-wide: a
 mode flag on a type is hoisted to the package, and two different flags in one
 package are an error. `import`, `any` and `anydefined` may be repeated. The
 type-option keys below are also accepted at package scope, where they become
@@ -5027,7 +5027,7 @@ the defaults of every directed type.
 
 | Key | Generated code |
 |-----|----------------|
-| `wire`, `unsafe`, `hybrid` | hoisted to the package (see above) |
+| `stream`, `unsafe`, `hybrid` | hoisted to the package (see above) |
 | `interface` | a dispatcher for an interface declaration |
 | `versioned` | a versioned dispatcher |
 | `typed` | an additional `g.AddTyped(...)` |
@@ -5092,7 +5092,7 @@ JSON          4    31
 
 5 import(s) of known non-binco encodings, 33 selector use(s)
 binco is a schema-driven binary format for typed values: a good fit for internal
-wire formats and storage; JSON, YAML, XML and CSV usually stay at external boundaries.
+stream formats and storage; JSON, YAML, XML and CSV usually stay at external boundaries.
 ```
 
 The scan covers the standard `encoding` packages relevant to data (JSON, gob,
@@ -5116,7 +5116,7 @@ arguments are references too.
 ```go
 // Package people declares the people types.
 //
-//binco:wire
+//binco:stream
 package people
 
 import "time"
@@ -5161,9 +5161,9 @@ var CountBinco = countBinco{}
 var KindBinco = kindBinco{}
 ```
 
-Because `wire` is set, the serializers take a `wire.Reader` and a
-`wire.Writer`; without it they take `[]byte`, exactly as in
-[Wire mode](#79-wire-mode). The result is ordinary generated code:
+Because `stream` is set, the serializers take a `stream.Reader` and a
+`stream.Writer`; without it they take `[]byte`, exactly as in
+[Stream mode](#79-stream-mode). The result is ordinary generated code:
 commit it and run the CLI in CI to fail when it drifts.
 
 Release binaries are built with `-trimpath -ldflags='-s -w'` and report the
@@ -5189,7 +5189,7 @@ public tag with no binaries.
 
 The public codec packages are `varint`, `scalar` and `values`.
 `values` also owns the type identifiers and the option structs of its containers;
-`wire` mirrors each of them for readers and writers, and `gen` is the code
+`stream` mirrors each of them for readers and writers, and `gen` is the code
 generator covered in [Code generation](#7-code-generation).
 
 ### 8.1 binco
@@ -5241,9 +5241,9 @@ width equals `unsafe.Sizeof(*new(T))`.
 type Type uint
 ```
 
-`Type` is the wire type identifier. Identifiers are positive; zero is
+`Type` is the stream type identifier. Identifiers are positive; zero is
 reserved for a nil interface value. It is a `uint` so a decoded identifier cannot
-be negative, while the wire codec still rejects zero and values that do not fit
+be negative, while the stream codec still rejects zero and values that do not fit
 the host word.
 
 **Validators**
@@ -5291,7 +5291,7 @@ The envelope writes the supplied 64-character hexadecimal fingerprint (often
 the generated constant next to a struct) before the payload and returns
 `binco.ErrSchemaMismatch` when a decode sees a different one. It is opt-in and
 adds no bytes to an existing codec;
-`wire.NewSchemaSerializer` is the wire twin.
+`stream.NewSchemaSerializer` is the stream twin.
 
 **Errors**: see the [error reference](#10-error-reference), plus
 `UnexpectedTypeError` (`TypeID()`) and `WrongTypeError` (`Expected()`, `Actual()`).
@@ -5317,7 +5317,7 @@ varint.DecodeZigZag[T Unsigned](t T) T
 
 * Use `Uint*`/`Int*` for general numbers.
 * Use `PositiveInt*` for lengths, ids and counts.
-* `Uint`/`Int` use a 64-bit wire width on every host; a value the host cannot
+* `Uint`/`Int` use a 64-bit stream width on every host; a value the host cannot
   hold is `binco.ErrOverflow`.
 
 ### 8.3 scalar
@@ -5397,8 +5397,8 @@ Rules:
   alive.
 * Copy it when it must outlive the buffer: `strings.Clone`, `bytes.Clone`, or the
   copying codec.
-* The wire tree has no view codec: a wire cannot hand out bytes it has not read,
-  so `wire/values` always copies.
+* The stream tree has no view codec: a stream cannot hand out bytes it has not read,
+  so `stream/values` always copies.
 
 **Arrays.** `values.NewArraySerializer` encodes an array as its length followed
 by its elements, exactly like a slice:
@@ -5459,14 +5459,14 @@ serializer.SkipData(bs []byte) (int, error)
 `values.TypedSerializer[T]` itself implements `binco.Serializer[T]`, so it drops into any position
 where a codec is expected, including inside slices and maps.
 
-`values.TypeID` rejects a zero identifier because an identifier on the wire is
+`values.TypeID` rejects a zero identifier because an identifier on the stream is
 positive. `values.OptionalTypeID` has the same encoding and accepts zero, which is
 the reserved marker for a nil interface value; the generated interface codecs use
 it, so a nil value round-trips. The two agree on every non-zero identifier.
 
-### 8.6 wire
+### 8.6 stream
 
-The wire API mirrors the buffer API:
+The stream API mirrors the buffer API:
 
 ```go
 type Writer interface { io.ByteWriter; io.Writer; io.StringWriter }
@@ -5481,44 +5481,44 @@ type Serializer[T any] interface {
 ```
 
 `*bufio.Writer`, `*bytes.Buffer` and `*strings.Builder` satisfy `Writer`;
-`*bufio.Reader` and `*bytes.Reader` satisfy `Reader`. For any other wire:
+`*bufio.Reader` and `*bytes.Reader` satisfy `Reader`. For any other stream:
 
 ```go
-w := wire.NewWriter(conn)   // writes one byte at a time through Write
-r := wire.NewReader(conn)   // never reads past the bytes it was asked for
+w := stream.NewWriter(conn)   // writes one byte at a time through Write
+r := stream.NewReader(conn)   // never reads past the bytes it was asked for
 ```
 
 The adapters are correct but slow; prefer `bufio` at the call site. The helpers
 do the buffering for you:
 
 ```go
-n, err := wire.Encode(wvalues.String, w, "hello")
-v, n, err := wire.Decode(wvalues.String, r)
+n, err := stream.Encode(svalues.String, w, "hello")
+v, n, err := stream.Decode(svalues.String, r)
 
-// Reuse one buffer for a whole wire.
-enc := wire.NewEncoder(w)
-dec := wire.NewDecoder(r)
-n, err = wire.EncodeTo(enc, wvalues.String, "hello")
-v, n, err = wire.DecodeFrom(dec, wvalues.String)
+// Reuse one buffer for a whole stream.
+enc := stream.NewEncoder(w)
+dec := stream.NewDecoder(r)
+n, err = stream.EncodeTo(enc, svalues.String, "hello")
+v, n, err = stream.DecodeFrom(dec, svalues.String)
 ```
 
 `Decode` never buffers a reader it cannot read one byte from, because it cannot
 know whether the caller still needs the bytes it would read ahead; buffering per
-call used to swallow the next message of a shared wire. `NewDecoder` owns one
-`bufio.Reader` for the lifetime of the wire, buffers once and is the fast
+call used to swallow the next message of a shared stream. `NewDecoder` owns one
+`bufio.Reader` for the lifetime of the stream, buffers once and is the fast
 option. `Encode` reuses a pooled `bufio.Writer`.
 
-Truncation is `io.ErrUnexpectedEOF`; only a wire that ends before the first
-byte of a value returns `io.EOF`. `wire.SliceWriter` adapts a `[]byte` to a
-`Writer`, which is useful for testing and for embedding a wire codec.
+Truncation is `io.ErrUnexpectedEOF`; only a stream that ends before the first
+byte of a value returns `io.EOF`. `stream.SliceWriter` adapts a `[]byte` to a
+`Writer`, which is useful for testing and for embedding a stream codec.
 
 Byte-slice building blocks and the scalar skip helpers mirror the buffer API:
-`wire/values.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
-`wire.Marshal`/`MarshalTyped`, and `wire/scalar.SkipInteger8/16/32/64`.
+`stream/values.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
+`stream.Marshal`/`MarshalTyped`, and `stream/scalar.SkipInteger8/16/32/64`.
 
-The bounded reads every wire codec uses are `wire.ReadFull` (exactly len(buf)
-bytes), `wire.CopyN` (exactly n bytes into a writer), `wire.ReadFixed` (a
-length-prefixed body) and `wire.DiscardFixed` (skip one). All four bound a
+The bounded reads every stream codec uses are `stream.ReadFull` (exactly len(buf)
+bytes), `stream.CopyN` (exactly n bytes into a writer), `stream.ReadFixed` (a
+length-prefixed body) and `stream.DiscardFixed` (skip one). All four bound a
 reader that keeps returning `(0, nil)` with `io.ErrNoProgress`, and they keep the
 `io.EOF`/`io.ErrUnexpectedEOF` distinction above.
 
@@ -5536,8 +5536,8 @@ type MarshallerTyped interface {
 }
 ```
 
-Subpackages: `wire/varint`, `wire/scalar` and `wire/values`.
-`wire/values` has no view codec: a wire cannot hand out a view of bytes it has not
+Subpackages: `stream/varint`, `stream/scalar` and `stream/values`.
+`stream/values` has no view codec: a stream cannot hand out a view of bytes it has not
 read, so every string and byte slice is copied while decoding.
 
 
@@ -5580,10 +5580,10 @@ values.StringView.Unmarshal(bs)     // aliases bs
 values.ByteSliceView.Unmarshal(bs)  // aliases bs
 strings.Clone(s) / bytes.Clone(b)   // make it independent
 
-// Wire
-wire.Encode(wvalues.String, w, "hi")
-wire.Decode(wvalues.String, r)
-wire.NewWriter(w) / wire.NewReader(r)
+// Stream
+stream.Encode(svalues.String, w, "hi")
+stream.Decode(svalues.String, r)
+stream.NewWriter(w) / stream.NewReader(r)
 
 // Generator
 g, err := gen.NewGenerator(gen.WithPath(path))
@@ -5618,8 +5618,8 @@ bs, err := g.Generate()
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
 | `binco.UnexpectedTypeError` | a dispatcher read an unknown type identifier |
 | `binco.WrongTypeError` | `values.TypedSerializer` read a different identifier than its own |
-| `io.EOF` (wires) | the wire ended cleanly between values |
-| `io.ErrUnexpectedEOF` (wires) | the wire ended inside a value |
+| `io.EOF` (streams) | the stream ended cleanly between values |
+| `io.ErrUnexpectedEOF` (streams) | the stream ended inside a value |
 | `ErrCodeGenFailed` (`gen`) | the generated source does not parse |
 
 All library errors are prefixed with `binco: ` and support `errors.Is`;
@@ -5641,7 +5641,7 @@ if errors.As(err, &wrong) {
   exactly that many; `Skip` advances exactly as far.
 * Encoding is deterministic except for maps (iteration order) and pointer ids
   (assignment order). Everything else is a pure function of the value.
-* Buffer codecs and wire codecs emit identical bytes; `values.String` and
+* Buffer codecs and stream codecs emit identical bytes; `values.String` and
   `values.StringView` agree on strings, `values.ByteSlice` and
   `values.ByteSliceView` on byte slices.
 * Decoding never reads past the value it returns and never panics on malformed
@@ -5649,7 +5649,7 @@ if errors.As(err, &wrong) {
 * Lengths are checked without overflow: a decoded `MaxInt64` length returns
   `ErrTruncated` instead of wrapping into a slice panic.
 * A decoded length never drives an allocation larger than the input that could
-  contain it; a wire blob grows with the bytes that actually arrive.
+  contain it; a stream blob grows with the bytes that actually arrive.
 * Varints are canonical: every value has exactly one byte representation.
 * Generated serializers are compiled and run in tests alongside hand-written
   codecs; CI checks their behavior without committing generated source files.
@@ -5701,11 +5701,11 @@ is automatic; element validators keep the per-element path.
 **Skip what you do not need.** `Skip` costs a few branches and no allocation.
 Decoding a field you immediately discard is pure overhead.
 
-**Prefer the wire API for large payloads.** It never materializes the whole
+**Prefer the stream API for large payloads.** It never materializes the whole
 message. Use a `bufio` reader/writer at the boundary: the adapters write one
 byte at a time.
 
-**Batch small writes.** A wire of tiny messages is dominated by `Write`
+**Batch small writes.** A stream of tiny messages is dominated by `Write`
 syscalls; buffer (bufio) and flush on message boundaries or when the buffer
 fills.
 
@@ -5715,11 +5715,11 @@ you must use reflection, do it once at startup to build codecs, not per value.
 **Benchmark the real shape.** The cost of a payload is dominated by memory
 traffic; measure with your structs rather than synthetic scalars. `go test
 -bench` with `-benchmem` is enough to see whether a change allocates. The
-repository ships benchmarks for the buffer, bulk-slice, zero-copy and wire
+repository ships benchmarks for the buffer, bulk-slice, zero-copy and stream
 paths (`make bench`), plus allocation tests for the steady-state claims.
 
 
-## 13. The wire format
+## 13. The stream format
 
 ### 13.1 Anatomy of a payload
 
@@ -6034,17 +6034,17 @@ the data is misread.
 section that answers it. [Quick start](#3-quick-start) encodes and decodes a
 value in three steps and ends with a short reading list.
 
-**Buffer API or wire API?** Use the buffer API unless the payload is a flow
+**Buffer API or stream API?** Use the buffer API unless the payload is a flow
 that is too large to hold in memory or arrives on a connection;
-[Buffers and wires](#42-buffers-and-wires) compares them. The bytes are
-identical, so a buffer payload can be decoded by a wire codec and vice
+[Buffers and streams](#42-buffers-and-streams) compares them. The bytes are
+identical, so a buffer payload can be decoded by a stream codec and vice
 versa (through a `bytes.Reader`/`bytes.Buffer`).
 
 **How do I debug a payload that will not decode?** Check the error with
 `errors.Is` first - `ErrTruncated` means the payload ended inside a value,
 `ErrWrongFormat` means a byte is not a valid flag. Then dissect the bytes with
 [A payload dissected](#1311-a-payload-dissected) and the rest of
-[The wire format](#13-the-wire-format). `binco.DecodeExact` reports leftover
+[The stream format](#13-the-stream-format). `binco.DecodeExact` reports leftover
 bytes with `ErrTrailingBytes`.
 
 **Can I modify a decoded string or byte slice?** With `values.String` and
@@ -6053,7 +6053,7 @@ bytes with `ErrTrailingBytes`.
 `strings.Clone`/`bytes.Clone`, or use the copying codecs.
 
 **Can I use binco for data that must be readable by a program in another
-language?** Yes. The format is described in [The wire format](#13-the-wire-format)
+language?** Yes. The format is described in [The stream format](#13-the-stream-format)
 and uses only LEB128 varints, ZigZag, little-endian fixed-width integers, length
 prefixes and the pointer flags. You need to replicate the schema, not a runtime.
 
@@ -6078,15 +6078,15 @@ order. Use sorted slices for canonical payloads.
 **Is there a size limit?** Lengths are `int` values, so the limit is the
 platform's `int` and available memory. Validate lengths at trust boundaries.
 
-**Can I mix buffer and wire codecs?** Yes for the format: bytes are
-identical. You cannot hand a `[]byte` to a wire codec without a
+**Can I mix buffer and stream codecs?** Yes for the format: bytes are
+identical. You cannot hand a `[]byte` to a stream codec without a
 `bytes.Reader`/`bytes.Buffer` in between.
 
 **What happens if the payload has trailing bytes?** Nothing: `Unmarshal`
 consumes one value. Check the returned `n` if you require the payload to be
 fully consumed.
 
-**Does pointer identity work with the wire API?** Yes: `wire/values` has the same
+**Does pointer identity work with the stream API?** Yes: `stream/values` has the same
 `NewPointerSerializer` and `WrapPointer`, and the same rules apply.
 
 **Is the generated code stable across versions?** The format is; the generated
@@ -6101,8 +6101,8 @@ and the full list of runnable examples live in [`AGENTS.md`](./AGENTS.md),
 which is the entry point for contributors and coding agents. The everyday
 commands are `go test ./...`, `make cover`, `make doc-check` and
 `make portable`; AGENTS.md explains each one. The user-facing documentation
-is this file; the wire format in
-[The wire format](#13-the-wire-format) is the shared reference.
+is this file; the stream format in
+[The stream format](#13-the-stream-format) is the shared reference.
 
 
 ## License

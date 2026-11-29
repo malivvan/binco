@@ -83,7 +83,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 	}
 }
 
-// TestResolveTypesRejectsNonPositiveIDs checks the invariant that a wire
+// TestResolveTypesRejectsNonPositiveIDs checks the invariant that a stream
 // identifier must be positive, which the public options already enforce.
 func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
 	g, err := NewGenerator(WithPath("github.com/malivvan/binco/gen/test"))

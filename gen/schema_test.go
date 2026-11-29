@@ -11,7 +11,7 @@ import (
 
 // simpleStructFingerprint is the committed fingerprint of testdata.SimpleStruct.
 //
-// The wire format is positional: the meaning of a payload is the declaration
+// The stream format is positional: the meaning of a payload is the declaration
 // order of the fields. A CI test that compares the generated constant with this
 // committed value fails as soon as a field is added, removed, renamed, retyped
 // or reordered, which is exactly when previously stored payloads stop decoding
@@ -40,7 +40,7 @@ type orderBA struct {
 }
 
 // TestSchemaFingerprintDetectsReordering covers the point of D4: swapping two
-// fields of different types changes the wire meaning and must change the hash.
+// fields of different types changes the stream meaning and must change the hash.
 func TestSchemaFingerprintDetectsReordering(t *testing.T) {
 	first := fingerprintOf(t, reflect.TypeFor[orderAB]())
 	second := fingerprintOf(t, reflect.TypeFor[orderBA]())

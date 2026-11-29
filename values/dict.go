@@ -46,7 +46,7 @@ func newMapSerializer[T comparable, V any](dict dictCodec[T, V],
 // different payload for the same value on every run. That is fine for
 // transport, but it defeats golden tests, content hashes and caches. This
 // serializer sorts the entries by their encoded key bytes before writing them;
-// the wire format is otherwise identical and decodes with any map codec.
+// the stream format is otherwise identical and decodes with any map codec.
 func NewSortedMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
 	valueSerializer binco.Serializer[V], opts ...MapOption[T, V],
 ) binco.Serializer[map[T]V] {

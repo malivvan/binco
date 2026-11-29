@@ -8,7 +8,7 @@ import (
 )
 
 // The codecs below write and read the little-endian bytes themselves, through
-// encoding/binary's explicit LittleEndian: the wire form is little-endian on
+// encoding/binary's explicit LittleEndian: the stream form is little-endian on
 // every host, so no codec reinterprets host memory.
 
 // putLE64 writes t as eight little-endian bytes.
@@ -99,10 +99,10 @@ func skipBytes(bs []byte, size int) (int, error) {
 // compiler could not inline or bounds-check-eliminate.
 const wordSize = binco.IntWordBytes
 
-// putWord writes an int in the wire word width.
+// putWord writes an int in the stream word width.
 func putWord(v int, bs []byte) int { return putLE64(int64(v), bs) }
 
-// readWord reads an int of the wire word width and reports ErrOverflow when the
+// readWord reads an int of the stream word width and reports ErrOverflow when the
 // host int is narrower than the value, as it is on 32-bit builds.
 func readWord(bs []byte) (int, int, error) {
 	raw, n, err := readLE64[int64](bs)
@@ -113,7 +113,7 @@ func readWord(bs []byte) (int, int, error) {
 	return v, n, err
 }
 
-// skipWord advances over an int of the wire word width.
+// skipWord advances over an int of the stream word width.
 //
 // It reads the value, so a host that cannot hold it reports the same ErrOverflow
 // that Unmarshal does.
@@ -122,10 +122,10 @@ func skipWord(bs []byte) (int, error) {
 	return n, err
 }
 
-// putWordUnsigned writes a uint in the wire word width.
+// putWordUnsigned writes a uint in the stream word width.
 func putWordUnsigned(v uint, bs []byte) int { return putLE64(uint64(v), bs) }
 
-// readWordUnsigned reads a uint of the wire word width and reports ErrOverflow
+// readWordUnsigned reads a uint of the stream word width and reports ErrOverflow
 // when the host uint is narrower than the value.
 func readWordUnsigned(bs []byte) (uint, int, error) {
 	raw, n, err := readLE64[uint64](bs)
@@ -136,7 +136,7 @@ func readWordUnsigned(bs []byte) (uint, int, error) {
 	return v, n, err
 }
 
-// skipWordUnsigned advances over a uint of the wire word width.
+// skipWordUnsigned advances over a uint of the stream word width.
 func skipWordUnsigned(bs []byte) (int, error) {
 	_, n, err := readWordUnsigned(bs)
 	return n, err

@@ -390,7 +390,7 @@ func (f SerializerFns) SerializerType(fullName FullName) (string, error) {
 	return name, nil
 }
 
-// SchemaVar is the name of the generated constant that identifies the wire
+// SchemaVar is the name of the generated constant that identifies the stream
 // layout of a struct. It is built from the codec name rather than from the
 // relative type name, because a relative name of a foreign type contains a
 // package qualifier ("pkg.Foo") and is not a valid identifier.

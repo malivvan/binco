@@ -24,7 +24,7 @@ func TestScanPackage(t *testing.T) {
 	dir := writePackage(t, map[string]string{
 		"types.go": `// Package people declares the people types.
 //
-//binco:wire;validator=validatePerson;import=example.com/x
+//binco:stream;validator=validatePerson;import=example.com/x
 package people
 
 //binco:type=3;typed;validator=validatePerson
@@ -66,8 +66,8 @@ type Generated struct{}
 	if pkg.Name != "people" {
 		t.Errorf("Name = %q; want people", pkg.Name)
 	}
-	if !pkg.Gen.Wire {
-		t.Error("Wire = false; want true (hoisted from the package directive)")
+	if !pkg.Gen.Stream {
+		t.Error("Stream = false; want true (hoisted from the package directive)")
 	}
 	if len(pkg.Gen.Imports) != 1 || pkg.Gen.Imports[0].Path != "example.com/x" {
 		t.Errorf("imports = %#v", pkg.Gen.Imports)
@@ -146,7 +146,7 @@ func TestScanPackageMultipleDirectiveLines(t *testing.T) {
 
 // A struct.
 //
-//binco:wire
+//binco:stream
 //binco:type=4
 type Multi struct{ A int }
 `,
@@ -158,8 +158,8 @@ type Multi struct{ A int }
 	if len(pkg.Types) != 1 || pkg.Types[0].Type != 4 {
 		t.Fatalf("types = %#v", pkg.Types)
 	}
-	if !pkg.Gen.Wire {
-		t.Error("Wire = false; want true")
+	if !pkg.Gen.Stream {
+		t.Error("Stream = false; want true")
 	}
 }
 
@@ -264,12 +264,12 @@ func TestScanPackageErrors(t *testing.T) {
 		},
 		{
 			name: "two mode flags in one directive",
-			src:  "package p\n\n//binco:wire;unsafe\ntype S struct{ A int }\n",
+			src:  "package p\n\n//binco:stream;unsafe\ntype S struct{ A int }\n",
 			want: "mutually exclusive",
 		},
 		{
 			name: "conflicting mode flags",
-			src:  "//binco:wire\npackage p\n\n//binco:unsafe\ntype S struct{ A int }\n",
+			src:  "//binco:stream\npackage p\n\n//binco:unsafe\ntype S struct{ A int }\n",
 			want: "conflicting mode flags",
 		},
 		{

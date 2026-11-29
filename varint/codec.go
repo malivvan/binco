@@ -11,7 +11,7 @@
 //
 // Encodings are canonical: a multi-byte value whose final byte is zero is
 // rejected with binco.ErrNonCanonical, so a value has exactly one byte
-// representation. Int and Uint use a 64-bit wire width on every architecture, so
+// representation. Int and Uint use a 64-bit stream width on every architecture, so
 // payloads are portable; a value the host cannot hold is ErrOverflow.
 
 package varint
@@ -217,7 +217,7 @@ func (s u64Codec) Skip(bs []byte) (n int, err error) {
 	return skipUnsigned(binco.Uint64MaxVarintLen, binco.Uint64MaxLastByte, bs)
 }
 
-// Uint serializes a uint. The wire width is always 64 bits, whatever the host
+// Uint serializes a uint. The stream width is always 64 bits, whatever the host
 // word size is, so a payload written on amd64 reads back on a 32-bit build.
 // Values that do not fit the host uint are reported as ErrOverflow.
 var Uint = uintWordCodec{}
