@@ -137,10 +137,15 @@ it, and delete it if a stray copy is left behind.
 keep its no-dependency rule. The root `./...` patterns skip a nested module
 without an error, so `make test`, `go vet ./...` and `make portable` keep
 covering the library only; `make cli-test`/`cli-vet` and the `test-cli` CI job
-cover the CLI. The CLI consumes the library through
-`replace github.com/malivvan/binco => ../`, so in-repo builds use the working
-tree; `go install github.com/malivvan/binco/cmd@vX.Y.Z` ignores the replace and
-builds against the released library.
+cover the CLI.
+
+The repository commits a `go.work` that uses both modules and maps
+`github.com/malivvan/binco v1.0.0` to `.`, so in-repo builds and tests use the
+working tree. `cmd/go.mod` itself has **no** `replace` directive: Go rejects a
+module whose go.mod contains one when it is installed by version, so
+`go install github.com/malivvan/binco/cmd@vX.Y.Z` builds against the released
+library. Bump the `require` line and the `go.work` replacement together. The
+CLI is a nested module, so its release tags are `cmd/vX.Y.Z`.
 
 ### The two trees
 
@@ -597,9 +602,13 @@ A change is ready when all of these hold:
 Release checklist:
 
 1. Update `CHANGELOG.md`: move `Unreleased` into the new version and date it.
-2. `gofmt -l .`, `go vet ./...`, `go test ./...`, `go test -race ./...`,
-   `GOARCH=386 go test ./...`.
-3. Tag `vX.Y.Z` and push the tag; CI publishes the release.
+2. Bump the library `require` in `cmd/go.mod` and the matching replacement in
+   `go.work` to the new version.
+3. `gofmt -l .`, `go vet ./...`, `go test ./...`, `go test -race ./...`,
+   `GOARCH=386 go test ./...`, and `make cli-vet cli-test`.
+4. Tag the library `vX.Y.Z` and the CLI module `cmd/vX.Y.Z`, and push both.
+   CI publishes the release and its binaries from the `vX.Y.Z` tag; the
+   `cmd/vX.Y.Z` tag makes the CLI installable with `go install`.
 
 ## 13. Traps to know about
 
@@ -641,10 +650,11 @@ Release checklist:
 * **Nested CLI module.** `go build ./...` and `go test ./...` from the root do
   not include `cmd/`; that is the module boundary, not a missing package. Use
   the `cli-*` Makefile entries or run the commands inside `cmd/`.
-* **`cmd/go.mod` replace.** The CLI requires `github.com/malivvan/binco
-  v1.0.0` and replaces it with `../`; bump the `require` line with every tag.
-  `go install github.com/malivvan/binco/cmd@vX.Y.Z` ignores the replace and
-  builds against the released library.
+* **CLI workspace, not a replace.** `go.work` maps
+  `github.com/malivvan/binco v1.0.0` to `.` for local builds. `cmd/go.mod` must
+  not contain a `replace` directive, or `go install pkg@version` rejects the
+  module; bump the `require` line and the `go.work` replacement with every
+  release. The CLI's module tags are `cmd/vX.Y.Z`.
 * **Directive field options are positional.** The CLI emits one
   `stopts.WithField` per struct field, in declaration order, including ignored
   fields. Field directives are trailing comments on the field's line (a

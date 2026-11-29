@@ -75,11 +75,10 @@ from it.
   under `emitter/...`. `codegen.Generator` and the other exported identifiers
   are now `emitter.*`.
 - The CLI is a nested module again (`cmd/go.mod`, module
-  `github.com/malivvan/binco/cmd`). It requires the library through a
-  `replace` directive and carries cobra and zerolog, so the library's `go.mod`
-  stays dependency-free and has no `go.sum`. Build it with `make cli-build` or
-  `cd cmd && go build -o ../binco .`; `go install github.com/malivvan/binco/cmd@vX.Y.Z`
-  ignores the replace and builds against the released library.
+  `github.com/malivvan/binco/cmd`). It carries cobra and zerolog, so the
+  library's `go.mod` stays dependency-free and has no `go.sum`. Build it with
+  `make cli-build` or `cd cmd && go build -o ../binco .`; the committed
+  `go.work` supplies local resolution.
 - The generator fixtures moved from `testdata/` to `internal/testdata/`, so
   every package outside `internal/` belongs to the public API.
 - The README and `binco --help` note that "binco" is short for BINary COdec.
@@ -93,6 +92,11 @@ from it.
 
 ### Fixed
 
+- The CLI module no longer carries a relative `replace` directive (Go rejects
+  modules with one when they are installed by version). A committed `go.work`
+  maps the library to the working tree for local builds, so
+  `go install github.com/malivvan/binco/cmd@vX.Y.Z` works; the CLI is tagged
+  `cmd/vX.Y.Z` alongside the library's `vX.Y.Z`.
 - `FuzzDTM` registered two fuzz functions, so the `Fuzz FuzzDTM` CI job
   panicked with `F.Fuzz called more than once` as soon as it started. It now
   registers one target that checks both the plain and the optional identifier.

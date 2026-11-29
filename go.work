@@ -1,0 +1,8 @@
+go 1.27.3
+
+use (
+	.
+	./cmd
+)
+
+replace github.com/malivvan/binco v1.0.0 => .

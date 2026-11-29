@@ -4950,7 +4950,10 @@ package.
 comments out of your types, renders the usual `emitter.Generator` program,
 runs it, and writes `binco.gen.go` next to the package. The implementation is
 the main package `./cmd`, a nested module (`cmd/go.mod`, module
-`github.com/malivvan/binco/cmd`) so the library stays dependency-free.
+`github.com/malivvan/binco/cmd`) so the library stays dependency-free. The
+repository commits a `go.work` so a checkout builds the CLI against the working
+tree; the CLI module itself has no `replace` directive, so `go install` uses the
+released library. Its release tags are `cmd/vX.Y.Z`.
 
 ```bash
 go install github.com/malivvan/binco/cmd@latest
