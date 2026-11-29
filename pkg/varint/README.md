@@ -58,7 +58,7 @@ v, n, err := varint.Int.Unmarshal(bs)
 The byte layout is specified in
 [Varint](../stream/README.md#varint) in the stream format guide. A first
 end-to-end example is in the main README's
-[quick start](../../README.md#22-a-number).
+[quick start](../../README.md#12-a-number).
 
 ## Stream twin
 

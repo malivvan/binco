@@ -19,48 +19,45 @@ Foo{A: 300, B: true, C: "hi"}    ->    [216 4 1 2 104 105]
 ```
 
 The guide starts with the core package and a first example, then the
-[CLI Tool](#3-cli-tool), the [generator](#4-generate), the
-[codec packages](#5-packages) and the
-[RPC framework](#6-rpc---remote-procedure-calls). Each large package has its
-own guide next to its code; this README is the overview and the entry point.
+[command](#2-command), the [generator](#3-generate), the
+[codec packages](#4-packages) and the [RPC framework](#5-rpc). Each large
+package has its own guide next to its code; this README is the overview and the
+entry point.
 
 ## Contents
 
-* [1. Install](#1-install)
-* [2. binco](#2-binco)
-  * [2.1 The codec contract](#21-the-codec-contract)
-  * [2.2 A number](#22-a-number)
-  * [2.3 Where to go next](#23-where-to-go-next)
-* [3. CLI Tool](#3-cli-tool)
-  * [3.1 Install and run](#31-install-and-run)
-  * [3.2 Directives and flags](#32-directives-and-flags)
-  * [3.3 Read-only modes](#33-read-only-modes)
-* [4. Generate](#4-generate)
-  * [4.1 Generator setup](#41-generator-setup)
-  * [4.2 Generated code](#42-generated-code)
-  * [4.3 Modes and options](#43-modes-and-options)
-* [5. Packages](#5-packages)
-  * [5.1 varint](#51-varint)
-  * [5.2 scalar](#52-scalar)
-  * [5.3 values](#53-values)
-  * [5.4 stream](#54-stream)
-* [6. RPC - Remote Procedure Calls](#6-rpc---remote-procedure-calls)
-* [7. Errors and limits](#7-errors-and-limits)
-* [8. FAQ](#8-faq)
-* [9. Working on binco](#9-working-on-binco)
+* [1. binco](#1-binco)
+  * [1.1 The codec contract](#11-the-codec-contract)
+  * [1.2 A number](#12-a-number)
+  * [1.3 Where to go next](#13-where-to-go-next)
+* [2. Command](#2-command)
+  * [2.1 Install and run](#21-install-and-run)
+  * [2.2 Directives and flags](#22-directives-and-flags)
+  * [2.3 Read-only modes](#23-read-only-modes)
+* [3. Generate](#3-generate)
+  * [3.1 Generator setup](#31-generator-setup)
+  * [3.2 Generated code](#32-generated-code)
+  * [3.3 Modes and options](#33-modes-and-options)
+* [4. Packages](#4-packages)
+  * [4.1 varint](#41-varint)
+  * [4.2 scalar](#42-scalar)
+  * [4.3 values](#43-values)
+  * [4.4 stream](#44-stream)
+* [5. RPC](#5-rpc)
+* [6. Errors](#6-errors)
 
-## 1. Install
+## 1. binco
+
+`binco` is a binary serialization toolkit for Go. The `binco` package at the
+module root defines the contract every codec implements and the helpers they
+share, the packages under `pkg/` implement it, and the generator writes the
+same contract for your own types. It needs Go 1.27.3 or newer and no other
+module: `go.mod` names no dependency, there is no `vendor/`, and
+`GOPROXY=off go build ./...` succeeds - `make deps-check` enforces it.
 
 ```bash
 go get github.com/malivvan/binco@latest
 ```
-
-* Go 1.27.3 or newer.
-* **No third-party dependencies.** `go.mod` requires nothing, there is no
-  `vendor/`, and the CLI is the main package `./cmd` of the same module.
-  `make deps-check` and `GOPROXY=off go build ./...` enforce it.
-
-The library lives at the module root and under `pkg/`:
 
 ```go
 import (
@@ -77,9 +74,7 @@ import "github.com/malivvan/binco/rpc"       // bidirectional RPC
 The stream format is frozen per major series. Release notes are on
 [GitHub](https://github.com/malivvan/binco/releases).
 
-## 2. binco
-
-### 2.1 The codec contract
+### 1.1 The codec contract
 
 The root package defines the contract every codec implements:
 
@@ -106,9 +101,9 @@ The root package also provides:
 * `binco.FixedWidthOf` for the bulk slice fast path;
 * `binco.PointerMap` and `binco.ReversePointerMap` for pointer identity;
 * `binco.NewSchemaSerializer` for an opt-in schema fingerprint envelope;
-* the error values listed in [Error reference](#7-errors-and-limits).
+* the error values listed in [Errors](#6-errors).
 
-### 2.2 A number
+### 1.2 A number
 
 ```go
 package main
@@ -143,7 +138,7 @@ Output:
 2 <nil>
 ```
 
-### 2.3 Where to go next
+### 1.3 Where to go next
 
 | Task | Guide |
 |------|-------|
@@ -154,14 +149,14 @@ Output:
 | Apply the generator with directives | [cmd/README.md](cmd/README.md) |
 | Call a service over RPC | [rpc/README.md](rpc/README.md) |
 | Look up the byte layout | [pkg/stream](pkg/stream/README.md#anatomy-of-a-payload) |
-| Understand the limits of untrusted input | [Errors and limits](#7-errors-and-limits), [AGENTS.md](AGENTS.md) |
+| Understand the limits of untrusted input | [Errors](#6-errors), [AGENTS.md](AGENTS.md) |
 
 The package guides are the reference for their APIs; the RPC and CLI guides
 cover the two larger applications of the format.
 
-## 3. CLI Tool
+## 2. Command
 
-### 3.1 Install and run
+### 2.1 Install and run
 
 ```bash
 go install github.com/malivvan/binco/cmd@latest
@@ -178,9 +173,9 @@ The full command reference is in [cmd/README.md](cmd/README.md).
 The CLI reads `//binco:` comments, renders a small generator program, runs it,
 and writes `binco.gen.go` next to each package. It is the fastest path for a
 project that already uses directives; a manual generator program is covered in
-[Generate](#4-generate).
+[Generate](#3-generate).
 
-### 3.2 Directives and flags
+### 2.2 Directives and flags
 
 A directive is a line comment starting with `binco:`; both `//binco:` and
 `// binco:` work. Its payload is a `;`-separated list of bare flags and
@@ -202,7 +197,7 @@ The flags also accept the GNU double-dash spelling. The accepted package,
 type and field keys, their values and the directive examples are documented in
 [cmd/README.md](cmd/README.md#command-reference).
 
-### 3.3 Read-only modes
+### 2.3 Read-only modes
 
 `-dry-run`, `-check` and `-scan` never modify a package: they write no generated
 file, no failure diagnostic and no kept generator, even with `-debug`. They
@@ -213,9 +208,9 @@ ASN.1, YAML, MessagePack, CBOR, protobuf, Thrift, Avro and BSON. A finding is
 evidence to review, not an automatic rewrite: JSON and similar formats usually
 stay at external interfaces, while binco fits internal payloads.
 
-## 4. Generate
+## 3. Generate
 
-### 4.1 Generator setup
+### 3.1 Generator setup
 
 Add the directive to the file that declares the types:
 
@@ -250,7 +245,7 @@ interfaces and versioned types. The complete setup, including the multi-file
 layout and the generated code, is in
 [gen/README.md](gen/README.md#getting-started).
 
-### 4.2 Generated code
+### 3.2 Generated code
 
 For a type `Person`, the generator writes `PersonBinco`, a
 `binco.Serializer[Person]` with `Marshal`, `Unmarshal`, `Size` and `Skip`, plus
@@ -262,7 +257,7 @@ The generated file is ordinary Go source with no reflection and no run-time
 type lookups. `go generate` is the normal way to refresh it; `binco -check` is
 the CI-friendly way to detect a stale file.
 
-### 4.3 Modes and options
+### 3.3 Modes and options
 
 | Mode | Numbers | Strings / byte slices |
 |------|---------|-----------------------|
@@ -276,7 +271,7 @@ units, validators and serializer names. The full option reference, interfaces,
 versioned types, multi-package generation and troubleshooting live in
 [gen/README.md](gen/README.md).
 
-## 5. Packages
+## 4. Packages
 
 The codec packages live under `pkg/`, and each one has its own guide:
 
@@ -287,7 +282,7 @@ The codec packages live under `pkg/`, and each one has its own guide:
 | `pkg/values` | [README](pkg/values/README.md) | bools, text, containers, pointers |
 | `pkg/stream` | [README](pkg/stream/README.md) | the stream form of every codec |
 
-### 5.1 varint
+### 4.1 varint
 
 Variable-length numbers: LEB128, ZigZag for signed values and the positive-only
 length family. Use it for ids, counters, lengths and most small numbers.
@@ -303,7 +298,7 @@ length codec. The full codec list, canonical-encoding rules and the choice
 between varint and fixed width are in
 [pkg/varint/README.md](pkg/varint/README.md).
 
-### 5.2 scalar
+### 4.2 scalar
 
 Fixed-width little-endian numbers and timestamps. It is the faster choice when
 payload size is not the bottleneck, and it enables the bulk slice copy through
@@ -318,7 +313,7 @@ Timestamps have second, millisecond, microsecond and nanosecond units; the
 `UTC` variants decode to `time.UTC`. See
 [pkg/scalar/README.md](pkg/scalar/README.md).
 
-### 5.3 values
+### 4.3 values
 
 `values` encodes bools, strings, byte slices, slices, maps, arrays and pointers,
 and holds the config structs for the containers:
@@ -347,7 +342,7 @@ with `values.WrapPointer` preserves shared pointers and cycles.
 The API list, config fields, view rules, pointer wiring and validation rules
 are in [pkg/values/README.md](pkg/values/README.md).
 
-### 5.4 stream
+### 4.4 stream
 
 The stream tree mirrors the buffer codecs for `io.Reader`/`io.Writer` with
 identical bytes:
@@ -370,7 +365,7 @@ per-family twins. The stream values codecs copy strings and byte slices: a
 stream cannot hand out a view of bytes it has not read. See
 [pkg/stream/README.md](pkg/stream/README.md).
 
-## 6. RPC - Remote Procedure Calls
+## 5. RPC
 
 `rpc` is a bidirectional RPC framework whose request and response bodies are
 binco stream values. Both sides can call, notify and stream; calls can be
@@ -397,7 +392,7 @@ pluggable codec and no JSON or gob fallback.
 Clients, servers, requests, streams, dedupe, client pools, logging, pooling and
 the error table are documented in [rpc/README.md](rpc/README.md).
 
-## 7. Errors and limits
+## 6. Errors
 
 | Error | Meaning |
 |-------|---------|
@@ -432,45 +427,6 @@ Decoding untrusted input is bounded by what arrived:
 
 `pkg/stream/safety_test.go` pins these rules. `make race`, `GOARCH=386 go test
 ./...` and the cross-compilation matrix cover the host-independence guarantees.
-
-## 8. FAQ
-
-**Does binco replace JSON everywhere?** No. It is a schema-driven binary format
-for typed internal payloads. JSON, YAML and XML usually stay at external
-boundaries; `binco -scan` reports candidates.
-
-**Why is there no framing?** A payload is values only. A protocol that sends
-several values decides its own length prefix or delimiter;
-[pkg/stream](pkg/stream/README.md#framing) shows the usual length-prefixed
-frame and the RPC package is a complete example.
-
-**Are maps deterministic?** Not by default, because Go map order is not.
-`values.NewSortedMapSerializer` sorts entries by encoded key bytes.
-
-**Can an old reader ignore new fields?** Yes, if the new fields are appended and
-the old reader simply stops before them. The schema fingerprint is the early
-warning for every other change.
-
-**Which API should I use, buffer or stream?** Use buffers for a value you hold
-(message, file, cache entry) and streams for a flow you consume as it arrives
-(connection, pipe, large file). The bytes are identical.
-
-## 9. Working on binco
-
-`AGENTS.md` is the maintainer guide: repository layout, commands, architecture,
-generator pipeline, testing, style, CI and the release checklist.
-
-Before finishing a change, run:
-
-```bash
-gofmt -l .
-go vet ./...
-go test ./...
-go test -race ./...
-GOARCH=386 go test ./...
-golangci-lint run --build-tags=fuzz
-make doc-check examples cross-quick deps-check
-```
 
 ## License
 
