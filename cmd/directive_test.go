@@ -52,7 +52,7 @@ func TestParseDirective(t *testing.T) {
 		},
 		{
 			name: "spaces around separators",
-			text: " stream ; typ = 3 ",
+			text: " stream ; type = 3 ",
 			want: []param{
 				{Flag: "stream"},
 				{Key: "type", Value: "3"},
