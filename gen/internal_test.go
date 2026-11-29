@@ -3,9 +3,7 @@ package gen
 import (
 	"bytes"
 	"errors"
-	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/gen/test"
-	other "github.com/malivvan/binco/gen/test/other"
 	"reflect"
 	"strings"
 	"sync"
@@ -35,9 +33,8 @@ func brokenTemplates(t *testing.T, failName string) *template.Template {
 		"fail": func() (string, error) { return "", errors.New("template failure") },
 	})
 	for _, name := range []string{
-		packageTmpl, importsTmpl, anonSerializersTmpl, typesTmpl,
-		structSerializerTmpl, definedSerializerTmpl, typedSerializerTmpl,
-		interfaceSerializerTmpl, versionedSerializerTmpl,
+		packageTmpl, importsTmpl, anonSerializersTmpl,
+		structSerializerTmpl, definedSerializerTmpl,
 	} {
 		body := "ok"
 		if name == failName {
@@ -54,7 +51,6 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 	cases := []struct{ name, want string }{
 		{packageTmpl, "package"},
 		{importsTmpl, "imports"},
-		{typesTmpl, "type identifiers"},
 		{anonSerializersTmpl, "anonymous serializers"},
 		{structSerializerTmpl, "serializers"},
 	}
@@ -67,7 +63,6 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 			if err = g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), StructConfig{}); err != nil {
 				t.Fatalf("AddStruct: %v", err)
 			}
-			g.addType([]typeEntry{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct", Identity: "testdata.SimpleStruct"}})
 			g.rootTmpl = brokenTemplates(t, tc.name)
 
 			var buf bytes.Buffer
@@ -75,62 +70,6 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 				t.Fatalf("renderAll with a failing %s template = %v", tc.name, err)
 			}
 		})
-	}
-}
-
-// TestResolveTypesRejectsNonPositiveIDs checks the invariant that a stream
-// identifier must be positive, which the public options already enforce.
-func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
-	g, err := NewGenerator(&GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
-	if err != nil {
-		t.Fatalf("NewGenerator: %v", err)
-	}
-	g.typeGroups = [][]typeEntry{{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct", Identity: "testdata.SimpleStruct"}}}
-	g.types = map[string]binco.Type{"testdata.SimpleStruct": nil}
-	if _, err := g.resolveTypes(); !errors.Is(err, binco.ErrDuplicateType) {
-		t.Fatalf("resolveTypes with identifier 0 = %v, want ErrDuplicateType", err)
-	}
-}
-
-// TestTypeTypeEntryRejectsUnnamedTypes checks the name conversion of a registered
-// type: a type without a name cannot receive an identifier.
-func TestTypeTypeEntryRejectsUnnamedTypes(t *testing.T) {
-	g, err := NewGenerator(&GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
-	if err != nil {
-		t.Fatalf("NewGenerator: %v", err)
-	}
-	if _, err := g.entryFor(reflect.TypeFor[struct{ X int }]()); err == nil {
-		t.Fatal("entryFor accepted an unnamed type")
-	}
-}
-
-// TestTypeTypeEntryReportsConversionErrors checks the second conversion of an
-// identifier: a name the converter cannot rewrite is reported.
-func TestTypeTypeEntryReportsConversionErrors(t *testing.T) {
-	g, err := NewGenerator(&GeneratorConfig{PkgPath: "github.com/malivvan/binco/gen/test"})
-	if err != nil {
-		t.Fatalf("NewGenerator: %v", err)
-	}
-	settings := conflictingAliasConfig(t)
-	g.converter = NewTypeNameConverter(&settings)
-
-	if _, err := g.entryFor(reflect.TypeFor[testdata.SameName]()); err != nil {
-		t.Fatalf("first entryFor: %v", err)
-	}
-	if _, err := g.entryFor(reflect.TypeFor[other.SameName]()); err == nil {
-		t.Fatal("entryFor ignored a failing conversion")
-	}
-}
-
-// TestTypesForReportsConversionErrors checks the pinned-identifier resolution.
-func TestTypesForReportsConversionErrors(t *testing.T) {
-	settings := conflictingAliasConfig(t)
-	settings.Types = map[reflect.Type]binco.Type{
-		reflect.TypeFor[testdata.SameName](): {0x01},
-		reflect.TypeFor[other.SameName]():    {0x02},
-	}
-	if _, err := typesFor(settings, NewTypeNameConverter(&settings)); err == nil {
-		t.Fatal("typesFor ignored a failing conversion")
 	}
 }
 

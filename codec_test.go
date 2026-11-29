@@ -22,23 +22,11 @@ type selfEncoded struct{ v int }
 func (m selfEncoded) MarshalBinco(bs []byte) (n int) { return varint.Int.Marshal(m.v, bs) }
 func (m selfEncoded) SizeBinco() (size int)          { return varint.Int.Size(m.v) }
 
-type selfEncodedTyped struct{ v int }
-
-func (m selfEncodedTyped) MarshalTypedBinco(bs []byte) (n int) {
-	n = varint.Int.Marshal(m.v, bs)
-	return
-}
-func (m selfEncodedTyped) SizeTypedBinco() (size int) { return varint.Int.Size(m.v) }
-
 // TestAppendMarshal covers the P4 append helpers for self-encoding value.
 func TestAppendMarshal(t *testing.T) {
 	dst := binco.AppendMarshal([]byte{0xAA}, selfEncoded{v: 300})
 	if want := append([]byte{0xAA}, binco.Encode(varint.Int, 300)...); !bytes.Equal(dst, want) {
 		t.Fatalf("AppendMarshal = %v, want %v", dst, want)
-	}
-	dst = binco.AppendMarshalTyped([]byte{0xAA}, selfEncodedTyped{v: 300})
-	if want := append([]byte{0xAA}, binco.Encode(varint.Int, 300)...); !bytes.Equal(dst, want) {
-		t.Fatalf("AppendMarshalTyped = %v, want %v", dst, want)
 	}
 }
 
@@ -60,11 +48,6 @@ type shortMarshaller struct{}
 func (shortMarshaller) MarshalBinco(bs []byte) (n int) { return 1 }
 func (shortMarshaller) SizeBinco() (size int)          { return 2 }
 
-type shortTypedMarshaller struct{}
-
-func (shortTypedMarshaller) MarshalTypedBinco(bs []byte) (n int) { return 1 }
-func (shortTypedMarshaller) SizeTypedBinco() (size int)          { return 2 }
-
 // TestAppendEncode checks the serializer flavour of the append helper.
 func TestAppendEncode(t *testing.T) {
 	dst := binco.AppendEncode([]byte{0xAA}, varint.Int, 300)
@@ -82,7 +65,6 @@ func TestAppendRejectsInconsistentSize(t *testing.T) {
 	}{
 		{"AppendEncode", func() { binco.AppendEncode(nil, shortSerializer{}, 1) }},
 		{"AppendMarshal", func() { binco.AppendMarshal(nil, shortMarshaller{}) }},
-		{"AppendMarshalTyped", func() { binco.AppendMarshalTyped(nil, shortTypedMarshaller{}) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			defer func() {
@@ -126,127 +108,6 @@ func TestConvenienceEncodersRejectWrongSize(t *testing.T) {
 			}()
 			tc.fn()
 		})
-	}
-}
-
-func TestBudgetAccounting(t *testing.T) {
-	b := binco.NewBudget(5, 2)
-	if b.Bytes() != 0 || b.Elems() != 0 {
-		t.Fatal("a new budget is not empty")
-	}
-	if err := b.AddBytes(5); err != nil {
-		t.Fatalf("AddBytes exact: %v", err)
-	}
-	if err := b.AddBytes(1); !errors.Is(err, binco.ErrBudgetExceeded) {
-		t.Fatalf("AddBytes over = %v", err)
-	}
-	if err := b.AddElems(2); err != nil {
-		t.Fatalf("AddElems exact: %v", err)
-	}
-	if err := b.AddElems(1); !errors.Is(err, binco.ErrBudgetExceeded) {
-		t.Fatalf("AddElems over = %v", err)
-	}
-	if err := b.AddBytes(-1); !errors.Is(err, binco.ErrNegativeLength) {
-		t.Fatalf("AddBytes negative = %v", err)
-	}
-	if err := b.AddElems(-1); !errors.Is(err, binco.ErrNegativeLength) {
-		t.Fatalf("AddElems negative = %v", err)
-	}
-	b.Reset()
-	if b.Bytes() != 0 || b.Elems() != 0 {
-		t.Fatal("Reset did not clear the totals")
-	}
-	// Unlimited and nil budgets accept every amount.
-	unlimited := binco.NewBudget(0, 0)
-	if unlimited.AddBytes(1<<20) != nil || unlimited.AddElems(1<<20) != nil {
-		t.Fatal("unlimited budget rejected a value")
-	}
-	var nilBudget *binco.Budget
-	if nilBudget.AddBytes(1) != nil || nilBudget.AddElems(1) != nil ||
-		nilBudget.Bytes() != 0 || nilBudget.Elems() != 0 {
-		t.Fatal("nil budget is not a no-op")
-	}
-	nilBudget.Reset()
-}
-
-func TestBudgetHelpers(t *testing.T) {
-	bs := make([]byte, 4)
-	b := binco.NewBudget(4, 1)
-	if err := binco.CheckLengthBudget(bs, 0, 4, b); err != nil {
-		t.Fatalf("CheckLengthBudget: %v", err)
-	}
-	if err := binco.CheckLengthBudget(bs, 0, 5, b); !errors.Is(err, binco.ErrTruncated) {
-		t.Fatalf("CheckLengthBudget short = %v", err)
-	}
-	if err := binco.CheckLengthBudget(bs, 0, -1, b); !errors.Is(err, binco.ErrNegativeLength) {
-		t.Fatalf("CheckLengthBudget negative = %v", err)
-	}
-	b = binco.NewBudget(0, 2)
-	if err := binco.CheckLengthElemBudget(bs, 0, 2, 2, b); err != nil {
-		t.Fatalf("CheckLengthElemBudget: %v", err)
-	}
-	if err := binco.CheckLengthElemBudget(bs, 0, 3, 2, b); !errors.Is(err, binco.ErrTruncated) {
-		t.Fatalf("CheckLengthElemBudget short = %v", err)
-	}
-	b = binco.NewBudget(0, 1)
-	if err := binco.CheckLengthElemBudget(bs, 0, 2, 2, b); !errors.Is(err, binco.ErrBudgetExceeded) {
-		t.Fatalf("CheckLengthElemBudget over = %v", err)
-	}
-}
-
-type budgetSerializer struct {
-	unmarshalCalls int
-	skipCalls      int
-}
-
-func (s *budgetSerializer) Marshal(v int, bs []byte) int { return varint.Int.Marshal(v, bs) }
-func (s *budgetSerializer) Unmarshal(bs []byte) (int, int, error) {
-	return s.UnmarshalBudget(bs, nil)
-}
-func (s *budgetSerializer) Size(v int) int { return varint.Int.Size(v) }
-func (s *budgetSerializer) Skip(bs []byte) (int, error) {
-	return s.SkipBudget(bs, nil)
-}
-func (s *budgetSerializer) UnmarshalBudget(bs []byte, b *binco.Budget) (int, int, error) {
-	s.unmarshalCalls++
-	if err := b.AddBytes(1); err != nil {
-		return 0, 0, err
-	}
-	return varint.Int.Unmarshal(bs)
-}
-func (s *budgetSerializer) SkipBudget(bs []byte, b *binco.Budget) (int, error) {
-	s.skipCalls++
-	if err := b.AddBytes(1); err != nil {
-		return 0, err
-	}
-	return varint.Int.Skip(bs)
-}
-
-func TestBudgetHelpersDispatch(t *testing.T) {
-	buf := make([]byte, varint.Int.Size(7))
-	varint.Int.Marshal(7, buf)
-	bs := buf
-	s := &budgetSerializer{}
-	if v, n, err := binco.UnmarshalBudget(s, bs, binco.NewBudget(1, 0)); err != nil || v != 7 || n != len(bs) {
-		t.Fatalf("UnmarshalBudget = (%d, %d, %v)", v, n, err)
-	}
-	if s.unmarshalCalls != 1 {
-		t.Fatalf("UnmarshalBudget calls = %d", s.unmarshalCalls)
-	}
-	if _, err := binco.SkipBudget(s, bs, binco.NewBudget(1, 0)); err != nil || s.skipCalls != 1 {
-		t.Fatalf("SkipBudget = %v, calls %d", err, s.skipCalls)
-	}
-	if _, err := binco.DecodeBudget(s, bs, binco.NewBudget(0, 0)); err != nil {
-		t.Fatalf("DecodeBudget: %v", err)
-	}
-	if _, _, err := binco.UnmarshalBudget(varint.Int, bs, binco.NewBudget(0, 0)); err != nil {
-		t.Fatalf("fallback UnmarshalBudget: %v", err)
-	}
-	if _, err := binco.SkipBudget(varint.Int, bs, binco.NewBudget(0, 0)); err != nil {
-		t.Fatalf("fallback SkipBudget: %v", err)
-	}
-	if _, _, err := binco.UnmarshalBudget(s, bs, binco.NewBudget(0, 1)); err != nil {
-		t.Fatalf("budget without byte limit: %v", err)
 	}
 }
 
@@ -557,16 +418,6 @@ type marshaller struct{ v int }
 func (m marshaller) MarshalBinco(bs []byte) (n int) { return varint.Int.Marshal(m.v, bs) }
 func (m marshaller) SizeBinco() (size int)          { return varint.Int.Size(m.v) }
 
-type marshallerTyped struct{ typ binco.Type }
-
-func (m marshallerTyped) MarshalTypedBinco(bs []byte) (n int) {
-	n = varint.PositiveInt.Marshal(len(m.typ), bs)
-	return n + copy(bs[n:], m.typ)
-}
-func (m marshallerTyped) SizeTypedBinco() (size int) {
-	return varint.PositiveInt.Size(len(m.typ)) + len(m.typ)
-}
-
 func TestEncodeDecode(t *testing.T) {
 	v := 300
 	bs := binco.Encode(varint.Int, v)
@@ -590,10 +441,6 @@ func TestMarshal(t *testing.T) {
 	want := binco.Encode(varint.Int, 5)
 	if string(bs) != string(want) {
 		t.Fatalf("Marshal returned %v, want %v", bs, want)
-	}
-	bs = binco.MarshalTyped(marshallerTyped{typ: binco.Type{0x03}})
-	if len(bs) != 2 || bs[0] != 1 || bs[1] != 3 {
-		t.Fatalf("MarshalTyped returned %v", bs)
 	}
 }
 
@@ -663,20 +510,6 @@ func TestErrors(t *testing.T) {
 		t.Fatalf("unexpected ErrorPrefix %q", binco.ErrorPrefix)
 	}
 	if got, want := binco.ErrOverflow.Error(), "binco: overflow"; got != want {
-		t.Fatalf("unexpected error text %q, want %q", got, want)
-	}
-	unexpected := binco.NewUnexpectedTypeError(binco.Type{0x07})
-	if !unexpected.Type().Equal(binco.Type{0x07}) {
-		t.Fatalf("unexpected type %v", unexpected.Type())
-	}
-	if got, want := unexpected.Error(), "binco: unexpected type 0x07"; got != want {
-		t.Fatalf("unexpected error text %q, want %q", got, want)
-	}
-	wrong := binco.NewWrongTypeError(binco.Type{0x01}, binco.Type{0x02})
-	if !wrong.Expected().Equal(binco.Type{0x01}) || !wrong.Actual().Equal(binco.Type{0x02}) {
-		t.Fatalf("wrong type expected/actual %v/%v", wrong.Expected(), wrong.Actual())
-	}
-	if got, want := wrong.Error(), "binco: wrong type, expected 0x01, got 0x02"; got != want {
 		t.Fatalf("unexpected error text %q, want %q", got, want)
 	}
 }

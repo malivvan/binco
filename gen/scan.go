@@ -38,11 +38,6 @@ func (s Scanner[T]) scanPrimitive(t TypeInfo[T], position Position) (err error) 
 	return s.op.ProcessType(t, s.tops)
 }
 
-func (s Scanner[T]) scanAny(t TypeInfo[T], position Position) (err error) {
-	t.Position = position
-	return s.op.ProcessType(t, s.tops)
-}
-
 func (s Scanner[T]) scanContainer(t TypeInfo[T], keyType, elemType T,
 	kind Kind, position Position,
 ) (err error) {
@@ -104,9 +99,6 @@ func (s Scanner[T]) scan(name T, position Position) (err error) {
 	}
 	if t, keyType, elemType, kind, ok := ParseContainerType(name); ok {
 		return s.scanContainer(t, keyType, elemType, kind, position)
-	}
-	if t, ok := ParseAnyType(name); ok {
-		return s.scanAny(t, position)
 	}
 	if t, ok := ParsePrimitiveType(name); ok {
 		return s.scanPrimitive(t, position)
@@ -342,25 +334,6 @@ var (
 	SliceRe = regexp.MustCompile(SlicePattern)
 )
 
-// ParseAnyType parses the predeclared empty interface: any, interface{} or
-// interface {} (the spelling reflect uses), with optional leading stars.
-//
-// The canonical spelling this module emits is "any".
-func ParseAnyType[T QualifiedName](name T) (t TypeInfo[T], ok bool) {
-	str := string(name)
-	stars := str[:len(str)-len(strings.TrimLeft(str, "*"))]
-	switch str[len(stars):] {
-	case "any", "interface{}", "interface {}":
-		return TypeInfo[T]{
-			Stars: stars,
-			Name:  TypeName("any"),
-			Kind:  KindAny,
-		}, true
-	default:
-		return TypeInfo[T]{}, false
-	}
-}
-
 // PrimitiveName parses the built-in scalar names.
 type PrimitiveName[T QualifiedName] string
 
@@ -418,7 +391,6 @@ const (
 	KindSlice
 	KindMap
 	KindPrim
-	KindAny
 )
 
 // Position tells where in the name a type appears.

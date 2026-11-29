@@ -52,8 +52,7 @@ var allowedFlags = map[scope]map[string]bool{
 	},
 	scopeType: {
 		"stream": true, "unsafe": true, "hybrid": true,
-		"interface": true, "versioned": true, "typed": true,
-		"register": true, "marshaller": true, "underlyingtime": true,
+		"underlyingtime": true,
 	},
 	scopeField: {
 		"ignore": true,
@@ -65,17 +64,16 @@ var allowedFlags = map[scope]map[string]bool{
 var allowedKeys = map[scope]map[string]bool{
 	scopePackage: {
 		"path": true, "package": true,
-		"import": true, "any": true, "anydefined": true,
+		"import":    true,
 		"validator": true, "num": true, "lenenc": true,
 		"lenvalidator": true, "elemvalidator": true, "keyvalidator": true,
-		"time": true, "typehash": true,
+		"time": true,
 	},
 	scopeType: {
-		"serializer": true, "type": true, "validator": true,
+		"serializer": true, "validator": true,
 		"num": true, "lenenc": true, "lenvalidator": true,
 		"elemvalidator": true, "keyvalidator": true, "time": true,
-		"underlyingtime": true, "impls": true, "definedimpls": true,
-		"versions": true, "instances": true,
+		"underlyingtime": true, "instances": true,
 	},
 	scopeField: {
 		"validator": true, "num": true, "lenenc": true,
@@ -87,8 +85,7 @@ var allowedKeys = map[scope]map[string]bool{
 // repeatableKeys may appear more than once in one directive group; every other
 // key is a single-value setting.
 var repeatableKeys = map[string]bool{
-	"import": true, "any": true, "anydefined": true,
-	"impls": true, "definedimpls": true, "versions": true, "instances": true,
+	"import": true, "instances": true,
 }
 
 // keyAliases maps the accepted spellings to the canonical key.

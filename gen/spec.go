@@ -56,22 +56,6 @@ func (d StructType) SerializedFields() (sl []FieldType) {
 	return
 }
 
-// InterfaceType describes an interface and the implementations it dispatches to.
-type InterfaceType struct {
-	FullName FullName
-	Impls    []FullName
-	Iops     InterfaceConfig
-	Gops     GeneratorConfig
-}
-
-// VersionedType describes a type with several versions.
-type VersionedType struct {
-	FullName FullName
-	Versions []FullName
-	Vops     VersionConfig
-	Gops     GeneratorConfig
-}
-
 // FieldType describes one struct field.
 type FieldType struct {
 	FullName  FullName

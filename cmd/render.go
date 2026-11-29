@@ -138,24 +138,9 @@ func (r *renderer) collectImports() {
 			walk(arg)
 		}
 	}
-	for _, ref := range r.pkg.Gen.Any {
-		walk(ref)
-	}
-	for _, ref := range r.pkg.Gen.AnyDefined {
-		walk(ref)
-	}
 	for _, ty := range r.pkg.Types {
 		for _, inst := range ty.Instances {
 			walk(inst.Ref)
-		}
-		for _, ref := range ty.Impls {
-			walk(ref)
-		}
-		for _, ref := range ty.DefinedImpls {
-			walk(ref)
-		}
-		for _, v := range ty.Versions {
-			walk(v.Type)
 		}
 	}
 	sort.Strings(paths)
@@ -204,9 +189,6 @@ func (r *renderer) genOptLines() []string {
 	case r.pkg.Gen.Mode == gen.ModeHybrid:
 		out = append(out, "Mode: gen.ModeHybrid")
 	}
-	if r.pkg.Gen.TypeHash != gen.TypeHashDefault {
-		out = append(out, "TypeHash: gen.TypeHash"+r.pkg.Gen.TypeHash.String())
-	}
 	if len(r.pkg.Gen.Imports) > 0 {
 		imports := make([]string, 0, len(r.pkg.Gen.Imports))
 		for _, imp := range r.pkg.Gen.Imports {
@@ -242,43 +224,12 @@ func (r *renderer) genOptLines() []string {
 	if len(names) > 0 {
 		out = append(out, "SerializerNames: map[reflect.Type]string{"+strings.Join(names, ", ")+"}")
 	}
-	var pinned []string
-	for _, ty := range r.pkg.Types {
-		if len(ty.Instances) > 0 || len(ty.Type) == 0 {
-			continue
-		}
-		pinned = append(pinned, fmt.Sprintf("reflect.TypeFor[%s](): %s",
-			r.typeExpr(ty.Ref), ty.Type.GoLiteral()))
-	}
-	if len(pinned) > 0 {
-		r.needBinco = true
-		out = append(out, "Types: map[reflect.Type]binco.Type{"+strings.Join(pinned, ", ")+"}")
-	}
 	return out
 }
 
-// calls renders the Add*/Register* blocks, any registration first.
+// calls renders the Add* blocks.
 func (r *renderer) calls() []string {
 	var out []string
-	if len(r.pkg.Gen.Any) > 0 || len(r.pkg.Gen.AnyDefined) > 0 {
-		var parts []string
-		if len(r.pkg.Gen.Any) > 0 {
-			impls := make([]string, 0, len(r.pkg.Gen.Any))
-			for _, ref := range r.pkg.Gen.Any {
-				impls = append(impls, "gen.StructImpl{Type: reflect.TypeFor["+r.typeExpr(ref)+"]()}")
-			}
-			parts = append(parts, "StructImpls: []gen.StructImpl{"+strings.Join(impls, ", ")+"}")
-		}
-		if len(r.pkg.Gen.AnyDefined) > 0 {
-			impls := make([]string, 0, len(r.pkg.Gen.AnyDefined))
-			for _, ref := range r.pkg.Gen.AnyDefined {
-				impls = append(impls, "gen.DefinedTypeImpl{Type: reflect.TypeFor["+r.typeExpr(ref)+"]()}")
-			}
-			parts = append(parts, "DefinedTypeImpls: []gen.DefinedTypeImpl{"+strings.Join(impls, ", ")+"}")
-		}
-		out = append(out, r.call("RegisterInterface", "any",
-			"gen.InterfaceRegisterConfig{"+strings.Join(parts, ", ")+"}"))
-	}
 	for _, ty := range r.pkg.Types {
 		out = append(out, r.typeCalls(ty)...)
 	}
@@ -296,18 +247,10 @@ func (r *renderer) typeCalls(ty *Type) []string {
 		}
 	}
 	for _, expr := range exprs {
-		switch {
-		case ty.Versioned:
-			out = append(out, r.versionedCall(ty, expr))
-		case ty.Interface:
-			out = append(out, r.interfaceCall(ty, expr))
-		case ty.Kind == KindStruct:
+		if ty.Kind == KindStruct {
 			out = append(out, r.structCall(ty, expr))
-		default:
+		} else {
 			out = append(out, r.definedCall(ty, expr))
-		}
-		if ty.Typed {
-			out = append(out, r.call("AddTyped", expr, ""))
 		}
 	}
 	return out
@@ -359,61 +302,6 @@ func (r *renderer) definedCall(ty *Type, expr string) string {
 	return r.call("AddDefinedType", expr, "gen.TypeConfig{"+strings.Join(r.typeOptionFields(base), ", ")+"}")
 }
 
-// interfaceCall renders AddInterface or RegisterInterface.
-func (r *renderer) interfaceCall(ty *Type, expr string) string {
-	if ty.Register {
-		var parts []string
-		if len(ty.Impls) > 0 {
-			impls := make([]string, 0, len(ty.Impls))
-			for _, ref := range ty.Impls {
-				impls = append(impls, "gen.StructImpl{Type: reflect.TypeFor["+r.typeExpr(ref)+"]()}")
-			}
-			parts = append(parts, "StructImpls: []gen.StructImpl{"+strings.Join(impls, ", ")+"}")
-		}
-		if len(ty.DefinedImpls) > 0 {
-			impls := make([]string, 0, len(ty.DefinedImpls))
-			for _, ref := range ty.DefinedImpls {
-				impls = append(impls, "gen.DefinedTypeImpl{Type: reflect.TypeFor["+r.typeExpr(ref)+"]()}")
-			}
-			parts = append(parts, "DefinedTypeImpls: []gen.DefinedTypeImpl{"+strings.Join(impls, ", ")+"}")
-		}
-		if ty.Marshaller {
-			parts = append(parts, "Marshaller: true")
-		}
-		return r.call("RegisterInterface", expr, "gen.InterfaceRegisterConfig{"+strings.Join(parts, ", ")+"}")
-	}
-	var parts []string
-	if len(ty.Impls) > 0 {
-		impls := make([]string, 0, len(ty.Impls))
-		for _, ref := range ty.Impls {
-			impls = append(impls, "reflect.TypeFor["+r.typeExpr(ref)+"]()")
-		}
-		parts = append(parts, "Impls: []reflect.Type{"+strings.Join(impls, ", ")+"}")
-	}
-	if ty.Marshaller {
-		parts = append(parts, "Marshaller: true")
-	}
-	return r.call("AddInterface", expr, "gen.InterfaceConfig{"+strings.Join(parts, ", ")+"}")
-}
-
-// versionedCall renders RegisterVersioned or AddVersioned.
-func (r *renderer) versionedCall(ty *Type, expr string) string {
-	if len(ty.Versions) == 0 {
-		return r.call("AddVersioned", expr, "gen.VersionConfig{}")
-	}
-	versions := make([]string, 0, len(ty.Versions))
-	for _, v := range ty.Versions {
-		ref := "reflect.TypeFor[" + r.typeExpr(v.Type) + "]()"
-		if v.Migration == "" {
-			versions = append(versions, "gen.Version{Type: "+ref+"}")
-			continue
-		}
-		versions = append(versions, fmt.Sprintf("gen.Version{Type: %s, Migration: %s}", ref, quote(v.Migration)))
-	}
-	return r.call("RegisterVersioned", expr,
-		"gen.VersionConfig{Versions: []gen.Version{"+strings.Join(versions, ", ")+"}}")
-}
-
 // typeOptionFields renders the TypeConfig fields of a type or field.
 func (r *renderer) typeOptionFields(o TypeConfig) []string {
 	var out []string
@@ -442,7 +330,7 @@ func (r *renderer) typeOptionFields(o TypeConfig) []string {
 }
 
 // call renders one `if err = g.Fn(reflect.TypeFor[expr]()[, cfg]); err != nil`
-// block. An empty cfg renders a call without a config, for AddTyped.
+// block. An empty cfg renders a call without a config.
 func (r *renderer) call(fn, expr, cfg string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "if err = g.%s(reflect.TypeFor[%s]()", fn, expr)

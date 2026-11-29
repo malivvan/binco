@@ -284,13 +284,6 @@ func (f SerializerFns) Validate(fullName FullName, tops TypeConfig) error {
 		}
 		return nil
 	}
-	switch fullName {
-	case "any":
-		if _, ok := f.registered[fullName]; !ok {
-			return fmt.Errorf("%w: call RegisterInterface(reflect.TypeFor[any](), ...) before adding a type that holds any", ErrNoAnySerializer)
-		}
-		return nil
-	}
 	if _, ok := crossRules(tops)[string(fullName)]; ok {
 		return nil
 	}
@@ -376,24 +369,6 @@ func (f SerializerFns) SchemaVar(fullName FullName) (string, error) {
 	return name + "SchemaFingerprint", nil
 }
 
-// TypeVar returns the name of the generated identifier variable.
-func (f SerializerFns) TypeVar(fullName FullName) (string, error) {
-	name, err := f.codecName(fullName)
-	if err != nil {
-		return "", err
-	}
-	return name + SuffixType, nil
-}
-
-// TypedVar returns the name of the generated typed serializer.
-func (f SerializerFns) TypedSerializerVar(fullName FullName) (string, error) {
-	name, err := f.codecName(fullName)
-	if err != nil {
-		return "", err
-	}
-	return name + SuffixTypedBinco, nil
-}
-
 // Var returns the name of the generated serializer variable.
 func (f SerializerFns) SerializerVar(name FullName) (string, error) {
 	codec, err := f.codecName(name)
@@ -458,10 +433,8 @@ type TypeBuilder interface {
 		AnonType, bool, error)
 }
 
-// The suffixes appended to a type name: SuffixBinco for a serializer, SuffixTypedBinco for a typed serializer, SuffixType for a type identifier and SuffixImpl for the unexported serializer type of a type whose own name is already unexported.
+// The suffixes appended to a type name: SuffixBinco for a serializer and SuffixImpl for the unexported serializer type of a type whose own name is already unexported.
 const (
-	SuffixBinco      = "Binco"
-	SuffixTypedBinco = "TypedBinco"
-	SuffixType       = "Type"
-	SuffixImpl       = "Impl"
+	SuffixBinco = "Binco"
+	SuffixImpl  = "Impl"
 )

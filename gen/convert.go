@@ -177,8 +177,6 @@ func (o *fullNameOp) ProcessType(t TypeInfo[CompleteName],
 		o.b.WriteString("map")
 	case KindPrim:
 		o.b.WriteString(string(t.Name))
-	case KindAny:
-		o.b.WriteString("any")
 	default:
 		return fmt.Errorf("unexpected %v kind", t.Kind)
 	}
@@ -243,8 +241,6 @@ func (o *relativeNameOp) ProcessType(t TypeInfo[FullName],
 		o.b.WriteString("map")
 	case KindPrim:
 		o.b.WriteString(string(t.Name))
-	case KindAny:
-		o.b.WriteString("any")
 	default:
 		return fmt.Errorf("unexpected %v kind", t.Kind)
 	}

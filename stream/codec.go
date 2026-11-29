@@ -30,9 +30,3 @@ type Marshaller interface {
 	MarshalBinco(w Writer) (n int, err error)
 	SizeBinco() (size int)
 }
-
-// MarshallerTyped is Marshaller with a type identifier in front of the payload.
-type MarshallerTyped interface {
-	MarshalTypedBinco(w Writer) (n int, err error)
-	SizeTypedBinco() (size int)
-}

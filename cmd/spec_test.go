@@ -1,7 +1,6 @@
 package main
 
 import (
-	"github.com/malivvan/binco"
 	"strings"
 	"testing"
 
@@ -117,7 +116,7 @@ func TestParseEnums(t *testing.T) {
 
 func TestApplyGenParams(t *testing.T) {
 	t.Parallel()
-	ps, err := validateParams(scopePackage, mustParse(t, "path=example.com/app;package=app;import=example.com/x;import=example.com/y:y;any=Login,Count;anydefined=Count"))
+	ps, err := validateParams(scopePackage, mustParse(t, "path=example.com/app;package=app;import=example.com/x;import=example.com/y:y"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,19 +130,16 @@ func TestApplyGenParams(t *testing.T) {
 	if len(gen.Imports) != 2 || gen.Imports[1].Alias != "y" {
 		t.Errorf("imports = %#v", gen.Imports)
 	}
-	if len(gen.Any) != 2 || len(gen.AnyDefined) != 1 {
-		t.Errorf("any = %#v, anydefined = %#v", gen.Any, gen.AnyDefined)
-	}
 }
 
 func TestApplyTypeParams(t *testing.T) {
 	t.Parallel()
 	ps, err := validateParams(scopeType, mustParse(t,
-		"stream;interface;impls=Circle,Square;marshaller"))
+		"stream;serializer=PersonCodec;underlyingtime;num=fixed"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ty := &Type{Name: "Shape", Kind: KindInterface}
+	ty := &Type{Name: "Person", Kind: KindDefined}
 	stream, unsafe, notUnsafe, err := applyTypeParams(ty, ps)
 	if err != nil {
 		t.Fatalf("applyTypeParams: %v", err)
@@ -151,33 +147,8 @@ func TestApplyTypeParams(t *testing.T) {
 	if !stream || unsafe || notUnsafe {
 		t.Errorf("mode flags = %v/%v/%v", stream, unsafe, notUnsafe)
 	}
-	if !ty.Interface || !ty.Marshaller || len(ty.Impls) != 2 {
-		t.Errorf("interface = %#v", ty)
-	}
-	if ty.Typed {
-		t.Error("typed was kept for an interface")
-	}
-}
-
-func TestApplyTypeParamsVersioned(t *testing.T) {
-	t.Parallel()
-	ps, err := validateParams(scopeType, mustParse(t,
-		"versioned;versions=PersonV1:toV2,PersonV2;serializer=PersonCodec;num=fixed"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ty := &Type{Name: "Person", Kind: KindDefined}
-	if _, _, _, err = applyTypeParams(ty, ps); err != nil {
-		t.Fatalf("applyTypeParams: %v", err)
-	}
-	if !ty.Versioned || len(ty.Versions) != 2 {
-		t.Fatalf("versions = %#v", ty.Versions)
-	}
-	if ty.Versions[0].Migration != "toV2" || ty.Versions[1].Migration != "" {
-		t.Errorf("migrations = %q/%q", ty.Versions[0].Migration, ty.Versions[1].Migration)
-	}
-	if ty.Serializer != "PersonCodec" {
-		t.Errorf("serializer = %q", ty.Serializer)
+	if ty.Serializer != "PersonCodec" || !ty.UnderlyingTime {
+		t.Errorf("type = %#v", ty)
 	}
 	if ty.TypeOpts.NumEncoding == nil || *ty.TypeOpts.NumEncoding != gen.NumEncodingFixed {
 		t.Errorf("num encoding = %v", ty.TypeOpts.NumEncoding)
@@ -188,33 +159,21 @@ func TestApplyTypeParamsErrors(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		text string
-		kind Kind
 		want string
 	}{
-		{"interface;versioned", KindInterface, "mutually exclusive"},
-		{"register", KindStruct, "register requires interface"},
-		{"marshaller", KindStruct, "marshaller requires interface"},
-		{"impls=A", KindStruct, "impls requires interface"},
-		{"interface;definedimpls=A", KindInterface, "definedimpls requires"},
-		{"versions=A,B", KindStruct, "versions requires versioned"},
-		{"versioned;versions=A,B", KindStruct, "exactly one current version"},
-		{"versioned;versions=A:a,B:b", KindStruct, "exactly one current version"},
-		{"type=123", KindStruct, "type"},
-		{"type=zz", KindStruct, "type"},
-		{"num=binary", KindStruct, "number encoding"},
-		{"time=hour", KindStruct, "time unit"},
-		{"serializer=1x", KindStruct, "not an identifier"},
-		{"typed", KindInterface, "typed does not apply"},
+		{"num=binary", "number encoding"},
+		{"time=hour", "time unit"},
+		{"serializer=1x", "not an identifier"},
 	}
 	for _, tt := range tests {
 		ps, err := validateParams(scopeType, mustParse(t, tt.text))
 		if err != nil {
 			t.Fatalf("validateParams(%q): %v", tt.text, err)
 		}
-		ty := &Type{Name: "X", Kind: tt.kind}
+		ty := &Type{Name: "X", Kind: KindStruct}
 		_, _, _, err = applyTypeParams(ty, ps)
 		if err == nil {
-			t.Errorf("applyTypeParams(%q, %v) = nil error; want %q", tt.text, tt.kind, tt.want)
+			t.Errorf("applyTypeParams(%q) = nil error; want %q", tt.text, tt.want)
 			continue
 		}
 		if !strings.Contains(err.Error(), tt.want) {
@@ -279,44 +238,4 @@ func mustParse(t *testing.T, text string) params {
 		t.Fatalf("parseDirective(%q): %v", text, err)
 	}
 	return ps
-}
-
-func TestApplyGenParamsTypeHash(t *testing.T) {
-	t.Parallel()
-	var gc GenConfig
-	if err := applyGenParams(&gc, mustParse(t, "typehash=32")); err != nil {
-		t.Fatalf("applyGenParams: %v", err)
-	}
-	if gc.TypeHash != gen.TypeHash32 {
-		t.Fatalf("TypeHash = %v, want TypeHash32", gc.TypeHash)
-	}
-	if err := applyGenParams(&gc, mustParse(t, "typehash=64")); err == nil {
-		t.Fatal("applyGenParams accepted conflicting typehash values")
-	}
-	var bad GenConfig
-	if err := applyGenParams(&bad, mustParse(t, "typehash=48")); err == nil {
-		t.Fatal("applyGenParams accepted typehash=48")
-	}
-}
-
-func TestApplyTypeParamsType(t *testing.T) {
-	t.Parallel()
-	ps := mustParse(t, "type=0x00112233;typed")
-	ty := &Type{Name: "X", Kind: KindStruct}
-	if _, _, _, err := applyTypeParams(ty, ps); err != nil {
-		t.Fatalf("applyTypeParams: %v", err)
-	}
-	if !ty.Type.Equal(binco.MustTypeFromHex("00112233")) {
-		t.Fatalf("Type = %v", ty.Type)
-	}
-
-	for _, text := range []string{
-		"interface;impls=A;type=01",
-		"versioned;versions=A,B;type=01",
-	} {
-		ty := &Type{Name: "X", Kind: KindInterface}
-		if _, _, _, err := applyTypeParams(ty, mustParse(t, text)); err == nil {
-			t.Fatalf("applyTypeParams(%q) accepted type", text)
-		}
-	}
 }

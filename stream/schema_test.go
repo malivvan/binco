@@ -8,7 +8,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	svalues "github.com/malivvan/binco/stream/values"
 	"github.com/malivvan/binco/stream/varint"
 	bincoVarnum "github.com/malivvan/binco/varint"
 )
@@ -60,36 +59,5 @@ func TestSchemaSerializerMarshalStream(t *testing.T) {
 	got, _, err := s.Unmarshal(stream.NewReader(bytes.NewReader(buf.Bytes())))
 	if err != nil || got != 300 {
 		t.Fatalf("round trip = (%d, %v)", got, err)
-	}
-}
-
-func TestSchemaSerializerBudget(t *testing.T) {
-	s := stream.NewSchemaSerializer(fingerprint, svalues.String)
-	var buf bytes.Buffer
-	if _, err := stream.Encode(s, &buf, "hello"); err != nil {
-		t.Fatalf("Encode: %v", err)
-	}
-	bs := buf.Bytes()
-
-	if _, _, err := stream.UnmarshalBudget(s, stream.NewReader(bytes.NewReader(bs)), binco.NewBudget(68, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
-		t.Fatalf("UnmarshalBudget below total = %v, want ErrBudgetExceeded", err)
-	}
-	budget := binco.NewBudget(69, 0)
-	if got, n, err := stream.UnmarshalBudget(s, stream.NewReader(bytes.NewReader(bs)), budget); err != nil || got != "hello" || n != len(bs) {
-		t.Fatalf("UnmarshalBudget = (%q, %d, %v)", got, n, err)
-	}
-	if budget.Bytes() != 69 {
-		t.Fatalf("UnmarshalBudget charged %d bytes, want 69", budget.Bytes())
-	}
-
-	if _, err := stream.SkipBudget(s, stream.NewReader(bytes.NewReader(bs)), binco.NewBudget(68, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
-		t.Fatalf("SkipBudget below total = %v, want ErrBudgetExceeded", err)
-	}
-	budget = binco.NewBudget(69, 0)
-	if n, err := stream.SkipBudget(s, stream.NewReader(bytes.NewReader(bs)), budget); err != nil || n != len(bs) {
-		t.Fatalf("SkipBudget = (%d, %v)", n, err)
-	}
-	if budget.Bytes() != 69 {
-		t.Fatalf("SkipBudget charged %d bytes, want 69", budget.Bytes())
 	}
 }

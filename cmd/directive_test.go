@@ -128,12 +128,12 @@ func TestValidateParams(t *testing.T) {
 		{
 			name:   "package scope accepts documented keys",
 			sc:     scopePackage,
-			params: []param{{Flag: "stream"}, {Key: "path", Value: "a/b"}, {Key: "any", Value: "A"}},
+			params: []param{{Flag: "stream"}, {Key: "path", Value: "a/b"}, {Key: "import", Value: "a"}},
 		},
 		{
-			name:   "type scope accepts interface keys",
+			name:   "type scope accepts documented keys",
 			sc:     scopeType,
-			params: []param{{Flag: "interface"}, {Key: "impls", Value: "A,B"}, {Key: "impls", Value: "C"}},
+			params: []param{{Flag: "underlyingtime"}, {Key: "serializer", Value: "A"}},
 		},
 		{
 			name:   "field scope accepts type options",
@@ -155,8 +155,8 @@ func TestValidateParams(t *testing.T) {
 		{
 			name:   "duplicate key",
 			sc:     scopeType,
-			params: []param{{Key: "type", Value: "01"}, {Key: "type", Value: "02"}},
-			want:   `duplicate type key "type"`,
+			params: []param{{Key: "serializer", Value: "A"}, {Key: "serializer", Value: "B"}},
+			want:   `duplicate type key "serializer"`,
 		},
 		{
 			name:   "duplicate through an alias",

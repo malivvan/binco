@@ -166,10 +166,7 @@ func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
 	case *ast.StructType:
 		ty.Kind = KindStruct
 	case *ast.InterfaceType:
-		ty.Kind = KindInterface
-		if !validated.has("interface") && !validated.has("versioned") {
-			return fmt.Errorf("%s: an interface needs the interface or versioned flag", ts.Name.Name)
-		}
+		return fmt.Errorf("%s: interface declarations are not supported", ts.Name.Name)
 	}
 	stream, unsafe, notUnsafe, err := applyTypeParams(ty, validated)
 	if err != nil {
@@ -180,20 +177,6 @@ func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
 	}
 	if err = mode.add(stream, unsafe, notUnsafe, "the directive of "+ts.Name.Name); err != nil {
 		return err
-	}
-	switch ty.Kind {
-	case KindInterface:
-		if !ty.Interface && !ty.Versioned {
-			return fmt.Errorf("%s: an interface needs the interface or versioned flag", ts.Name.Name)
-		}
-	case KindStruct:
-		if ty.Interface {
-			return fmt.Errorf("%s: the interface flag needs an interface declaration", ts.Name.Name)
-		}
-	default:
-		if ty.Interface {
-			return fmt.Errorf("%s: the interface flag needs an interface declaration", ts.Name.Name)
-		}
 	}
 	if ty.Kind == KindStruct {
 		if err = scanFields(fset, ts.Type.(*ast.StructType), ty); err != nil {
@@ -365,12 +348,6 @@ func validateGenericDecl(ts *ast.TypeSpec, ty *Type) error {
 	}
 	if len(ty.Instances) == 0 {
 		return fmt.Errorf("%s: a generic declaration needs at least one instances=Pair[int,string] entry", ts.Name.Name)
-	}
-	if ty.Interface || ty.Versioned {
-		return fmt.Errorf("%s: generic interfaces and versioned types are not supported", ts.Name.Name)
-	}
-	if len(ty.Type) > 0 {
-		return fmt.Errorf("%s: type= is not allowed on a generic declaration; use a concrete alias when pinning an identifier", ts.Name.Name)
 	}
 	if ty.Serializer != "" && len(ty.Instances) > 1 {
 		return fmt.Errorf("%s: serializer= is ambiguous with several instances; use instances=Pair[int,string]:Name", ts.Name.Name)

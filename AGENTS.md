@@ -6,12 +6,8 @@ Working notes for anyone - human or coding agent - changing `binco`.
 use each package. This file is the other half: how the repository is built, what
 it promises, where a change belongs, and how to verify it.
 
-The repository is on the v1 series (`v1.0.4` at the time of the deterministic
-type-identifier change). That change is a breaking API and stream-format change:
-type identifiers are now byte-slice digests, generated identifiers are variables,
-and an explicit identifier uses `//binco:type=<hex>` while `typehash=` selects
-the digest width. Treat the stream format in README §13 as frozen per major
-series, and move documentation, tests and generated files with any change.
+The stream format in README §13 is frozen per major series. Move documentation,
+tests and generated files with any change.
 
 ## Start here
 
@@ -27,16 +23,12 @@ series, and move documentation, tests and generated files with any change.
 
 ## 1. Ground rules
 
-1. **One third-party dependency.** `go.mod` requires
-   `github.com/malivvan/xxhash v1.2.1`, used only by `gen` to derive
-   deterministic type identifiers. There is no `vendor/`, and `go.sum` is
-   committed. The runtime packages (`binco`, `varint`, `scalar`, `values`,
-   `stream`) must stay stdlib-only; `make deps-check` enforces that. The CLI is
-   the main package `./cmd` in that same module, so one build covers both. The
-   import pruning and path validation the generator once took from
-   `golang.org/x/{mod,tools}` live in `gen/imports.go` and `gen/path.go`.
-   `GOPROXY=off go build ./...` and `go test ./...` must pass once the module
-   cache is populated (`go mod download`).
+1. **No third-party dependencies.** `go.mod` requires nothing and there is no
+   `vendor/`. Every package must stay stdlib-only; `make deps-check` enforces
+   that. The CLI is the main package `./cmd` in that same module, so one build
+   covers both. The import pruning and path validation the generator once took
+   from `golang.org/x/{mod,tools}` live in `gen/imports.go` and `gen/path.go`.
+   `GOPROXY=off go build ./...` and `go test ./...` must pass.
 2. **One format, two implementations.** A codec family with a buffer and a stream
    flavour must emit and accept the same bytes; changing one means checking the
    other. A zero-copy buffer codec may have no stream twin when a stream cannot
@@ -205,11 +197,8 @@ the reverse.
 Siblings must agree byte for byte: `varint`/`scalar` on numbers, `values` on
 strings and blobs, buffer and stream everywhere.
 
-An `any` (empty interface) field has no runtime codec. The generator emits a
-type-identifier dispatcher over the implementations registered with
-`RegisterInterface(reflect.TypeFor[any](), ...)`, reusing the named-interface
-templates, with the zero-length identifier for nil. That is why `AddStruct` needs
-the union before it can render a type that holds `any`.
+An `any` (empty interface) field has no runtime codec. Encode an explicit tag
+beside the payload and dispatch in application code.
 
 ### 4.4 Config
 
@@ -232,11 +221,9 @@ libraries `svalues`, `sscalar`, ... Keep those spellings.
 | `binco.AllocHint` | slice/map/blob decoding | caps the initial allocation by the input, so five bytes cannot ask for gigabytes |
 | `binco.MaxZeroSizeElements` | containers of zero-byte elements | `ErrTooLargeLength` above the cap |
 | `binco.Depth` / `MaxDepth` | `values.NewPointerSerializer` | nesting per decoded value |
-| `binco.Budget` / `DecodeBudget` | nested containers and generated structs | opt-in byte/element budget, `ErrBudgetExceeded` |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
 | canonical varints | `varint` | `ErrNonCanonical` for a non-shortest encoding |
 | typed pointer ids | `binco.PointerMap` / `ReversePointerMap` | keyed by `(address, reflect.Type)`, mismatch is `ErrPointerTypeMismatch` |
-| `binco.MaxTypeSize` | `values.Type`, `stream/values.Type`, `gen` | type identifiers are length-prefixed digests of 1..32 bytes; above the cap is `ErrTooLargeLength` |
 
 Call `binco.CheckWrite` before writing, or panic with `binco.ErrBufferTooSmall`
 where a length is already known; never index the slice and let the runtime panic.
@@ -272,17 +259,13 @@ the temporary module it builds.
 | `binco.ErrTooDeep` | nesting beyond `MaxDepth`/`MaxPointerDepth` |
 | `binco.ErrPointerTypeMismatch` | a pointer id defined by another type |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` saw a different fingerprint |
-| `binco.ErrBudgetExceeded` | a decode exceeded its byte/element budget |
 | `binco.ErrTrailingBytes` | `DecodeExact` found data after the value |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` got mismatched type parameters (panic) |
-| `binco.ErrDuplicateType` | two types resolve to the same identifier, or two generated names collide |
 | `gen.ErrCodeGenFailed`, `gen.ErrNameCollision` | generator failures; `Generate` wraps the cause with `%w` |
 | `gen.ErrNoSerializer` | a field type has no codec; add it or name one in `gen.GeneratorConfig.SerializerNames` |
-| `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before `RegisterInterface(reflect.TypeFor[any](), ...)` registered its implementations |
 
 `NewSchemaSerializer` raises `binco.ErrSchemaMismatch` when the 64-byte fingerprint
-prefix differs. `ErrNilInterface` is reserved for hand-written codecs: no code
-path in the module raises it, but a custom dispatcher may return it.
+prefix differs.
 
 Rules:
 
@@ -317,21 +300,9 @@ The format is specified in README §13. Repository-side rules:
 * **Maps are unordered** unless `NewSortedMapSerializer` is used; do not make a
   test depend on map order.
 * **Pointer ids start at zero per value** and are reset by `values.WrapPointer`.
-* **Type identifiers are deterministic.** Each is the digest of
-  `PkgPath + "." + Name` under `gen.GeneratorConfig.TypeHash` (64-bit default).
-  `gen.GeneratorConfig.Types` is an optional override map;
-  `Generator.TypeRegistry` returns the mapping for a golden file. Two types that
-  resolve to the same identifier fail generation with `binco.ErrDuplicateType`.
-  Changing the package path, type name, hash width or hash algorithm is a
-  stream-format change.
 * **Every generated struct carries a `SchemaFingerprint`** constant (SHA-256 of
   field names and types in declaration order). Changing field order changes it -
   the early warning the README promises.
-* **An interface payload writes the concrete type's identifier then its payload**,
-  and nil is the zero-length identifier (`0x00`). The identifier is read through
-  `values.OptionalType`, which accepts the empty marker; `values.Type` keeps
-  rejecting it. `any` adds no bytes of its own and no new stream type.
-
 ## 7. The code generator
 
 ### Pipeline
@@ -346,8 +317,7 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 | File / package | Responsibility |
 |----------------|----------------|
 | `gen.go` | package doc, public API, queue, identifier resolution, rendering, `Generate` |
-| `names.go` | naming (`FooBinco`, `FooTypedBinco`, `FooType`, schema constant), type→codec mapping (`SerializerOf`), name-collision detection |
-| `typehash.go` | canonical identity (`TypeIdentity`), hash widths (`TypeHash`), `TypeFor`, `ParseTypeHash` |
+| `names.go` | naming (`FooBinco`, schema constant), type→codec mapping (`SerializerOf`), name-collision detection |
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
 | `res/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `types`, `anon_serializers` for the parts of the file itself |
@@ -388,10 +358,8 @@ no type to derive it from and must be listed in
 `SerializerFns.SerializerOf` (codec choice) → templates (marshal/unmarshal/size/skip) → tests
 for every mode (safe, unsafe, stream) and for the foreign and local cases.
 
-`KindAny` is the exception that proves the rule: it has no anonymous
-serializer and no runtime codec. `SerializerFns.SerializerOf` returns the generated union
-(`anyBinco`) for it, and `AddStruct`/`AddDefinedType` require that union to exist
-first (`gen.ErrNoAnySerializer`).
+A type that contains an empty interface has no generated codec; add a concrete
+tag field and dispatch in application code.
 
 ## 8. Adding to the library
 
@@ -412,8 +380,7 @@ first (`gen.ErrNoAnySerializer`).
 ### A new validator or config
 
 The generator configuration lives in `gen` as one config per call
-(`GeneratorConfig`, `TypeConfig`, `FieldConfig`, `StructConfig`,
-`InterfaceConfig`, `InterfaceRegisterConfig`, `VersionConfig`); the runtime
+(`GeneratorConfig`, `TypeConfig`, `FieldConfig`, `StructConfig`); the runtime
 configuration of a container codec lives in `values` as the matching `…Config`
 struct. A constructor takes its config by pointer - `nil` selects every default -
 and reads it in one place, and the stream twin does the same. Never silently
@@ -433,10 +400,9 @@ The suite is table-driven and lives next to the code. It covers:
   truncation and `Skip` agreement;
 * buffer/stream byte parity (`stream/golden_test.go`);
 * pointer identity, cycles and depth limits (both pointer codecs);
-* type-identifier dispatch, version migration and deterministic-id stability;
 * validators, allocation caps and zero-size containers;
 * the generator: emitted fragments, ignored fields, field-option alignment, name
-  collisions, duplicate identifiers, schema fingerprints, and a full generate →
+  collisions, schema fingerprints, and a full generate →
   compile → run cycle in a temporary module;
 * the empty interface: registration order, missing registration, map keys, nil
   identifiers, and both trees.
@@ -445,12 +411,12 @@ The suite is table-driven and lives next to the code. It covers:
 
 | Package | Targets |
 |---------|---------|
-| `values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzType`, `FuzzTyped`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
+| `values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
 | `scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `varint` | `FuzzUnmarshal` |
 | `stream` | `FuzzStreamDecode` (one value per stream family: no panic, no over-read, `Skip` agreement) |
 | `stream/varint` | `FuzzUnmarshal`, `FuzzSkip` |
-| `stream/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzType`, `FuzzTyped`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
+| `stream/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
 | `stream/scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `gen` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
@@ -598,22 +564,11 @@ drift.
 
 ## 13. Easy-to-miss details
 
-* Register the `any` union before adding a struct or defined type that contains
-  `any`; `map[any]T` is rejected because decoded interface keys may not be
-  comparable. Type identifiers are deterministic; override one only when a payload must keep an older id.
 * Struct field options are positional: `gen.StructConfig.Fields` has one entry
   for every field, including ignored fields. CLI field directives belong on the field line;
   package and type directives must immediately precede declarations.
 * CLI `-dry-run`, `-check` and `-scan` are read-only, including with `-debug`.
-  Preserve this when changing the generator pipeline. Read-only generation runs
-  the temporary generator with `-mod=readonly`, so the target module needs
-  `github.com/malivvan/xxhash` in `go.sum`; the CLI prints a `go mod tidy` hint
-  when it is missing.
-* Type ids are deterministic: package-scope `typehash=32|64|128|256` selects the
-  digest, type-scope `type=<hex>` overrides one. The old numeric `type=<int>`
-  form is gone; `type` now takes hexadecimal identifier bytes. Generated
-  `<Type>Type` declarations are `var`, not `const`, and dispatchers use
-  `switch string(typ)` with `case ""` for nil.
+  Preserve this when changing the generator pipeline.
 * Import paths use slash-separated `path` operations, not `filepath`, which
   produces Windows separators. A package used only by an expression must be
   declared in `gen.GeneratorConfig.Imports`.

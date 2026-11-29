@@ -69,8 +69,7 @@ A directive is a line comment whose text begins with binco:, either
 semicolon-separated list of parameters. A parameter is one of:
 
   flag        a bare lowercase identifier: stream, unsafe, hybrid,
-              interface, versioned, typed, register, marshaller, ignore,
-              underlyingtime
+              underlyingtime, ignore
   key=value   split on the first '=', the key a lowercase identifier; the
               value is trimmed, may not contain whitespace, and uses commas
               to separate list entries
@@ -90,7 +89,7 @@ first.
   //binco:stream
   package people
 
-  //binco:typed;validator=validatePerson
+  //binco:validator=validatePerson
   type Person struct {
       internalID uint64    //binco:ignore
       Born       time.Time //binco:time=secutc
@@ -112,9 +111,6 @@ PACKAGE SCOPE
   package=<name>             gen.GeneratorConfig.Package; overrides go list
   import=<path>              gen.GeneratorConfig.Imports
   import=<path>:<alias>      the same entry, with gen.Import.Alias set
-  any=<ref,...>              RegisterInterface(reflect.TypeFor[any](),
-                             gen.InterfaceRegisterConfig{StructImpls: ...})
-  anydefined=<ref,...>       the same, as a gen.DefinedTypeImpl
   validator=<name>           default validator for every directed type
   num=<enc>                  default gen.TypeConfig.NumEncoding
   lenenc=<enc>               default gen.TypeConfig.LenEncoding
@@ -122,10 +118,8 @@ PACKAGE SCOPE
   elemvalidator=<name>       default gen.TypeConfig.ElemValidator
   keyvalidator=<name>        default gen.TypeConfig.KeyValidator
   time=<unit>                default gen.TypeConfig.TimeUnit
-  typehash=<bits>            gen.GeneratorConfig.TypeHash: 32, 64 (default),
-                             128 or 256
 
-import, any and anydefined may be repeated. stream, unsafe and hybrid are
+import may be repeated. stream, unsafe and hybrid are
 mutually exclusive and generator-wide; the check covers flags hoisted from
 types. The type keys are defaults: a type or field setting overrides them. A
 package-scope validator becomes the validator of each struct or defined type,
@@ -134,14 +128,7 @@ not of its fields.
 TYPE SCOPE
 
   stream, unsafe, hybrid     hoisted to the package (see above)
-  interface                  AddInterface(t, gen.InterfaceConfig{Impls: ...})
-  versioned                  AddVersioned(t, gen.VersionConfig{Versions: ...})
-  typed                      an additional g.AddTyped(t)
   serializer=<name>          gen.GeneratorConfig.SerializerNames
-  type=<hex>                 gen.GeneratorConfig.Types: an explicit identifier
-                             instead of the hash of the type's canonical name;
-                             1 to 32 bytes, even number of hex digits, optional
-                             0x prefix
   validator=<name>           gen.StructConfig.Validator /
                              gen.TypeConfig.Validator
   num=<enc>                  gen.TypeConfig.NumEncoding
@@ -152,23 +139,9 @@ TYPE SCOPE
   time=<unit>                gen.TypeConfig.TimeUnit
   underlyingtime             gen.StructConfig.UnderlyingTime
   underlyingtime=<unit>      the same, with gen.UnderlyingTimeConfig.Unit
-  impls=<ref,...>            gen.InterfaceConfig.Impls
-  definedimpls=<ref,...>     gen.InterfaceRegisterConfig.DefinedTypeImpls
-  register                   RegisterInterface instead of AddInterface
-  marshaller                 gen.InterfaceConfig.Marshaller /
-                             gen.InterfaceRegisterConfig.Marshaller
-  versions=<ref[:migration],...>
-                             gen.VersionConfig.Versions
   instances=<TypeRef>[:<Name>]
                              one concrete instantiation of a generic type;
                              repeatable, structs/defined types only
-
-An interface declaration must carry interface or versioned. register,
-marshaller and impls require interface; definedimpls requires interface and
-register; versions requires versioned and exactly one entry without a
-:migration (the current version). typed does not apply to interface or
-versioned declarations. For a struct, the type keys are the defaults of its
-fields.
 
 FIELD SCOPE
 
@@ -187,17 +160,6 @@ fields. A field that declares several names (A, B string) counts once per
 name. Ignore is a gen.FieldConfig field, so it cannot be combined with the
 other field keys.
 
-TYPE IDENTIFIERS
-
-Type identifiers are deterministic. The generator hashes the type's canonical
-identity, "package import path + '.' + type name", with XXH32 (32 bits),
-XXH3-64 (64 bits, the default), XXH3-128 (128 bits) or HighwayHash-256
-(256 bits). Use package-scope typehash=<bits> to select a width. Use
-type=<hex> on a type to override the computed identifier. Two types in one
-run that resolve to the same identifier fail generation with
-binco.ErrDuplicateType; generation also fails when an explicit identifier is
-empty, longer than 32 bytes, or collides with a computed one.
-
 VALUES
 
   num, lenenc   varint | varintpositive | fixed | undefined
@@ -210,8 +172,8 @@ repeated single-value keys and values containing whitespace are errors.
 
 TYPE REFERENCES
 
-A value that names types (impls, definedimpls, any, anydefined, versions) is a
-comma-separated list of references:
+A value that names generic instances (instances=) is a comma-separated list
+of references:
 
   Person                            a type in the target package
   Foo[Int]                          a generic instantiation
@@ -221,21 +183,16 @@ comma-separated list of references:
 A reference is split on the last top-level '.', and the left side is an import
 path when it contains '/' or '.'. Generic arguments are references too.
 
-The any registration uses reflect.TypeFor[any]() and is emitted before every
-type call, because a struct that holds any needs it first. Register each
-implementation once: a type registered in two interfaces fails with
-binco.ErrDuplicateType.
-
 EXAMPLES
 
-  //binco:any=Login,Count;anydefined=Count
-  package events
+  //binco:stream
+  package people
 
-  //binco:interface;impls=Circle,Square;marshaller
-  type Shape interface { area() float64 }
-
-  //binco:versioned;versions=PersonV1:toV2,PersonV2
-  type Person = PersonV2
+  //binco:validator=validatePerson
+  type Person struct {
+      Born time.Time //binco:time=secutc
+      Name string
+  }
 
 Run "binco -scan <selector>" to audit a codebase for other encodings that
 binco could replace, and "binco -dry-run <selector>" to validate the comments

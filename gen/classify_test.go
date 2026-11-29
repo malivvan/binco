@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+type namedInterface interface{ M() }
+
 func TestDefined(t *testing.T) {
 	tests := []struct {
 		name string
@@ -22,7 +24,7 @@ func TestDefined(t *testing.T) {
 		{"defined slice", reflect.TypeFor[testdata.IntSlice](), true, true, false, false, false},
 		{"defined string", reflect.TypeFor[testdata.Str](), true, true, false, false, false},
 		{"defined struct", reflect.TypeFor[testdata.SimpleStruct](), true, false, true, false, false},
-		{"defined interface", reflect.TypeFor[testdata.Universal](), true, false, false, true, true},
+		{"defined interface", reflect.TypeFor[namedInterface](), true, false, false, true, true},
 
 		{"builtin int", reflect.TypeFor[int](), false, false, false, false, false},
 		{"builtin slice", reflect.TypeFor[[]int](), false, false, false, false, false},
@@ -120,7 +122,7 @@ func TestAnyType(t *testing.T) {
 	}
 	for _, typ := range []reflect.Type{
 		reflect.TypeFor[int](),
-		reflect.TypeFor[testdata.Universal](),
+		reflect.TypeFor[namedInterface](),
 		reflect.TypeFor[*any](),
 		reflect.TypeFor[definedEmpty](),
 	} {

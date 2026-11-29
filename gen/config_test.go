@@ -2,7 +2,6 @@ package gen_test
 
 import (
 	"errors"
-	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/gen"
 	"reflect"
 	"testing"
@@ -10,7 +9,7 @@ import (
 
 func TestNewGeneratorConfig(t *testing.T) {
 	cfg := gen.NewGeneratorConfig()
-	if cfg.SerializerNames == nil || cfg.Types == nil || cfg.ImportAliases() == nil {
+	if cfg.SerializerNames == nil || cfg.ImportAliases() == nil {
 		t.Fatal("NewGeneratorConfig did not initialize the maps")
 	}
 	if cfg.Logger == nil {
@@ -41,29 +40,11 @@ func TestGeneratorConfigValidate(t *testing.T) {
 			PkgPath: "example.com/app",
 			Imports: []gen.Import{{Path: "fmt", Alias: "dup"}, {Path: "io", Alias: "dup"}},
 		}, nil},
-		{"zero type id", gen.GeneratorConfig{
-			PkgPath: "example.com/app",
-			Types:   map[reflect.Type]binco.Type{intType: nil},
-		}, nil},
-		{"any type id", gen.GeneratorConfig{
-			PkgPath: "example.com/app",
-			Types:   map[reflect.Type]binco.Type{reflect.TypeFor[any](): {0x01}},
-		}, nil},
-		{"invalid type hash", gen.GeneratorConfig{
-			PkgPath:  "example.com/app",
-			TypeHash: gen.TypeHash(99),
-		}, gen.ErrInvalidTypeHash},
-		{"oversized type id", gen.GeneratorConfig{
-			PkgPath: "example.com/app",
-			Types:   map[reflect.Type]binco.Type{intType: make(binco.Type, binco.MaxTypeSize+1)},
-		}, binco.ErrTooLargeLength},
 		{"valid", gen.GeneratorConfig{
 			PkgPath:         "example.com/app",
 			Package:         "app",
 			Imports:         []gen.Import{{Path: "time"}, {Path: "io", Alias: "i"}},
 			SerializerNames: map[reflect.Type]string{intType: "IntCodec"},
-			Types:           map[reflect.Type]binco.Type{intType: {0x03}},
-			TypeHash:        gen.TypeHash128,
 		}, nil},
 	}
 	for _, tc := range tests {
@@ -98,29 +79,6 @@ func TestNewGeneratorNormalizesTheConfig(t *testing.T) {
 	}
 	if _, err = gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "not a path"}); err == nil {
 		t.Fatal("NewGenerator accepted an invalid path")
-	}
-}
-
-func TestValidateVersionConfig(t *testing.T) {
-	intType := reflect.TypeFor[int]()
-	older := gen.VersionConfig{Versions: []gen.Version{{Type: intType, Migration: "Migrate"}}}
-	if err := gen.ValidateVersionConfig(&older); err == nil {
-		t.Fatal("a config without a current version was accepted")
-	}
-	currentTwice := gen.VersionConfig{Versions: []gen.Version{{Type: intType}, {Type: intType}}}
-	if err := gen.ValidateVersionConfig(&currentTwice); err == nil {
-		t.Fatal("two current versions were accepted")
-	}
-	ok := gen.VersionConfig{Versions: []gen.Version{{Type: intType, Migration: "Migrate"}, {Type: intType}}}
-	if err := gen.ValidateVersionConfig(&ok); err != nil {
-		t.Fatalf("ValidateVersionConfig: %v", err)
-	}
-}
-
-func TestNewInterfaceRegisterConfig(t *testing.T) {
-	cfg := gen.NewInterfaceRegisterConfig()
-	if cfg.StructImpls != nil || cfg.DefinedTypeImpls != nil {
-		t.Fatalf("NewInterfaceRegisterConfig = %+v", cfg)
 	}
 }
 

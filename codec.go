@@ -24,23 +24,10 @@ type Marshaller interface {
 	SizeBinco() (size int)
 }
 
-// MarshallerTyped is Marshaller with a type identifier in front of the payload.
-type MarshallerTyped interface {
-	MarshalTypedBinco(bs []byte) (n int)
-	SizeTypedBinco() (size int)
-}
-
 // Marshal allocates a buffer of SizeBinco bytes and lets v fill it.
 func Marshal(v Marshaller) (bs []byte) {
 	bs = make([]byte, v.SizeBinco())
 	checkWritten("marshaller", v.MarshalBinco(bs), len(bs))
-	return
-}
-
-// MarshalTyped is Marshal with the type identifier included.
-func MarshalTyped(v MarshallerTyped) (bs []byte) {
-	bs = make([]byte, v.SizeTypedBinco())
-	checkWritten("typed marshaller", v.MarshalTypedBinco(bs), len(bs))
 	return
 }
 
@@ -110,53 +97,6 @@ func AppendMarshal(dst []byte, v Marshaller) []byte {
 		panic(fmt.Errorf("%w: marshaller wrote %d of %d bytes", ErrWrongSize, n, size))
 	}
 	return dst
-}
-
-// AppendMarshalTyped is AppendMarshal with the type identifier included.
-func AppendMarshalTyped(dst []byte, v MarshallerTyped) []byte {
-	size := v.SizeTypedBinco()
-	start := len(dst)
-	dst = slices.Grow(dst, size)
-	dst = dst[:start+size]
-	if n := v.MarshalTypedBinco(dst[start:]); n != size {
-		panic(fmt.Errorf("%w: typed marshaller wrote %d of %d bytes", ErrWrongSize, n, size))
-	}
-	return dst
-}
-
-// BudgetUnmarshaler is implemented by serializers that can enforce a decode
-// budget. A codec that does not implement it is decoded without accounting.
-type BudgetUnmarshaler[T any] interface {
-	Serializer[T]
-	UnmarshalBudget(bs []byte, budget *Budget) (T, int, error)
-}
-
-// BudgetSkipper is implemented by serializers that can charge a budget while
-// skipping. Skip charges the same bytes and elements as Unmarshal.
-type BudgetSkipper interface {
-	SkipBudget(bs []byte, budget *Budget) (int, error)
-}
-
-// UnmarshalBudget decodes through s, charging budget when s supports it.
-func UnmarshalBudget[T any](s Serializer[T], bs []byte, budget *Budget) (v T, n int, err error) {
-	if u, ok := any(s).(BudgetUnmarshaler[T]); ok {
-		return u.UnmarshalBudget(bs, budget)
-	}
-	return s.Unmarshal(bs)
-}
-
-// SkipBudget skips through s, charging budget when s supports it.
-func SkipBudget[T any](s Serializer[T], bs []byte, budget *Budget) (n int, err error) {
-	if u, ok := any(s).(BudgetSkipper); ok {
-		return u.SkipBudget(bs, budget)
-	}
-	return s.Skip(bs)
-}
-
-// DecodeBudget is Decode with a per-decode budget.
-func DecodeBudget[T any](s Serializer[T], bs []byte, budget *Budget) (v T, err error) {
-	v, _, err = UnmarshalBudget(s, bs, budget)
-	return
 }
 
 // Validator inspects a decoded value, or a decoded length, and can reject the payload.

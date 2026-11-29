@@ -68,7 +68,7 @@ func TestBuildDefinedTypeErrors(t *testing.T) {
 		gen.TypeConfig{}); err == nil {
 		t.Fatal("a primitive was accepted as a defined type")
 	}
-	if _, err := b.BuildDefinedType(reflect.TypeFor[testdata.Universal](),
+	if _, err := b.BuildDefinedType(reflect.TypeFor[interface{ M() }](),
 		gen.TypeConfig{}); err == nil {
 		t.Fatal("an interface was accepted as a defined type")
 	}
@@ -107,67 +107,6 @@ func TestBuildStructType(t *testing.T) {
 
 	if _, err = b.BuildStructType(reflect.TypeFor[testdata.Int](), gen.StructConfig{}); err == nil {
 		t.Fatal("a defined int was accepted as a struct")
-	}
-}
-
-func TestBuildTyped(t *testing.T) {
-	b := newBuilder(t)
-	for _, typ := range []reflect.Type{
-		reflect.TypeFor[testdata.Int](),
-		reflect.TypeFor[testdata.IntSlice](),
-		reflect.TypeFor[testdata.SimpleStruct](),
-		reflect.TypeFor[testdata.Universal](),
-	} {
-		if _, err := b.BuildTyped(typ); err != nil {
-			t.Fatalf("BuildTyped(%v): %v", typ, err)
-		}
-	}
-	if _, err := b.BuildTyped(reflect.TypeFor[any]()); err == nil {
-		t.Fatal("an empty interface was accepted as a typed type")
-	}
-}
-
-func TestBuildInterfaceType(t *testing.T) {
-	b := newBuilder(t)
-	iops := gen.InterfaceConfig{Impls: []reflect.Type{
-		reflect.TypeFor[testdata.StructImpl](),
-		reflect.TypeFor[testdata.DefinedImpl](),
-	}}
-	got, err := b.BuildInterfaceType(reflect.TypeFor[testdata.Universal](), iops)
-	if err != nil {
-		t.Fatalf("BuildInterfaceType: %v", err)
-	}
-	if got.FullName != "testdata.Universal" {
-		t.Fatalf("FullName = %q", got.FullName)
-	}
-	if len(got.Impls) != 2 || got.Impls[0] != "testdata.StructImpl" ||
-		got.Impls[1] != "testdata.DefinedImpl" {
-		t.Fatalf("Impls = %v", got.Impls)
-	}
-	if _, err = b.BuildInterfaceType(reflect.TypeFor[testdata.Int](), iops); err == nil {
-		t.Fatal("a defined int was accepted as an interface")
-	}
-}
-
-func TestBuildVersionedType(t *testing.T) {
-	b := newBuilder(t)
-	vops := gen.VersionConfig{Versions: []gen.Version{
-		{Type: reflect.TypeFor[testdata.VerFooVer1](), Migration: "MigrateVerFooVer1"},
-		{Type: reflect.TypeFor[testdata.VerFooVer2]()},
-	}}
-	got, err := b.BuildVersionedType(reflect.TypeFor[testdata.VerFoo](), vops)
-	if err != nil {
-		t.Fatalf("BuildVersionedType: %v", err)
-	}
-	if got.FullName != "testdata.VerFoo" {
-		t.Fatalf("FullName = %q", got.FullName)
-	}
-	if len(got.Versions) != 2 || got.Versions[0] != "testdata.VerFooVer1" ||
-		got.Versions[1] != "testdata.VerFooVer2" {
-		t.Fatalf("Versions = %v", got.Versions)
-	}
-	if _, err = b.BuildVersionedType(reflect.TypeFor[int](), vops); err == nil {
-		t.Fatal("a primitive was accepted as a versioned type")
 	}
 }
 
@@ -317,7 +256,7 @@ func TestCollectContainerAnonTypes(t *testing.T) {
 
 func TestBuildStructTypeForInterface(t *testing.T) {
 	b := newBuilder(t)
-	if _, err := b.BuildStructType(reflect.TypeFor[testdata.Universal](),
+	if _, err := b.BuildStructType(reflect.TypeFor[interface{ M() }](),
 		gen.StructConfig{}); err == nil {
 		t.Fatal("an interface was accepted as a struct")
 	}
@@ -328,147 +267,6 @@ func TestBuildStructTypeForInterface(t *testing.T) {
 	}
 }
 
-func TestBuildInterfaceTypeForStruct(t *testing.T) {
-	b := newBuilder(t)
-	if _, err := b.BuildInterfaceType(reflect.TypeFor[testdata.SimpleStruct](),
-		gen.InterfaceConfig{}); err == nil {
-		t.Fatal("a struct was accepted as an interface")
-	}
-	if _, err := b.BuildInterfaceType(reflect.TypeFor[chan int](),
-		gen.InterfaceConfig{}); err == nil {
-		t.Fatal("a channel was accepted as an interface")
-	}
-}
-
-// TestBuildInterfaceTypeForAny checks that the predeclared empty interface is
-// accepted with its implementations.
-func TestBuildInterfaceTypeForAny(t *testing.T) {
-	b := newBuilder(t)
-	iops := gen.InterfaceConfig{Impls: []reflect.Type{
-		reflect.TypeFor[testdata.AnyRecord](),
-		reflect.TypeFor[testdata.AnyNumber](),
-	}}
-	got, err := b.BuildInterfaceType(reflect.TypeFor[any](), iops)
-	if err != nil {
-		t.Fatalf("BuildInterfaceType(any): %v", err)
-	}
-	if got.FullName != "any" {
-		t.Fatalf("FullName = %q, want any", got.FullName)
-	}
-	if len(got.Impls) != 2 || got.Impls[0] != "testdata.AnyRecord" ||
-		got.Impls[1] != "testdata.AnyNumber" {
-		t.Fatalf("Impls = %v", got.Impls)
-	}
-}
-
-// TestBuildInterfaceTypeAnyNeedsImpls checks that a union with no
-// implementations is refused: it could only encode nil.
-func TestBuildInterfaceTypeAnyNeedsImpls(t *testing.T) {
-	b := newBuilder(t)
-	_, err := b.BuildInterfaceType(reflect.TypeFor[any](), gen.InterfaceConfig{})
-	if err == nil {
-		t.Fatal("BuildInterfaceType(any) accepted an empty implementation list")
-	}
-	if !strings.Contains(err.Error(), "StructImpls") {
-		t.Fatalf("error %q does not name the config that fixes it", err)
-	}
-}
-
-// TestBuildStructTypeWithAnyFields checks the names of the fields that hold the
-// empty interface.
-func TestBuildStructTypeWithAnyFields(t *testing.T) {
-	b := newBuilder(t)
-	got, err := b.BuildStructType(reflect.TypeFor[testdata.AnyEvent](), gen.StructConfig{})
-	if err != nil {
-		t.Fatalf("BuildStructType: %v", err)
-	}
-	want := []gen.FullName{"string", "any", "map[string]any", "[]any"}
-	if len(got.Fields) != len(want) {
-		t.Fatalf("fields = %v", got.Fields)
-	}
-	for i, name := range want {
-		if got.Fields[i].FullName != name {
-			t.Fatalf("field %d = %q, want %q", i, got.Fields[i].FullName, name)
-		}
-	}
-}
-
-// TestUsesAny checks the probe the generator uses to require the union before a
-// type that holds it.
-func TestUsesAny(t *testing.T) {
-	b := newBuilder(t)
-	for _, name := range []gen.FullName{
-		"any", "*any", "[]any", "map[string]any", "pkg.Pair[any, int]",
-	} {
-		if !b.UsesAny(name) {
-			t.Fatalf("UsesAny(%q) = false", name)
-		}
-	}
-	for _, name := range []gen.FullName{
-		"int", "[]string", "pkg.Type", "chan int",
-	} {
-		if b.UsesAny(name) {
-			t.Fatalf("UsesAny(%q) = true", name)
-		}
-	}
-}
-
-// TestCollectAnyAnonTypes checks that any adds no serializer of its own but that
-// the containers around it still get one.
-func TestCollectAnyAnonTypes(t *testing.T) {
-	b := newBuilder(t)
-	tests := []struct {
-		name  gen.FullName
-		count int
-		kind  gen.AnonKind
-		elem  gen.FullName
-	}{
-		{"any", 0, gen.AnonKindUndefined, ""},
-		{"[]any", 1, gen.AnonKindSlice, "any"},
-		{"map[string]any", 1, gen.AnonKindMap, "any"},
-		{"*any", 1, gen.AnonKindPtr, "any"},
-	}
-	for _, tc := range tests {
-		t.Run(string(tc.name), func(t *testing.T) {
-			m := map[gen.AnonSerializerName]gen.AnonType{}
-			if err := b.CollectAnonTypes(tc.name, m, gen.TypeConfig{}); err != nil {
-				t.Fatalf("CollectAnonTypes: %v", err)
-			}
-			if len(m) != tc.count {
-				t.Fatalf("collected %d anonymous types, want %d: %v", len(m), tc.count, m)
-			}
-			for _, anonType := range m {
-				if anonType.Kind != tc.kind || anonType.ElemType != tc.elem {
-					t.Fatalf("unexpected anonymous type %+v", anonType)
-				}
-			}
-		})
-	}
-}
-
-// TestAnyMapKeyIsRejected checks the map-key rule, including a key that nests
-// the empty interface in an array.
-func TestAnyMapKeyIsRejected(t *testing.T) {
-	b := newBuilder(t)
-	for _, name := range []gen.FullName{"map[any]int", "map[[2]any]int"} {
-		if _, _, err := b.BuildAnonType(name, gen.TypeConfig{}); err == nil {
-			t.Fatalf("BuildAnonType(%q) accepted an interface key", name)
-		}
-		if err := b.CollectAnonTypes(name,
-			map[gen.AnonSerializerName]gen.AnonType{}, gen.TypeConfig{}); err == nil {
-			t.Fatalf("CollectAnonTypes(%q) accepted an interface key", name)
-		}
-	}
-}
-
-// TestAnonNamesDependOnEveryDimension checks that two anonymous serializers that
-// differ in something the generated code reads get different names.
-//
-// The name used to include the package of the length codec rather than the codec
-// itself, and an array's length was missing entirely. [3]int and [4]int then
-// shared one serializer (the generated code did not compile), and a slice with
-// the default length shared one with a slice whose length is written by
-// varint.Int (silently changing the bytes).
 func TestAnonNamesDependOnEveryDimension(t *testing.T) {
 	b := newBuilder(t)
 	collect := func(name gen.FullName, opts gen.TypeConfig) map[gen.AnonSerializerName]gen.AnonType {
@@ -623,45 +421,6 @@ func TestBuildStructTypeErrors(t *testing.T) {
 }
 
 // TestBuildVersionedTypeErrors covers the version and migration checks.
-func TestBuildVersionedTypeErrors(t *testing.T) {
-	b := newBuilder(t)
-	if _, err := newErrorBuilder(t, "testdata.VerFoo", "").
-		BuildVersionedType(reflect.TypeFor[testdata.VerFoo](), gen.VersionConfig{}); err == nil {
-		t.Fatal("a failing name conversion was accepted")
-	}
-
-	vops := gen.VersionConfig{Versions: []gen.Version{
-		{Type: reflect.TypeFor[testdata.VerFooVer1]()},
-	}}
-	if _, err := newErrorBuilder(t, "testdata.VerFooVer1", "").
-		BuildVersionedType(reflect.TypeFor[testdata.VerFoo](), vops); err == nil {
-		t.Fatal("a failing version conversion was accepted")
-	}
-
-	badMigration := gen.VersionConfig{Versions: []gen.Version{
-		{Type: reflect.TypeFor[testdata.VerFooVer1](), Migration: "not an expr"},
-		{Type: reflect.TypeFor[testdata.VerFooVer2]()},
-	}}
-	if _, err := b.BuildVersionedType(reflect.TypeFor[testdata.VerFoo](), badMigration); err == nil {
-		t.Fatal("a migration that is not an expression was accepted")
-	}
-}
-
-// TestBuildInterfaceTypeErrors covers the interface and implementation checks.
-func TestBuildInterfaceTypeErrors(t *testing.T) {
-	if _, err := newErrorBuilder(t, "testdata.Universal", "").
-		BuildInterfaceType(reflect.TypeFor[testdata.Universal](), gen.InterfaceConfig{}); err == nil {
-		t.Fatal("a failing interface-name conversion was accepted")
-	}
-
-	iops := gen.InterfaceConfig{Impls: []reflect.Type{reflect.TypeFor[testdata.StructImpl]()}}
-	if _, err := newErrorBuilder(t, "testdata.StructImpl", "").
-		BuildInterfaceType(reflect.TypeFor[testdata.Universal](), iops); err == nil {
-		t.Fatal("a failing implementation conversion was accepted")
-	}
-}
-
-// TestBuildTimeTypeErrors covers the time-wrapper checks.
 func TestBuildTimeTypeErrors(t *testing.T) {
 	b := newBuilder(t)
 	if _, err := b.BuildTimeType(reflect.TypeFor[testdata.Time](),
@@ -752,8 +511,6 @@ func TestErrorConstructors(t *testing.T) {
 			"use the Generator.AddDefinedType method for the int type"},
 		{"unexpected struct type", gen.NewUnexpectedStructTypeError(intType),
 			"use the Generator.AddStruct method for the int type"},
-		{"unexpected interface type", gen.NewUnexpectedInterfaceTypeError(intType),
-			"use the Generator.AddInterface method for the int type"},
 		{"unsupported type", gen.NewUnsupportedTypeError(intType),
 			"unsupported int type"},
 		{"not struct", gen.NewNotStructError(intType),
@@ -765,10 +522,6 @@ func TestErrorConstructors(t *testing.T) {
 			"two pkgPath 'example.com/a' and 'example.com/b' have the same alias 'pkg'"},
 		{"wrong fields count", gen.NewWrongFieldsCountError(3),
 			"not enough field configs, want 3"},
-		{"any without implementations", gen.NewAnyWithoutImplsError(),
-			"an interface{} serializer needs at least one implementation; add one to gen.InterfaceRegisterConfig.StructImpls or DefinedTypeImpls"},
-		{"any map key", gen.NewAnyMapKeyError(),
-			"an interface{} cannot be a map key; a decoded key may hold a dynamic type that is not comparable, so use a concrete key type"},
 	}
 
 	for _, tc := range tests {

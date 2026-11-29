@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
 	sscalar "github.com/malivvan/binco/stream/scalar"
 	svalues "github.com/malivvan/binco/stream/values"
@@ -36,7 +35,6 @@ type streamCase struct {
 func streamCases() []streamCase {
 	sl := svalues.NewSliceSerializer[int32](sscalar.Int32, nil)
 	mp := svalues.NewMapSerializer[int, int](svarint.Int, svarint.Int, nil)
-	typed := svalues.NewTypedSerializer(binco.Type{0x07}, svarint.Int32)
 	return []streamCase{
 		{
 			name:           "values.String",
@@ -101,29 +99,6 @@ func streamCases() []streamCase {
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) { return svalues.String.Skip(r) },
-		},
-		{
-			name:           "type typed int32",
-			lengthPrefixed: true,
-			encode:         func(w stream.Writer) (int, error) { return typed.Marshal(int32(1), w) },
-			decode: func(r stream.Reader) (int, error) {
-				_, n, err := typed.Unmarshal(r)
-				return n, err
-			},
-			skip: func(r stream.Reader) (int, error) { return typed.Skip(r) },
-		},
-		{
-			name: "type optional typ",
-			encode: func(w stream.Writer) (int, error) {
-				return svalues.OptionalType.Marshal(nil, w)
-			},
-			decode: func(r stream.Reader) (int, error) {
-				_, n, err := svalues.OptionalType.Unmarshal(r)
-				return n, err
-			},
-			skip: func(r stream.Reader) (int, error) {
-				return svalues.OptionalType.Skip(r)
-			},
 		},
 		{
 			name:           "values.Array",

@@ -47,10 +47,6 @@ func TestScan(t *testing.T) {
 		{"array", "[3]int", "type:[3]int type:int"},
 		{"slice", "[]pkg.Type", "type:[]pkg.Type type:Type"},
 		{"map", "map[string]int", "type:map[string]int [ type:string ] type:int"},
-		{"empty interface", "any", "type:any"},
-		{"pointer to empty interface", "*any", "type:any"},
-		{"map of empty interface", "map[string]any",
-			"type:map[string]any [ type:string ] type:any"},
 		{"nested map", "map[string][]int",
 			"type:map[string][]int [ type:string ] type:[]int type:int"},
 		{"generic", "pkg.Type[pkg.Param]", "type:Type [ type:Param ]"},
@@ -316,39 +312,5 @@ func TestScanWithoutParamsSkipsNestedParams(t *testing.T) {
 	}
 	if len(r.infos) != 1 {
 		t.Fatalf("parameters were scanned: %d types", len(r.infos))
-	}
-}
-
-func TestParseAnyType(t *testing.T) {
-	tests := []struct {
-		name  gen.FullName
-		ok    bool
-		stars string
-	}{
-		{"any", true, ""},
-		{"*any", true, "*"},
-		{"interface{}", true, ""},
-		{"interface {}", true, ""},
-		{"*interface{}", true, "*"},
-		{"anything", false, ""},
-		{"pkg.any", false, ""},
-		{"", false, ""},
-	}
-	for _, tc := range tests {
-		t.Run(string(tc.name), func(t *testing.T) {
-			info, ok := gen.ParseAnyType(tc.name)
-			if ok != tc.ok {
-				t.Fatalf("ParseAnyType(%q) ok = %v, want %v", tc.name, ok, tc.ok)
-			}
-			if !ok {
-				return
-			}
-			if info.Name != gen.TypeName("any") || info.Kind != gen.KindAny {
-				t.Fatalf("ParseAnyType(%q) = %+v", tc.name, info)
-			}
-			if info.Stars != tc.stars {
-				t.Fatalf("ParseAnyType(%q) Stars = %q, want %q", tc.name, info.Stars, tc.stars)
-			}
-		})
 	}
 }

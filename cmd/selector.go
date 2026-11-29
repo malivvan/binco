@@ -27,7 +27,7 @@ func expandSelector(ctx context.Context, selector string) ([]pkgInfo, error) {
 
 // expandSelectorMod is expandSelector with an optional read-only guarantee:
 // with readOnly it passes -mod=readonly, so resolving the packages cannot
-// update go.mod or go.sum.
+// update go.mod.
 func expandSelectorMod(ctx context.Context, selector string, readOnly bool) ([]pkgInfo, error) {
 	args := []string{"list"}
 	if readOnly {

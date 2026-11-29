@@ -4,13 +4,6 @@ package testdata
 import (
 	"os"
 	"time"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/stream"
-	svalues "github.com/malivvan/binco/stream/values"
-	svarint "github.com/malivvan/binco/stream/varint"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
 )
 
 // Int is a defined integer.
@@ -41,37 +34,6 @@ type IgnoredFieldStruct struct {
 
 // Time is a defined time.Time.
 type Time time.Time
-
-// Universal is implemented by StructImpl and DefinedImpl.
-type Universal interface {
-	Describe() string
-}
-
-// StructImpl is a struct implementation of Universal.
-type StructImpl struct {
-	Value int
-}
-
-func (i StructImpl) Describe() string { return "struct" }
-
-// DefinedImpl is a defined-type implementation of Universal.
-type DefinedImpl string
-
-func (i DefinedImpl) Describe() string { return string(i) }
-
-// VerFooVer1 is the first version of VerFoo.
-type VerFooVer1 int
-
-// VerFooVer2 is the current version of VerFoo.
-type VerFooVer2 string
-
-// VerFoo is a versioned type built on VerFooVer2.
-type VerFoo VerFooVer2
-
-// MigrateVerFooVer1 migrates VerFooVer1 to VerFoo.
-func MigrateVerFooVer1(v VerFooVer1) VerFoo {
-	return VerFoo(VerFooVer2("migrated"))
-}
 
 // ValidateInt accepts any Int.
 func ValidateInt(v Int) error { return nil }
@@ -108,117 +70,11 @@ type FullStruct struct {
 	A   [3]int
 	P   *int
 	T   time.Time
-	IF  Universal
 }
-
-// SelfSerialized implements the buffer marshaller interfaces.
-type SelfSerialized struct {
-	V int
-}
-
-// SelfSerializedType is the pinned identifier of SelfSerialized.
-var SelfSerializedType = binco.Type{0x2a}
-
-func (SelfSerialized) Describe() string { return "self" }
-
-func (s SelfSerialized) MarshalBinco(bs []byte) (n int) {
-	return varint.PositiveInt.Marshal(s.V, bs)
-}
-
-func (s SelfSerialized) SizeBinco() (size int) {
-	return varint.PositiveInt.Size(s.V)
-}
-
-func (s SelfSerialized) MarshalTypedBinco(bs []byte) (n int) {
-	n = values.Type.Marshal(SelfSerializedType, bs)
-	return n + s.MarshalBinco(bs[n:])
-}
-
-func (s SelfSerialized) SizeTypedBinco() (size int) {
-	return values.Type.Size(SelfSerializedType) + s.SizeBinco()
-}
-
-// StreamSelfSerialized implements the stream marshaller interfaces.
-type StreamSelfSerialized struct {
-	V int
-}
-
-// StreamSelfSerializedType is its pinned identifier.
-var StreamSelfSerializedType = binco.Type{0x2b}
-
-func (StreamSelfSerialized) Describe() string { return "stream-self" }
-
-func (s StreamSelfSerialized) MarshalTypedBinco(w stream.Writer) (n int, err error) {
-	n, err = svalues.Type.Marshal(StreamSelfSerializedType, w)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = svarint.PositiveInt.Marshal(s.V, w)
-	return n + n1, err
-}
-
-func (s StreamSelfSerialized) SizeTypedBinco() (size int) {
-	return svalues.Type.Size(StreamSelfSerializedType) +
-		svarint.PositiveInt.Size(s.V)
-}
-
-// Namer is a named interface with two implementations.
-type Namer interface {
-	Name() string
-}
-
-// NamedA implements Namer.
-type NamedA struct{}
-
-func (NamedA) Name() string { return "a" }
-
-// NamedB implements Namer for a defined type.
-type NamedB int
-
-func (NamedB) Name() string { return "b" }
 
 // UnsupportedFieldStruct has a field the generator rejects.
 type UnsupportedFieldStruct struct {
 	C chan int
-}
-
-// AnyEvent holds a value whose concrete type is chosen at run time.
-type AnyEvent struct {
-	Kind    string
-	Payload any
-	Meta    map[string]any
-	Items   []any
-}
-
-// AnyNumber and AnyRecord are implementations the tests register for any.
-type AnyNumber int
-
-// AnyRecord is a struct implementation of any.
-type AnyRecord struct {
-	Name  string
-	Count int
-}
-
-// AnyNode nests any inside an implementation, so the union has to exist before
-// its own implementations are added.
-type AnyNode struct {
-	Value int
-	Next  any
-}
-
-// AnyList is a defined slice of any.
-type AnyList []any
-
-// AnyKeyedMap is rejected by the generator: a decoded interface key may not be
-// comparable.
-type AnyKeyedMap struct {
-	M map[any]int
-}
-
-// AnyPointer holds a pointer to the empty interface.
-type AnyPointer struct {
-	Ptr *any
 }
 
 // ArrayWidths and LengthEncodings pin the anonymous-serializer naming: two

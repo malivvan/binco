@@ -50,12 +50,6 @@ func TestSerializerFnsNames(t *testing.T) {
 	if got := must(f.SerializerVar(name)); got != "FooBinco" {
 		t.Fatalf("Var = %q", got)
 	}
-	if got := must(f.TypedSerializerVar(name)); got != "FooTypedBinco" {
-		t.Fatalf("TypedVar = %q", got)
-	}
-	if got := must(f.TypeVar(name)); got != "FooType" {
-		t.Fatalf("TypeVar = %q", got)
-	}
 	if got := must(f.SerializerType(name)); got != "fooBinco" {
 		t.Fatalf("Type = %q", got)
 	}
@@ -304,28 +298,6 @@ func TestSerializerFnsNameCollision(t *testing.T) {
 // TestSerializerFnsAny checks the names the empty interface is generated under:
 // an unexported serializer variable, so no user type can collide with it, and a
 // custom name through WithSerializer.
-func TestSerializerFnsAny(t *testing.T) {
-	must := mustName(t)
-	f := newTestSerializerFns(t, GeneratorConfig{})
-	if got := must(f.SerializerOf("any", TypeConfig{}, f.gopts)); got != "anyBinco" {
-		t.Fatalf("Of(any) = %q", got)
-	}
-	if got := must(f.SerializerVar("any")); got != "anyBinco" {
-		t.Fatalf("Var(any) = %q", got)
-	}
-	if got := must(f.SerializerType("any")); got != "anyBincoImpl" {
-		t.Fatalf("Type(any) = %q", got)
-	}
-
-	custom := newTestSerializerFns(t, GeneratorConfig{SerializerNames: map[reflect.Type]string{reflect.TypeFor[any](): "Any"}})
-	if got := must(custom.SerializerVar("any")); got != "AnyBinco" {
-		t.Fatalf("Var(any) with WithSerializer = %q", got)
-	}
-	if got := must(custom.SerializerType("any")); got != "anyBinco" {
-		t.Fatalf("Type(any) with WithSerializer = %q", got)
-	}
-}
-
 func TestSerializerFnsCustomNames(t *testing.T) {
 	must := mustName(t)
 	f := newTestSerializerFns(t, GeneratorConfig{SerializerNames: map[reflect.Type]string{reflect.TypeFor[testdata.Int](): "CustomInt"}})
@@ -464,8 +436,6 @@ func TestNamingHelpersReportConversionErrors(t *testing.T) {
 		call func() (string, error)
 	}{
 		{"Var", func() (string, error) { return f.SerializerVar(badName) }},
-		{"TypedVar", func() (string, error) { return f.TypedSerializerVar(badName) }},
-		{"TypeVar", func() (string, error) { return f.TypeVar(badName) }},
 		{"SchemaVar", func() (string, error) { return f.SchemaVar(badName) }},
 		{"Type", func() (string, error) { return f.SerializerType(badName) }},
 		{"RelName", func() (string, error) { return f.RelativeName(badName) }},
@@ -585,7 +555,6 @@ func TestValidateBranches(t *testing.T) {
 		{"pkg.Foo", nil},
 		{"target.Foo", ErrNoSerializer},
 		{"time.Location", ErrNoSerializer},
-		{"any", ErrNoAnySerializer},
 		{"[]target.Foo", ErrNoSerializer},
 		{"map[string]target.Foo", ErrNoSerializer},
 	}
@@ -607,9 +576,5 @@ func TestOfUnsupportedAndRegisteredAny(t *testing.T) {
 	f := newTestSerializerFns(t, GeneratorConfig{})
 	if _, err := f.SerializerOf("struct{}", TypeConfig{}, f.gopts); err == nil {
 		t.Fatal("Of accepted an unsupported type")
-	}
-	f.registered["any"] = struct{}{}
-	if err := f.Validate("any", TypeConfig{}); err != nil {
-		t.Fatalf("Validate(any) = %v", err)
 	}
 }

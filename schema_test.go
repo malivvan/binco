@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -62,31 +61,4 @@ func TestSchemaSerializerInvalidFingerprint(t *testing.T) {
 		}
 	}()
 	binco.NewSchemaSerializer("short", varint.Int)
-}
-
-func TestSchemaSerializerBudget(t *testing.T) {
-	s := binco.NewSchemaSerializer(fingerprint, values.String)
-	bs := binco.Encode(s, "hello")
-
-	if _, err := binco.DecodeBudget(s, bs, binco.NewBudget(68, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
-		t.Fatalf("DecodeBudget below total = %v, want ErrBudgetExceeded", err)
-	}
-	budget := binco.NewBudget(69, 0)
-	if got, n, err := binco.UnmarshalBudget(s, bs, budget); err != nil || got != "hello" || n != len(bs) {
-		t.Fatalf("UnmarshalBudget = (%q, %d, %v)", got, n, err)
-	}
-	if budget.Bytes() != 69 {
-		t.Fatalf("UnmarshalBudget charged %d bytes, want 69", budget.Bytes())
-	}
-
-	if _, err := binco.SkipBudget(s, bs, binco.NewBudget(68, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
-		t.Fatalf("SkipBudget below total = %v, want ErrBudgetExceeded", err)
-	}
-	budget = binco.NewBudget(69, 0)
-	if n, err := binco.SkipBudget(s, bs, budget); err != nil || n != len(bs) {
-		t.Fatalf("SkipBudget = (%d, %v)", n, err)
-	}
-	if budget.Bytes() != 69 {
-		t.Fatalf("SkipBudget charged %d bytes, want 69", budget.Bytes())
-	}
 }

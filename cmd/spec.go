@@ -5,7 +5,6 @@ import (
 	"go/token"
 	"strings"
 
-	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/gen"
 )
 
@@ -20,7 +19,7 @@ type Package struct {
 
 // Directed reports whether the package has anything to generate.
 func (p *Package) Directed() bool {
-	return len(p.Types) > 0 || len(p.Gen.Any) > 0 || len(p.Gen.AnyDefined) > 0
+	return len(p.Types) > 0
 }
 
 // GenConfig is the package-scope configuration.
@@ -30,11 +29,6 @@ type GenConfig struct {
 	Path    string // "" means the import path reported by go list
 	Package string // "" means the package name reported by go list
 	Imports []Import
-	Any     []TypeRef
-	// AnyDefined lists the defined-type implementations of the empty interface.
-	AnyDefined []TypeRef
-	// TypeHash selects the digest used for generated identifiers.
-	TypeHash gen.TypeHash
 	// TypeOpts are the defaults every directed type inherits.
 	TypeOpts TypeConfig
 }
@@ -53,8 +47,6 @@ const (
 	KindDefined Kind = iota
 	// KindStruct is a `type X struct{...}` declaration.
 	KindStruct
-	// KindInterface is a `type X interface{...}` declaration.
-	KindInterface
 )
 
 // String names the kind in errors.
@@ -64,8 +56,6 @@ func (k Kind) String() string {
 		return "defined type"
 	case KindStruct:
 		return "struct"
-	case KindInterface:
-		return "interface"
 	default:
 		return "unknown"
 	}
@@ -79,11 +69,6 @@ type Type struct {
 
 	// Serializer is the WithSerializer name ("" means none).
 	Serializer string
-	// Type is the explicit identifier from type=; nil means "hash the
-	// canonical identity".
-	Type binco.Type
-	// Typed adds the typed serializer after the base one.
-	Typed bool
 
 	// TypeOpts holds the options of a defined type; for a struct they are the
 	// defaults of its fields.
@@ -92,18 +77,6 @@ type Type struct {
 	// the directive named a unit in UnderlyingTimeUnit.
 	UnderlyingTime     bool
 	UnderlyingTimeUnit *gen.TimeUnit
-
-	// Interface, Register, Impls, DefinedImpls and Marshaller describe an
-	// interface declaration.
-	Interface    bool
-	Register     bool
-	Impls        []TypeRef
-	DefinedImpls []TypeRef
-	Marshaller   bool
-
-	// Versioned and Versions describe a versioned type.
-	Versioned bool
-	Versions  []Version
 
 	// Instances lists the concrete instantiations of a generic declaration.
 	Instances []Instance
@@ -134,12 +107,6 @@ type Field struct {
 	Name     string
 	TypeOpts TypeConfig
 	Ignore   bool
-}
-
-// Version is one entry of a `versions=` list.
-type Version struct {
-	Type      TypeRef
-	Migration string // "" means the current version
 }
 
 // TypeRef is a type named in a directive.
@@ -447,34 +414,6 @@ func applyGenParams(gc *GenConfig, ps params) error {
 		}
 		gc.Imports = append(gc.Imports, imp)
 	}
-	for _, v := range ps.getAll("any") {
-		for _, item := range splitList(v) {
-			ref, err := parseTypeRef(item)
-			if err != nil {
-				return fmt.Errorf("any: %w", err)
-			}
-			gc.Any = append(gc.Any, ref)
-		}
-	}
-	for _, v := range ps.getAll("anydefined") {
-		for _, item := range splitList(v) {
-			ref, err := parseTypeRef(item)
-			if err != nil {
-				return fmt.Errorf("anydefined: %w", err)
-			}
-			gc.AnyDefined = append(gc.AnyDefined, ref)
-		}
-	}
-	if v, ok := ps.get("typehash"); ok {
-		h, err := gen.ParseTypeHash(v)
-		if err != nil {
-			return fmt.Errorf("typehash: %w", err)
-		}
-		if gc.TypeHash != gen.TypeHashDefault && gc.TypeHash != h {
-			return fmt.Errorf("conflicting typehash values %s and %s", gc.TypeHash, h)
-		}
-		gc.TypeHash = h
-	}
 	return parseTypeConfig(ps, &gc.TypeOpts)
 }
 
@@ -485,34 +424,13 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 		return false, false, false, err
 	}
 	stream, unsafe, notUnsafe = ps.has("stream"), ps.has("unsafe"), ps.has("hybrid")
-	t.Interface = ps.has("interface")
-	t.Versioned = ps.has("versioned")
-	t.Typed = ps.has("typed")
-	t.Register = ps.has("register")
-	t.Marshaller = ps.has("marshaller")
 	t.UnderlyingTime = ps.has("underlyingtime")
-
-	switch {
-	case t.Interface && t.Versioned:
-		return false, false, false, fmt.Errorf("interface and versioned are mutually exclusive")
-	case t.Register && !t.Interface:
-		return false, false, false, fmt.Errorf("register requires interface")
-	case t.Marshaller && !t.Interface:
-		return false, false, false, fmt.Errorf("marshaller requires interface")
-	}
 
 	if v, ok := ps.get("serializer"); ok {
 		if !token.IsIdentifier(v) {
 			return false, false, false, fmt.Errorf("serializer: %q is not an identifier", v)
 		}
 		t.Serializer = v
-	}
-	if v, ok := ps.get("type"); ok {
-		id, idErr := binco.TypeFromHex(v)
-		if idErr != nil {
-			return false, false, false, fmt.Errorf("type: %w", idErr)
-		}
-		t.Type = id
 	}
 	if v, ok := ps.get("underlyingtime"); ok {
 		unit, unitErr := parseTimeUnit(v)
@@ -525,88 +443,12 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 	if err = parseTypeConfig(ps, &t.TypeOpts); err != nil {
 		return false, false, false, err
 	}
-
 	for _, v := range ps.getAll("instances") {
 		inst, instErr := parseInstance(v)
 		if instErr != nil {
 			return false, false, false, fmt.Errorf("instances: %w", instErr)
 		}
 		t.Instances = append(t.Instances, inst)
-	}
-	if t.Typed && (t.Kind == KindInterface || t.Versioned) {
-		return false, false, false, fmt.Errorf("typed does not apply to %s declarations", t.Kind)
-	}
-
-	for _, v := range ps.getAll("impls") {
-		for _, item := range splitList(v) {
-			ref, refErr := parseTypeRef(item)
-			if refErr != nil {
-				return false, false, false, fmt.Errorf("impls: %w", refErr)
-			}
-			t.Impls = append(t.Impls, ref)
-		}
-	}
-	for _, v := range ps.getAll("definedimpls") {
-		for _, item := range splitList(v) {
-			ref, refErr := parseTypeRef(item)
-			if refErr != nil {
-				return false, false, false, fmt.Errorf("definedimpls: %w", refErr)
-			}
-			t.DefinedImpls = append(t.DefinedImpls, ref)
-		}
-	}
-	if len(t.Impls) > 0 && !t.Interface {
-		return false, false, false, fmt.Errorf("impls requires interface")
-	}
-	if len(t.DefinedImpls) > 0 && (!t.Interface || !t.Register) {
-		return false, false, false, fmt.Errorf("definedimpls requires interface and register")
-	}
-
-	if v, ok := ps.get("versions"); ok {
-		if !t.Versioned {
-			return false, false, false, fmt.Errorf("versions requires versioned")
-		}
-		for _, item := range splitList(v) {
-			version := Version{}
-			if i := strings.LastIndexByte(item, ':'); i >= 0 {
-				migration := item[i+1:]
-				if !token.IsIdentifier(migration) {
-					return false, false, false, fmt.Errorf("versions: %q is not a migration identifier", migration)
-				}
-				version.Migration = migration
-				if ref, refErr := parseTypeRef(item[:i]); refErr != nil {
-					return false, false, false, fmt.Errorf("versions: %w", refErr)
-				} else {
-					version.Type = ref
-				}
-			} else {
-				ref, refErr := parseTypeRef(item)
-				if refErr != nil {
-					return false, false, false, fmt.Errorf("versions: %w", refErr)
-				}
-				version.Type = ref
-			}
-			t.Versions = append(t.Versions, version)
-		}
-		current := 0
-		for _, v := range t.Versions {
-			if v.Migration == "" {
-				current++
-			}
-		}
-		if current != 1 {
-			return false, false, false, fmt.Errorf("versions: exactly one current version is required, got %d", current)
-		}
-	}
-	if len(t.Type) > 0 {
-		switch {
-		case t.Interface:
-			return false, false, false, fmt.Errorf("type does not apply to an interface declaration")
-		case t.Versioned:
-			return false, false, false, fmt.Errorf("type does not apply to a versioned declaration")
-		case len(t.Instances) > 0:
-			return false, false, false, fmt.Errorf("type cannot be combined with instances")
-		}
 	}
 	return stream, unsafe, notUnsafe, nil
 }

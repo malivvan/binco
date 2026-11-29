@@ -59,21 +59,6 @@ func (s schemaSerializer[T]) Unmarshal(bs []byte) (v T, n int, err error) {
 	return v, SchemaFingerprintSize + n1, err
 }
 
-// UnmarshalBudget decodes the payload and charges the schema envelope.
-func (s schemaSerializer[T]) UnmarshalBudget(bs []byte, budget *Budget) (v T, n int, err error) {
-	if len(bs) < SchemaFingerprintSize {
-		return v, 0, ErrTruncated
-	}
-	if got := string(bs[:SchemaFingerprintSize]); got != s.fingerprint {
-		return v, 0, fmt.Errorf("%w: want %s, got %s", ErrSchemaMismatch, s.fingerprint, got)
-	}
-	if err = budget.AddBytes(SchemaFingerprintSize); err != nil {
-		return v, SchemaFingerprintSize, err
-	}
-	v, n, err = UnmarshalBudget(s.payload, bs[SchemaFingerprintSize:], budget)
-	return v, SchemaFingerprintSize + n, err
-}
-
 func (s schemaSerializer[T]) Size(v T) int {
 	return SchemaFingerprintSize + s.payload.Size(v)
 }
@@ -88,19 +73,4 @@ func (s schemaSerializer[T]) Skip(bs []byte) (n int, err error) {
 	var n1 int
 	n1, err = s.payload.Skip(bs[SchemaFingerprintSize:])
 	return SchemaFingerprintSize + n1, err
-}
-
-// SkipBudget skips the payload and charges the schema envelope.
-func (s schemaSerializer[T]) SkipBudget(bs []byte, budget *Budget) (n int, err error) {
-	if len(bs) < SchemaFingerprintSize {
-		return 0, ErrTruncated
-	}
-	if got := string(bs[:SchemaFingerprintSize]); got != s.fingerprint {
-		return 0, fmt.Errorf("%w: want %s, got %s", ErrSchemaMismatch, s.fingerprint, got)
-	}
-	if err = budget.AddBytes(SchemaFingerprintSize); err != nil {
-		return SchemaFingerprintSize, err
-	}
-	n, err = SkipBudget(s.payload, bs[SchemaFingerprintSize:], budget)
-	return SchemaFingerprintSize + n, err
 }

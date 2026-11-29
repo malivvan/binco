@@ -2,7 +2,7 @@
 
 `binco` - short for **bin**ary **co**dec - is a fast and efficient binary encoding for golang:
 codecs for every built-in type, a zero-copy fast path, pointer mapping for
-graphs, type identifiers for polymorphic data, a stream API, and a code
+graphs, a stream API, and a code
 generator that writes serializers for your own types.
 
 The format is schema-driven. Sender and receiver share the same type definitions,
@@ -90,8 +90,8 @@ read-only modes. The library needs no tooling on its own:
   * [Optional fields and nil](#66-optional-fields-and-nil)
   * [Shared pointers and identity](#67-shared-pointers-and-identity)
   * [Cycles linked lists trees graphs](#68-cycles-linked-lists-trees-graphs)
-  * [Polymorphism with interfaces](#69-polymorphism-with-interfaces)
-  * [Versioning and migration](#610-versioning-and-migration)
+  * [Runtime polymorphism](#69-runtime-polymorphism)
+  * [Version fields](#610-version-fields)
   * [Stream protocols](#611-stream-protocols)
   * [Validating untrusted input](#612-validating-untrusted-input)
   * [Partial decoding and out-of-order reads](#613-partial-decoding-and-out-of-order-reads)
@@ -122,8 +122,7 @@ read-only modes. The library needs no tooling on its own:
   * [varint](#82-varint)
   * [scalar](#83-scalar)
   * [values](#84-values)
-  * [type identifiers](#85-type-identifiers)
-  * [stream](#86-stream)
+  * [stream](#85-stream)
 * [Cheat sheet](#9-cheat-sheet)
 * [Error reference](#10-error-reference)
 * [Correctness guarantees and security](#11-correctness-guarantees-and-security)
@@ -138,9 +137,8 @@ read-only modes. The library needs no tooling on its own:
   * [Maps](#137-maps)
   * [Pointers](#138-pointers)
   * [Time](#139-time)
-  * [Type identifiers](#1310-type-identifiers)
-  * [A payload dissected](#1311-a-payload-dissected)
-  * [Compatibility rules](#1312-compatibility-rules)
+  * [A payload dissected](#1310-a-payload-dissected)
+  * [Compatibility rules](#1311-compatibility-rules)
 
 **Operating it**
 
@@ -175,7 +173,7 @@ nothing. `binco.Encode` is the convenient version that allocates for you.
 Numbers of every width, `bool`, `byte`, `complex64`/`complex128`, `string`,
 `[]byte`, arrays, slices, maps, pointers, `time.Time`, defined types, interfaces
 and several versions of one type - in memory and over streams, with validation,
-skipping, budgets, schema envelopes and optional zero-copy decoding. `uintptr`,
+skipping, schema envelopes and optional zero-copy decoding. `uintptr`,
 `chan`, `func` and `unsafe.Pointer` are intentionally unsupported: they do not
 describe cross-platform data.
 
@@ -190,9 +188,9 @@ processes using different codec families still interoperate.
 
 * **No schema evolution magic.** The schema lives in your code, so changing it
   is a code change under the usual compatibility rules
-  ([Compatibility rules](#1312-compatibility-rules)).
+  ([Compatibility rules](#1311-compatibility-rules)).
 * **No framing.** A payload has no overall length prefix or delimiter; add
-  framing at the protocol layer. A type identifier can dispatch heterogeneous
+  framing at the protocol layer. A tag field can dispatch heterogeneous
   values but does not delimit an unknown payload
   ([Stream protocols](#611-stream-protocols)).
 * **No reflection at run time.** Reflection exists only in the code generator.
@@ -208,19 +206,15 @@ processes using different codec families still interoperate.
 go get github.com/malivvan/binco@latest
 ```
 
-The current v1 series predates the byte-slice type identifier below; the change
-is a breaking API and stream-format change. The stream format in
-[The stream format](#13-the-stream-format) is frozen per major series. Release
+The stream format in [The stream format](#13-the-stream-format) is frozen per
+major series. Release
 notes are on [GitHub](https://github.com/malivvan/binco/releases).
 
 * Go 1.27.3 or newer.
-* **One third-party dependency.** `go.mod` requires
-  `github.com/malivvan/xxhash v1.2.1`, used only by `gen` to derive deterministic
-  type identifiers. There is no `vendor/` directory. `go.sum` is committed;
-  `make deps-check` verifies the module files and that the runtime packages stay
-  stdlib-only. `make offline` needs `go mod download` once so the module cache is
-  populated. The CLI (`./cmd`) is part of the same module, so one build covers
-  both. The generator's import fixing and path validation are local
+* **No third-party dependencies.** `go.mod` requires nothing and there is no
+  `vendor/`. `make deps-check` verifies the module files and that the runtime
+  packages stay stdlib-only. The CLI (`./cmd`) is part of the same module, so one
+  build covers both. The generator's import fixing and path validation are local
   implementations in `gen` that replace `golang.org/x/tools` and
   `golang.org/x/mod` (see [`AGENTS.md`](./AGENTS.md)).
 
@@ -228,7 +222,7 @@ Add the import you need:
 
 ```go
 import (
-	"github.com/malivvan/binco"         // core: interfaces, helpers, errors, type identifiers
+	"github.com/malivvan/binco"         // core: interfaces, helpers, errors
 	"github.com/malivvan/binco/varint" // variable-length numbers
 	"github.com/malivvan/binco/scalar" // fixed-width numbers and time
 	"github.com/malivvan/binco/values" // bool, string, []byte, pointers, containers, arrays
@@ -426,9 +420,9 @@ type Serializer[T any] interface {
 Codecs are values, not functions with hidden state. The exported ones are
 package-level variables (`varint.Int`, `values.String`, `scalar.Uint64`,
 `scalar.Int32`, ...) and constructors (`values.NewSliceSerializer`, `values.NewPointerSerializer`,
-`values.NewTypedSerializer`, ...). Because the interface is generic, codecs combine: a slice
-codec takes an element codec, a map codec takes a key and a value codec, a typed
-codec wraps any of them.
+`values.NewPointerSerializer`, ...). Because the interface is generic, codecs combine: a
+slice codec takes an element codec, and a map codec takes a key and a value
+codec.
 
 ```go
 ints := values.NewSliceSerializer(varint.Int, nil)                               // []int
@@ -460,7 +454,7 @@ consequences:
 
 1. **Field order is part of the format.** Reordering struct fields changes the
    stream format. Add new versions instead (see
-   [Versioning and migration](#610-versioning-and-migration)).
+   [Versioning and migration](#610-version-fields)).
 2. **Both sides must agree on every field's codec.** A `varint.Int` field read
    by a `scalar.Int` parser produces garbage, not an error.
 3. **You can drop data by not reading it.** Unknown trailing fields are not an
@@ -470,7 +464,7 @@ The generator writes a `SchemaFingerprint` constant next to every struct: a
 SHA-256 of the field names and types in declaration order. Comparing it with the
 value that produced a payload turns a silent misread (two `int` fields swapped)
 into a clear failure. See
-[Compatibility rules](#1312-compatibility-rules).
+[Compatibility rules](#1311-compatibility-rules).
 
 ### 4.4 Errors and panics
 
@@ -831,7 +825,7 @@ truncated payload: binco: truncated input
 
 **Trailing fields.** Appending a field changes the payload, and old payloads do
 not contain it. Either version the type (see
-[Versioning and migration](#610-versioning-and-migration)), or let the reader
+[Versioning and migration](#610-version-fields)), or let the reader
 detect the short tail before reading the new field:
 
 ```go
@@ -1987,1079 +1981,36 @@ written and read once. Recursion is bounded by `binco.MaxDepth`; a
 pathologically deep graph reports `binco.ErrTooDeep` instead of exhausting the
 stack.
 
-### 6.9 Polymorphism with interfaces
-
-An interface field can hold several concrete types, so the payload must say
-which one. Each implementation gets a type identifier and the interface codec
-dispatches on it.
-
-**Marshalling without a type switch.** If every implementation satisfies
-`binco.MarshallerTyped`, the interface codec delegates to
-`MarshalTypedBinco`; adding an implementation then needs no change to the
-interface codec. The first program sends two unrelated types through typed
-serializers.
-
-**`typed/different/foo.go`**
-
-```go
-package main
-
-type Foo struct {
-	Num int
-}
-```
-
-**`typed/different/bar.go`**
-
-```go
-package main
-
-type Bar struct {
-	Str string
-}
-```
-
-**`typed/different/serializers.go`**
-
-```go
-package main
-
-import (
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
-)
-
-var (
-	FooType = binco.MustTypeFromHex("01")
-	BarType = binco.MustTypeFromHex("02")
-)
-
-var (
-	FooSerializer = fooSerializer{}
-	BarSerializer = barSerializer{}
-)
-
-var (
-	FooTypedSerializer = values.NewTypedSerializer[Foo](FooType, FooSerializer)
-	BarTypedSerializer = values.NewTypedSerializer[Bar](BarType, BarSerializer)
-)
-
-type fooSerializer struct{}
-
-func (fooSerializer) Marshal(v Foo, bs []byte) (n int) {
-	return varint.Int.Marshal(v.Num, bs)
-}
-
-func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	v.Num, n, err = varint.Int.Unmarshal(bs)
-	return
-}
-
-func (fooSerializer) Size(v Foo) (size int) {
-	return varint.Int.Size(v.Num)
-}
-
-func (fooSerializer) Skip(bs []byte) (n int, err error) {
-	return varint.Int.Skip(bs)
-}
-
-type barSerializer struct{}
-
-func (barSerializer) Marshal(v Bar, bs []byte) (n int) {
-	return values.String.Marshal(v.Str, bs)
-}
-
-func (barSerializer) Unmarshal(bs []byte) (v Bar, n int, err error) {
-	v.Str, n, err = values.String.Unmarshal(bs)
-	return
-}
-
-func (barSerializer) Size(v Bar) (size int) {
-	return values.String.Size(v.Str)
-}
-
-func (barSerializer) Skip(bs []byte) (n int, err error) {
-	return values.String.Skip(bs)
-}
-```
-
-**`typed/different/main.go`**
-
-```go
-// Command different puts unrelated types behind type identifiers and dispatches on them.
-package main
-
-import (
-	"errors"
-	"fmt"
-
-	"github.com/malivvan/binco"
-)
-
-func main() {
-
-	fooBS := binco.Encode(FooTypedSerializer, Foo{Num: 5})
-	barBS := binco.Encode(BarTypedSerializer, Bar{Str: "hello world"})
-	fmt.Printf("Foo: %v (Type %d)\n", fooBS, FooType)
-	fmt.Printf("Bar: %v (Type %d)\n\n", barBS, BarType)
-
-	for _, bs := range [][]byte{fooBS, barBS} {
-		if err := receive(bs); err != nil {
-			panic(err)
-		}
-	}
-
-	_, _, err := BarTypedSerializer.Unmarshal(fooBS)
-	if wrong, ok := errors.AsType[binco.WrongTypeError](err); ok {
-		fmt.Printf("Bar reader got a Foo payload: expected %d, actual %d\n",
-			wrong.Expected(), wrong.Actual())
-	}
-
-	typ, n, err := values.Type.Unmarshal(fooBS)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("Type prefix: %d (%d byte), data: %v\n", typ, n, fooBS[n:])
-}
-
-func receive(bs []byte) (err error) {
-
-	typ, n, err := values.Type.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-
-	switch string(typ) {
-	case string(FooType):
-		foo, _, err := FooTypedSerializer.UnmarshalData(bs[n:])
-		if err != nil {
-			return err
-		}
-		fmt.Printf("received Foo %+v\n", foo)
-	case string(BarType):
-		bar, _, err := BarTypedSerializer.UnmarshalData(bs[n:])
-		if err != nil {
-			return err
-		}
-		fmt.Printf("received Bar %+v\n", bar)
-	default:
-		return fmt.Errorf("unexpected message: %w", binco.NewUnexpectedTypeError(typ))
-	}
-	return nil
-}
-```
-
-Output:
-
-```text
-Foo: [1 10] (Type 1)
-Bar: [2 11 104 101 108 108 111 32 119 111 114 108 100] (Type 2)
-
-received Foo {Num:5}
-received Bar {Str:hello world}
-Bar reader got a Foo payload: expected 2, actual 1
-Type prefix: 1 (1 byte), data: [10]
-```
-
-**An interface with a dispatch table.** Unmarshalling needs the concrete type,
-which is unknown until the identifier is read, so the interface codec switches
-on it (or looks it up in a `map[string]binco.Type` keyed by `typ.Hex()`). The second program implements an
-`Instruction` interface with two concrete instructions and reports unknown ids
-with `binco.NewUnexpectedTypeError`.
-
-**`typed/oneof/instruction.go`**
-
-```go
-// The implementations carry their own marshalling, so the interface codec never names them.
-package main
-
-import "fmt"
-
-type Instruction interface {
-	Do()
-}
-
-type Copy struct {
-	Start int
-	End   int
-}
-
-func (c Copy) Do() {
-	fmt.Printf("copy from %d to %d\n", c.Start, c.End)
-}
-
-func (c Copy) MarshalTypedBinco(bs []byte) (n int) {
-	return CopyTypedSerializer.Marshal(c, bs)
-}
-
-func (c Copy) SizeTypedBinco() (size int) {
-	return CopyTypedSerializer.Size(c)
-}
-
-type Insert struct {
-	Str string
-}
-
-func (i Insert) Do() {
-	fmt.Printf("insert %q\n", i.Str)
-}
-
-func (i Insert) MarshalTypedBinco(bs []byte) (n int) {
-	return InsertTypedSerializer.Marshal(i, bs)
-}
-
-func (i Insert) SizeTypedBinco() (size int) {
-	return InsertTypedSerializer.Size(i)
-}
-```
-
-**`typed/oneof/serializers.go`**
-
-```go
-package main
-
-import (
-	"fmt"
-	"reflect"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
-)
-
-var (
-	CopyType   = binco.MustTypeFromHex("01")
-	InsertType = binco.MustTypeFromHex("02")
-)
-
-var (
-	CopySerializer   = copySerializer{}
-	InsertSerializer = insertSerializer{}
-
-	CopyTypedSerializer   = values.NewTypedSerializer[Copy](CopyType, CopySerializer)
-	InsertTypedSerializer = values.NewTypedSerializer[Insert](InsertType, InsertSerializer)
-
-	InstructionSerializer = instructionSerializer{}
-)
-
-type copySerializer struct{}
-
-func (copySerializer) Marshal(v Copy, bs []byte) (n int) {
-	n = varint.Int.Marshal(v.Start, bs)
-	return n + varint.Int.Marshal(v.End, bs[n:])
-}
-
-func (copySerializer) Unmarshal(bs []byte) (v Copy, n int, err error) {
-	v.Start, n, err = varint.Int.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.End, n1, err = varint.Int.Unmarshal(bs[n:])
-	n += n1
-	return
-}
-
-func (copySerializer) Size(v Copy) (size int) {
-	return varint.Int.Size(v.Start) + varint.Int.Size(v.End)
-}
-
-func (copySerializer) Skip(bs []byte) (n int, err error) {
-	n, err = varint.Int.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = varint.Int.Skip(bs[n:])
-	return n + n1, err
-}
-
-type insertSerializer struct{}
-
-func (insertSerializer) Marshal(v Insert, bs []byte) (n int) {
-	return values.String.Marshal(v.Str, bs)
-}
-
-func (insertSerializer) Unmarshal(bs []byte) (v Insert, n int, err error) {
-	v.Str, n, err = values.String.Unmarshal(bs)
-	return
-}
-
-func (insertSerializer) Size(v Insert) (size int) {
-	return values.String.Size(v.Str)
-}
-
-func (insertSerializer) Skip(bs []byte) (n int, err error) {
-	return values.String.Skip(bs)
-}
-
-type instructionSerializer struct{}
-
-func (instructionSerializer) Marshal(v Instruction, bs []byte) (n int) {
-	m, ok := v.(binco.MarshallerTyped)
-	if !ok {
-		panic(fmt.Sprintf("%v doesn't implement binco.MarshallerTyped", reflect.TypeOf(v)))
-	}
-	return m.MarshalTypedBinco(bs)
-}
-
-func (instructionSerializer) Size(v Instruction) (size int) {
-	m, ok := v.(binco.MarshallerTyped)
-	if !ok {
-		panic(fmt.Sprintf("%v doesn't implement binco.MarshallerTyped", reflect.TypeOf(v)))
-	}
-	return m.SizeTypedBinco()
-}
-
-func (instructionSerializer) Unmarshal(bs []byte) (v Instruction, n int, err error) {
-	typ, n, err := values.Type.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	switch string(typ) {
-	case string(CopyType):
-		v, n1, err = CopyTypedSerializer.UnmarshalData(bs[n:])
-	case string(InsertType):
-		v, n1, err = InsertTypedSerializer.UnmarshalData(bs[n:])
-	default:
-		err = fmt.Errorf("unexpected instruction: %w", binco.NewUnexpectedTypeError(typ))
-	}
-	n += n1
-	return
-}
-
-func (instructionSerializer) Skip(bs []byte) (n int, err error) {
-	typ, n, err := values.Type.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	switch string(typ) {
-	case string(CopyType):
-		n1, err = CopyTypedSerializer.SkipData(bs[n:])
-	case string(InsertType):
-		n1, err = InsertTypedSerializer.SkipData(bs[n:])
-	default:
-		err = fmt.Errorf("unexpected instruction: %w", binco.NewUnexpectedTypeError(typ))
-	}
-	n += n1
-	return
-}
-```
-
-**`typed/oneof/main.go`**
-
-```go
-// Command oneof encodes a Go interface: a type identifier followed by the concrete value.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco"
-)
-
-func main() {
-
-	values := []Instruction{
-		Copy{Start: 10, End: 20},
-		Insert{Str: "hello world"},
-	}
-	for _, v := range values {
-		bs := binco.Encode(InstructionSerializer, v)
-		fmt.Printf("marshaled %T %+v → %v (%d bytes)\n", v, v, bs, len(bs))
-
-		back, n, err := InstructionSerializer.Unmarshal(bs)
-		if err != nil {
-			panic(err)
-		}
-		fmt.Printf("  unmarshaled %T (read %d bytes): ", back, n)
-		back.Do()
-	}
-
-	var copyIns Instruction = Copy{Start: 1, End: 2}
-	bs := binco.Encode(InstructionSerializer, copyIns)
-	n, err := InstructionSerializer.Skip(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("\nskipped %d of %d bytes\n", n, len(bs))
-
-	unknown := append([]byte{99}, bs[1:]...)
-	if _, _, err = InstructionSerializer.Unmarshal(unknown); err != nil {
-		fmt.Printf("unknown instruction: %v\n", err)
-	}
-}
-```
-
-Output:
-
-```text
-marshaled main.Copy {Start:10 End:20} → [1 20 40] (3 bytes)
-  unmarshaled main.Copy (read 3 bytes): copy from 10 to 20
-marshaled main.Insert {Str:hello world} → [2 11 104 101 108 108 111 32 119 111 114 108 100] (13 bytes)
-  unmarshaled main.Insert (read 13 bytes): insert "hello world"
-
-skipped 3 of 3 bytes
-unknown instruction: unexpected instruction: binco: unexpected type 0x63
-```
-
-**Interface inside a struct.** Nothing special: the field's codec is the
-interface codec, and the identifier is written where the field sits.
-
-**"Oneof" with a marker field.** If you prefer explicit tags over identifiers,
-encode a small enum before the value:
-
-```go
-type Shape struct {
-	Kind  ShapeKind // 0 circle, 1 square
-	Value any       // interpreted according to Kind
-}
-```
-
-Type identifiers cost the same byte and are less error-prone, so prefer them.
-
-### 6.10 Versioning and migration
-
-A versioned type is a set of type identifiers plus a dispatcher. The
-recommended strategy is one identifier per version: each version has its own
-codec, the current codec reads all of them, and old payloads are converted by a
-migration function. Old payloads stay
-readable forever, and new payloads only ever contain the current version.
-
-The complete program below has `FooV1` and `FooV2`, writes the current version,
-decodes both, and shows `binco.Marshal`/`binco.MarshalTyped` on the same value.
-
-**`typed/versioning/foo.go`**
-
-```go
-package main
-
-type Foo FooV2
-
-func (f Foo) MarshalBinco(bs []byte) (n int) {
-	return FooSerializer.Marshal(f, bs)
-}
-
-func (f Foo) SizeBinco() (size int) {
-	return FooSerializer.Size(f)
-}
-
-func (f Foo) String() string {
-	return FooV2(f).Str
-}
-```
-
-**`typed/versioning/foo_v1.go`**
-
-```go
-package main
-
-type FooV1 struct {
-	Num int
-}
-
-func (v FooV1) MarshalTypedBinco(bs []byte) (n int) {
-	return FooV1TypedSerializer.Marshal(v, bs)
-}
-
-func (v FooV1) SizeTypedBinco() (size int) {
-	return FooV1TypedSerializer.Size(v)
-}
-```
-
-**`typed/versioning/foo_v2.go`**
-
-```go
-package main
-
-type FooV2 struct {
-	Str string
-}
-
-func (v FooV2) MarshalTypedBinco(bs []byte) (n int) {
-	return FooV2TypedSerializer.Marshal(v, bs)
-}
-
-func (v FooV2) SizeTypedBinco() (size int) {
-	return FooV2TypedSerializer.Size(v)
-}
-```
-
-**`typed/versioning/serializers.go`**
-
-```go
-package main
-
-import (
-	"fmt"
-	"strconv"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
-)
-
-var (
-	FooV1Type = binco.MustTypeFromHex("01")
-	FooV2Type = binco.MustTypeFromHex("02")
-)
-
-var (
-	FooV1Serializer = fooV1Serializer{}
-	FooV2Serializer = fooV2Serializer{}
-
-	FooV1TypedSerializer = values.NewTypedSerializer[FooV1](FooV1Type, FooV1Serializer)
-	FooV2TypedSerializer = values.NewTypedSerializer[FooV2](FooV2Type, FooV2Serializer)
-
-	FooSerializer = fooSerializer{}
-)
-
-type fooV1Serializer struct{}
-
-func (fooV1Serializer) Marshal(v FooV1, bs []byte) (n int) {
-	return varint.Int.Marshal(v.Num, bs)
-}
-
-func (fooV1Serializer) Unmarshal(bs []byte) (v FooV1, n int, err error) {
-	v.Num, n, err = varint.Int.Unmarshal(bs)
-	return
-}
-
-func (fooV1Serializer) Size(v FooV1) (size int) {
-	return varint.Int.Size(v.Num)
-}
-
-func (fooV1Serializer) Skip(bs []byte) (n int, err error) {
-	return varint.Int.Skip(bs)
-}
-
-type fooV2Serializer struct{}
-
-func (fooV2Serializer) Marshal(v FooV2, bs []byte) (n int) {
-	return values.String.Marshal(v.Str, bs)
-}
-
-func (fooV2Serializer) Unmarshal(bs []byte) (v FooV2, n int, err error) {
-	v.Str, n, err = values.String.Unmarshal(bs)
-	return
-}
-
-func (fooV2Serializer) Size(v FooV2) (size int) {
-	return values.String.Size(v.Str)
-}
-
-func (fooV2Serializer) Skip(bs []byte) (n int, err error) {
-	return values.String.Skip(bs)
-}
-
-type fooSerializer struct{}
-
-func (fooSerializer) Marshal(v Foo, bs []byte) (n int) {
-	return FooV2TypedSerializer.Marshal(FooV2(v), bs)
-}
-
-func (fooSerializer) Size(v Foo) (size int) {
-	return FooV2TypedSerializer.Size(FooV2(v))
-}
-
-func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	typ, n, err := values.Type.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	switch string(typ) {
-	case string(FooV1Type):
-		var old FooV1
-		old, n1, err = FooV1TypedSerializer.UnmarshalData(bs[n:])
-		if err != nil {
-			return
-		}
-		v = migrateFooV1(old)
-	case string(FooV2Type):
-		var cur FooV2
-		cur, n1, err = FooV2TypedSerializer.UnmarshalData(bs[n:])
-		v = Foo(cur)
-	default:
-		err = fmt.Errorf("unexpected version: %w", binco.NewUnexpectedTypeError(typ))
-	}
-	n += n1
-	return
-}
-
-func (fooSerializer) Skip(bs []byte) (n int, err error) {
-	typ, n, err := values.Type.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	switch string(typ) {
-	case string(FooV1Type):
-		n1, err = FooV1TypedSerializer.SkipData(bs[n:])
-	case string(FooV2Type):
-		n1, err = FooV2TypedSerializer.SkipData(bs[n:])
-	default:
-		err = fmt.Errorf("unexpected version: %w", binco.NewUnexpectedTypeError(typ))
-	}
-	return n + n1, err
-}
-
-func migrateFooV1(v FooV1) Foo {
-	return Foo(FooV2{Str: strconv.Itoa(v.Num)})
-}
-```
-
-**`typed/versioning/main.go`**
-
-```go
-// Command versioning reads payloads written by an older version and converts them to the current type.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco"
-)
-
-func main() {
-
-	v1 := FooV1{Num: 10}
-	v1BS := binco.Encode(FooV1TypedSerializer, v1)
-	fmt.Printf("V1 payload: %v (%d bytes)\n", v1BS, len(v1BS))
-
-	v2 := FooV2{Str: "current"}
-	v2BS := binco.Encode(FooV2TypedSerializer, v2)
-	fmt.Printf("V2 payload: %v (%d bytes)\n\n", v2BS, len(v2BS))
-
-	for _, bs := range [][]byte{v1BS, v2BS} {
-		foo, n, err := FooSerializer.Unmarshal(bs)
-		if err != nil {
-			panic(err)
-		}
-		fmt.Printf("decoded %d bytes: %q\n", n, foo)
-	}
-
-	foo := Foo(FooV2{Str: "rewritten"})
-	bs := binco.Encode(FooSerializer, foo)
-	fmt.Printf("\nmarshaled %q → %v\n", foo, bs)
-	back, err := binco.Decode(FooSerializer, bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("decoded back: %q\n", back)
-
-	fmt.Printf("binco.Marshal:      %v\n", binco.Marshal(foo))
-	fmt.Printf("binco.MarshalTyped: %v\n", binco.MarshalTyped(v1))
-
-	for _, bs := range [][]byte{v1BS, v2BS} {
-		n, err := FooSerializer.Skip(bs)
-		if err != nil {
-			panic(err)
-		}
-		fmt.Printf("skipped %d of %d bytes\n", n, len(bs))
-	}
-
-	unknown := append([]byte{99}, v2BS[1:]...)
-	if _, _, err = FooSerializer.Unmarshal(unknown); err != nil {
-		fmt.Printf("\nunknown version: %v\n", err)
-	}
-}
-```
-
-Output:
-
-```text
-V1 payload: [1 20] (2 bytes)
-V2 payload: [2 7 99 117 114 114 101 110 116] (9 bytes)
-
-decoded 2 bytes: "10"
-decoded 9 bytes: "current"
-
-marshaled "rewritten" → [2 9 114 101 119 114 105 116 116 101 110]
-decoded back: "rewritten"
-binco.Marshal:      [2 9 114 101 119 114 105 116 116 101 110]
-binco.MarshalTyped: [1 20]
-skipped 2 of 2 bytes
-skipped 9 of 9 bytes
-
-unknown version: unexpected version: binco: unexpected type 0x63
-```
-
-**Other strategies.** A version field inside the payload (a `uint8` first field)
-is cheaper than an identifier when the type is already inside a typed envelope,
-but it cannot express a change of the payload's overall shape. Side-by-side types
-with their own identifiers work when the versions are semantically different
-rather than successive revisions.
-
-**Rules of thumb.**
-
-* Never change the meaning of an existing type identifier.
-* Keep the old version's codec, not just its data, for as long as payloads can
-  exist (logs, queues, archives).
-* Migrations run while decoding; keep them allocation-free where possible.
-* Validate after migrating if the migration cannot fail.
+### 6.9 Runtime polymorphism
+
+binco does not generate interface dispatchers. An interface-typed field has no
+runtime codec because the writer must choose a concrete encoding. Encode a tag
+field beside the payload and switch on it in application code, or encode each
+concrete type with its own struct serializer and choose the codec at the call
+site.
+
+### 6.10 Version fields
+
+binco does not generate versioned dispatchers. Version a payload with an explicit
+version field at the front and keep one struct serializer per version; the
+application reads the field and chooses the matching codec. Changing a field
+codec or order remains a breaking change unless the version field tells the
+reader which layout to expect.
 
 ### 6.11 Stream protocols
 
-A stream has no structure of its own, so the codec supplies it. Three patterns
-cover most protocols: a fixed sequence both sides know, type-tagged messages
-(each one starts with its type identifier), and length-prefixed frames.
-
-The complete program below is type-tagged: it writes a login, a chat message, an
-upload (which the reader skips without allocating) and another chat message on
-one connection, then demonstrates that an unknown message type stops the
-reader.
-
-**`typed/stream/messages.go`**
+A stream protocol decides its own framing. The simplest frame is a
+length-prefixed payload:
 
 ```go
-// The messages of the stream share the connection; each one is written as identifier followed by data.
-package main
-
-import (
-	"time"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/stream"
-	svalues "github.com/malivvan/binco/stream/values"
-	sscalar "github.com/malivvan/binco/stream/scalar"
-)
-
-var (
-	LoginType  = binco.MustTypeFromHex("01")
-	ChatType   = binco.MustTypeFromHex("02")
-	UploadType = binco.MustTypeFromHex("03")
-)
-
-type Login struct {
-	User string
-}
-
-type Chat struct {
-	From string
-	Text string
-	At   time.Time
-}
-
-type Upload struct {
-	Name string
-	Data []byte
-}
-
-type typedMessage interface {
-	writeTo(w stream.Writer) (n int, err error)
-}
-
-func (m Login) writeTo(w stream.Writer) (n int, err error) {
-	return LoginTyped.Marshal(m, w)
-}
-
-func (m Chat) writeTo(w stream.Writer) (n int, err error) {
-	return ChatTyped.Marshal(m, w)
-}
-
-func (m Upload) writeTo(w stream.Writer) (n int, err error) {
-	return UploadTyped.Marshal(m, w)
-}
-
-var (
-	LoginTyped  = svalues.NewTypedSerializer(LoginType, loginSerializer{})
-	ChatTyped   = svalues.NewTypedSerializer(ChatType, chatSerializer{})
-	UploadTyped = svalues.NewTypedSerializer(UploadType, uploadSerializer{})
-)
-
-type loginSerializer struct{}
-
-func (loginSerializer) Marshal(v Login, w stream.Writer) (n int, err error) {
-	return svalues.String.Marshal(v.User, w)
-}
-
-func (loginSerializer) Unmarshal(r stream.Reader) (v Login, n int, err error) {
-	v.User, n, err = svalues.String.Unmarshal(r)
-	return
-}
-
-func (loginSerializer) Size(v Login) (size int) {
-	return svalues.String.Size(v.User)
-}
-
-func (loginSerializer) Skip(r stream.Reader) (n int, err error) {
-	return svalues.String.Skip(r)
-}
-
-type chatSerializer struct{}
-
-func (chatSerializer) Marshal(v Chat, w stream.Writer) (n int, err error) {
-	n, err = svalues.String.Marshal(v.From, w)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = svalues.String.Marshal(v.Text, w)
-	n += n1
-	if err != nil {
-		return
-	}
-	n1, err = sscalar.TimeUnixUTC.Marshal(v.At, w)
-	return n + n1, err
-}
-
-func (chatSerializer) Unmarshal(r stream.Reader) (v Chat, n int, err error) {
-	v.From, n, err = svalues.String.Unmarshal(r)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Text, n1, err = svalues.String.Unmarshal(r)
-	n += n1
-	if err != nil {
-		return
-	}
-	v.At, n1, err = sscalar.TimeUnixUTC.Unmarshal(r)
-	n += n1
-	return
-}
-
-func (chatSerializer) Size(v Chat) (size int) {
-	return svalues.String.Size(v.From) + svalues.String.Size(v.Text) +
-		sscalar.TimeUnixUTC.Size(v.At)
-}
-
-func (chatSerializer) Skip(r stream.Reader) (n int, err error) {
-	n, err = svalues.String.Skip(r)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = svalues.String.Skip(r)
-	n += n1
-	if err != nil {
-		return
-	}
-	n1, err = sscalar.TimeUnixUTC.Skip(r)
-	return n + n1, err
-}
-
-type uploadSerializer struct{}
-
-func (uploadSerializer) Marshal(v Upload, w stream.Writer) (n int, err error) {
-	n, err = svalues.String.Marshal(v.Name, w)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = svalues.ByteSlice.Marshal(v.Data, w)
-	return n + n1, err
-}
-
-func (uploadSerializer) Unmarshal(r stream.Reader) (v Upload, n int, err error) {
-	v.Name, n, err = svalues.String.Unmarshal(r)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Data, n1, err = svalues.ByteSlice.Unmarshal(r)
-	n += n1
-	return
-}
-
-func (uploadSerializer) Size(v Upload) (size int) {
-	return svalues.String.Size(v.Name) + svalues.ByteSlice.Size(v.Data)
-}
-
-func (uploadSerializer) Skip(r stream.Reader) (n int, err error) {
-	n, err = svalues.String.Skip(r)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = svalues.ByteSlice.Skip(r)
-	return n + n1, err
-}
-```
-
-**`typed/stream/main.go`**
-
-```go
-// Command stream receives messages of different types over one connection, skipping the ones it does not need and stopping at an unknown type.
-package main
-
-import (
-	"bufio"
-	"errors"
-	"fmt"
-	"io"
-	"net"
-	"time"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/stream"
-)
-
-func main() {
-	fmt.Println("1. receiving a stream of typed messages")
-	stats, err := transfer(sampleMessages())
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("   received %d messages, skipped %d, consumed %d bytes\n",
-		stats.received, stats.skipped, stats.bytes)
-
-	fmt.Println("\n2. an unknown message type stops the reader")
-	stats, err = transfer([]typedMessage{unknownMessage{}})
-	if unexpected, ok := errors.AsType[binco.UnexpectedTypeError](err); ok {
-		fmt.Printf("   stopped with %v (Type %s)\n", err, unexpected.Type())
-	} else {
-		fmt.Printf("   stopped with %v\n", err)
-	}
-	fmt.Printf("   %d messages were received before the unknown one\n", stats.received)
-}
-
-func transfer(messages []typedMessage) (stats, error) {
-	client, server := net.Pipe()
-
-	sendErr := make(chan error, 1)
-	go func() {
-		defer func() { _ = client.Close() }()
-		w := bufio.NewWriter(client)
-		for _, m := range messages {
-			if _, err := m.writeTo(w); err != nil {
-				sendErr <- err
-				return
-			}
-			if err := w.Flush(); err != nil {
-				sendErr <- err
-				return
-			}
-		}
-		sendErr <- nil
-	}()
-
-	stats, err := receive(bufio.NewReader(server))
-
-	_ = server.Close()
-	if sendErr := <-sendErr; sendErr != nil && err == nil {
-		err = sendErr
-	}
-	return stats, err
-}
-
-type stats struct {
-	received int
-	skipped  int
-	bytes    int
-}
-
-func receive(r stream.Reader) (stats, error) {
-	var st stats
-	for {
-
-		typ, n, err := svalues.Type.Unmarshal(r)
-		if errors.Is(err, io.EOF) {
-			return st, nil
-		}
-		if err != nil {
-			return st, err
-		}
-		st.bytes += n
-
-		switch string(typ) {
-		case string(LoginType):
-			login, n, err := LoginTyped.UnmarshalData(r)
-			if err != nil {
-				return st, err
-			}
-			st.received++
-			st.bytes += n
-			fmt.Printf("   login:  %q joined\n", login.User)
-
-		case string(ChatType):
-			chat, n, err := ChatTyped.UnmarshalData(r)
-			if err != nil {
-				return st, err
-			}
-			st.received++
-			st.bytes += n
-			fmt.Printf("   chat:   %s says %q at %s\n", chat.From, chat.Text,
-				chat.At.Format(time.RFC3339))
-
-		case string(UploadType):
-
-			n, err := UploadTyped.SkipData(r)
-			if err != nil {
-				return st, err
-			}
-			st.skipped++
-			st.bytes += n
-			fmt.Printf("   upload: skipped %d bytes\n", n)
-
-		default:
-
-			return st, fmt.Errorf("unknown message type: %w", binco.NewUnexpectedTypeError(typ))
-		}
-	}
-}
-
-func sampleMessages() []typedMessage {
-	at := time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
-	return []typedMessage{
-		Login{User: "alice"},
-		Chat{From: "alice", Text: "hello everyone", At: at},
-		Upload{Name: "report.pdf", Data: []byte{1, 2, 3, 4}},
-		Chat{From: "bob", Text: "thanks!", At: at.Add(time.Minute)},
-	}
-}
-
-type unknownMessage struct{}
-
-func (unknownMessage) writeTo(w stream.Writer) (n int, err error) {
-
-	if n, err = svalues.Type.Marshal(binco.MustTypeFromHex("63"), w); err != nil {
-		return
-	}
-	var n1 int
-	n1, err = w.Write([]byte{0xDE, 0xAD})
-	return n + n1, err
-}
-```
-
-Output:
-
-```text
-1. receiving a stream of typed messages
-   login:  "alice" joined
-   chat:   alice says "hello everyone" at 2024-05-06T07:08:09Z
-   upload: skipped 16 bytes
-   chat:   bob says "thanks!" at 2024-05-06T07:09:09Z
-   received 3 messages, skipped 1, consumed 75 bytes
-
-2. an unknown message type stops the reader
-   stopped with unknown message type: binco: unexpected type 0x63
-   0 messages were received before the unknown one
-```
-
-Three rules make a type-tagged protocol robust:
-
-* Treat `io.EOF` **between** messages as a clean shutdown;
-  `io.ErrUnexpectedEOF` **inside** a message is a truncated stream.
-* Flush after each message if the peer should react to it immediately.
-* Never ignore an unknown type identifier: its length is unknowable, so skipping
-  it would
-  desynchronise the stream. Report `binco.NewUnexpectedTypeError(typ)` and stop.
-
-**Length-prefixed frames.** When you need to buffer a message before decoding
-it (for example to hand it to another goroutine), prefix it with its size:
-
-```go
-payload := binco.Encode(OrderSerializer, order)
+payload := binco.Encode(OrderBinco, order)
 stream.Encode(svarint.PositiveInt, conn, len(payload))
 conn.Write(payload)
 ```
 
-The receiver reads the size, allocates once, and calls `io.ReadFull`.
+The receiver reads the size, allocates once, and calls `io.ReadFull`. Treat
+`io.EOF` between frames as a clean shutdown and `io.ErrUnexpectedEOF` inside a
+frame as truncated input.
 
 ### 6.12 Validating untrusted input
 
@@ -3317,19 +2268,6 @@ Output:
 decoded. A bad length never leads to a large allocation, and a bad key stops the
 decode before its value is read.
 
-**Aggregate budgets.** Validators bound one length; `binco.NewBudget(maxBytes,
-maxElems)` bounds the total work of one decode. Use `binco.DecodeBudget` (or
-`stream.DecodeBudget`) and budget-aware built-in and generated codecs charge
-their nested values. A custom codec is accounted for only if it implements the
-budget-aware interfaces; otherwise it decodes without charging the budget.
-Exceeding a limit returns `binco.ErrBudgetExceeded`. The budget is caller-owned
-and not safe for concurrent use; call `Reset` before reusing it.
-Schema envelopes charge their 64-byte fingerprint against the byte limit too.
-
-**What validation cannot do.** It cannot reject a payload that is merely
-semantically wrong (an impossible date, an unknown enum). Add domain checks
-after decoding for that.
-
 ### 6.13 Partial decoding and out-of-order reads
 
 Because `Skip` is exact and `Unmarshal` never reads past a value, you can index
@@ -3569,8 +2507,6 @@ parameters at construction (`binco.ErrWrongArrayType`).
 
 A codec is any type with four methods, so domain types are easy:
 
-**Fixed-size identifier (UUID).**
-
 ```go
 type UUID [16]byte
 
@@ -3598,232 +2534,8 @@ func (uuidCodec) Skip(bs []byte) (n int, err error) {
 }
 ```
 
-**Decimal-ish amounts.** Store integer minor units; never store floats for money.
-
-```go
-type Cents int64
-
-type centsCodec struct{}
-
-func (centsCodec) Marshal(v Cents, bs []byte) (n int) {
-	return varint.Int64.Marshal(int64(v), bs)
-}
-func (centsCodec) Unmarshal(bs []byte) (v Cents, n int, err error) {
-	c, n, err := varint.Int64.Unmarshal(bs)
-	return Cents(c), n, err
-}
-func (centsCodec) Size(v Cents) (size int) { return varint.Int64.Size(int64(v)) }
-func (centsCodec) Skip(bs []byte) (n int, err error) { return varint.Int64.Skip(bs) }
-```
-
-**Net addresses.** Prefer the fixed-size form (4 or 16 bytes) over text:
-
-```go
-type IPv4 [4]byte // 4 bytes, validated on decode if you need a mask
-```
-
-**Wrapper codecs** are useful for cross-cutting behaviour. A codec that logs
-sizes, counts calls, or enforces a budget, without touching the payload:
-
-```go
-type countingCodec[T any] struct {
-	inner binco.Serializer[T]
-	bytes *int64
-}
-
-func (c countingCodec[T]) Marshal(v T, bs []byte) (n int) {
-	n = c.inner.Marshal(v, bs)
-	*c.bytes += int64(n)
-	return n
-}
-
-func (c countingCodec[T]) Unmarshal(bs []byte) (T, int, error) {
-	return c.inner.Unmarshal(bs)
-}
-
-func (c countingCodec[T]) Size(v T) int { return c.inner.Size(v) }
-
-func (c countingCodec[T]) Skip(bs []byte) (int, error) { return c.inner.Skip(bs) }
-```
-
-#### Self-marshalling types
-
-A type can encode itself through `binco.Marshaller` (`MarshalBinco`,
-`SizeBinco`) or `binco.MarshallerTyped` (`MarshalTypedBinco`, `SizeTypedBinco`).
-`binco.Marshal` and `binco.MarshalTyped` then need no serializer argument.
-Decoding has no shorthand, because the payload does not carry its type: name the
-serializer, or read the identifier first and dispatch.
-
-The method names carry the package name so a type can also satisfy
-`encoding/json`, `encoding/binary` and friends without collisions. The complete
-program below defines one type that implements both interfaces and one that
-implements only `Marshaller`.
-
-**`marshal_func/foo.go`**
-
-```go
-// Foo marshals itself through binco.Marshaller and binco.MarshallerTyped.
-package main
-
-type Foo struct {
-	Num int
-}
-
-func (f Foo) MarshalBinco(bs []byte) (n int) {
-	return FooSerializer.Marshal(f, bs)
-}
-
-func (f Foo) SizeBinco() (size int) {
-	return FooSerializer.Size(f)
-}
-
-func (f Foo) MarshalTypedBinco(bs []byte) (n int) {
-	return FooTypedSerializer.Marshal(f, bs)
-}
-
-func (f Foo) SizeTypedBinco() (size int) {
-	return FooTypedSerializer.Size(f)
-}
-```
-
-**`marshal_func/bar.go`**
-
-```go
-package main
-
-type Bar struct {
-	Str string
-}
-
-func (b Bar) MarshalBinco(bs []byte) (n int) {
-	return BarSerializer.Marshal(b, bs)
-}
-
-func (b Bar) SizeBinco() (size int) {
-	return BarSerializer.Size(b)
-}
-```
-
-**`marshal_func/serializers.go`**
-
-```go
-package main
-
-import (
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
-)
-
-var FooType = binco.MustTypeFromHex("01")
-
-var (
-	FooSerializer = fooSerializer{}
-	BarSerializer = barSerializer{}
-
-	FooTypedSerializer = values.NewTypedSerializer[Foo](FooType, FooSerializer)
-)
-
-type fooSerializer struct{}
-
-func (fooSerializer) Marshal(v Foo, bs []byte) (n int) {
-	return varint.Int.Marshal(v.Num, bs)
-}
-
-func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	v.Num, n, err = varint.Int.Unmarshal(bs)
-	return
-}
-
-func (fooSerializer) Size(v Foo) (size int) {
-	return varint.Int.Size(v.Num)
-}
-
-func (fooSerializer) Skip(bs []byte) (n int, err error) {
-	return varint.Int.Skip(bs)
-}
-
-type barSerializer struct{}
-
-func (barSerializer) Marshal(v Bar, bs []byte) (n int) {
-	return values.String.Marshal(v.Str, bs)
-}
-
-func (barSerializer) Unmarshal(bs []byte) (v Bar, n int, err error) {
-	v.Str, n, err = values.String.Unmarshal(bs)
-	return
-}
-
-func (barSerializer) Size(v Bar) (size int) {
-	return values.String.Size(v.Str)
-}
-
-func (barSerializer) Skip(bs []byte) (n int, err error) {
-	return values.String.Skip(bs)
-}
-```
-
-**`marshal_func/main.go`**
-
-```go
-// Command marshal_func compares the explicit Size/Marshal pair with the binco.Marshal and binco.MarshalTyped shorthands.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco"
-)
-
-func main() {
-
-	foo := Foo{Num: 10}
-	bs := make([]byte, FooSerializer.Size(foo))
-	n := FooSerializer.Marshal(foo, bs)
-	fmt.Printf("explicit:      %v (wrote %d of %d bytes)\n", bs, n, len(bs))
-
-	fmt.Printf("binco.Marshal:  %v\n", binco.Marshal(foo))
-
-	bar := Bar{Str: "10"}
-	fmt.Println("Foo and Bar marshal through the same call:")
-	for _, m := range []binco.Marshaller{foo, bar} {
-		fmt.Printf("  %-10T → %v\n", m, binco.Marshal(m))
-	}
-
-	fmt.Printf("\nbinco.Marshal:      %v\n", binco.Marshal(foo))
-	fmt.Printf("binco.MarshalTyped: %v\n", binco.MarshalTyped(foo))
-
-	back, err := binco.Decode(FooSerializer, bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("\ndecoded Foo: %+v\n", back)
-
-	typedBS := binco.MarshalTyped(foo)
-	back, err = binco.Decode(FooTypedSerializer, typedBS)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("decoded Foo (typed, %d bytes): %+v\n", len(typedBS), back)
-}
-```
-
-Output:
-
-```text
-explicit:      [20] (wrote 1 of 1 bytes)
-binco.Marshal:  [20]
-Foo and Bar marshal through the same call:
-  main.Foo   → [20]
-  main.Bar   → [2 49 48]
-
-binco.Marshal:      [20]
-binco.MarshalTyped: [1 20]
-
-decoded Foo: {Num:10}
-decoded Foo (typed, 2 bytes): {Num:10}
-```
-
+`Size` must be exact, `Skip` must agree with `Unmarshal`, and decoding must not
+read past the value. A stream twin lives in the matching `stream/` package.
 
 ### 6.16 Composition recursion and generics
 
@@ -4101,7 +2813,7 @@ fields, length-prefixed values for `string`/`bytes`, a varint tag in
 front of each field if you want Protobuf's stream layout. The library does not
 implement Protobuf, but its codecs are a building block for such formats.
 
-**Files and object storage.** Prefix a file with a type identifier if it can
+**Files and object storage.** Prefix a file with a version or schema tag if it can
 contain several types, or write one type per file and keep the type in the file
 name or metadata. A common envelope is:
 
@@ -4114,7 +2826,7 @@ where the checksum covers the identifier and the payload.
 **Caches.** Cache entries are values: encode the key's scope, the payload and
 an expiry timestamp, and decode defensively (validators, bounded lengths).
 
-**Database blobs.** The same applies: store a type identifier plus the payload,
+**Database blobs.** The same applies: store a version or schema tag plus the payload,
 and version the schema with the identifier strategy. Keep the codec of every
 version for as long as rows can exist.
 
@@ -4344,9 +3056,8 @@ through binco.Serializer[int]: size=2
 required field: it is the import path of the package the generated file belongs
 to.
 
-Naming: the serializer variable is `<Type>Binco`, the identifier variable is
-`<Type>Type`, and a typed serializer is `<Type>TypedBinco`. Use
-`GeneratorConfig.SerializerNames` to change it
+Naming: the serializer variable is `<Type>Binco` and its type is the
+lower-case `<type>Binco`. Use `GeneratorConfig.SerializerNames` to change it
 (see [Serialization options](#75-serialization-options)).
 
 ### 7.2 Generator configuration
@@ -4362,8 +3073,6 @@ cfg := gen.GeneratorConfig{
 	SerializerNames: map[reflect.Type]string{
 		reflect.TypeFor[other.Type](): "other.CustomSerializer",
 	},
-	Types:  map[reflect.Type]binco.Type{reflect.TypeFor[event.Login](): binco.MustTypeFromHex("07")}, // explicit id override
-	TypeHash: gen.TypeHash64, // 32, 64 (default), 128 or 256
 	Logger: logger,           // destination of warnings
 	Stream: true,             // generate for io.Writer/io.Reader
 	Mode:   gen.ModeUnsafe,   // use the zero-copy codecs; gen.ModeHybrid keeps the copying string codec
@@ -4377,8 +3086,6 @@ g, err := gen.NewGenerator(&cfg)
 | `Package` | name of that package (default: the last path element) |
 | `Imports` | extra imports; an alias also resolves cross-package type names |
 | `SerializerNames` | custom serializer name for a type |
-| `Types` | override the stream identifier of a versioned type or interface implementation; types without an entry are hashed |
-| `TypeHash` | digest width for computed identifiers: `TypeHash32`, `TypeHash64` (default), `TypeHash128`, `TypeHash256` |
 | `Logger` | receive the generator's warnings; the default discards them |
 | `Stream` | generate stream codecs |
 | `Mode` | `ModeUnsafe` for the fixed-width and zero-copy codecs everywhere, `ModeHybrid` for the same with the copying string codec |
@@ -4406,13 +3113,7 @@ compile error inside the output.
 ```go
 g.AddDefinedType(t reflect.Type, conf gen.TypeConfig) error
 g.AddStruct(t reflect.Type, conf gen.StructConfig) error
-g.AddTyped(t reflect.Type) error
-g.AddInterface(t reflect.Type, conf gen.InterfaceConfig) error
-g.RegisterInterface(t reflect.Type, conf gen.InterfaceRegisterConfig) error
-g.AddVersioned(t reflect.Type, conf gen.VersionConfig) error
-g.RegisterVersioned(t reflect.Type, conf gen.VersionConfig) error
 g.Generate() ([]byte, error)
-g.TypeRegistry() (map[string]binco.Type, error)   // type name -> stream id, for a golden file
 ```
 
 **AddDefinedType** - a type whose underlying type is a number, string, array,
@@ -4455,56 +3156,6 @@ type Timestamp time.Time
 g.AddStruct(reflect.TypeFor[Timestamp](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{Unit: gen.TimeUnitMilli}})
 ```
 
-**AddTyped** - a type identifier in front of an existing serializer:
-
-```go
-g.AddStruct(reflect.TypeFor[Order](), gen.StructConfig{})
-g.AddTyped(reflect.TypeFor[Order]()) // declares OrderType and OrderTypedBinco
-```
-
-**AddInterface** - a codec for an interface, from a list of implementations that
-already have typed serializers:
-
-```go
-g.AddStruct(reflect.TypeFor[Circle](), gen.StructConfig{})
-g.AddTyped(reflect.TypeFor[Circle]())
-g.AddInterface(reflect.TypeFor[Shape](), gen.InterfaceConfig{Impls: []reflect.Type{reflect.TypeFor[Circle]()}})
-```
-
-**RegisterInterface** - the convenience form: adds each implementation (struct
-or defined type), its typed serializer, the identifier variables and the
-interface codec:
-
-```go
-g.RegisterInterface(reflect.TypeFor[Shape](), gen.InterfaceRegisterConfig{
-	StructImpls:      []gen.StructImpl{{Type: reflect.TypeFor[Circle]()}},
-	DefinedTypeImpls: []gen.DefinedTypeImpl{{Type: reflect.TypeFor[Square]()}},
-	// Marshaller: true, // delegate to MarshalTypedBinco
-})
-```
-
-The same form registers the empty interface: `reflect.TypeFor[any]()` collects a
-closed set of implementations for `any`, and every `any`, `[]any` or
-`map[string]any` field of a type added afterwards uses it. Register the union
-before adding the types that hold it; its implementations receive the same Type
-constants and typed serializers, so `Generator.TypeRegistry` includes them. See
-*The empty interface* below.
-
-**AddVersioned / RegisterVersioned** - a codec that reads several versions and
-migrates old ones:
-
-```go
-type FooV1 int
-type FooV2 string
-type Foo FooV2
-
-func MigrateFooV1(v FooV1) Foo { return Foo(FooV2("migrated")) }
-
-g.RegisterVersioned(reflect.TypeFor[Foo](), gen.VersionConfig{Versions: []gen.Version{gen.Version{Type: reflect.TypeFor[FooV1](), Migration: "MigrateFooV1"}, gen.Version{Type: reflect.TypeFor[FooV2]()}}})
-```
-
-Exactly one version must be the current one.
-
 ### 7.4 Generated code and naming
 
 For each added type the generator writes:
@@ -4524,8 +3175,6 @@ func (s orderBinco) Skip(bs []byte) (n int, err error)               { ... }
 |--------|------|
 | serializer variable | `<Type>Binco` |
 | serializer type | `<type>Binco` (unexported) |
-| typed serializer | `<Type>TypedBinco` |
-| type identifier | `<Type>Type` |
 | anonymous container codec | hashed name, one per distinct type + options |
 
 The file starts with
@@ -4537,11 +3186,6 @@ The file starts with
 so tooling treats it as generated. Anonymous codecs (the serializer of a
 `[]Item` field, for example) are declared once in a single `var (...)` block at
 the top of the file.
-
-The empty interface's serializer is the unexported `anyBinco` of type
-`anyBincoImpl`, like an anonymous container codec. Rename and export it with
-`SerializerNames: map[reflect.Type]string{reflect.TypeFor[any](): "Any"}`, which
-declares `AnyBinco`.
 
 ### 7.5 Serialization options
 
@@ -4777,97 +3421,15 @@ string of 100 characters: accepted, "aaaaaaaa"…
 
 ### 7.6 Interfaces
 
-The generated interface codec writes a type identifier and dispatches on it:
-
-```go
-var ShapeBinco = shapeBinco{}
-
-func (s shapeBinco) Marshal(v Shape, bs []byte) (n int) {
-	switch t := v.(type) {
-	case Circle:
-		return CircleTypedBinco.Marshal(t, bs)
-	case Square:
-		return SquareTypedBinco.Marshal(t, bs)
-	default:
-		panic(fmt.Sprintf(binco.ErrorPrefix+"unexpected %v type", t))
-	}
-}
-```
-
-With `Marshaller: true` (in the interface and register configs) the switch is replaced by a delegation to `MarshalTypedBinco`, which lets
-you add implementations without regenerating the interface codec:
-
-```go
-if m, ok := v.(binco.MarshallerTyped); ok {
-	return m.MarshalTypedBinco(bs)
-}
-panic(...)
-```
-
-Either way the receiver switches on the identifier and reports
-`UnexpectedTypeError` for unknown ids. A nil interface value is written as the
-zero-length identifier and decodes back to nil, so `Marshal(nil)` no longer
-panics.
-
-#### The empty interface
-
-`reflect.TypeFor[any]()` registers a closed set of implementations for `any`.
-Every `any` field, `[]any` and `map[string]any` in a type the generator renders
-then writes the identifier of the value's concrete type followed by its
-payload; a nil value is the zero-length identifier, so the bytes are the same
-as a named
-interface ([Type identifiers](#1310-type-identifiers)).
-
-```go
-type Login struct{ User string }
-type Count int
-
-type Event struct {
-	Kind    string
-	Payload any
-	Meta    map[string]any
-	Items   []any
-}
-
-g.RegisterInterface(reflect.TypeFor[any](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: reflect.TypeFor[Login]()}}, DefinedTypeImpls: []gen.DefinedTypeImpl{gen.DefinedTypeImpl{Type: reflect.TypeFor[Count]()}}})
-g.AddStruct(reflect.TypeFor[Event](), gen.StructConfig{}) // every any field uses anyBinco
-```
-
-* Register the union before adding the types that hold it. `AddStruct` and
-  `AddDefinedType` reject a field of type `any` with
-  `gen.ErrNoAnySerializer` until the serializer exists, because the generated
-  code refers to it.
-* Implementations are what `RegisterInterface` already accepts: defined structs
-  and defined types. A bare `string`, `int`, `map[string]any` or `[]byte` value
-  cannot be stored in the union; wrap it in a defined type first. Encoding a
-  value of an unregistered type panics, like a named-interface codec does.
-* The union is closed: an unknown identifier decodes to
-  `binco.UnexpectedTypeError`.
-* An empty interface cannot be a map key: a decoded key may hold a dynamic type
-  that is not comparable, which would panic inside the map. Use a concrete key
-  type, as in `map[string]any` above.
-* Pin the identifiers in `gen.GeneratorConfig.Types` before payloads outlive a build;
-  `gen.GeneratorConfig.Types` refuses `any` itself, which has no identifier of
-its own.
-* The generated codec is the unexported `anyBinco` (`anyBincoImpl`).
-  `SerializerNames: map[reflect.Type]string{reflect.TypeFor[any](): "Any"}`
-  declares `AnyBinco`
-  instead.
+The generator does not emit codecs for interface declarations. An interface
+field has no single runtime encoding; add a concrete tag field and dispatch in
+application code instead.
 
 ### 7.7 Versioned types
 
-The generated versioned codec is exactly the hand-written one from
-[Versioning and migration](#610-versioning-and-migration): `Marshal` writes the
-current version, `Unmarshal` accepts every version and migrates, `Skip` advances
-over every version.
-
-Identifiers are deterministic: the generator hashes each type's canonical
-identity (`package import path + "." + type name`) with the configured
-`gen.GeneratorConfig.TypeHash` width (64-bit by default). Use
-`gen.GeneratorConfig.Types` only to override an identifier. Two types that
-resolve to the same identifier fail generation with `binco.ErrDuplicateType`,
-and `g.TypeRegistry()` returns the mapping so you can commit it as a golden
-file and compare it in CI.
+The generator does not emit versioned dispatchers. Model a version as a field
+and generate one serializer per version, or keep separate message types and
+select the codec from the version field.
 
 ### 7.8 Multi-package and cross-package generation
 
@@ -4928,8 +3490,6 @@ package.
 | `generated name collision` | two types with the same bare name; give one an entry in `gen.GeneratorConfig.SerializerNames` |
 | `... is not a Go expression` | a validator or migration option contains a typo |
 | `... has the unexported field ...` | a struct from another package must export every field to be generated |
-| `missing go.sum entry for .../xxhash` | run `go mod tidy` once; the generator imports xxhash |
-| `duplicate type` / `share identifier` | two types resolve to the same id; change `type=`/`TypeHash` or rename/relocate a type |
 
 
 ### 7.11 The binco CLI
@@ -4972,13 +3532,9 @@ a dry run shows `would write`.
 **Read-only modes.** `-dry-run`, `-check` and `-scan` never modify the selected
 packages: they write no generated file, no `binco.failed.gen.go` diagnostic and
 no kept generator (even when `-debug` is also set, which logs a warning), and
-they resolve packages with `-mod=readonly` so `go.mod` and `go.sum` stay
-untouched. The generator itself imports `github.com/malivvan/xxhash`, so a
-module that has never built `binco/gen` needs `github.com/malivvan/xxhash` in
-its `go.sum`; run `go mod tidy` once if the read-only run reports a missing
-`go.sum` entry. A package without directives is skipped; a failing package
-stops the run at the first error, and `-debug` lets the run continue across
-packages for triage.
+they resolve packages with `-mod=readonly` so `go.mod` stays untouched. A
+package without directives is skipped; a failing package stops the run at the
+first error, and `-debug` lets the run continue across packages for triage.
 
 **Directive syntax**
 
@@ -5010,13 +3566,10 @@ directive is a trailing comment on the field's own line.
 | `path=<import path>` | `PkgPath: ...`, overriding the detected path |
 | `package=<name>` | `Package: ...` |
 | `import=<path>` / `import=<path>:<alias>` | `Imports: []gen.Import{{Path: ...}}` with an optional `Alias` |
-| `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), gen.InterfaceRegisterConfig{StructImpls: []gen.StructImpl{gen.StructImpl{Type: ...}}})` |
-| `anydefined=<TypeRef,...>` | the same, with a `DefinedTypeImpl` entry |
-| `typehash=<bits>` | `TypeHash: gen.TypeHash32/64/128/256`; default `64` |
 
 `stream`, `unsafe` and `hybrid` are mutually exclusive and generator-wide: a
 mode flag on a type is hoisted to the package, and two different flags in one
-package are an error. `import`, `any` and `anydefined` may be repeated. The
+package are an error. `import` may be repeated. The
 type-option keys below are also accepted at package scope, where they become
 the defaults of every directed type.
 
@@ -5025,11 +3578,7 @@ the defaults of every directed type.
 | Key | Generated code |
 |-----|----------------|
 | `stream`, `unsafe`, `hybrid` | hoisted to the package (see above) |
-| `interface` | a dispatcher for an interface declaration |
-| `versioned` | a versioned dispatcher |
-| `typed` | an additional `g.AddTyped(...)` |
 | `serializer=<name>` | `SerializerNames: map[reflect.Type]string{...}` |
-| `type=<hex>` | `Types: map[reflect.Type]binco.Type{...}` (an explicit override) |
 | `validator=<name>` | `Validator: ...` on the struct or type config |
 | `num=<enc>` | `NumEncoding: ...` |
 | `lenenc=<enc>` | `LenEncoding: ...` |
@@ -5038,17 +3587,13 @@ the defaults of every directed type.
 | `keyvalidator=<name>` | `KeyValidator: ...` |
 | `time=<unit>` | `TimeUnit: ...` |
 | `underlyingtime` / `underlyingtime=<unit>` | `UnderlyingTime: &gen.UnderlyingTimeConfig{...}` for a `time.Time` wrapper |
-| `impls=<TypeRef,...>` | `Impls: []reflect.Type{...}`, or `StructImpls` in the register form |
-| `register` | use `RegisterInterface` instead of `AddInterface` |
-| `marshaller` | `Marshaller: true` |
-| `versions=<TypeRef[:migration],...>` | `Versions: []gen.Version{...}` |
+| `instances=<TypeRef>[:<Name>]` | one concrete instantiation of a generic type |
 
 The numeric encodings are `varint`, `varintpositive`, `fixed` and `undefined`;
 the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
-(`secutc` decodes to UTC). `versions` needs exactly one entry without a
-`:migration`, which is the current version. `numenc`, `len`, `lenval`,
-`elemval` and `keyval` are accepted as shorter spellings of `num`, `lenenc`,
-`lenvalidator`, `elemvalidator` and `keyvalidator`.
+(`secutc` decodes to UTC). `numenc`, `len`, `lenval`, `elemval` and `keyval`
+are accepted as shorter spellings of `num`, `lenenc`, `lenvalidator`,
+`elemvalidator` and `keyvalidator`.
 
 **Field keys**
 
@@ -5118,22 +3663,17 @@ package people
 
 import "time"
 
-//binco:typed;validator=validatePerson
+//binco:validator=validatePerson
 type Person struct {
 	internalID uint64    //binco:ignore
 	Born       time.Time //binco:time=secutc
 	Name       string
 }
 
-func (Person) kind() string { return "person" }
-
 func validatePerson(Person) error { return nil }
 
 //binco:num=fixed
 type Count int
-
-//binco:interface;impls=Person;marshaller
-type Kind interface{ kind() string }
 ```
 
 ```bash
@@ -5148,14 +3688,8 @@ writes `pkg/people/binco.gen.go`, the file the generator program from
 
 package people
 
-var (
-	PersonType = binco.Type{0x37, 0x2f, 0x8a, 0xea, 0xb8, 0x59, 0xcf, 0x47}
-)
-
 var PersonBinco = personBinco{}
-var PersonTypedBinco = values.NewTypedSerializer(PersonType, PersonBinco)
 var CountBinco = countBinco{}
-var KindBinco = kindBinco{}
 ```
 
 Because `stream` is set, the serializers take a `stream.Reader` and a
@@ -5190,7 +3724,7 @@ public tag with no binaries.
 ## 8. Package guide
 
 The public codec packages are `varint`, `scalar` and `values`.
-`values` also owns the type identifiers and the option structs of its containers;
+`values` owns the option structs of its containers;
 `stream` mirrors each of them for readers and writers, and `gen` is the code
 generator covered in [Code generation](#7-code-generation).
 
@@ -5207,18 +3741,12 @@ type Marshaller interface {
 	MarshalBinco(bs []byte) (n int)
 	SizeBinco() (size int)
 }
-
-type MarshallerTyped interface {
-	MarshalTypedBinco(bs []byte) (n int)
-	SizeTypedBinco() (size int)
-}
 ```
 
 Types implementing them can be encoded without naming a codec:
 
 ```go
 bs := binco.Marshal(v)        // allocates SizeBinco bytes, then MarshalBinco
-bs = binco.MarshalTyped(v)    // the same, with the type identifier in front
 ```
 
 The method names carry the package name so a type can also satisfy
@@ -5236,30 +3764,6 @@ binco.FixedWidthOf[T](codec) (width int, ok bool) // can a []T be copied whole?
 `FixedWidthOf` answers what the slice codecs ask before they take the bulk path:
 the codec writes a raw little-endian value, the host is little-endian, and the
 width equals `unsafe.Sizeof(*new(T))`.
-
-**Type identifiers**
-
-```go
-type Type []byte
-
-const MaxTypeSize = 32
-
-func NewType(b []byte) Type
-func TypeFromHex(s string) (Type, error)
-func MustTypeFromHex(s string) Type
-func (t Type) Clone() Type
-func (t Type) Equal(u Type) bool
-func (t Type) IsZero() bool
-func (t Type) Hex() string
-func (t Type) String() string
-func (t Type) GoLiteral() string
-```
-
-`Type` is the stream type identifier: the digest of the type's canonical
-identity, written as a length-prefixed byte string. The zero value (nil or an
-empty slice) is reserved for a nil interface value. A `Type` is a byte slice, so
-it is not comparable with `==` and cannot be a map key; use `Equal`, and key maps
-by `Hex()` or `string(t)`.
 
 **Validators**
 
@@ -5308,8 +3812,7 @@ the generated constant next to a struct) before the payload and returns
 adds no bytes to an existing codec;
 `stream.NewSchemaSerializer` is the stream twin.
 
-**Errors**: see the [error reference](#10-error-reference), plus
-`UnexpectedTypeError` (`Type()`) and `WrongTypeError` (`Expected()`, `Actual()`).
+**Errors**: see the [error reference](#10-error-reference).
 
 ### 8.2 varint
 
@@ -5457,32 +3960,7 @@ instead of
 being cast with `unsafe.Pointer`. Recursive references stop at
 `binco.MaxDepth` with `binco.ErrTooDeep`.
 
-### 8.5 type identifiers
-
-Type identifiers in front of payloads.
-
-```go
-values.Type                                 // binco.Serializer[binco.Type]
-values.OptionalType                         // the same, with the empty identifier reserved for nil
-values.NewTypedSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) values.TypedSerializer[T]
-
-serializer.Type() binco.Type
-serializer.UnmarshalData(bs []byte) (T, int, error)  // data only
-serializer.SkipData(bs []byte) (int, error)
-```
-
-`values.TypedSerializer[T]` itself implements `binco.Serializer[T]`, so it drops into any position
-where a codec is expected, including inside slices and maps.
-
-`values.Type` rejects the empty identifier with `binco.ErrOverflow` and an
-identifier longer than `binco.MaxTypeSize` with `binco.ErrTooLargeLength`.
-`values.OptionalType` has the same encoding and accepts the empty identifier,
-which is the reserved marker for a nil interface value; the generated interface
-codecs use it, so a nil value round-trips. The two agree on every non-empty
-identifier. `NewTypedSerializer`, `Type()`, and the error accessors copy the
-slice, so callers cannot mutate a serializer through a returned identifier.
-
-### 8.6 stream
+### 8.5 stream
 
 The stream API mirrors the buffer API:
 
@@ -5532,7 +4010,7 @@ byte of a value returns `io.EOF`. `stream.SliceWriter` adapts a `[]byte` to a
 
 Byte-slice building blocks and the scalar skip helpers mirror the buffer API:
 `stream/values.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
-`stream.Marshal`/`MarshalTyped`, and `stream/scalar.SkipInteger8/16/32/64`.
+`stream.Marshal`, and `stream/scalar.SkipInteger8/16/32/64`.
 
 The bounded reads every stream codec uses are `stream.ReadFull` (exactly len(buf)
 bytes), `stream.CopyN` (exactly n bytes into a writer), `stream.ReadFixed` (a
@@ -5546,11 +4024,6 @@ Marshalling and helper packages:
 type Marshaller interface {
 	MarshalBinco(w Writer) (n int, err error)
 	SizeBinco() (size int)
-}
-
-type MarshallerTyped interface {
-	MarshalTypedBinco(w Writer) (n int, err error)
-	SizeTypedBinco() (size int)
 }
 ```
 
@@ -5566,7 +4039,6 @@ read, so every string and byte slice is copied while decoding.
 bs := binco.Encode(varint.Int, 42)
 v, err := binco.Decode(varint.Int, bs)
 bs = binco.Marshal(v)        // v implements binco.Marshaller
-bs = binco.MarshalTyped(v)   // v implements binco.MarshallerTyped
 
 // Without allocation
 bs = make([]byte, serializer.Size(v))
@@ -5583,10 +4055,6 @@ values.NewStringSerializer(&values.StringConfig{LenValidator: vl})
 values.NewSliceSerializer(elem, &values.SliceConfig[int]{LenValidator: vl, ElemValidator: evl})
 values.NewMapSerializer(k, v, &values.MapConfig[K, V]{LenValidator: vl, KeyValidator: kvl})
 
-// Type identifiers
-values.NewTypedSerializer(MyType, myCodec)
-values.Type.Unmarshal(bs)
-serializer.UnmarshalData(bs) / serializer.SkipData(bs)
 
 // Pointer identity
 ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
@@ -5614,42 +4082,29 @@ bs, err := g.Generate()
 
 | Error | Returned when |
 |-------|---------------|
-| `binco.ErrOverflow` | a varint carries more bits than the type has, a value does not fit the host word, or a type identifier is empty |
-| `binco.ErrBudgetExceeded` | a budget-aware decode exceeds its byte or element limit |
+| `binco.ErrOverflow` | a varint carries more bits than the type has, or a value does not fit the host word |
 | `binco.ErrNegativeLength` | a decoded length is negative |
 | `binco.ErrNonCanonical` | a varint is not in its shortest form |
-| `binco.ErrWrongFormat` | a flag byte or shape is invalid (bool > 1, unknown pointer flag), or a hexadecimal type identifier is malformed |
+| `binco.ErrWrongFormat` | a flag byte or shape is invalid (bool > 1, unknown pointer flag) |
 | `binco.ErrTruncated` | the input ends inside a value |
 | `binco.ErrBufferTooSmall` | Marshal would write past the output buffer |
 | `binco.ErrWrongSize` | a codec writes a different number of bytes than `Size` reported |
-| `binco.ErrTooLargeLength` | a length exceeds a fixed maximum (zero-size elements, array overflow), or a type identifier is longer than `binco.MaxTypeSize` |
+| `binco.ErrTooLargeLength` | a length exceeds a fixed maximum (zero-size elements, array overflow) |
 | `binco.ErrWrongLength` | a length does not match the type (array shorter or longer than its type) |
 | `binco.ErrTooDeep` | a value nests deeper than `binco.MaxDepth` / `binco.MaxPointerDepth` |
 | `binco.ErrPointerTypeMismatch` | a pointer identifier was defined by another type |
 | `binco.ErrTrailingBytes` | `binco.DecodeExact` read a complete value followed by more bytes |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` was built with mismatched type parameters |
-| `binco.ErrNilInterface` | reserved for custom codecs; generated codecs encode nil as the zero-length identifier |
-| `binco.ErrDuplicateType` | two types resolve to the same identifier, or two generated names collide |
 | `gen.ErrNameCollision` | two types would be generated under the same name |
-| `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
 | `gen.ErrNoSerializer` | a field type has no codec; add it with an `Add*` method or name one in `gen.GeneratorConfig.SerializerNames` |
-| `gen.ErrInvalidTypeHash` | a `TypeHash` value is not 32, 64, 128 or 256 bits |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
-| `binco.UnexpectedTypeError` | a dispatcher read an unknown type identifier |
-| `binco.WrongTypeError` | `values.TypedSerializer` read a different identifier than its own |
 | `io.EOF` (streams) | the stream ended cleanly between values |
 | `io.ErrUnexpectedEOF` (streams) | the stream ended inside a value |
 | `ErrCodeGenFailed` (`gen`) | the generated source does not parse |
 
 All library errors are prefixed with `binco: ` and support `errors.Is`;
-the error types expose their details:
+All library errors are prefixed with `binco: ` and support `errors.Is`.
 
-```go
-var wrong binco.WrongTypeError
-if errors.As(err, &wrong) {
-	fmt.Println(wrong.Expected(), wrong.Actual())
-}
-```
 
 
 ## 11. Correctness guarantees and security
@@ -5678,7 +4133,6 @@ if errors.As(err, &wrong) {
 * Treat every length as hostile: the codecs already cap what a length can make
   them allocate, and the validating codecs let you reject implausible ones before
   they are read.
-* Reject unknown type identifiers in protocols; do not attempt to skip them.
 * A payload can legitimately be empty; distinguish "empty message" from
   "connection closed" by protocol design, not by guessing.
 * Pointer identifiers are typed: a payload cannot reinterpret one type as another
@@ -5794,7 +4248,7 @@ small:
 ```
 
 `varint.PositiveInt` and its sized variants skip the ZigZag step. They are meant
-for values that cannot be negative: lengths, type identifiers, pointer ids.
+for values that cannot be negative: lengths and pointer ids.
 
 An encoding must be *canonical*: the shortest form of the values. A multi-byte
 encoding whose final byte is zero (`[128 128 128 0]`) is rejected with
@@ -5950,62 +4404,7 @@ different zones; the `...UTC` names are kept for compatibility and mean the same
 thing. Precision the unit cannot represent is lost, and `UnixNano` overflows
 silently outside roughly 1678-2262 (`UnixMilli` has a far wider range).
 
-### 13.10 Type identifiers
-
-A type identifier (`binco.Type`) is a byte string written in front of a payload
-to name its type. On the wire it is a `varint.PositiveInt` length followed by
-that many digest bytes:
-
-```
-Type {0xe3 0x75 0x9a 0x5b 0xb3 0xba 0xf7 0x93} + int 300
-    ->  [0x08 0xe3 0x75 0x9a 0x5b 0xb3 0xba 0xf7 0x93 216 4]
-```
-
-The generator derives the digest from the type's canonical identity, the
-package import path, a dot, and the type name:
-
-```
-xxhash.Sum64("example.com/app.Login")  ->  ea4e45172a06760a
-```
-
-The width is selected by `gen.GeneratorConfig.TypeHash` or the package-scope
-`//binco:typehash=32|64|128|256` directive; 64 bits is the default. The
-receiver reads the identifier first and dispatches on its bytes:
-
-```go
-typ, n, err := values.Type.Unmarshal(bs)
-switch string(typ) {
-case string(LoginType):
-	// decode the rest with the Login codec
-case string(ChatType):
-	// decode the rest with the Chat codec
-default:
-	err = binco.NewUnexpectedTypeError(typ)
-}
-```
-
-Types identify the codec for heterogeneous values; they do not carry a payload
-length, so the selected codec or an outer protocol must determine where that
-value ends.
-
-An empty-interface value has no identifier of its own: the writer stores the
-identifier of the concrete type followed by that type's payload, and the
-zero-length identifier means nil. The bytes are identical to a named interface,
-and a reader that does not know the concrete type reports
-`binco.UnexpectedTypeError`. Interface codecs read and write the identifier
-through `values.OptionalType`, which accepts the empty marker;
-`values.Type` keeps rejecting it.
-
-Identifiers are deterministic. `gen.GeneratorConfig.Types` and the type-scope
-`//binco:type=<hex>` directive are explicit overrides; they may coexist with
-computed identifiers. Changing the package path, type name, hash width, or hash
-algorithm changes the identifier and is a stream-format change. Two registered
-types that resolve to the same bytes fail generation with
-`binco.ErrDuplicateType`. A 32-bit width is only suitable for small closed type
-sets: collisions inside one generation run are detected, but a collision with a
-type outside that run is not detectable at runtime.
-
-### 13.11 A payload dissected
+### 13.10 A payload dissected
 
 Consider a record encoded as its three fields, using a varint for the number, an
 8-byte raw integer for the source port and a string for the host:
@@ -6029,7 +4428,7 @@ host, n3, err := values.String.Unmarshal(bs[n1+n2:])
 
 Nothing in the bytes says which is which; the decode order does.
 
-### 13.12 Compatibility rules
+### 13.11 Compatibility rules
 
 A payload is compatible with a reader when the reader decodes the same field
 sequence with the same codecs. In practice:
@@ -6042,22 +4441,15 @@ sequence with the same codecs. In practice:
   version field at the front).
 * Changing a codec's *implementation* (`values.String` to `values.StringView`, a
   generator mode switch) - the bytes are identical.
-* Adding a new type with a new type identifier.
 
 **Breaking changes**
 
 * Reordering or removing fields.
 * Changing a field's codec or unit (`varint` to `scalar`, seconds to milliseconds).
 * Changing a length codec.
-* Reusing a type identifier for different data.
-* Changing the hash width (`typehash=`/`TypeHash`) or the hash algorithm.
-* Moving a type to another package or renaming the type or its package, because
-  the canonical identity and therefore its identifier change.
-* Replacing an explicit `type=` with a computed id, or vice versa, for data
-  that already exists.
 
 When a break is unavoidable, introduce a new version and keep the reader able to
-decode the old one; see [Versioning and migration](#610-versioning-and-migration).
+decode the old one; see [Versioning and migration](#610-version-fields).
 
 The generated `SchemaFingerprint` constant is the cheap check: store it beside a
 payload (or compare it at deployment time) and a reordered field is caught before
@@ -6079,7 +4471,7 @@ versa (through a `bytes.Reader`/`bytes.Buffer`).
 **How do I debug a payload that will not decode?** Check the error with
 `errors.Is` first - `ErrTruncated` means the payload ended inside a value,
 `ErrWrongFormat` means a byte is not a valid flag. Then dissect the bytes with
-[A payload dissected](#1311-a-payload-dissected) and the rest of
+[A payload dissected](#1310-a-payload-dissected) and the rest of
 [The stream format](#13-the-stream-format). `binco.DecodeExact` reports leftover
 bytes with `ErrTrailingBytes`.
 

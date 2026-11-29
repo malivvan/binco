@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 )
 
 // runProgram writes the temporary generator program to a scratch directory,
@@ -38,7 +37,7 @@ func runProgram(ctx context.Context, pkg *Package, src []byte, debug, readOnly b
 
 	args := []string{"run"}
 	if readOnly {
-		// Resolving the ad-hoc program must not add entries to go.mod/go.sum.
+		// Resolving the ad-hoc program must not add entries to go.mod.
 		args = append(args, "-mod=readonly")
 	}
 	args = append(args, filename)
@@ -50,13 +49,6 @@ func runProgram(ctx context.Context, pkg *Package, src []byte, debug, readOnly b
 	log.Debug().Str("dir", pkg.Dir).Strs("argv", cmd.Args).Msg("running the generator")
 	if err = cmd.Run(); err != nil {
 		hint := ""
-		if readOnly {
-			msg := stderr.String()
-			if strings.Contains(msg, "missing go.sum entry") ||
-				strings.Contains(msg, "updates to go.mod needed") {
-				hint = "\nrun \"go mod tidy\" once to add github.com/malivvan/xxhash to the module's go.sum, then retry"
-			}
-		}
 		if keep {
 			return nil, fmt.Errorf("generator failed for %s: %w\n%s%s\nkept the generator at %s",
 				pkg.ImportPath, err, stderr.String(), hint, dir)

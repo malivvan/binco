@@ -135,14 +135,10 @@ offline:
 	GOPROXY=off $(GO) build -o /dev/null ./cmd
 
 deps-check:
-	@$(GO) mod verify
 	@$(GO) mod tidy -diff >/dev/null 2>&1 || { \
-		echo "go.mod/go.sum are not tidy; run go mod tidy"; exit 1; }
+		echo "go.mod is not tidy; run go mod tidy"; exit 1; }
+	@test ! -e go.sum || { echo "go.sum must not exist"; exit 1; }
 	@test ! -d vendor || { echo "vendor/ must not exist"; exit 1; }
-	@if $(GO) list -deps . ./varint ./scalar ./values ./stream/... \
-		| grep -qx 'github.com/malivvan/xxhash'; then \
-		echo "the runtime packages must not import xxhash"; exit 1; \
-	fi
 
 # The CLI release matrix: the publish job ships exactly these OS/architecture
 # pairs. .github/workflows/ci.yml declares the same list in CLI_TARGETS and the

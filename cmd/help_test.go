@@ -32,19 +32,12 @@ func TestHelpDocumentsCommentFormat(t *testing.T) {
 		"stream, unsafe, hybrid",
 		"-check",
 		"path=<import path>",
-		"anydefined=<ref,...>",
-		"definedimpls=<ref,...>",
 		"underlyingtime=<unit>",
-		"versions=<ref[:migration],...>",
-		"typehash=<bits>",
-		"type=<hex>",
-		"deterministic",
 		"varintpositive",
 		"secutc",
 		"example.com/app/impl.Envelope",
 		"example.com/app/pair.Pair[A,B]",
 		"Fields is positional",
-		"binco.ErrDuplicateType",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help output does not contain %q", want)

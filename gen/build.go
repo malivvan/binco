@@ -27,23 +27,12 @@ type Builder struct {
 	gopts     GeneratorConfig
 }
 
-func (b Builder) notInterfaceError(t reflect.Type) error {
-	switch {
-	case IsDefinedBasic(t):
-		return NewUnexpectedDefinedTypeError(t)
-	case IsDefinedStruct(t):
-		return NewUnexpectedStructTypeError(t)
-	default:
-		return NewUnsupportedTypeError(t)
-	}
-}
-
 func (b Builder) notStructError(t reflect.Type) error {
 	switch {
 	case IsDefinedBasic(t):
 		return NewUnexpectedDefinedTypeError(t)
 	case IsDefinedNonEmptyInterface(t):
-		return NewUnexpectedInterfaceTypeError(t)
+		return NewUnsupportedTypeError(t)
 	default:
 		return NewUnsupportedTypeError(t)
 	}
@@ -54,34 +43,10 @@ func (b Builder) notDefinedTypeError(t reflect.Type) error {
 	case IsDefinedStruct(t):
 		return NewUnexpectedStructTypeError(t)
 	case IsDefinedNonEmptyInterface(t):
-		return NewUnexpectedInterfaceTypeError(t)
+		return NewUnsupportedTypeError(t)
 	default:
 		return NewUnsupportedTypeError(t)
 	}
-}
-
-func (b Builder) parseVersions(vops VersionConfig) ([]FullName, error) {
-	versions := make([]FullName, len(vops.Versions))
-	for i, version := range vops.Versions {
-		name, err := b.parseTypeName(version.Type)
-		if err != nil {
-			return nil, err
-		}
-		versions[i] = name
-	}
-	return versions, nil
-}
-
-func (b Builder) parseImpls(iops InterfaceConfig) ([]FullName, error) {
-	impls := make([]FullName, len(iops.Impls))
-	for i, impl := range iops.Impls {
-		name, err := b.parseTypeName(impl)
-		if err != nil {
-			return nil, err
-		}
-		impls[i] = name
-	}
-	return impls, nil
 }
 
 func (b Builder) parseFieldNames(t reflect.Type) ([]FullName, error) {
@@ -152,15 +117,6 @@ func (b Builder) CollectAnonTypes(name FullName,
 	return Scan(ScanConfig{}, name, op, tops)
 }
 
-// UsesAny reports whether the type name mentions the empty interface.
-//
-// A type that holds any needs the interface serializer declared by
-// RegisterInterface(reflect.TypeFor[any](), ...). A name the scanner cannot
-// parse reports false; the caller's own scan reports that error.
-func (b Builder) UsesAny(name FullName) bool {
-	return usesAnyName(name)
-}
-
 // BuildAnonType returns the anonymous serializer a type name needs, if any.
 func (b Builder) BuildAnonType(name FullName, tops TypeConfig) (
 	anonType AnonType, ok bool, err error) {
@@ -207,75 +163,6 @@ func (b Builder) BuildTimeType(t reflect.Type, sops StructConfig,
 	definedType.UnderlyingTypeName = "time.Time"
 	definedType.Tops = tops
 	definedType.Gops = b.gopts
-	return
-}
-
-// BuildVersionedType describes a type with several versions.
-func (b Builder) BuildVersionedType(t reflect.Type, vops VersionConfig) (
-	versionedType VersionedType, err error,
-) {
-	if !IsDefined(t) {
-		err = b.notInterfaceError(t)
-		return
-	}
-	typeName, err := b.parseTypeName(t)
-	if err != nil {
-		return versionedType, err
-	}
-	versions, err := b.parseVersions(vops)
-	if err != nil {
-		return versionedType, err
-	}
-	for _, version := range vops.Versions {
-		if err = ValidateExpr("migration", version.Migration); err != nil {
-			return
-		}
-	}
-	versionedType.FullName = typeName
-	versionedType.Versions = versions
-	versionedType.Vops = vops
-	versionedType.Gops = b.gopts
-	return
-}
-
-// BuildInterfaceType describes an interface and its implementations.
-func (b Builder) BuildInterfaceType(t reflect.Type, iops InterfaceConfig) (
-	interfaceType InterfaceType, err error,
-) {
-	if !IsDefinedInterface(t) && !IsAny(t) {
-		err = b.notInterfaceError(t)
-		return
-	}
-	if IsAny(t) && len(iops.Impls) == 0 {
-		err = NewAnyWithoutImplsError()
-		return
-	}
-	typeName, err := b.parseTypeName(t)
-	if err != nil {
-		return interfaceType, err
-	}
-	impls, err := b.parseImpls(iops)
-	if err != nil {
-		return interfaceType, err
-	}
-	interfaceType.FullName = typeName
-	interfaceType.Impls = impls
-	interfaceType.Iops = iops
-	interfaceType.Gops = b.gopts
-	return
-}
-
-// BuildTyped describes the typed serializer of a type.
-func (b Builder) BuildTyped(t reflect.Type) (
-	tp Type, err error,
-) {
-	if !IsDefinedBasic(t) && !IsDefinedStruct(t) &&
-		!IsDefinedNonEmptyInterface(t) {
-		err = NewUnsupportedTypeError(t)
-		return
-	}
-	tp.FullName, err = b.parseTypeName(t)
-	tp.Gops = b.gopts
 	return
 }
 
@@ -431,9 +318,6 @@ func (o *CollectAnonOp) putToMap(anonType AnonType) {
 func (o *CollectAnonOp) makeMapType(t TypeInfo[FullName],
 	tops TypeConfig,
 ) (d AnonType, ok bool, err error) {
-	if usesAnyName(t.KeyType) {
-		return d, false, NewAnyMapKeyError()
-	}
 	var (
 		lenSerializer = "nil"
 		lenVl         = "nil"
@@ -625,8 +509,6 @@ func (o *CollectAnonOp) ProcessType(typeInfo TypeInfo[FullName],
 	if typeInfo.Stars != "" {
 		return o.processPtrType(typeInfo, tops)
 	}
-	// KindAny has no case on purpose: the empty interface is encoded by the
-	// generated union (anyBinco), not by an anonymous container serializer.
 	switch typeInfo.Kind {
 	case KindPrim:
 		anonType, ok, err = o.makePrimType(typeInfo, tops)
@@ -730,29 +612,6 @@ func stripStar(s string) string {
 // ErrStop tells the scanner to stop: the probe already has its answer.
 var ErrStop = errors.New("stop")
 
-// anyProbe records whether a scanned name mentions the empty interface.
-type anyProbe struct{ saw bool }
-
-func (p *anyProbe) ProcessType(t TypeInfo[FullName],
-	tops TypeConfig,
-) error {
-	if t.Kind == KindAny {
-		p.saw = true
-	}
-	return nil
-}
-
-func (p *anyProbe) ProcessLeftSquare()  {}
-func (p *anyProbe) ProcessComma()       {}
-func (p *anyProbe) ProcessRightSquare() {}
-
-// usesAnyName reports whether name mentions the empty interface anywhere.
-func usesAnyName(name FullName) bool {
-	p := &anyProbe{}
-	_ = Scan(ScanConfig{}, name, p, TypeConfig{})
-	return p.saw
-}
-
 // IdentifierEncoding replaces the characters that base64 shares with Go syntax, so a hash can be used in an identifier.
 var IdentifierEncoding = keywordEncoding{
 	PlusSign:  "Σ",
@@ -785,12 +644,6 @@ func NewUnexpectedStructTypeError(t reflect.Type) error {
 	return fmt.Errorf("use the Generator.AddStruct method for the %v type", t)
 }
 
-// NewUnexpectedInterfaceTypeError tells the caller to use AddInterface.
-func NewUnexpectedInterfaceTypeError(t reflect.Type) error {
-	return fmt.Errorf("use the Generator.AddInterface method for the %v type",
-		t)
-}
-
 // NewUnsupportedTypeError reports a type the generator cannot handle.
 func NewUnsupportedTypeError(t reflect.Type) error {
 	return fmt.Errorf("unsupported %v type", t)
@@ -809,20 +662,6 @@ func NewNotTimeUnderlyingError(t reflect.Type) error {
 // NewWrongFieldsCountError reports a FieldConfig count that does not match the struct.
 func NewWrongFieldsCountError(want int) error {
 	return fmt.Errorf("not enough field configs, want %v", want)
-}
-
-// NewAnyWithoutImplsError reports an interface{} serializer without implementations.
-func NewAnyWithoutImplsError() error {
-	return fmt.Errorf("an interface{} serializer needs at least one implementation; add one to gen.InterfaceRegisterConfig.StructImpls or DefinedTypeImpls")
-}
-
-// NewAnyMapKeyError reports an interface{} map key.
-//
-// A decoded key would hold a value of one of the registered types, and a type
-// that is not comparable would panic inside the map assignment, so the shape is
-// rejected while the type is generated instead of on hostile input.
-func NewAnyMapKeyError() error {
-	return fmt.Errorf("an interface{} cannot be a map key; a decoded key may hold a dynamic type that is not comparable, so use a concrete key type")
 }
 
 // ValidateExpr checks that expr is a single Go expression.

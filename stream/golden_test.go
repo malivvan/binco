@@ -126,51 +126,6 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 			},
 		},
 		{
-			name: "type optional nil",
-			buffer: func() []byte {
-				return binco.Encode(values.OptionalType, nil)
-			},
-			stream: func() []byte {
-				return streamBytes(t, svalues.OptionalType, nil)
-			},
-			decodeStream: func(bs []byte) error {
-				return decodeStream(t, svalues.OptionalType, bs, nil)
-			},
-			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, values.OptionalType, bs, nil)
-			},
-		},
-		{
-			name: "type optional 64-bit",
-			buffer: func() []byte {
-				return binco.Encode(values.OptionalType, binco.MustTypeFromHex("e3759a5bb3baf793"))
-			},
-			stream: func() []byte {
-				return streamBytes(t, svalues.OptionalType, binco.MustTypeFromHex("e3759a5bb3baf793"))
-			},
-			decodeStream: func(bs []byte) error {
-				return decodeStream(t, svalues.OptionalType, bs, binco.MustTypeFromHex("e3759a5bb3baf793"))
-			},
-			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, values.OptionalType, bs, binco.MustTypeFromHex("e3759a5bb3baf793"))
-			},
-		},
-		{
-			name: "type plain 64-bit",
-			buffer: func() []byte {
-				return binco.Encode(values.Type, binco.MustTypeFromHex("e3759a5bb3baf793"))
-			},
-			stream: func() []byte {
-				return streamBytes(t, svalues.Type, binco.MustTypeFromHex("e3759a5bb3baf793"))
-			},
-			decodeStream: func(bs []byte) error {
-				return decodeStream(t, svalues.Type, bs, binco.MustTypeFromHex("e3759a5bb3baf793"))
-			},
-			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, values.Type, bs, binco.MustTypeFromHex("e3759a5bb3baf793"))
-			},
-		},
-		{
 			name: "array of int32",
 			buffer: func() []byte {
 				return binco.Encode(values.NewArraySerializer[[3]int32, int32](scalar.Int32, nil),

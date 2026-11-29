@@ -21,15 +21,6 @@ func Marshal(v Marshaller, w io.Writer) (n int, err error) {
 	return
 }
 
-// MarshalTyped is Marshal with the type identifier included.
-func MarshalTyped(v MarshallerTyped, w io.Writer) (n int, err error) {
-	n, err = writeThrough(w, v.MarshalTypedBinco)
-	if err == nil && n != v.SizeTypedBinco() {
-		err = fmt.Errorf("%w: typed marshaller wrote %d of %d bytes", binco.ErrWrongSize, n, v.SizeTypedBinco())
-	}
-	return
-}
-
 // writeThrough runs fn with a Writer for w, buffering only when w is not
 // already a Writer.
 func writeThrough(w io.Writer, fn func(Writer) (int, error)) (n int, err error) {

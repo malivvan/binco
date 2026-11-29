@@ -7,8 +7,6 @@ import (
 	"io"
 	"log"
 	"reflect"
-
-	"github.com/malivvan/binco"
 )
 
 // The configuration of a generator run and of the declarations added to it.
@@ -17,9 +15,6 @@ import (
 //	GeneratorConfig  NewGenerator
 //	TypeConfig       AddDefinedType
 //	StructConfig     AddStruct
-//	InterfaceConfig  AddInterface
-//	InterfaceRegisterConfig  RegisterInterface
-//	VersionConfig    AddVersioned, RegisterVersioned
 //
 // A zero config keeps every default, so a call that needs no options passes an
 // empty struct of its kind.
@@ -43,15 +38,6 @@ type GeneratorConfig struct {
 	Imports []Import
 	// SerializerNames overrides the serializer name generated for a type.
 	SerializerNames map[reflect.Type]string
-	// Types overrides the identifier of a type that is registered as a versioned
-	// type or as an interface implementation. An entry is optional: every type
-	// without one gets the digest of its canonical identity. Values must be 1 to
-	// binco.MaxTypeSize bytes and are not required to match TypeHash.Size.
-	Types map[reflect.Type]binco.Type
-	// TypeHash selects the digest of the generated type identifiers. The zero
-	// value selects the 64-bit XXH3 digest. Changing it changes every generated
-	// identifier.
-	TypeHash TypeHash
 	// Mode selects the codec family the generated codecs use.
 	Mode Mode
 	// Stream generates codecs for readers and writers instead of byte slices.
@@ -78,7 +64,6 @@ func configOf[C any](conf *C) C {
 func NewGeneratorConfig() GeneratorConfig {
 	return GeneratorConfig{
 		SerializerNames: make(map[reflect.Type]string),
-		Types:           make(map[reflect.Type]binco.Type),
 		Logger:          log.New(io.Discard, "", 0),
 		importAliases:   make(map[ImportPath]Alias),
 	}
@@ -139,21 +124,6 @@ func (o GeneratorConfig) normalize() (GeneratorConfig, error) {
 			}
 		}
 		aliases[ImportPath(imp.Path)] = Alias(imp.Alias)
-	}
-	if !o.TypeHash.Valid() {
-		return o, NewInvalidTypeHashError(o.TypeHash)
-	}
-	for t, id := range o.Types {
-		if IsAny(t) {
-			return o, NewUnsupportedTypeTypeError(t)
-		}
-		if len(id) == 0 {
-			return o, binco.ErrOverflow
-		}
-		if len(id) > binco.MaxTypeSize {
-			return o, fmt.Errorf("%w: identifier of %v is %d bytes, maximum is %d",
-				binco.ErrTooLargeLength, t, len(id), binco.MaxTypeSize)
-		}
 	}
 	o.importAliases = aliases
 	return o, nil
@@ -223,72 +193,6 @@ type StructConfig struct {
 type UnderlyingTimeConfig struct {
 	// Unit selects the codec; the zero unit uses the default (seconds, UTC).
 	Unit TimeUnit
-}
-
-// InterfaceConfig lists the implementations of an interface.
-type InterfaceConfig struct {
-	// Impls lists the implementation types AddInterface dispatches to.
-	Impls []reflect.Type
-	// Marshaller delegates marshalling to the value instead of switching over
-	// the implementations.
-	Marshaller bool
-}
-
-// StructImpl is one struct implementation registered with RegisterInterface:
-// the type and the config of the serializer generated for it.
-type StructImpl struct {
-	Type   reflect.Type
-	Config StructConfig
-}
-
-// DefinedTypeImpl is one defined-type implementation registered with
-// RegisterInterface: the type and the config of the serializer generated for it.
-type DefinedTypeImpl struct {
-	Type   reflect.Type
-	Config TypeConfig
-}
-
-// InterfaceRegisterConfig collects the implementations RegisterInterface
-// registers.
-type InterfaceRegisterConfig struct {
-	// StructImpls lists the struct implementations.
-	StructImpls []StructImpl
-	// DefinedTypeImpls lists the defined-type implementations.
-	DefinedTypeImpls []DefinedTypeImpl
-	// Marshaller delegates marshalling to the value instead of switching over
-	// the implementations.
-	Marshaller bool
-}
-
-// NewInterfaceRegisterConfig returns an empty InterfaceRegisterConfig.
-func NewInterfaceRegisterConfig() InterfaceRegisterConfig {
-	return InterfaceRegisterConfig{}
-}
-
-// VersionConfig lists the versions of a type.
-//
-// Exactly one version must be the current one; every other version needs a
-// migration function with the same name.
-type VersionConfig struct {
-	// Versions lists the representations of the type.
-	Versions []Version
-}
-
-// ValidateVersionConfig reports a missing or duplicated current version.
-func ValidateVersionConfig(o *VersionConfig) error {
-	current := 0
-	for _, v := range o.Versions {
-		if v.Migration == "" {
-			current++
-		}
-	}
-	switch {
-	case current == 0:
-		return errors.New("no current version found")
-	case current > 1:
-		return errors.New("multiple current versions found")
-	}
-	return nil
 }
 
 // Mode selects the codec family the generator emits.
@@ -362,11 +266,6 @@ func NewDuplicateImportAlias(alias Alias) error {
 		alias)
 }
 
-// NewUnsupportedTypeTypeError reports a type that cannot carry a stream identifier.
-func NewUnsupportedTypeTypeError(t reflect.Type) error {
-	return fmt.Errorf("cannot pin a type identifier for %v: pin the identifiers of its implementations instead", t)
-}
-
 // The units a timestamp can be stored in.
 const (
 	TimeUnitUndefined TimeUnit = iota
@@ -413,11 +312,4 @@ func (u TimeUnit) Serializer() string {
 	default:
 		panic(fmt.Sprintf("unexpected TimeUnit %v", u))
 	}
-}
-
-// Version is one representation of a type together with the function that
-// converts it to the current one.
-type Version struct {
-	Type      reflect.Type
-	Migration string
 }

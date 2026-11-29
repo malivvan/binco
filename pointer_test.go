@@ -10,7 +10,7 @@ import (
 
 // TestReversePointerMapScope checks the decode-side map: lookups report the type an
 // id was defined with, Leave ends a level, and Clear forgets both the pointers
-// and the nesting budget.
+// and the nesting depth.
 func TestReversePointerMapScope(t *testing.T) {
 	rev := binco.NewReversePointerMap()
 	v := 5
@@ -39,7 +39,7 @@ func TestReversePointerMapScope(t *testing.T) {
 		t.Fatal("Get after Clear reported the entry")
 	}
 
-	// Clear resets the depth counter, so a full budget is available again.
+	// Clear resets the depth counter.
 	for range binco.MaxDepth {
 		if err := rev.Enter(); err != nil {
 			t.Fatalf("Enter after Clear: %v", err)
@@ -71,16 +71,5 @@ func TestPointerMapRoundTrip(t *testing.T) {
 	m.Clear()
 	if m.Len() != 0 || m.Next() != 0 {
 		t.Fatalf("Clear left Len=%d Next=%d", m.Len(), m.Next())
-	}
-}
-
-func TestTypeUnderlyingIsByteSlice(t *testing.T) {
-	typ := reflect.TypeFor[binco.Type]()
-	if typ.Kind() != reflect.Slice || typ.Elem().Kind() != reflect.Uint8 {
-		t.Fatalf("binco.Type = %v, want []byte", typ)
-	}
-	var zero binco.Type
-	if !zero.IsZero() || zero != nil {
-		t.Fatalf("zero Type = %v", zero)
 	}
 }
