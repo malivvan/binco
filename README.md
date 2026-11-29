@@ -4930,7 +4930,7 @@ package.
 |---------|---------------|
 | `code generation failed` and the source looks unfinished | a missing import; add `gen.WithImport(...)` and inspect the returned bytes |
 | `use the Generator.AddStruct method` | a struct was passed to `AddDefinedType` (or vice versa) |
-| `not enough structops.WithField() calls` | one `WithField` per field, always |
+| `not enough gen.WithField() calls` | one `WithField` per field, always |
 | generated code refers to a package that does not exist | the target package path is wrong, or the field type needs `WithImportAlias` |
 | `cannot get a serializer for ...` error | a field type has no codec; add a defined type, a `WithSerializer`, or change the schema |
 | `generated name collision` | two types with the same bare name; give one `gen.WithSerializer` |
