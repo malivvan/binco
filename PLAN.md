@@ -6,6 +6,24 @@ This document is a complete, implementation-ready plan for a new CLI tool named
 written to be executed by another agent (e.g. Reasonix running deepseek-flash):
 every file, flag, grammar rule, mapping and workflow change is spelled out.
 
+## Progress
+
+Executed in order; each line is committed on its own.
+
+- [x] 1. `cmd/go.mod` + `cmd/go.sum`, module builds
+- [ ] 2. `directive.go` + parser tests
+- [ ] 3. `spec.go` (model, enums, TypeRef)
+- [ ] 4. `scan.go` + scanner tests
+- [ ] 5. `render.go` + renderer tests
+- [ ] 6. `program.go`
+- [ ] 7. `selector.go` + tests
+- [ ] 8. `run.go`, `log.go`, `root.go`, `main.go`
+- [ ] 9. `e2e_test.go`, CLI test suite
+- [ ] 10. CI workflow
+- [ ] 11. Makefile, `.gitignore`
+- [ ] 12. README, AGENTS.md, CHANGELOG, doc-check
+- [ ] 13. full verification matrix
+
 ---
 
 ## 1. Goal and scope
