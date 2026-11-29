@@ -156,6 +156,9 @@ jobs:
       - name: Check documentation
         run: make doc-check
 
+      - name: Run README examples
+        run: make examples
+
   # Fuzz targets live behind the "fuzz" build tag, so `go test ./...` does not
   # run them. Each target gets a short run here; run them longer with
   # `go test -tags=fuzz -run='^$' -fuzz=<target> ./<package>`.

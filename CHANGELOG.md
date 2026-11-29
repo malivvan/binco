@@ -9,6 +9,12 @@ from it.
 
 ### Added
 
+- `make examples` and `internal/docexamples` compile and run every complete
+  README program and compare its documented output; non-standalone snippets are
+  allowlisted with a reason.
+
+### Added
+
 - Fuzz targets for `stream/scalar`, `stream/direct`, `stream/ptrmap` and
   `stream/typeid`, matching the buffer families; the CI fuzz matrix and
   AGENTS table list them.

@@ -2365,3 +2365,6 @@ steps in each task.
   conflict checks, help flag and end-to-end tests.
 - [x] REL-12 — streaming fuzz targets for scalar, direct, ptrmap and typeid,
   CI matrix and AGENTS table updated.
+- [x] REL-13 — `internal/docexamples` compiles/runs complete README programs,
+  compares annotated output, allowlists non-standalone blocks, and is wired into
+  `make examples` and the Docs job.

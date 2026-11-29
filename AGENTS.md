@@ -521,6 +521,11 @@ row when you add a codec family.
 
 ### Documentation
 
+`make examples` compiles and runs every complete `package main` program in
+README §3/§6 (and any other section), compares the output when the README states
+it, and skips the blocks that are one file of a multi-file example or a snippet
+via an explicit allowlist in `internal/docexamples`.
+
 `internal/doccheck` (run by `make doc-check`; the `Docs` CI job and the normal
 test suite) verifies that the two documents match the code:
 

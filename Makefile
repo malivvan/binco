@@ -4,7 +4,7 @@ GO        ?= go
 PKGS      := $(shell $(GO) list ./...)
 COVEROUT  ?= coverage.out
 
-.PHONY: build test race vet fmt lint cover clean doc-check portable portable-quick cli-build cli-release cli-test cli-vet cli-race cli-lint offline deps-check cli-portable bench
+.PHONY: build test race vet fmt lint cover clean doc-check examples portable portable-quick cli-build cli-release cli-test cli-vet cli-race cli-lint offline deps-check cli-portable bench
 
 build:
 	$(GO) build ./...
@@ -148,3 +148,7 @@ cli-portable:
 
 bench:
 	$(GO) test -run='^$$' -bench=. -benchmem ./...
+
+# Compile and run the complete Go programs in README.md.
+examples:
+	$(GO) test -count=1 -run TestReadmeExamples -v ./internal/docexamples
