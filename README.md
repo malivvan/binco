@@ -4973,6 +4973,8 @@ single-dash spelling and the GNU double-dash one (`-debug` or `--debug`).
 | `-debug` | keep the temporary generator program on disk, and continue after a failing package |
 | `-dry-run` | dry run: scan, render and validate, but change nothing |
 | `-scan` | read-only audit of the selected packages for encodings binco could replace |
+| `-version` | print the version and exit |
+| `-h`, `-help` | print the full usage and exit |
 
 Logs are plain console lines on stderr; `-verbose` adds debug events. Every run
 ends with an aligned table on stdout listing each package, whether it was

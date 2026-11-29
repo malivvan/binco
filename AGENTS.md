@@ -380,7 +380,7 @@ Add*/Register*  ──► spec/builder ──► spec.* ──► text/template 
 | `scanner` | decomposes type-name strings; does not use reflect |
 | `typename` | name types and their parsing |
 | `classifier` | type predicates (defined, struct, interface, primitive, ...) |
-| `config/*` | the public option types |
+| `emitter/config/*` | the public option types |
 
 ### Import handling
 

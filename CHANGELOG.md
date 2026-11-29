@@ -22,8 +22,6 @@ from it.
   aligned per-package summary table at the end of every run.
 - The CLI's `-debug` only keeps the temporary generator and continues after a
   failing package; verbose logging moved to the new `-verbose` flag.
-- The CLI logs plain console lines to stderr; `-verbose` adds debug events.
-  There is no file logging. Long flags accept both `-flag` and `--flag`.
 - The `binco` CLI, implemented by the `cmd` main package, generates serializers
   from `//binco:` comments attached to the package clause, type declarations
   and struct fields. It renders the usual `emitter.Generator` program, runs it,
@@ -59,10 +57,6 @@ from it.
 - The internal stream helper package moved from `internal/wireio` to
   `internal/streamio`. It is not public API; the exported behaviour of the
   streaming codecs is unchanged.
-- The packages were renamed before 1.0.0: `codegen` → `emitter`, `wirefmt` →
-  `stream`, `zerocopy` → `direct`, `composite` → `value`. The wire bytes are
-  unchanged; only import paths, package names and the customary `w…` aliases
-  moved.
 - Field directives are now written as trailing comments on the field's line
   (`Born time.Time //binco:time=secutc`); the scanner reads that comment first
   and still accepts a directive in the comment group above the field. Package
@@ -89,15 +83,14 @@ from it.
   `github.com/malivvan/binco/emitter`, and its option and helper packages live
   under `emitter/...`. `codegen.Generator` and the other exported identifiers
   are now `emitter.*`.
-- The CLI is a nested module again (`cmd/go.mod`, module
-  `github.com/malivvan/binco/cmd`). It carries its own dependencies and
-  replaces the library with `../`, so the library's `go.mod` stays
-  dependency-free and has no `go.sum`. Build it with `make cli-build` or
-  `cd cmd && go build -o ../binco .`.
+- The CLI is a nested module (`cmd/go.mod`, module
+  `github.com/malivvan/binco/cmd`). It has no third-party dependencies and
+  replaces the library with `..`, so the library's `go.mod` stays
+  dependency-free and has no `go.sum`. Build it from a checkout with
+  `make cli-build` or `cd cmd && go build -o ../binco .`.
 - The generator fixtures moved from `testdata/` to `internal/testdata/`, so
   every package outside `internal/` belongs to the public API.
 - The README and `binco --help` note that "binco" is short for BINary COdec.
-
 - The `scripts/` directory is gone and the checks live where they are run:
   `make doc-check` runs the consistency test in `internal/doccheck`, and
   `make portable` / `make portable-quick` carry the cross-build matrix in the
