@@ -152,10 +152,9 @@ type FieldTmplPipe struct {
 // The patterns used to recognize pointer and array type names inside the templates.
 const (
 	ptrPattern = `(^\*)(.+$)`
-	// tmplArrayPattern is anchored on purpose. The previous pattern, `[\d+](.+$)`,
-	// was a character class: it matched "int32" and "Foo1Bar" as if they were
-	// arrays, which would have misclassified field types as soon as a template
-	// started using it.
+	// tmplArrayPattern is anchored on purpose: an unanchored character class
+	// matches "int32" and "Foo1Bar" as if they were arrays, which misclassifies
+	// field types.
 	tmplArrayPattern = `^\*?\[\d+\]`
 )
 

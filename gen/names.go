@@ -44,9 +44,9 @@ func (f SerializerFns) upperFirst(str string) string {
 // codecName returns the base name the generated code uses for a type, and
 // records it so that two types that would produce the same name are rejected.
 //
-// Two types with the same name in different packages used to collapse into one
-// serializer. The name is now checked: a collision names both types and asks for
-// an explicit name through WithSerializer.
+// Two types with the same name in different packages would otherwise collapse
+// into one serializer. The name is checked instead: a collision names both types
+// and asks for an explicit name through WithSerializer.
 func (f SerializerFns) codecName(name FullName) (string, error) {
 	if serializerName, pst := f.serializerNames[name]; pst {
 		return serializerName, nil

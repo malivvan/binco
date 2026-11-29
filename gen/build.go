@@ -829,8 +829,8 @@ func NewAnyMapKeyError() error {
 // ValidateExpr checks that expr is a single Go expression.
 //
 // Validators and migrations are copied into generated source verbatim, so a
-// typo used to surface only at the final format step as a generic "code
-// generation failed". Checking here names the offending option instead.
+// typo would otherwise surface only at the final format step as a generic
+// "code generation failed". Checking here names the offending option instead.
 func ValidateExpr(option, expr string) error {
 	if expr == "" {
 		return nil

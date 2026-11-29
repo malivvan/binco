@@ -6,8 +6,8 @@ import (
 	"unicode/utf8"
 )
 
-// This file validates module paths and import paths, which is the part of the
-// generator that used to come from golang.org/x/mod.
+// This file validates module paths and import paths, the part the generator
+// would otherwise take from golang.org/x/mod.
 
 // kind selects the character set and the extra rules of a path.
 type kind int

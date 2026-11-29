@@ -39,7 +39,7 @@ type Import struct {
 //
 // The generator uses it to write the imports the generated code needs: every
 // type name it resolved during the build came from one of these packages. Names
-// that no longer appear in the output are dropped by internal/importfix.
+// that do not appear in the output are dropped by processImports.
 func (c TypeNameConverter) Imports() []Import {
 	c.mu.Lock()
 	defer c.mu.Unlock()

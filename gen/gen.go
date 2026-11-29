@@ -171,15 +171,12 @@ func (g *Generator) TypeRegistry() (map[string]binco.Type, error) {
 }
 
 // renderAll writes the whole file into one buffer.
-//
-// It used to render every section into its own buffer and append the results,
-// which copied the output once per section.
 func (g *Generator) renderAll(buf *bytes.Buffer) (err error) {
 	if err = g.rootTmpl.ExecuteTemplate(buf, packageTmpl, g.opts); err != nil {
 		return fmt.Errorf("package: %w", err)
 	}
 	// The import block starts as the caller's imports plus everything the
-	// templates can name; internal/importfix drops what the output does not use.
+	// templates can name; processImports drops what the output does not use.
 	importOpts := g.opts
 	importOpts.Imports = g.templateImports()
 	if err = g.rootTmpl.ExecuteTemplate(buf, importsTmpl, importOpts); err != nil {

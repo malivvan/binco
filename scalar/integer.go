@@ -94,9 +94,9 @@ func skipBytes(bs []byte, size int) (int, error) {
 
 // wordSize is the encoded width of an int, and of a uint.
 //
-// The width is a constant that is resolved at compile time. It used to be a
-// package variable chosen in init, which forced every Int and Uint call through
-// an indirect call the compiler could not inline or bounds-check-eliminate.
+// The width is a constant that is resolved at compile time. As a package
+// variable it would force every Int and Uint call through an indirect call the
+// compiler could not inline or bounds-check-eliminate.
 const wordSize = binco.IntWordBytes
 
 // putWord writes an int in the wire word width.
