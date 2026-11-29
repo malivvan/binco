@@ -125,8 +125,7 @@ it, and delete it if a stray copy is left behind.
 ├── codec.go            Serializer/Marshaller, Encode/Decode/DecodeExact, Append*
 ├── errors.go           every sentinel error, MaxDepth, MaxPointerDepth
 ├── length.go           overflow-safe length checks, CheckWrite, Depth
-├── fixed.go            FixedWidth interface and HostLittleEndian (bulk slice path)
-├── numbers.go          numeric constraints and varint width constants
+├── numbers.go          numeric constraints, varint widths, FixedWidth and HostLittleEndian
 ├── pointer.go          PointerMap/ReversePointerMap (typed pointer ids)
 ├── validation.go       Validator/ValidatorFn
 ├── datatype.go         Type (wire type identifier)
