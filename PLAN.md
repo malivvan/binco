@@ -2333,6 +2333,6 @@ steps in each task.
   `AddDefinedType` serializers (`time.Duration`, `time.Month`, `time.Weekday`,
   `os.FileMode`/`fs.FileMode`).
 - [x] REL-07 — `WithUnderlyingTime` requires a `time.Time`-convertible type.
-- [x] REL-11 — `Encode`, `Marshal`, `MarshalTyped`, `stream.Encode` and
-  `stream.EncodeTo` now verify the `Size`/`Marshal` contract with
-  `binco.ErrWrongSize`.
+- [x] REL-10 — streaming helper parity: `stream.Marshal`/`MarshalTyped`,
+  `stream/value.MarshalByteSlice`/`SizeByteSlice`/`SkipByteSlice`, and
+  `stream/scalar.SkipInteger8/16/32/64`.

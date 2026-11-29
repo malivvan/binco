@@ -158,11 +158,37 @@ type blobCodec struct {
 }
 
 func (s blobCodec) Marshal(v []byte, w stream.Writer) (n int, err error) {
-	n, err = s.lenSerializer.Marshal(len(v), w)
+	return MarshalByteSlice(v, s.lenSerializer, w)
+}
+
+// MarshalByteSlice writes v, prefixed by its length, to w.
+func MarshalByteSlice(v []byte, lenSerializer stream.Serializer[int], w stream.Writer) (n int, err error) {
+	n, err = lenSerializer.Marshal(len(v), w)
 	if err != nil {
 		return
 	}
-	n1, err := w.Write(v)
+	var n1 int
+	n1, err = w.Write(v)
+	n += n1
+	return
+}
+
+// SizeByteSlice reports the encoded size of v.
+func SizeByteSlice(v []byte, lenSerializer stream.Serializer[int]) (n int) {
+	return lenSerializer.Size(len(v)) + len(v)
+}
+
+// SkipByteSlice advances over an encoded byte slice.
+func SkipByteSlice(r stream.Reader, lenSerializer stream.Serializer[int]) (n int, err error) {
+	length, n, err := lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return n, binco.ErrNegativeLength
+	}
+	var n1 int
+	n1, err = streamio.DiscardFixed(r, length)
 	n += n1
 	return
 }
@@ -182,8 +208,7 @@ func (s blobCodec) Unmarshal(r stream.Reader) (v []byte, n int, err error) {
 }
 
 func (s blobCodec) Size(v []byte) (size int) {
-	length := len(v)
-	return s.lenSerializer.Size(length) + length
+	return SizeByteSlice(v, s.lenSerializer)
 }
 
 func (s blobCodec) Skip(r stream.Reader) (n int, err error) {

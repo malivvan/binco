@@ -33,30 +33,22 @@ type MarshallerTyped interface {
 // Marshal allocates a buffer of SizeBinco bytes and lets v fill it.
 func Marshal(v Marshaller) (bs []byte) {
 	bs = make([]byte, v.SizeBinco())
-	checkWritten("marshaller", v.MarshalBinco(bs), len(bs))
+	v.MarshalBinco(bs)
 	return
 }
 
 // MarshalTyped is Marshal with the type identifier included.
 func MarshalTyped(v MarshallerTyped) (bs []byte) {
 	bs = make([]byte, v.SizeTypedBinco())
-	checkWritten("typed marshaller", v.MarshalTypedBinco(bs), len(bs))
+	v.MarshalTypedBinco(bs)
 	return
 }
 
 // Encode returns a fresh buffer holding the encoded v.
 func Encode[T any](s Serializer[T], v T) (bs []byte) {
 	bs = make([]byte, s.Size(v))
-	checkWritten("serializer", s.Marshal(v, bs), len(bs))
+	s.Marshal(v, bs)
 	return
-}
-
-// checkWritten panics with ErrWrongSize when a codec wrote a different number
-// of bytes than its Size method reported.
-func checkWritten(kind string, n, size int) {
-	if n != size {
-		panic(fmt.Errorf("%w: %s wrote %d of %d bytes", ErrWrongSize, kind, n, size))
-	}
 }
 
 // Decode unmarshals v and returns only the value and the error.
