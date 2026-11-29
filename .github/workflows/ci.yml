@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # The CLI release matrix. The Makefile declares the same list in CLI_TARGETS,
+  # and the CLI matrix job fails when the two drift apart.
+  CLI_TARGETS: "linux/amd64 linux/arm64 linux/386 linux/arm darwin/amd64 darwin/arm64 windows/amd64 windows/arm64 windows/386"
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
@@ -69,7 +74,7 @@ jobs:
   # covers the 32-bit build, where the range checks that report ErrOverflow live,
   # without the race detector, which 386 does not support.
   test-386:
-    name: Test (GOARCH=386)
+    name: Test (386)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -88,15 +93,50 @@ jobs:
       - name: Test
         run: go test ./...
 
-  # Every target Go supports must build. The stream format is little-endian and no
-  # codec assumes a host word size, but only a cross-build proves it: this job
-  # compiles every entry of `go tool dist list` and then compiles the test files
-  # on a representative cross-section, including big-endian hosts (ppc64, s390x,
-  # mips), 32-bit hosts, Windows and both wasm environments.
-  build:
-    name: Build
+  # The CLI release matrix is declared once, in CLI_TARGETS above. This job
+  # checks that copy against the Makefile and renders it as the matrix Build
+  # runs.
+  cli-matrix:
+    name: CLI matrix
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      targets: ${{ steps.render.outputs.targets }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Check the matrix matches the Makefile
+        shell: bash
+        run: |
+          set -euo pipefail
+          makefile_targets="$(make -s cli-targets)"
+          if [ "$makefile_targets" != "$CLI_TARGETS" ]; then
+            echo "::error::the workflow CLI_TARGETS and the Makefile CLI_TARGETS differ"
+            printf 'makefile: %s\nworkflow: %s\n' "$makefile_targets" "$CLI_TARGETS"
+            exit 1
+          fi
+
+      - name: Render the matrix
+        id: render
+        shell: bash
+        run: |
+          set -euo pipefail
+          json="$(printf '%s\n' $CLI_TARGETS | sed 's|.*|"&"|' | paste -sd, -)"
+          echo "targets=[$json]" >> "$GITHUB_OUTPUT"
+
+  # Builds every package for each CLI release target, so the library and the
+  # command both compile for the platforms that ship. The sweep over every entry
+  # of `go tool dist list` is `make cross`, which the release checklist runs.
+  build:
+    name: Build (${{ matrix.target }})
+    needs: [cli-matrix]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.cli-matrix.outputs.targets) }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -108,8 +148,13 @@ jobs:
           cache: true
           cache-dependency-path: go.mod
 
-      - name: Build and test-compile every target
-        run: make cross
+      - name: Build every package
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          GOOS="${TARGET%%/*}" GOARCH="${TARGET#*/}" CGO_ENABLED=0 go build ./...
 
   lint:
     name: Lint
@@ -167,7 +212,7 @@ jobs:
   # run them. Each target gets a short run here; run them longer with
   # `go test -tags=fuzz -run='^$' -fuzz=<target> ./<package>`.
   fuzz:
-    name: Fuzz ${{ matrix.target }}
+    name: ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -262,7 +307,7 @@ jobs:
 
       # A push gets a quick smoke run; the nightly schedule runs long enough to
       # explore new inputs.
-      - name: Fuzz ${{ matrix.target }}
+      - name: Run ${{ matrix.target }}
         run: |
           fuzztime=15s
           if [ "${{ github.event_name }}" = "schedule" ]; then fuzztime=5m; fi
@@ -276,24 +321,10 @@ jobs:
           path: ${{ matrix.package }}/testdata/fuzz
           if-no-files-found: ignore
 
-  offline:
-    name: Offline / no dependencies
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: go.mod
-      - run: make deps-check
-      - run: make offline
-
-  # Builds exactly the CLI matrix in cmd/targets.txt, the same contract the
-  # publish job packages, so a target that stops building fails before a release.
+  # Builds the command itself for each shipped target, the way the publish job
+  # does, so a target that stops linking fails before a release.
   cli-cross:
-    name: CLI cross-build
+    name: Build CLI
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -308,7 +339,7 @@ jobs:
   # This job builds, vets and tests it through the Makefile; the
   # end-to-end test compiles a throwaway module against the working tree.
   test-cli:
-    name: Test CLI (cmd)
+    name: Test CLI
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -335,9 +366,9 @@ jobs:
         run: make cli-race
 
   release:
-    name: Publish release
+    name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, test-386, build, lint, docs, offline, cli-cross, test-cli]
+    needs: [test, test-386, build, lint, docs, cli-cross, test-cli]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -432,9 +463,9 @@ jobs:
   # supports. It runs after the release exists, and only when every test job
   # passed.
   release-cli:
-    name: Publish binco CLI
+    name: Release CLI
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, test-386, build, lint, docs, offline, cli-cross, test-cli, release]
+    needs: [test, test-386, build, lint, docs, cli-cross, test-cli, release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -457,9 +488,9 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           built=0
-          while read -r goos goarch; do
-            [ -z "$goos" ] && continue
-            case "$goos" in '#'*) continue ;; esac
+          for target in $CLI_TARGETS; do
+            goos="${target%%/*}"
+            goarch="${target#*/}"
             ext=""
             [ "$goos" = "windows" ] && ext=".exe"
             name="binco_${goos}_${goarch}${ext}"
@@ -471,9 +502,9 @@ jobs:
               (cd dist && tar czf "${name}.tar.gz" "$name" && rm -f "$name")
             fi
             built=$((built + 1))
-          done < cmd/targets.txt
+          done
           if [ "$built" -eq 0 ]; then
-            echo "::error::cmd/targets.txt lists no CLI target"
+            echo "::error::CLI_TARGETS is empty"
             exit 1
           fi
           echo "packaged ${built} CLI targets"

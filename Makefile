@@ -4,7 +4,7 @@ GO        ?= go
 PKGS      := $(shell $(GO) list ./...)
 COVEROUT  ?= coverage.out
 
-.PHONY: build test race vet fmt lint cover clean doc-check examples cross cross-quick cli-build cli-release cli-test cli-vet cli-race cli-lint offline deps-check cli-cross bench
+.PHONY: build test race vet fmt lint cover clean doc-check examples cross cross-quick cli-build cli-release cli-targets cli-test cli-vet cli-race cli-lint offline deps-check cli-cross bench
 
 build:
 	$(GO) build ./...
@@ -138,22 +138,32 @@ deps-check:
 	@test ! -e go.sum || { echo "go.sum must not exist"; exit 1; }
 	@test ! -d vendor || { echo "vendor/ must not exist"; exit 1; }
 
-# Cross-build the declared CLI release matrix. cmd/targets.txt is the release
-# contract the publish job reads, so this target fails when one of its targets
-# stops building or when the list is empty.
+# The CLI release matrix: the publish job ships exactly these OS/architecture
+# pairs. .github/workflows/ci.yml declares the same list in CLI_TARGETS and the
+# CLI matrix job fails when the two drift apart.
+CLI_TARGETS ?= linux/amd64 linux/arm64 linux/386 linux/arm \
+	darwin/amd64 darwin/arm64 \
+	windows/amd64 windows/arm64 windows/386
+
+# cli-targets prints the matrix, so CI can compare it with its own copy.
+cli-targets:
+	@echo "$(CLI_TARGETS)"
+
+# Cross-build the CLI release matrix. The publish job packages this list, so the
+# target fails when one of its entries stops building or when the list is empty.
 cli-cross:
 	@set -eu; \
 	built=0; \
-	while read -r goos goarch; do \
-		[ -z "$$goos" ] && continue; \
-		case "$$goos" in \#*) continue;; esac; \
-		printf 'cli build %-16s ' "$$goos/$$goarch"; \
+	for target in $(CLI_TARGETS); do \
+		goos=$${target%%/*}; \
+		goarch=$${target#*/}; \
+		printf 'cli build %-16s ' "$$target"; \
 		( cd cmd && GOOS="$$goos" GOARCH="$$goarch" CGO_ENABLED=0 \
 			$(GO) build -trimpath -o /dev/null . ) || { echo failed >&2; exit 1; }; \
 		built=$$((built + 1)); \
 		echo ok; \
-	done < cmd/targets.txt; \
-	if [ "$$built" -eq 0 ]; then echo "cmd/targets.txt lists no CLI target" >&2; exit 1; fi
+	done; \
+	if [ "$$built" -eq 0 ]; then echo "CLI_TARGETS lists no target" >&2; exit 1; fi
 
 bench:
 	$(GO) test -run='^$$' -bench=. -benchmem ./...

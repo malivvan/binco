@@ -40,7 +40,7 @@ func TestHelpDocumentsCommentFormat(t *testing.T) {
 		"secutc",
 		"example.com/app/impl.Envelope",
 		"example.com/app/pair.Pair[A,B]",
-		"WithField is positional",
+		"Fields is positional",
 		"binco.ErrDuplicateType",
 	} {
 		if !strings.Contains(out, want) {

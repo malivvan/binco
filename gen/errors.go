@@ -7,16 +7,16 @@ import (
 
 // ErrCodeGenFailed is returned by Generate when the produced source does not compile.
 var ErrCodeGenFailed = fmt.Errorf("code generation failed: ensure all gen.Generator " +
-	"options are set correctly; see the generated code for details")
+	"config fields are set correctly; see the generated code for details")
 
 // ErrNameCollision reports two types that would be generated under the same
-// name. The second type needs an explicit name through gen.WithSerializer.
+// name. The second type needs an entry in gen.GeneratorConfig.SerializerNames.
 var ErrNameCollision = errors.New("generated name collision")
 
 // ErrNoSerializer reports a field type for which no serializer will exist.
 //
-// Add the type with AddStruct/AddDefinedType, or name an existing codec with
-// gen.WithSerializer, before adding a type that refers to it.
+// Add the type with AddStruct/AddDefinedType, or name an existing codec in
+// gen.GeneratorConfig.SerializerNames, before adding a type that refers to it.
 var ErrNoSerializer = errors.New("no serializer for type")
 
 // ErrNoAnySerializer reports a type that holds the empty interface before the

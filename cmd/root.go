@@ -105,78 +105,82 @@ SCOPES
 
 PACKAGE SCOPE
 
-  stream                        gen.WithStream()
-  unsafe                      gen.WithUnsafe()
-  hybrid                   gen.WithHybrid()
-  path=<import path>          gen.WithPath(...); overrides go list
-  package=<name>              gen.WithPackage(...); overrides go list
-  import=<path>               gen.WithImport(...)
-  import=<path>:<alias>       gen.WithImportAlias(...)
-  any=<ref,...>               RegisterInterface(reflect.TypeFor[any](), ...)
-  anydefined=<ref,...>        the same, with gen.WithDefinedTypeImpl(...)
-  validator=<name>            default validator for every directed type
-  num=<enc>                   default gen.WithNumEncoding(...)
-  lenenc=<enc>                default gen.WithLenEncoding(...)
-  lenvalidator=<name>         default gen.WithLenValidator(...)
-  elemvalidator=<name>        default gen.WithElemValidator(...)
-  keyvalidator=<name>         default gen.WithKeyValidator(...)
-  time=<unit>                 default gen.WithTimeUnit(...)
+  stream                     gen.GeneratorConfig{Stream: true}
+  unsafe                     gen.GeneratorConfig{Mode: gen.ModeUnsafe}
+  hybrid                     gen.GeneratorConfig{Mode: gen.ModeHybrid}
+  path=<import path>         gen.GeneratorConfig.PkgPath; overrides go list
+  package=<name>             gen.GeneratorConfig.Package; overrides go list
+  import=<path>              gen.GeneratorConfig.Imports
+  import=<path>:<alias>      the same entry, with gen.Import.Alias set
+  any=<ref,...>              RegisterInterface(reflect.TypeFor[any](),
+                             gen.InterfaceRegisterConfig{StructImpls: ...})
+  anydefined=<ref,...>       the same, as a gen.DefinedTypeImpl
+  validator=<name>           default validator for every directed type
+  num=<enc>                  default gen.TypeConfig.NumEncoding
+  lenenc=<enc>               default gen.TypeConfig.LenEncoding
+  lenvalidator=<name>        default gen.TypeConfig.LenValidator
+  elemvalidator=<name>       default gen.TypeConfig.ElemValidator
+  keyvalidator=<name>        default gen.TypeConfig.KeyValidator
+  time=<unit>                default gen.TypeConfig.TimeUnit
 
 import, any and anydefined may be repeated. stream, unsafe and hybrid are
 mutually exclusive and generator-wide; the check covers flags hoisted from
-types. The type-option keys are defaults: a type or field setting overrides
-them. A package-scope validator becomes the validator of each struct or
-defined type, not of its fields.
+types. The type keys are defaults: a type or field setting overrides them. A
+package-scope validator becomes the validator of each struct or defined type,
+not of its fields.
 
 TYPE SCOPE
 
   stream, unsafe, hybrid     hoisted to the package (see above)
-  interface                   an interface dispatcher
-  versioned                   a versioned dispatcher
-  typed                       an additional g.AddTyped(...)
-  serializer=<name>           gen.WithSerializer(...)
-  type=<positive int>         gen.WithType(...)
-  validator=<name>            gen.WithStructValidator / gen.WithTypeValidator
-  num=<enc>                   gen.WithNumEncoding(...)
-  lenenc=<enc>                gen.WithLenEncoding(...)
-  lenvalidator=<name>         gen.WithLenValidator(...)
-  elemvalidator=<name>        gen.WithElemValidator(...)
-  keyvalidator=<name>         gen.WithKeyValidator(...)
-  time=<unit>                 gen.WithTimeUnit(...)
-  underlyingtime              gen.WithUnderlyingTime()
-  underlyingtime=<unit>       gen.WithUnderlyingTime(
-                                gen.WithUnderlyingTimeUnit(...))
-  impls=<ref,...>             gen.WithInterfaceImpl / gen.WithStructImpl
-  definedimpls=<ref,...>      gen.WithDefinedTypeImpl (register form)
-  register                    use RegisterInterface instead of AddInterface
-  marshaller                  gen.WithMarshaller /
-                              gen.WithRegisterMarshaller
+  interface                  AddInterface(t, gen.InterfaceConfig{Impls: ...})
+  versioned                  AddVersioned(t, gen.VersionConfig{Versions: ...})
+  typed                      an additional g.AddTyped(t)
+  serializer=<name>          gen.GeneratorConfig.SerializerNames
+  type=<positive int>        gen.GeneratorConfig.Types
+  validator=<name>           gen.StructConfig.Validator /
+                             gen.TypeConfig.Validator
+  num=<enc>                  gen.TypeConfig.NumEncoding
+  lenenc=<enc>               gen.TypeConfig.LenEncoding
+  lenvalidator=<name>        gen.TypeConfig.LenValidator
+  elemvalidator=<name>       gen.TypeConfig.ElemValidator
+  keyvalidator=<name>        gen.TypeConfig.KeyValidator
+  time=<unit>                gen.TypeConfig.TimeUnit
+  underlyingtime             gen.StructConfig.UnderlyingTime
+  underlyingtime=<unit>      the same, with gen.UnderlyingTimeConfig.Unit
+  impls=<ref,...>            gen.InterfaceConfig.Impls
+  definedimpls=<ref,...>     gen.InterfaceRegisterConfig.DefinedTypeImpls
+  register                   RegisterInterface instead of AddInterface
+  marshaller                 gen.InterfaceConfig.Marshaller /
+                             gen.InterfaceRegisterConfig.Marshaller
   versions=<ref[:migration],...>
-                              gen.WithVersion / gen.WithCurrentVersion
+                             gen.VersionConfig.Versions
   instances=<TypeRef>[:<Name>]
-                              one concrete instantiation of a generic type;
-                              repeatable, structs/defined types only
+                             one concrete instantiation of a generic type;
+                             repeatable, structs/defined types only
 
 An interface declaration must carry interface or versioned. register,
 marshaller and impls require interface; definedimpls requires interface and
 register; versions requires versioned and exactly one entry without a
 :migration (the current version). typed does not apply to interface or
-versioned declarations. For a struct, the type-option keys are the defaults
-of its fields.
+versioned declarations. For a struct, the type keys are the defaults of its
+fields.
 
 FIELD SCOPE
 
-  ignore                      gen.WithFieldIgnore()
-  validator=<name>            gen.WithFieldType(gen.WithTypeValidator(...))
+  ignore                     gen.FieldConfig.Ignore
+  validator=<name>           gen.FieldConfig.Validator
   num=<enc>, lenenc=<enc>, time=<unit>
-                              the matching gen type option inside WithFieldType
+                             gen.FieldConfig.NumEncoding, .LenEncoding,
+                             .TimeUnit
   lenvalidator=<name>, elemvalidator=<name>, keyvalidator=<name>
-                              the matching gen type option inside WithFieldType
+                             gen.FieldConfig.LenValidator, .ElemValidator,
+                             .KeyValidator
 
-gen.WithField is positional: the tool emits exactly one call per struct
-field in declaration order, including ignored fields. A field that declares
-several names (A, B string) counts once per name. ignore cannot be combined
-with other field options.
+gen.StructConfig.Fields is positional: the tool emits exactly one
+gen.FieldConfig per struct field in declaration order, including ignored
+fields. A field that declares several names (A, B string) counts once per
+name. Ignore is a gen.FieldConfig field, so it cannot be combined with the
+other field keys.
 
 VALUES
 

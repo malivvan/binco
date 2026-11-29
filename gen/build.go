@@ -803,10 +803,10 @@ func NewNotStructError(t reflect.Type) error {
 
 // NewNotTimeUnderlyingError reports a type that does not wrap time.Time.
 func NewNotTimeUnderlyingError(t reflect.Type) error {
-	return fmt.Errorf("%v does not have time.Time as its underlying type; gen.WithUnderlyingTime needs a defined wrapper such as type Stamp time.Time", t)
+	return fmt.Errorf("%v does not have time.Time as its underlying type; gen.StructConfig.UnderlyingTime needs a defined wrapper such as type Stamp time.Time", t)
 }
 
-// NewWrongFieldsCountError reports a WithField count that does not match the struct.
+// NewWrongFieldsCountError reports a FieldConfig count that does not match the struct.
 func NewWrongFieldsCountError(want int) error {
 	return fmt.Errorf("not enough field configs, want %v", want)
 }

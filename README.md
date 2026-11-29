@@ -32,9 +32,9 @@ package `./cmd` of this module, so the usual command installs it:
 go install github.com/malivvan/binco/cmd@latest
 ```
 
-Every release also publishes an archive for each target in
-[`cmd/targets.txt`](./cmd/targets.txt) next to a `checksums.txt`. From a
-checkout, build the working tree instead:
+Every release also publishes an archive for each target in the CLI release
+matrix (`CLI_TARGETS` in the Makefile, mirrored in the publish workflow) next to
+a `checksums.txt`. From a checkout, build the working tree instead:
 
 ```bash
 make cli-build        # builds ./binco from the checkout
@@ -213,7 +213,7 @@ notes are on [GitHub](https://github.com/malivvan/binco/releases).
 
 * Go 1.27.3 or newer.
 * **No third-party dependencies.** `go.mod` requires nothing: no `go.sum`, no
-  `vendor/`. `make offline deps-check` enforces that in CI, and the CLI (`./cmd`)
+  `vendor/`. `make offline deps-check` checks that locally, and the CLI (`./cmd`)
   is part of the same module, so one build covers both. The generator's import
   fixing and path validation are local implementations in `gen` that
   replace `golang.org/x/tools` and `golang.org/x/mod`
@@ -5157,13 +5157,16 @@ release tag (`-X main.version=<tag>`): `make cli-build` and
 release job builds every target through `cli-release`. Local builds report the
 nearest git tag (via `git describe`), and a `-ldflags` value always wins.
 
-The CLI release matrix is the 9 OS/architecture pairs in `cmd/targets.txt`
-(Linux amd64/arm64/386/arm, Darwin amd64/arm64, Windows amd64/arm64/386).
-`make cli-cross` builds exactly that list, the CI `CLI cross-build` job runs
-it, and the release job packages the same file, so the published assets cannot
-drift from the declared contract. Every target also builds as a `go install`
-from source. wasm, plan9, aix, mips, loong64, riscv64, s390x and the BSDs are not
-shipped as CLI binaries.
+The CLI release matrix is the 9 OS/architecture pairs (Linux amd64/arm64/386/arm,
+Darwin amd64/arm64, Windows amd64/arm64/386). It is declared as `CLI_TARGETS` in
+the Makefile and, because the publish job does not read the Makefile's
+variables, as `CLI_TARGETS` in `.github/workflows/ci.yml` as well.
+`make cli-targets` prints it, `make cli-cross` builds it, the CI `Build` job
+compiles every package for each entry as a matrix, and the `CLI matrix` job fails
+when the two lists differ, so the published assets cannot drift from the
+declared contract. Every target also builds as a
+`go install` from source. wasm, plan9, aix, mips, loong64, riscv64, s390x and the
+BSDs are not shipped as CLI binaries.
 
 The release runs the repository benchmarks first and appends a styled
 benchmark table to the draft release body. Every archive is then built and

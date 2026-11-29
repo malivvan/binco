@@ -39,9 +39,11 @@ with it.
    no codec may depend on the host's byte order or word size. `make cross`
    builds every target in `go tool dist list` and test-compiles a cross-section
    with `go test -exec=/bin/true`: both byte orders (ppc64, s390x, mips, mips64),
-   32-bit hosts, Windows, the BSDs, both wasm environments. `make cross-quick`
-   is the subset for a normal change. Android and iOS link main packages through
-   cgo only, so there the script builds the library packages and says so.
+   32-bit hosts, Windows, the BSDs, both wasm environments. Run it before a
+   release; the per-push `Build` job compiles every package for the shipped CLI
+   matrix instead, and `make cross-quick` is the fast local subset. Android and
+   iOS link main packages through cgo only, so there the script builds the
+   library packages and says so.
 4. **Stream decoding is bounded by what arrives.** A length read from a stream
    never becomes an upfront allocation, a codec never reads past the value it
    decodes, and a reader that stops making progress fails with `io.ErrNoProgress`
@@ -79,7 +81,8 @@ go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./values
 cover` writes the ignored `coverage.out`. `make lint` runs `golangci-lint` with
 the `fuzz` build tag. Root `go test ./...` and the other root-module commands
 include `./cmd`; the `cli-*` targets scope one command to the CLI, and
-`make cli-cross` cross-builds the release matrix in `cmd/targets.txt`.
+`make cli-cross` cross-builds the CLI release matrix, and `make cli-targets`
+prints it.
 
 ## 3. Repository map
 
@@ -90,7 +93,7 @@ include `./cmd`; the `cli-*` targets scope one command to the CLI, and
 ├── varint/, scalar/, values/
 ├── stream/              stream counterparts and stream helpers
 ├── gen/                 generator API, options, pipeline stages, templates, fixtures
-├── cmd/                 CLI main package and the CLI release matrix
+├── cmd/                 CLI main package
 ├── main.go              build-ignored docs/example tooling
 ├── Makefile             build, test and release entry points
 └── .github/workflows/   CI
@@ -98,9 +101,10 @@ include `./cmd`; the `cli-*` targets scope one command to the CLI, and
 
 `cmd/` is a main package of this module: install it with
 `go install github.com/malivvan/binco/cmd@latest`, or build the working tree with
-`make cli-build`. `cmd/targets.txt` is the CLI release contract that
-`make cli-cross` and the publish job read; a target that is not listed is not
-shipped, and an empty file fails both.
+`make cli-build`. The CLI release matrix is declared twice - as `CLI_TARGETS` in
+the Makefile and as `CLI_TARGETS` in `.github/workflows/ci.yml` - because the
+publish job reads the workflow, not the Makefile. `make cli-targets` prints it,
+and the `CLI matrix` job fails when the two lists differ.
 
 ### The two trees
 
@@ -541,16 +545,16 @@ drift.
 | Job | What it does |
 |-----|--------------|
 | `Test` | gofmt check, `make vet`, `make test`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `make build`, Codecov upload on pushes |
-| `Test (GOARCH=386)` | `GOARCH=386 go test ./...` on 32-bit |
-| `Build` | `make cross`: build every Go target, test-compile the cross-section |
+| `Test (386)` | `GOARCH=386 go test ./...` on 32-bit |
+| `CLI matrix` | compares the workflow `CLI_TARGETS` with `make -s cli-targets` and renders it as the `Build` matrix |
+| `Build (<target>)` | one matrix entry per shipped CLI target: `GOOS`/`GOARCH` `go build ./...` |
 | `Docs` | `make doc-check` and `make examples` |
-| `Offline` | `make deps-check` and `make offline`: no third-party module, no `go.sum`/`vendor/`, builds and tests with `GOPROXY=off`; gates releases |
 | `Lint` | `make lint` and `make cli-lint`: `golangci-lint` over the library and the CLI |
-| `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
-| `Test CLI (cmd)` | `make cli-build cli-vet cli-test cli-race` |
-| `Publish release` | on a `v*` tag, after every test job and `CLI cross-build`: verifies the tag names the module version, runs `go test -bench`, updates a styled benchmark table in the draft notes |
-| `Publish binco CLI` | on a `v*` tag: builds every target in `cmd/targets.txt`, writes `checksums.txt`, uploads archives and publishes the draft |
-| `CLI cross-build` | `make cli-cross`: builds exactly the `cmd/targets.txt` matrix |
+| `<target>` (fuzz) | one matrix entry per fuzz target, named after it: 15 s on a push, 5 min on the nightly schedule |
+| `Test CLI` | `make cli-build cli-vet cli-test cli-race` |
+| `Release` | on a `v*` tag, after every test job and `Build CLI`: verifies the tag names the module version, runs `go test -bench`, updates a styled benchmark table in the draft notes |
+| `Release CLI` | on a `v*` tag: builds every target in `CLI_TARGETS`, writes `checksums.txt`, uploads archives and publishes the draft |
+| `Build CLI` | `make cli-cross`: builds the command for exactly the `CLI_TARGETS` matrix |
 
 ### Definition of done
 
@@ -568,11 +572,12 @@ drift.
 ### Release checklist
 
 1. Document user-visible changes in the README and the release notes, and check
-   that `cmd/targets.txt` still lists every CLI target the release ships.
+   that `CLI_TARGETS` still lists every CLI target the release ships, in the
+   Makefile and in the workflow.
 2. Run `make fmt vet test race doc-check lint cli-vet cli-test cli-race cli-lint`,
    `GOARCH=386 go test ./...`, `make offline deps-check`, and `make cross`.
 3. Tag `vX.Y.Z` and push it. CI runs benchmarks, builds every target in
-   `cmd/targets.txt`, uploads archives and checksums, and publishes the draft.
+   `CLI_TARGETS`, uploads archives and checksums, and publishes the draft.
 4. Verify the release contains every archive and that
    `sha256sum -c checksums.txt` succeeds.
 

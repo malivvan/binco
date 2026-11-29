@@ -21,14 +21,14 @@
 // The generated import block is derived from the packages of the types the
 // generator resolved, then pruned of unused entries and gofmt-formatted. A
 // package that only appears inside a validator or migration expression has no
-// type to derive it from, so that one still has to be named with
-// gen.WithImport.
+// type to derive it from, so that one still has to be listed in
+// gen.GeneratorConfig.Imports.
 //
-// Every option is a name of this package. NewGenerator takes GeneratorConfig;
-// AddDefinedType and AddTyped take TypeConfig, AddStruct takes StructConfig,
-// AddInterface takes InterfaceConfig and AddVersioned takes VersionConfig.
-// Each group has its own option type, so the compiler rejects an option passed
-// to the wrong call.
+// NewGenerator takes a GeneratorConfig; AddDefinedType and AddTyped take a
+// TypeConfig, AddStruct takes a StructConfig, AddInterface takes an
+// InterfaceConfig, AddVersioned takes a VersionConfig and RegisterInterface
+// takes an InterfaceRegisterConfig. Each call takes the config of its own
+// kind, so the compiler rejects one passed to the wrong call.
 //
 // The stages the generator runs are in this package too: the type predicates
 // (IsStruct, IsDefined, ...), the name scanner, the name converter, the builder
