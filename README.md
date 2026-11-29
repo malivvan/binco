@@ -406,7 +406,7 @@ type Serializer[T any] interface {
 Codecs are values, not functions with hidden state. The exported ones are
 package-level variables (`varnum.Int`, `compose.String`, `scalar.Uint64`,
 `direct.Int32`, ...) and constructors (`compose.NewSliceSerializer`, `ptrmap.NewPtrSerializer`,
-`typeid.NewSerializer`, ...). Because the interface is generic, codecs compose: a slice
+`typeid.NewSerializer`, ...). Because the interface is generic, codecs combine: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
 
@@ -4998,14 +4998,15 @@ A directive is a line comment whose text begins with `binco:`; both
 `//binco:...` and `// binco:...` are accepted. The payload is a `;`-separated
 list of bare flags and `key=value` settings. Values may not contain whitespace,
 a trailing `;` is ignored, and several consecutive `//binco:` lines in one
-comment group are concatenated. A directive applies to the declaration
-immediately below it, with no blank line in between.
+comment group are concatenated. A package or type directive applies to the
+declaration immediately below it, with no blank line in between; a field
+directive is a trailing comment on the field's own line.
 
 | Scope | Attached to |
 |-------|-------------|
 | package | the `package` clause |
 | type | a `type` declaration |
-| field | a struct field |
+| field | the field's line, as a trailing comment |
 
 **Package keys**
 
@@ -5067,7 +5068,8 @@ the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
 
 `stopts.WithField` is positional: the CLI emits exactly one call per struct
 field, in declaration order, including ignored fields. A multi-name field
-(`A, B string`) gets one call per name.
+(`A, B string`) gets one call per name. Write a field directive after the
+field, as in `Born time.Time //binco:time=secutc`.
 
 **Auditing a codebase**
 
@@ -5125,11 +5127,9 @@ import "time"
 
 //binco:dtm=1;typed;validator=validatePerson
 type Person struct {
-	//binco:ignore
-	internalID uint64
-	//binco:time=secutc
-	Born time.Time
-	Name string
+	internalID uint64    //binco:ignore
+	Born       time.Time //binco:time=secutc
+	Name       string
 }
 
 func (Person) kind() string { return "person" }
@@ -5175,6 +5175,10 @@ and `make cli-release GOOS=… GOARCH=… OUT=…` always pass them, and the rel
 job builds every target through `cli-release`.
 
 ## 8. Package guide
+
+The public codec packages are `varnum`, `scalar`, `compose`, `direct`, `ptrmap`
+and `typeid`; `stream` mirrors each of them for readers and writers, and
+`emitter` is the code generator covered in [Code generation](#7-code-generation).
 
 ### 8.1 binco
 

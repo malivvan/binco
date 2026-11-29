@@ -71,11 +71,9 @@ import "time"
 
 //binco:dtm=1;typed;validator=validatePerson
 type Person struct {
-	//binco:ignore
-	internalID uint64
-	//binco:time=secutc
-	Born time.Time
-	Name string
+	internalID uint64    //binco:ignore
+	Born       time.Time //binco:time=secutc
+	Name       string
 }
 
 func (Person) kind() string { return "person" }

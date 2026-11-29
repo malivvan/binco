@@ -60,10 +60,14 @@ semicolon-separated list of parameters. A parameter is one of:
               to separate list entries
 
 A trailing ';' and empty items are ignored. Consecutive //binco: lines in one
-comment group are joined with ';', so a long directive can wrap. The group
-must end on the line immediately above the declaration it configures: a blank
+comment group are joined with ';', so a long directive can wrap. Package and
+type directives sit on the line immediately above their declaration: a blank
 line in between detaches the directive. Ordinary doc lines in the same group
 are ignored.
+
+A field directive is a trailing comment on the field's own line; a directive
+above the field is still accepted. The scanner reads the trailing comment
+first.
 
   // Package people declares the people types.
   //
@@ -72,18 +76,16 @@ are ignored.
 
   //binco:dtm=1;typed;validator=validatePerson
   type Person struct {
-      //binco:ignore
-      internalID uint64
-      //binco:time=secutc
-      Born time.Time
-      Name string
+      internalID uint64    //binco:ignore
+      Born       time.Time //binco:time=secutc
+      Name       string
   }
 
 SCOPES
 
   package   attached to the package clause
   type      attached to a type declaration
-  field     attached to a struct field
+  field     the field's line, as a trailing comment
 
 PACKAGE SCOPE
 

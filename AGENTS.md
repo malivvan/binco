@@ -28,8 +28,7 @@ documentation, tests and generated files are updated with it.
 
 1. **No third-party dependencies in the library.** The library packages import
    only the standard library and each other. `go.mod` requires cobra and zerolog
-   for the `cmd` package alone, and there is no `vendor/` directory.
-   The few
+   for the `cmd` package alone, and there is no `vendor/` directory. The few
    helpers the generator used to take from `golang.org/x/{mod,tools}` live in
    `internal/`. `GOPROXY=off go build ./...` and `go test ./...` must pass when
    the module cache holds those two dependencies.
@@ -122,12 +121,12 @@ it, and delete it if a stray copy is left behind.
 ├── datatype.go         DTM
 ├── varnum/             LEB128 + ZigZag codecs
 ├── scalar/             fixed-width little-endian codecs and time
-├── compose/          bool, string, []byte, pointer, slice, array-adjacent, map
-├── direct/           zero-copy strings/blobs, array codec, fast scalars
+├── compose/            bool, string, []byte, pointer, slice, array-adjacent, map
+├── direct/             zero-copy strings/blobs, array codec, fast scalars
 ├── ptrmap/             shared pointers, cycles, Wrap
 ├── typeid/             DTM meta-codec and typed serializers
 ├── config/             option types: array, byte_slice, map, slice, string
-├── stream/            the streaming mirror of everything above, package by package
+├── stream/             the streaming mirror of everything above, package by package
 ├── emitter/            the generator: API, spec model, builder, templates, scanner
 ├── cmd/                main package: the binco CLI
 ├── internal/           shared implementation details (see §4.6)
@@ -217,7 +216,7 @@ user code ──► ptrmap, typeid ──► compose, direct ──► varnum, s
   error values and the safety helpers.
 * `varnum`/`scalar`/`compose`/`direct` depend only on `binco`, `config/*` and
   each other where a container needs an element codec.
-* `ptrmap` and `typeid` compose codecs; they do not add wire types of their own.
+* `ptrmap` and `typeid` combine codecs; they do not add wire types of their own.
 * `stream/*` mirrors the same layering for streams.
 * `emitter` consumes the library and never the reverse.
 
@@ -644,8 +643,9 @@ Release checklist:
   discarding main-package binaries because it matches several packages.
 * **Directive field options are positional.** The CLI emits one
   `stopts.WithField` per struct field, in declaration order, including ignored
-  fields; a blank line between a `//binco:` comment and its declaration means
-  the directive does not attach.
+  fields. Field directives are trailing comments on the field's line (a
+  directive above the field is still accepted); package and type directives
+  must sit immediately above their declaration, with no blank line in between.
 * **`-dry-run` and `-scan` are read-only.** They write no generated file, no
   failure dump and no kept generator (even with `-debug`), and they pass
   `-mod=readonly` to the go tool; only an explicit `-logfile` is created. Keep

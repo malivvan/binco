@@ -35,6 +35,10 @@ from it.
 
 ### Changed
 
+- Field directives are now written as trailing comments on the field's line
+  (`Born time.Time //binco:time=secutc`); the scanner reads that comment first
+  and still accepts a directive in the comment group above the field. Package
+  and type directives stay on the line immediately above their declaration.
 - The container package moved from `composite` to `compose` (the
   `emitter.ComposePkg` rule): import `github.com/malivvan/binco/compose` for
   `compose.String`, `compose.ByteSlice`, the slices, maps and pointers. The

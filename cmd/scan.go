@@ -201,7 +201,7 @@ func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
 // are positional.
 func scanFields(fset *token.FileSet, st *ast.StructType, ty *Type) error {
 	for _, field := range st.Fields.List {
-		ps, ok, err := directiveFromGroup(fset, field.Doc, field.Pos())
+		ps, ok, err := fieldDirective(fset, field)
 		if err != nil {
 			return fmt.Errorf("field %s: %w", fieldName(field), err)
 		}
@@ -242,7 +242,8 @@ func hasFieldDirectives(ts *ast.TypeSpec) bool {
 		return false
 	}
 	for _, field := range st.Fields.List {
-		if field.Doc != nil && hasBincoLine(field.Doc) {
+		if (field.Comment != nil && hasBincoLine(field.Comment)) ||
+			(field.Doc != nil && hasBincoLine(field.Doc)) {
 			return true
 		}
 	}
@@ -269,6 +270,17 @@ func hasBincoLine(group *ast.CommentGroup) bool {
 	return false
 }
 
+// fieldDirective returns the directive of a struct field.
+//
+// A field directive is a trailing comment on the field's line; a directive in
+// the comment group above the field is still accepted for compatibility.
+func fieldDirective(fset *token.FileSet, field *ast.Field) (params, bool, error) {
+	if ps, ok, err := directiveFromComments(field.Comment); err != nil || ok {
+		return ps, ok, err
+	}
+	return directiveFromGroup(fset, field.Doc, field.Pos())
+}
+
 // directiveFromGroup extracts the binco parameters of a comment group and
 // checks that it ends on the line immediately above the declaration.
 func directiveFromGroup(fset *token.FileSet, group *ast.CommentGroup, pos token.Pos) (params, bool, error) {
@@ -276,6 +288,15 @@ func directiveFromGroup(fset *token.FileSet, group *ast.CommentGroup, pos token.
 		return nil, false, nil
 	}
 	if fset.Position(group.End()).Line+1 != fset.Position(pos).Line {
+		return nil, false, nil
+	}
+	return directiveFromComments(group)
+}
+
+// directiveFromComments extracts the binco parameters of a comment group
+// without a position check.
+func directiveFromComments(group *ast.CommentGroup) (params, bool, error) {
+	if group == nil {
 		return nil, false, nil
 	}
 	var payloads []string

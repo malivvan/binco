@@ -26,6 +26,7 @@ func TestHelpDocumentsCommentFormat(t *testing.T) {
 		"//binco:",
 		"// binco:",
 		"blank\nline in between detaches",
+		"trailing comment on the field's own line",
 		"SCOPES",
 		"PACKAGE SCOPE",
 		"TYPE SCOPE",

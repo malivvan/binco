@@ -29,11 +29,9 @@ package people
 
 //binco:dtm=3;typed;validator=validatePerson
 type Person struct {
-	//binco:ignore
-	internalID uint64
-	//binco:validator=validateBorn;time=secutc
-	Born     time.Time
-	Lastname string
+	internalID uint64    //binco:ignore
+	Born       time.Time //binco:validator=validateBorn;time=secutc
+	Lastname   string
 }
 
 //binco:interface;impls=Circle,Square;marshaller
@@ -172,8 +170,7 @@ func TestScanPackageMultiNameField(t *testing.T) {
 
 //binco:dtm=1
 type Pair struct {
-	//binco:ignore
-	A, B string
+	A, B string //binco:ignore
 }
 `,
 	})
@@ -189,6 +186,55 @@ type Pair struct {
 	}
 }
 
+func TestScanPackageFieldDirectiveOnTheFieldLine(t *testing.T) {
+	t.Parallel()
+	dir := writePackage(t, map[string]string{
+		"types.go": `package p
+
+//binco:dtm=1
+type S struct {
+	A int    //binco:ignore
+	B string //binco:time=milli
+}
+`,
+	})
+	pkg, err := scanPackage(dir)
+	if err != nil {
+		t.Fatalf("scanPackage: %v", err)
+	}
+	fields := pkg.Types[0].Fields
+	if len(fields) != 2 {
+		t.Fatalf("fields = %d; want 2", len(fields))
+	}
+	if !fields[0].Ignore {
+		t.Errorf("field A = %#v; want the trailing ignore", fields[0])
+	}
+	if fields[1].TypeOpts.TimeUnit == nil {
+		t.Errorf("field B = %#v; want the trailing time unit", fields[1])
+	}
+}
+
+func TestScanPackageFieldDirectiveAboveStillWorks(t *testing.T) {
+	t.Parallel()
+	dir := writePackage(t, map[string]string{
+		"types.go": `package p
+
+//binco:dtm=1
+type S struct {
+	//binco:ignore
+	A int
+}
+`,
+	})
+	pkg, err := scanPackage(dir)
+	if err != nil {
+		t.Fatalf("scanPackage: %v", err)
+	}
+	if len(pkg.Types[0].Fields) != 1 || !pkg.Types[0].Fields[0].Ignore {
+		t.Fatalf("fields = %#v; want the doc-comment ignore", pkg.Types[0].Fields)
+	}
+}
+
 func TestScanPackageErrors(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -198,7 +244,7 @@ func TestScanPackageErrors(t *testing.T) {
 	}{
 		{
 			name: "field without type directive",
-			src:  "package p\n\ntype S struct {\n\t//binco:ignore\n\tA int\n}\n",
+			src:  "package p\n\ntype S struct {\n\tA int //binco:ignore\n}\n",
 			want: "field directive but the type has no",
 		},
 		{
