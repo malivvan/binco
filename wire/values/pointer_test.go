@@ -17,7 +17,7 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrCodec = wvalues.PointerSerializer(ptrMap, revPointerMap, wvarint.Int)
+	var ptrCodec = wvalues.NewPointerSerializer(ptrMap, revPointerMap, wvarint.Int)
 
 	var listSerializer = wvalues.WrapPointer(ptrMap, revPointerMap, wvalues.NewSliceSerializer(ptrCodec))
 
@@ -110,7 +110,7 @@ func TestCyclicGraph(t *testing.T) {
 
 	var ns = &pointerNodeSerializer{}
 
-	ns.next = wvalues.PointerSerializer(ptrMap, revPointerMap, ns)
+	ns.next = wvalues.NewPointerSerializer(ptrMap, revPointerMap, ns)
 	serializer := wvalues.WrapPointer(ptrMap, revPointerMap, ns.next)
 
 	a := &pointerNode{Value: 1}
@@ -137,7 +137,7 @@ func TestCyclicGraph(t *testing.T) {
 }
 
 func TestPtrErrors(t *testing.T) {
-	serializer := wvalues.PointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarint.Int)
+	serializer := wvalues.NewPointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarint.Int)
 	if _, _, err := serializer.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty wire returned %v", err)
 	}
@@ -162,7 +162,7 @@ func TestPointerWriterErrors(t *testing.T) {
 	want := errors.New("write failed")
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 	serializer := wvalues.WrapPointer(ptrMap, revPointerMap,
-		wvalues.PointerSerializer(ptrMap, revPointerMap, wvarint.Int))
+		wvalues.NewPointerSerializer(ptrMap, revPointerMap, wvarint.Int))
 	v := 1
 	if _, err := serializer.Marshal(&v, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
@@ -173,7 +173,7 @@ func TestPointerWriterErrors(t *testing.T) {
 // writer refuses.
 func TestSkipNilAndWriteErrors(t *testing.T) {
 	pm, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	ints := wvalues.PointerSerializer(pm, revPointerMap, wvarint.Int)
+	ints := wvalues.NewPointerSerializer(pm, revPointerMap, wvarint.Int)
 	boom := errors.New("boom")
 
 	// Skipping a nil pointer consumes just the flag byte.
@@ -192,8 +192,8 @@ func TestSkipNilAndWriteErrors(t *testing.T) {
 // type it was defined with.
 func TestTypeConfusionOnTheWire(t *testing.T) {
 	pm, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	ints := wvalues.PointerSerializer(pm, revPointerMap, wvarint.Int)
-	strs := wvalues.PointerSerializer(pm, revPointerMap, wvalues.String)
+	ints := wvalues.NewPointerSerializer(pm, revPointerMap, wvarint.Int)
+	strs := wvalues.NewPointerSerializer(pm, revPointerMap, wvalues.String)
 
 	value := 1
 	var buf bytes.Buffer
@@ -237,7 +237,7 @@ func (c *pointerDeepLinkCodec) Skip(r wire.Reader) (n int, err error) { return c
 func TestReferenceDepthIsBounded(t *testing.T) {
 	pm, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 	c := &pointerDeepLinkCodec{}
-	c.ptr = wvalues.PointerSerializer(pm, revPointerMap, c)
+	c.ptr = wvalues.NewPointerSerializer(pm, revPointerMap, c)
 
 	// Each level is a mapping reference with a fresh identifier, so the base
 	// serializer decodes (and recurses) at every level.
@@ -268,7 +268,7 @@ func TestReferenceDepthIsBounded(t *testing.T) {
 
 func TestPointerCodecWireErrors(t *testing.T) {
 	newSerializer := func() wire.Serializer[*int] {
-		return wvalues.PointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarint.Int)
+		return wvalues.NewPointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarint.Int)
 	}
 
 	tests := []struct {
@@ -321,7 +321,7 @@ func TestPointerCodecWireErrors(t *testing.T) {
 
 func TestPointerCodecWriterErrors(t *testing.T) {
 	want := errors.New("write failed")
-	serializer := wvalues.PointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarint.Int)
+	serializer := wvalues.NewPointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarint.Int)
 	v := 5
 
 	if _, err := serializer.Marshal(nil, failingWriter{err: want}); !errors.Is(err, want) {

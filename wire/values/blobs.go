@@ -13,7 +13,7 @@ var String = NewStringSerializer()
 //
 // A WithLenValidator option is honoured, so a length can be bounded before it
 // is used.
-func NewStringSerializer(opts ...StringSetOption) wire.Serializer[string] {
+func NewStringSerializer(opts ...StringOption) wire.Serializer[string] {
 	o := StringOptions{}
 	ApplyStringOptions(opts, &o)
 
@@ -131,7 +131,7 @@ func SkipString(r wire.Reader, lenSerializer wire.Serializer[int]) (n int, err e
 var ByteSlice = NewByteSliceSerializer()
 
 // NewByteSliceSerializer returns a byte slice serializer whose length codec can be replaced.
-func NewByteSliceSerializer(opts ...BytesSetOption) wire.Serializer[[]byte] {
+func NewByteSliceSerializer(opts ...BytesOption) wire.Serializer[[]byte] {
 	o := BytesOptions{}
 	ApplyBytesOptions(opts, &o)
 

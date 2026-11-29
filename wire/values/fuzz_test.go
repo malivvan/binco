@@ -142,7 +142,7 @@ func FuzzPointer(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
-		ser := wvalues.WrapPointer(pm, rpm, wvalues.PointerSerializer(pm, rpm, wvarint.Int))
+		ser := wvalues.WrapPointer(pm, rpm, wvalues.NewPointerSerializer(pm, rpm, wvarint.Int))
 		_, n, err := ser.Unmarshal(bytes.NewReader(bs))
 		if n < 0 || n > len(bs) {
 			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
@@ -165,7 +165,7 @@ func FuzzPointerSlice(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
-		el := wvalues.PointerSerializer(pm, rpm, wvarint.Int)
+		el := wvalues.NewPointerSerializer(pm, rpm, wvarint.Int)
 		ser := wvalues.WrapPointer(pm, rpm, wvalues.NewSliceSerializer(el))
 		_, n, err := ser.Unmarshal(bytes.NewReader(bs))
 		if n < 0 || n > len(bs) {

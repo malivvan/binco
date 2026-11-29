@@ -187,7 +187,7 @@ the reverse.
 |---------|------|-------|
 | `varint` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
 | `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
-| `values` | bools, length-prefixed containers, pointers and arrays | per-element dispatch; `StringView`/`ByteSliceView` alias the buffer, the plain codecs copy; `PointerSerializer` keeps pointer identity |
+| `values` | bools, length-prefixed containers, pointers and arrays | per-element dispatch; `StringView`/`ByteSliceView` alias the buffer, the plain codecs copy; `NewPointerSerializer` keeps pointer identity |
 
 Siblings must agree byte for byte: `varint`/`scalar` on numbers, `values` on
 strings and blobs, buffer and wire everywhere.
@@ -218,7 +218,7 @@ names an option package of its own. Hand-written code aliases the wire libraries
 | `binco.CheckLength` / `CheckLengthElem` | every length-prefixed codec | compares against the remaining bytes without adding, so a hostile length is `ErrTruncated`, not a panic |
 | `binco.AllocHint` | slice/map/blob decoding | caps the initial allocation by the input, so five bytes cannot ask for gigabytes |
 | `binco.MaxZeroSizeElements` | containers of zero-byte elements | `ErrTooLargeLength` above the cap |
-| `binco.Depth` / `MaxDepth` | `values.PointerSerializer` | nesting per decoded value |
+| `binco.Depth` / `MaxDepth` | `values.NewPointerSerializer` | nesting per decoded value |
 | `binco.Budget` / `DecodeBudget` | nested containers and generated structs | opt-in byte/element budget, `ErrBudgetExceeded` |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
 | canonical varints | `varint` | `ErrNonCanonical` for a non-shortest encoding |

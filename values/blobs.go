@@ -13,7 +13,7 @@ var String = NewStringSerializer()
 //
 // A WithLenValidator option is honoured, so a length can be bounded before it
 // is used.
-func NewStringSerializer(opts ...StringSetOption) binco.Serializer[string] {
+func NewStringSerializer(opts ...StringOption) binco.Serializer[string] {
 	o := StringOptions{}
 	ApplyStringOptions(opts, &o)
 
@@ -128,7 +128,7 @@ var ByteSlice = NewByteSliceSerializer()
 
 // NewByteSliceSerializer returns a byte slice serializer whose length codec can
 // be replaced. A WithLenValidator option is honoured.
-func NewByteSliceSerializer(opts ...BytesSetOption) binco.Serializer[[]byte] {
+func NewByteSliceSerializer(opts ...BytesOption) binco.Serializer[[]byte] {
 	o := BytesOptions{}
 	ApplyBytesOptions(opts, &o)
 

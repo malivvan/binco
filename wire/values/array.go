@@ -17,7 +17,7 @@ import (
 // read or write out of bounds through unsafe. A WithElemValidator option is
 // honoured.
 func NewArraySerializer[T, V any](elemSerializer wire.Serializer[V],
-	opts ...ArraySetOption[V],
+	opts ...ArrayOption[V],
 ) wire.Serializer[T] {
 	o := ArrayOptions[V]{}
 	ApplyArrayOptions(opts, &o)

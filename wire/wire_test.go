@@ -170,7 +170,7 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrSerializer = wvalues.PointerSerializer(ptrMap, revPointerMap, wvarint.Int)
+	var ptrSerializer = wvalues.NewPointerSerializer(ptrMap, revPointerMap, wvarint.Int)
 
 	var listSerializer = wvalues.WrapPointer(ptrMap, revPointerMap, wvalues.NewSliceSerializer(ptrSerializer))
 

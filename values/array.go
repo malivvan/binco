@@ -19,7 +19,7 @@ import (
 // A WithElemValidator option is honoured; a WithLenSerializer option replaces
 // the length codec.
 func NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
-	opts ...ArraySetOption[V],
+	opts ...ArrayOption[V],
 ) binco.Serializer[T] {
 	o := ArrayOptions[V]{}
 	ApplyArrayOptions(opts, &o)

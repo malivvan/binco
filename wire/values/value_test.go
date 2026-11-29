@@ -582,38 +582,38 @@ func TestUnmarshalValidSliceWire(t *testing.T) {
 	reject := binco.ValidatorFn[int](func(int) error { return binco.ErrWrongFormat })
 
 	// A clean decode.
-	v, _, err := wvalues.UnmarshalValidSlice[int](wvarint.Int, wvarint.PositiveInt, nil, nil, reader(1, 2))
+	v, _, err := wvalues.UnmarshalSliceValidated[int](wvarint.Int, wvarint.PositiveInt, nil, nil, reader(1, 2))
 	if err != nil || len(v) != 1 || v[0] != 1 {
 		t.Fatalf("valid decode = (%v, %v)", v, err)
 	}
 	// A fixed-width element takes the bulk path when no element validator is set.
-	if v, _, err := wvalues.UnmarshalValidSlice[int32](wscalar.Int32, wvarint.PositiveInt, nil, nil,
+	if v, _, err := wvalues.UnmarshalSliceValidated[int32](wscalar.Int32, wvarint.PositiveInt, nil, nil,
 		bytes.NewReader([]byte{1, 4, 0, 0, 0})); err != nil || len(v) != 1 || v[0] != 4 {
 		t.Fatalf("fixed-width decode = (%v, %v)", v, err)
 	}
-	if _, _, err := wvalues.UnmarshalValidSlice[int](wvarint.Int, wvarint.PositiveInt, reject, nil, reader(1, 2)); !errors.Is(err, binco.ErrWrongFormat) {
+	if _, _, err := wvalues.UnmarshalSliceValidated[int](wvarint.Int, wvarint.PositiveInt, reject, nil, reader(1, 2)); !errors.Is(err, binco.ErrWrongFormat) {
 		t.Fatalf("length validator = %v, want ErrWrongFormat", err)
 	}
-	if _, _, err := wvalues.UnmarshalValidSlice[int](wvarint.Int, wvarint.PositiveInt, nil, reject, reader(1, 2)); !errors.Is(err, binco.ErrWrongFormat) {
+	if _, _, err := wvalues.UnmarshalSliceValidated[int](wvarint.Int, wvarint.PositiveInt, nil, reject, reader(1, 2)); !errors.Is(err, binco.ErrWrongFormat) {
 		t.Fatalf("element validator = %v, want ErrWrongFormat", err)
 	}
-	if _, _, err := wvalues.UnmarshalValidSlice[int](failingElemSerializer{err: boom}, wvarint.PositiveInt, nil, nil, reader(1)); !errors.Is(err, boom) {
+	if _, _, err := wvalues.UnmarshalSliceValidated[int](failingElemSerializer{err: boom}, wvarint.PositiveInt, nil, nil, reader(1)); !errors.Is(err, boom) {
 		t.Fatalf("element decoder = %v, want %v", err, boom)
 	}
-	if _, _, err := wvalues.UnmarshalValidSlice[int](wvarint.Int, wvarint.Int, nil, nil, reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
+	if _, _, err := wvalues.UnmarshalSliceValidated[int](wvarint.Int, wvarint.Int, nil, nil, reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative length = %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := wvalues.UnmarshalValidSlice[int](wvarint.Int, wvarint.PositiveInt, nil, nil, reader()); !errors.Is(err, io.EOF) {
+	if _, _, err := wvalues.UnmarshalSliceValidated[int](wvarint.Int, wvarint.PositiveInt, nil, nil, reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("empty wire = %v, want io.EOF", err)
 	}
 
 	zeroBytes := binco.Encode(bvarint.PositiveInt, 3)
-	if v, _, err := wvalues.UnmarshalValidSlice[struct{}](zeroWire{}, wvarint.PositiveInt, nil, nil,
+	if v, _, err := wvalues.UnmarshalSliceValidated[struct{}](zeroWire{}, wvarint.PositiveInt, nil, nil,
 		bytes.NewReader(zeroBytes)); err != nil || len(v) != 3 {
 		t.Fatalf("zero-size elements = (%v, %v)", v, err)
 	}
 	capped := binco.Encode(bvarint.PositiveInt, binco.MaxZeroSizeElements+1)
-	if _, _, err := wvalues.UnmarshalValidSlice[struct{}](zeroWire{}, wvarint.PositiveInt, nil, nil,
+	if _, _, err := wvalues.UnmarshalSliceValidated[struct{}](zeroWire{}, wvarint.PositiveInt, nil, nil,
 		bytes.NewReader(capped)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("zero-size elements above the cap = %v, want ErrTooLargeLength", err)
 	}

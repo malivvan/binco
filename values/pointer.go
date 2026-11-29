@@ -10,7 +10,7 @@ import (
 )
 
 // This file holds the two pointer codecs: NewPtrSerializer, which encodes nil
-// as a flag byte and copies the pointed-to value, and PointerSerializer, which
+// as a flag byte and copies the pointed-to value, and NewPointerSerializer, which
 // writes a shared value once and refers to it by identifier so that identity
 // and cycles survive the round trip. WrapPointer resets the maps of the second
 // one around every operation.
@@ -118,7 +118,7 @@ func (s ptrCodec[T]) Skip(bs []byte) (n int, err error) {
 	return 1 + n, err
 }
 
-// PointerSerializer returns a pointer serializer that writes the pointed-to data once and refers to it by identifier afterwards.
+// NewPointerSerializer returns a pointer serializer that writes the pointed-to data once and refers to it by identifier afterwards.
 //
 // Every identifier remembers the type it was decoded as, and a reference is
 // only resolved when that type matches the field that reads it. A payload can
@@ -126,7 +126,7 @@ func (s ptrCodec[T]) Skip(bs []byte) (n int, err error) {
 // binco.ErrPointerTypeMismatch instead of being cast with unsafe.Pointer.
 // Share one pair of maps between all codecs of a value and wrap the outermost
 // one with WrapPointer.
-func PointerSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
+func NewPointerSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	baseSerializer binco.Serializer[T],
 ) binco.Serializer[*T] {
 	return mappedPtrCodec[T]{ptrMap, revPointerMap, baseSerializer, reflect.TypeFor[T]()}

@@ -11,7 +11,7 @@ import (
 )
 
 // This file holds the two pointer codecs: NewPtrSerializer, which writes a nil
-// flag and copies the pointed-to value, and PointerSerializer, which writes a
+// flag and copies the pointed-to value, and NewPointerSerializer, which writes a
 // shared value once and refers to it by identifier so that identity and cycles
 // survive the round trip. WrapPointer resets the maps of the second one around
 // every operation.
@@ -128,13 +128,13 @@ func (s ptrCodec[T]) Skip(r wire.Reader) (n int, err error) {
 	return
 }
 
-// PointerSerializer returns a pointer serializer that writes the pointed-to data once and refers to it by identifier afterwards.
+// NewPointerSerializer returns a pointer serializer that writes the pointed-to data once and refers to it by identifier afterwards.
 //
 // Every identifier remembers the type it was decoded as, and a reference is
 // only resolved when that type matches the field that reads it, so a payload
 // cannot turn an *int into a *string. Share one pair of maps between all codecs
 // of a value and wrap the outermost one with WrapPointer.
-func PointerSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
+func NewPointerSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	baseSerializer wire.Serializer[T],
 ) wire.Serializer[*T] {
 	return mappedPtrCodec[T]{ptrMap, revPointerMap, baseSerializer, reflect.TypeFor[T]()}

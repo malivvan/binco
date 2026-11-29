@@ -12,7 +12,7 @@ import (
 //
 // Length and element validators passed through opts are honoured; there is no
 // separate constructor to remember.
-func NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...SliceSetOption[T]) binco.Serializer[[]T] {
+func NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...SliceOption[T]) binco.Serializer[[]T] {
 	o := SliceOptions[T]{}
 	ApplySliceOptions(opts, &o)
 
@@ -64,7 +64,7 @@ type checkedList[T any] struct {
 }
 
 func (s checkedList[T]) Unmarshal(bs []byte) (v []T, n int, err error) {
-	return UnmarshalValidSlice(bs, s.ElemSerializer, s.LenSerializer, s.lenVl, s.elemVl)
+	return UnmarshalSliceValidated(bs, s.ElemSerializer, s.LenSerializer, s.lenVl, s.elemVl)
 }
 
 // MarshalSlice writes v, prefixed by its length, into bs.
@@ -207,8 +207,8 @@ func SkipSlice[T any](bs []byte, elemSerializer binco.Serializer[T],
 	return
 }
 
-// UnmarshalValidSlice decodes a slice and validates its length and elements.
-func UnmarshalValidSlice[T any](bs []byte, elemSerializer binco.Serializer[T],
+// UnmarshalSliceValidated decodes a slice and validates its length and elements.
+func UnmarshalSliceValidated[T any](bs []byte, elemSerializer binco.Serializer[T],
 	lenSerializer binco.Serializer[int], lenVl binco.Validator[int],
 	elemVl binco.Validator[T],
 ) (v []T, n int, err error) {

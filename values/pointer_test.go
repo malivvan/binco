@@ -15,7 +15,7 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrCodec = values.PointerSerializer(ptrMap, revPointerMap, varint.Int)
+	var ptrCodec = values.NewPointerSerializer(ptrMap, revPointerMap, varint.Int)
 
 	var listSerializer = values.WrapPointer(ptrMap, revPointerMap, values.NewSliceSerializer(ptrCodec))
 
@@ -107,7 +107,7 @@ func TestCyclicGraph(t *testing.T) {
 
 	var ns = &pointerNodeSerializer{}
 
-	ns.next = values.PointerSerializer(ptrMap, revPointerMap, ns)
+	ns.next = values.NewPointerSerializer(ptrMap, revPointerMap, ns)
 	serializer := values.WrapPointer(ptrMap, revPointerMap, ns.next)
 
 	a := &pointerNode{Value: 1}
@@ -134,7 +134,7 @@ func TestCyclicGraph(t *testing.T) {
 }
 
 func TestPtrErrors(t *testing.T) {
-	serializer := values.PointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
+	serializer := values.NewPointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
 	if _, _, err := serializer.Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v", err)
 	}
@@ -183,7 +183,7 @@ func (c *pointerChainCodec) Skip(bs []byte) (n int, err error) { return c.ptr.Sk
 func TestSkipBoundsTheReferenceDepth(t *testing.T) {
 	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 	c := &pointerChainCodec{}
-	c.ptr = values.PointerSerializer(ptrMap, revPointerMap, c)
+	c.ptr = values.NewPointerSerializer(ptrMap, revPointerMap, c)
 
 	// Each level is a mapping reference with a fresh identifier, which makes the
 	// base serializer decode (and therefore recurse) at every level.
@@ -205,7 +205,7 @@ func TestSkipBoundsTheReferenceDepth(t *testing.T) {
 
 func TestPointerSerializerErrors(t *testing.T) {
 	newSerializer := func() binco.Serializer[*int] {
-		return values.PointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
+		return values.NewPointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
 	}
 
 	tests := []struct {
@@ -257,7 +257,7 @@ func TestPointerSerializerErrors(t *testing.T) {
 }
 
 func TestPointerSerializerNil(t *testing.T) {
-	serializer := values.PointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
+	serializer := values.NewPointerSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varint.Int)
 
 	bs := binco.Encode(serializer, (*int)(nil))
 	if len(bs) != 1 || bs[0] != byte(binco.PointerNil) {
@@ -281,8 +281,8 @@ func TestTypeConfusionIsRejected(t *testing.T) {
 	ptrMap := binco.NewPointerMap()
 	revPointerMap := binco.NewReversePointerMap()
 
-	intSerializer := values.PointerSerializer(ptrMap, revPointerMap, varint.Int)
-	stringSerializer := values.PointerSerializer(ptrMap, revPointerMap, values.String)
+	intSerializer := values.NewPointerSerializer(ptrMap, revPointerMap, varint.Int)
+	stringSerializer := values.NewPointerSerializer(ptrMap, revPointerMap, values.String)
 
 	// Define identifier 0 as an *int.
 	v, _, err := intSerializer.Unmarshal([]byte{byte(binco.PointerMapping), 0, 10})
@@ -328,8 +328,8 @@ func TestSameAddressDifferentTypes(t *testing.T) {
 	ptrMap := binco.NewPointerMap()
 	revPointerMap := binco.NewReversePointerMap()
 
-	innerSerializer := values.PointerSerializer(ptrMap, revPointerMap, pointerInnerValueSer{})
-	intSerializer := values.PointerSerializer(ptrMap, revPointerMap, varint.Int64)
+	innerSerializer := values.NewPointerSerializer(ptrMap, revPointerMap, pointerInnerValueSer{})
+	intSerializer := values.NewPointerSerializer(ptrMap, revPointerMap, varint.Int64)
 
 	o := &pointerInner{Value: 7}
 	bs := make([]byte, innerSerializer.Size(o))
@@ -367,7 +367,7 @@ func TestReferenceDepthIsBounded(t *testing.T) {
 	revPointerMap := binco.NewReversePointerMap()
 
 	ns := &pointerNodeSerializer{}
-	ns.next = values.PointerSerializer(ptrMap, revPointerMap, ns)
+	ns.next = values.NewPointerSerializer(ptrMap, revPointerMap, ns)
 
 	// Each level is a PointerMapping flag, a fresh identifier and a value byte.
 	depth := binco.MaxDepth + 2

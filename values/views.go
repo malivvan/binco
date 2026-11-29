@@ -23,7 +23,7 @@ var StringView = NewStringViewSerializer()
 // A WithStringLenValidator option is honoured. The decoded string aliases the
 // input buffer: it is only valid while that buffer is, and the buffer must not
 // be reused or modified. Use String when the value outlives the buffer.
-func NewStringViewSerializer(opts ...StringSetOption) binco.Serializer[string] {
+func NewStringViewSerializer(opts ...StringOption) binco.Serializer[string] {
 	o := StringOptions{}
 	ApplyStringOptions(opts, &o)
 
@@ -117,7 +117,7 @@ var ByteSliceView = NewByteSliceViewSerializer()
 // The decoded slice aliases the input buffer; do not modify it and do not reuse
 // the buffer while the slice is alive. Use ByteSlice when the value outlives
 // the buffer.
-func NewByteSliceViewSerializer(opts ...BytesSetOption) binco.Serializer[[]byte] {
+func NewByteSliceViewSerializer(opts ...BytesOption) binco.Serializer[[]byte] {
 	o := BytesOptions{}
 	ApplyBytesOptions(opts, &o)
 

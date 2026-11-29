@@ -117,7 +117,7 @@ func FuzzPointer(f *testing.F) {
 		ptrMap := binco.NewPointerMap()
 		revPointerMap := binco.NewReversePointerMap()
 		serializer := values.WrapPointer(ptrMap, revPointerMap,
-			values.PointerSerializer(ptrMap, revPointerMap, varint.Int))
+			values.NewPointerSerializer(ptrMap, revPointerMap, varint.Int))
 
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {
@@ -142,7 +142,7 @@ func FuzzPointerSlice(f *testing.F) {
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		ptrMap := binco.NewPointerMap()
 		revPointerMap := binco.NewReversePointerMap()
-		element := values.PointerSerializer(ptrMap, revPointerMap, varint.Int)
+		element := values.NewPointerSerializer(ptrMap, revPointerMap, varint.Int)
 		serializer := values.WrapPointer(ptrMap, revPointerMap, values.NewSliceSerializer(element))
 
 		_, n, err := serializer.Unmarshal(bs)

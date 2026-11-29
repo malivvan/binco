@@ -18,7 +18,7 @@ import (
 // assignment. The generator rejects map[any]T for that reason; a hand-written
 // union key codec has to make the same choice.
 func NewMapSerializer[T comparable, V any](keySerializer wire.Serializer[T],
-	valueSerializer wire.Serializer[V], opts ...MapSetOption[T, V],
+	valueSerializer wire.Serializer[V], opts ...MapOption[T, V],
 ) wire.Serializer[map[T]V] {
 	o := MapOptions[T, V]{}
 	ApplyMapOptions(opts, &o)
@@ -47,7 +47,7 @@ func newMapSerializer[T comparable, V any](dict dictCodec[T, V],
 // entries by their encoded key bytes before writing them; the wire format is
 // otherwise identical and decodes with any map codec.
 func NewSortedMapSerializer[T comparable, V any](keySerializer wire.Serializer[T],
-	valueSerializer wire.Serializer[V], opts ...MapSetOption[T, V],
+	valueSerializer wire.Serializer[V], opts ...MapOption[T, V],
 ) wire.Serializer[map[T]V] {
 	o := MapOptions[T, V]{}
 	ApplyMapOptions(opts, &o)

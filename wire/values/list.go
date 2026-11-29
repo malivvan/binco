@@ -13,7 +13,7 @@ import (
 //
 // Length and element validators passed through opts are honoured; there is no
 // separate constructor to remember.
-func NewSliceSerializer[T any](elemSerializer wire.Serializer[T], opts ...SliceSetOption[T]) wire.Serializer[[]T] {
+func NewSliceSerializer[T any](elemSerializer wire.Serializer[T], opts ...SliceOption[T]) wire.Serializer[[]T] {
 	o := SliceOptions[T]{}
 	ApplySliceOptions(opts, &o)
 
@@ -65,7 +65,7 @@ type checkedList[T any] struct {
 }
 
 func (s checkedList[T]) Unmarshal(r wire.Reader) (v []T, n int, err error) {
-	return UnmarshalValidSlice(s.elemSerializer, s.lenSerializer, s.lenVl, s.elemVl, r)
+	return UnmarshalSliceValidated(s.elemSerializer, s.lenSerializer, s.lenVl, s.elemVl, r)
 }
 
 // rawBytes returns the memory of v as bytes, which is the wire form of a fixed
@@ -227,8 +227,8 @@ func SkipSlice[T any](elemSerializer wire.Serializer[T],
 	return
 }
 
-// UnmarshalValidSlice reads a slice and validates its length and elements.
-func UnmarshalValidSlice[T any](elemSerializer wire.Serializer[T],
+// UnmarshalSliceValidated reads a slice and validates its length and elements.
+func UnmarshalSliceValidated[T any](elemSerializer wire.Serializer[T],
 	lenSerializer wire.Serializer[int], lenVl binco.Validator[int],
 	elemVl binco.Validator[T], r wire.Reader) (v []T, n int, err error) {
 	length, n, err := lenSerializer.Unmarshal(r)

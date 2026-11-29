@@ -399,7 +399,7 @@ type Serializer[T any] interface {
 
 Codecs are values, not functions with hidden state. The exported ones are
 package-level variables (`varint.Int`, `values.String`, `scalar.Uint64`,
-`scalar.Int32`, ...) and constructors (`values.NewSliceSerializer`, `values.PointerSerializer`,
+`scalar.Int32`, ...) and constructors (`values.NewSliceSerializer`, `values.NewPointerSerializer`,
 `values.NewTypedSerializer`, ...). Because the interface is generic, codecs combine: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
@@ -1101,7 +1101,7 @@ Decode with a validator to keep the pair consistent.
 
 A plain pointer codec writes every pointer by value: two fields pointing at
 the same value store it twice, and a cycle cannot be encoded at all. Pointer
-mapping (`values.PointerSerializer`) assigns an id to each pointer and writes the
+mapping (`values.NewPointerSerializer`) assigns an id to each pointer and writes the
 pointed-to data only the first time; later occurrences are the mapping flag plus
 the id.
 
@@ -1151,14 +1151,14 @@ func MakeEmbeddedPtrsSerializer() binco.Serializer[EmbeddedPtrs] {
 }
 
 func newTwoPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) twoPtrsSerializer {
-	return twoPtrsSerializer{strPtrSerializer: values.PointerSerializer(ptrMap, revPointerMap, values.String)}
+	return twoPtrsSerializer{strPtrSerializer: values.NewPointerSerializer(ptrMap, revPointerMap, values.String)}
 }
 
 func newEmbeddedPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) embeddedPtrsSerializer {
 	return embeddedPtrsSerializer{
 
 		twoSerializer:  newTwoPtrsSerializer(ptrMap, revPointerMap),
-		ptr3Serializer: values.PointerSerializer(ptrMap, revPointerMap, values.String),
+		ptr3Serializer: values.NewPointerSerializer(ptrMap, revPointerMap, values.String),
 	}
 }
 
@@ -1339,7 +1339,7 @@ bookkeeping per pointer.
 ### 6.8 Cycles linked lists trees graphs
 
 A cycle is a pointer graph where following pointers returns to a node. The
-plain pointer codec cannot represent it; `values.PointerSerializer` can, because
+plain pointer codec cannot represent it; `values.NewPointerSerializer` can, because
 the second visit is written as an id. Each element is written once, and the back references become
 ids.
 
@@ -1471,7 +1471,7 @@ func newLinkedListSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *bin
 	)
 
 	elem = elemSerializer[T]{valSerializer: valSerializer, elemPtrSerializer: &elemPtrSerializer}
-	elemPtrSerializer = values.PointerSerializer(ptrMap, revPointerMap, elem)
+	elemPtrSerializer = values.NewPointerSerializer(ptrMap, revPointerMap, elem)
 
 	return linkedListSerializer[T]{elemPtrSerializer: elemPtrSerializer}
 }
@@ -1776,8 +1776,8 @@ func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
 		edge   = edgeSerializer[T, V]{vertexPtrSerializer: &vertexPtrSerializer}
 		vertex = vertexSerializer[T, V]{valSerializer: valSerializer, edgesSerializer: &edgesSerializer}
 	)
-	edgePtrSerializer = values.PointerSerializer(ptrMap, revPointerMap, edge)
-	vertexPtrSerializer = values.PointerSerializer(ptrMap, revPointerMap, vertex)
+	edgePtrSerializer = values.NewPointerSerializer(ptrMap, revPointerMap, edge)
+	vertexPtrSerializer = values.NewPointerSerializer(ptrMap, revPointerMap, vertex)
 
 	edgesSerializer = values.NewMapSerializer(keySerializer, edgePtrSerializer)
 	verticesSerializer = values.NewMapSerializer(keySerializer, vertexPtrSerializer)
@@ -1956,10 +1956,10 @@ skipped: 45 bytes
 ```
 
 **Trees.** A tree with parent pointers has the same shape: use
-`values.PointerSerializer` for the parent and child pointers, and leave the root's
+`values.NewPointerSerializer` for the parent and child pointers, and leave the root's
 parent nil.
 
-**Depth.** `values.PointerSerializer` writes data the first time it meets a
+**Depth.** `values.NewPointerSerializer` writes data the first time it meets a
 pointer, so a value is
 written and read once. Recursion is bounded by `binco.MaxDepth`; a
 pathologically deep graph reports `binco.ErrTooDeep` instead of exhausting the
@@ -3978,9 +3978,9 @@ allocates a new slice each time).
 * **The plain pointer codec counts nesting in an atomic.** `values.NewPtrSerializer`
   keeps one atomic counter per serializer to bound recursion; it stays free of
   data races, and only extremely deep *concurrent* nesting (tens of thousands of
-  levels at once) could reach the limit. `values.PointerSerializer` counts per
+  levels at once) could reach the limit. `values.NewPointerSerializer` counts per
   decoded value instead.
-* **`values.PointerSerializer` is stateful.** The maps are per-value state, so
+* **`values.NewPointerSerializer` is stateful.** The maps are per-value state, so
   each goroutine needs its own maps and its own wrapper:
 
   ```go
@@ -5261,7 +5261,7 @@ limited := binco.ValidatorFn[int](func(n int) error {
 })
 ```
 
-**Pointer maps** (used by `values.PointerSerializer`)
+**Pointer maps** (used by `values.NewPointerSerializer`)
 
 ```go
 ptrMap := binco.NewPointerMap()           // Put(unsafe.Pointer, reflect.Type) int,
@@ -5349,17 +5349,17 @@ values.Bool
 values.String, values.StringView
 values.ByteSlice, values.ByteSliceView
 
-values.NewStringSerializer(opts ...values.StringSetOption)         // string
-values.NewStringViewSerializer(opts ...values.StringSetOption)     // string, aliasing
-values.NewByteSliceSerializer(opts ...values.BytesSetOption)      // []byte
-values.NewByteSliceViewSerializer(opts ...values.BytesSetOption)  // []byte, aliasing
+values.NewStringSerializer(opts ...values.StringOption)         // string
+values.NewStringViewSerializer(opts ...values.StringOption)     // string, aliasing
+values.NewByteSliceSerializer(opts ...values.BytesOption)      // []byte
+values.NewByteSliceViewSerializer(opts ...values.BytesOption)  // []byte, aliasing
 values.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
 
-values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...values.SliceSetOption[T])
+values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...values.SliceOption[T])
 values.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
-	valueSerializer binco.Serializer[V], opts ...values.MapSetOption[T, V])
+	valueSerializer binco.Serializer[V], opts ...values.MapOption[T, V])
 values.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
-	opts ...values.ArraySetOption[V])
+	opts ...values.ArrayOption[V])
 ```
 
 Every constructor honours the validators it is given, so there is one way to
@@ -5377,7 +5377,7 @@ Building blocks for hand-written codecs:
 values.MarshalString, values.SizeString, values.SkipString
 values.MarshalByteSlice, values.SizeByteSlice, values.SkipByteSlice
 values.MarshalSlice, values.UnmarshalSlice, values.SizeSlice, values.SkipSlice
-values.UnmarshalValidSlice
+values.UnmarshalSliceValidated
 values.SkipBool
 ```
 
@@ -5415,13 +5415,13 @@ element type and panics with `binco.ErrWrongArrayType` if they do not; decoding
 then fills the array memory in place instead of going through a temporary slice.
 
 **Pointer identity.** `values.NewPtrSerializer` writes a pointer by value;
-`values.PointerSerializer` writes the pointed-to data once and refers to it by
+`values.NewPointerSerializer` writes the pointed-to data once and refers to it by
 identifier afterwards, so shared references and cycles survive the round trip:
 
 ```go
 ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 
-ptrCodec := values.PointerSerializer(ptrMap, revPointerMap, baseCodec) // *Base
+ptrCodec := values.NewPointerSerializer(ptrMap, revPointerMap, baseCodec) // *Base
 wrapped := values.WrapPointer(ptrMap, revPointerMap, anyCodec) // resets the maps per call
 ```
 
@@ -5604,7 +5604,7 @@ serializer.UnmarshalData(bs) / serializer.SkipData(bs)
 
 // Pointer identity
 ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-values.PointerSerializer(ptrMap, revPointerMap, base) // base by identity
+values.NewPointerSerializer(ptrMap, revPointerMap, base) // base by identity
 values.WrapPointer(ptrMap, revPointerMap, outer)      // clears the maps per call
 
 // Zero copy
@@ -5940,7 +5940,7 @@ value. An id remembers the type it was decoded as, and a reference is only
 resolved when that type matches: a payload cannot make a `*string` out of an
 `*int`, and the mismatch is reported as `binco.ErrPointerTypeMismatch`.
 
-Both pointer codecs bound their recursion. `values.PointerSerializer` counts depth per decoded
+Both pointer codecs bound their recursion. `values.NewPointerSerializer` counts depth per decoded
 value and stops at `binco.MaxDepth` (1000); the plain pointer codec shares one
 atomic counter per serializer and stops at `binco.MaxPointerDepth` (10000). A
 payload of nested pointers therefore returns `binco.ErrTooDeep` instead of
@@ -6119,7 +6119,7 @@ consumes one value. Check the returned `n` if you require the payload to be
 fully consumed.
 
 **Does pointer identity work with the wire API?** Yes: `wire/values` has the same
-`PointerSerializer` and `WrapPointer`, and the same rules apply.
+`NewPointerSerializer` and `WrapPointer`, and the same rules apply.
 
 **Is the generated code stable across versions?** The format is; the generated
 source can change when the generator improves. Commit the generated file and
