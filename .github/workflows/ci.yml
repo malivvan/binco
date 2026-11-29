@@ -298,13 +298,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: cmd/go.mod
+          go-version-file: go.mod
           cache: true
-          cache-dependency-path: cmd/go.mod
+          cache-dependency-path: go.mod
       - run: make cli-portable
 
-  # The CLI is a nested module (cmd/go.mod), so the root ./... patterns do not
-  # see it. This job builds, vets and tests it through the Makefile; the
+  # This job builds, vets and tests it through the Makefile; the
   # end-to-end test compiles a throwaway module against the working tree.
   test-cli:
     name: Test CLI (cmd)
@@ -317,9 +316,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: cmd/go.mod
+          go-version-file: go.mod
           cache: true
-          cache-dependency-path: cmd/go.mod
+          cache-dependency-path: go.mod
 
       - name: Build
         run: make cli-build
@@ -360,7 +359,7 @@ jobs:
           tag_version="$GITHUB_REF_NAME"
           required_version="$(cd cmd && go list -m -f '{{.Version}}' github.com/malivvan/binco)"
           if [ "$required_version" != "$tag_version" ]; then
-            echo "::error::cmd/go.mod requires binco v${required_version}, but this is tag ${GITHUB_REF_NAME}"
+            echo "::error::go.mod requires binco v${required_version}, but this is tag ${GITHUB_REF_NAME}"
             exit 1
           fi
 
@@ -438,9 +437,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: cmd/go.mod
+          go-version-file: go.mod
           cache: true
-          cache-dependency-path: cmd/go.mod
+          cache-dependency-path: go.mod
 
       - name: Build every supported target
         shell: bash
