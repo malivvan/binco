@@ -28,21 +28,21 @@ func TestParseOptions(t *testing.T) {
 		{
 			name: "single dash long flags",
 			args: []string{
-				"-debug", "-dry-run", "-scan", "-verbose", "-o=out.go", "./...",
+				"-debug", "-dry-run", "-check", "-scan", "-verbose", "-o=out.go", "./...",
 			},
 			want: cliOptions{
-				debug: true, dryRun: true, scan: true, verbose: true,
+				debug: true, dryRun: true, check: true, scan: true, verbose: true,
 				outName: "out.go", selector: "./...",
 			},
 		},
 		{
 			name: "double dash flags",
 			args: []string{
-				"--debug", "--dry-run", "--scan", "--verbose",
+				"--debug", "--dry-run", "--check", "--scan", "--verbose",
 				"--output", "out.go", ".",
 			},
 			want: cliOptions{
-				debug: true, dryRun: true, scan: true, verbose: true,
+				debug: true, dryRun: true, check: true, scan: true, verbose: true,
 				outName: "out.go", selector: ".",
 			},
 		},

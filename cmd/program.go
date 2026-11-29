@@ -16,12 +16,12 @@ import (
 // both the target package and github.com/malivvan/binco/emitter through the
 // user's go.mod. The scratch directory is removed unless debug is set and the
 // run is not dry: a dry run must not leave anything behind.
-func runProgram(ctx context.Context, pkg *Package, src []byte, debug, dry bool) ([]byte, error) {
+func runProgram(ctx context.Context, pkg *Package, src []byte, debug, readOnly bool) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "binco-gen-*")
 	if err != nil {
 		return nil, err
 	}
-	keep := debug && !dry
+	keep := debug && !readOnly
 	if !keep {
 		defer func() { _ = os.RemoveAll(dir) }()
 	}
@@ -36,7 +36,7 @@ func runProgram(ctx context.Context, pkg *Package, src []byte, debug, dry bool) 
 	}
 
 	args := []string{"run"}
-	if dry {
+	if readOnly {
 		// Resolving the ad-hoc program must not add entries to go.mod/go.sum.
 		args = append(args, "-mod=readonly")
 	}

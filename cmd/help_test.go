@@ -30,6 +30,7 @@ func TestHelpDocumentsCommentFormat(t *testing.T) {
 		"TYPE REFERENCES",
 		"EXAMPLES",
 		"stream, unsafe, notunsafe",
+		"-check",
 		"path=<import path>",
 		"anydefined=<ref,...>",
 		"definedimpls=<ref,...>",

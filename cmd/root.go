@@ -33,6 +33,7 @@ func moduleVersion(info *debug.BuildInfo, fallback string) string {
 type cliOptions struct {
 	debug    bool
 	dryRun   bool
+	check    bool
 	scan     bool
 	verbose  bool
 	version  bool
@@ -57,9 +58,9 @@ an import path, a wildcard or "all". It defaults to ".".
 
 Flags accept both the Go-style single-dash spelling and the GNU double-dash
 one: -debug and --debug are the same, and -o is the shorthand of -output.
--dry-run and -scan are read-only: they write no generated file, no
+-dry-run, -check and -scan are read-only: they write no generated file, no
 binco.failed.gen.go and no kept generator, and they run the go tool with
--mod=readonly.
+-mod=readonly. -check exits nonzero when a generated file is stale or missing.
 
 COMMENT FORMAT
 
@@ -232,6 +233,8 @@ func newFlagSet(opts *cliOptions) *flag.FlagSet {
 		"keep the temporary generator program; continue after a failing package")
 	fs.BoolVar(&opts.dryRun, "dry-run", false,
 		"report what would be generated without writing any file")
+	fs.BoolVar(&opts.check, "check", false,
+		"verify that generated files are up to date without writing")
 	fs.BoolVar(&opts.scan, "scan", false,
 		"scan for encodings binco could replace instead of generating")
 	fs.BoolVar(&opts.verbose, "verbose", false,

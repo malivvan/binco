@@ -38,6 +38,10 @@ func run(args []string) int {
 	}
 	setupLogger(opts.verbose)
 
+	if opts.check && (opts.dryRun || opts.scan) {
+		fmt.Fprintln(os.Stderr, "binco: -check cannot be combined with -dry-run or -scan")
+		return 2
+	}
 	ctx := context.Background()
 	if opts.scan {
 		err = runScan(ctx, opts.selector)
@@ -45,6 +49,7 @@ func run(args []string) int {
 		err = runGenerate(ctx, opts.selector, opts.outName, generateOptions{
 			Debug: opts.debug,
 			Dry:   opts.dryRun,
+			Check: opts.check,
 		})
 	}
 	if err != nil {

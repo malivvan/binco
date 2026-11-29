@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"io/fs"
 	"os"
@@ -250,5 +251,63 @@ func TestEndToEndEmptyPackage(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(pkgDir, "binco.gen.go")); !os.IsNotExist(err) {
 		t.Fatalf("a package without directives produced a file: %v", err)
+	}
+}
+
+// TestCheckMode covers the read-only -check workflow: missing, up to date, and
+// stale files.
+func TestCheckMode(t *testing.T) {
+	skipIfCrossCompiled(t)
+	moduleDir := newTestModule(t)
+	pkgDir := writeTestPackage(t, moduleDir)
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Chdir(moduleDir)
+
+	ctx := context.Background()
+	gen := filepath.Join(pkgDir, "binco.gen.go")
+
+	if err := runGenerate(ctx, "./...", "binco.gen.go", generateOptions{Check: true}); err == nil {
+		t.Fatal("check reported a missing generated file as up to date")
+	}
+	if _, err := os.Stat(gen); !os.IsNotExist(err) {
+		t.Fatalf("check wrote %s", gen)
+	}
+
+	if err := runGenerate(ctx, "./...", "binco.gen.go", generateOptions{}); err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	before, err := os.ReadFile(gen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runGenerate(ctx, "./...", "binco.gen.go", generateOptions{Check: true}); err != nil {
+		t.Fatalf("check on an up-to-date file: %v", err)
+	}
+	after, err := os.ReadFile(gen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("check changed the generated file")
+	}
+
+	typesPath := filepath.Join(pkgDir, "types.go")
+	typesSrc, err := os.ReadFile(typesPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	typesSrc = append(typesSrc, []byte("\n//binco:typed\ntype Extra struct{ N int }\n")...)
+	if err = os.WriteFile(typesPath, typesSrc, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err = runGenerate(ctx, "./...", "binco.gen.go", generateOptions{Check: true}); err == nil {
+		t.Fatal("check reported a stale generated file as up to date")
+	}
+	afterStale, err := os.ReadFile(gen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, afterStale) {
+		t.Fatal("check wrote a stale generated file")
 	}
 }

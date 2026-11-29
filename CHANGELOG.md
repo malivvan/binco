@@ -9,6 +9,12 @@ from it.
 
 ### Added
 
+- CLI flag `-check`: renders the generated file, compares it byte for byte with
+  the committed file, writes nothing, and exits nonzero when a file is stale or
+  missing.
+
+### Added
+
 - CLI support for concrete generic instantiations:
   `//binco:instances=Pair[int,string]:PairIntString` on a generic struct or
   defined type generates a serializer for each listed instantiation.

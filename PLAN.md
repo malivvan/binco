@@ -2361,3 +2361,5 @@ steps in each task.
   twins, classifier/scanner/generator support, tests and CHANGELOG entry.
 - [x] REL-02 — repeatable `instances=TypeRef[:Name]` type directive, generic
   declaration validation, per-instance rendering and tests.
+- [x] REL-09 — `-check` read-only mode with missing/up-to-date/stale handling,
+  conflict checks, help flag and end-to-end tests.
