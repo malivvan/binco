@@ -5,27 +5,27 @@
 		{{- range $name, $ad := .Map }}
 {{- /* string type */}}
 			{{- if eq $ad.Kind.String "string" }}
-				{{ $name }} = value.NewStringSerializer({{ Serializer.StringOpts $ad }})
+				{{ $name }} = values.NewStringSerializer({{ Serializer.StringOpts $ad }})
 			{{- end }}
 {{- /* array type */}}
 			{{- if eq $ad.Kind.String "array" }}
-				{{ $name }} = value.NewArraySerializer[{{ Serializer.RelName $ad.ArrType }}]({{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.ArrayOpts $ad) }})
+				{{ $name }} = values.NewArraySerializer[{{ Serializer.RelName $ad.ArrType }}]({{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.ArrayOpts $ad) }})
 			{{- end }}
 {{- /* byte slice type */}}
 			{{- if eq $ad.Kind.String "byteSlice" }}
-				{{ $name }} = value.NewByteSliceSerializer({{ Serializer.ByteSliceOpts $ad }})
+				{{ $name }} = values.NewByteSliceSerializer({{ Serializer.ByteSliceOpts $ad }})
 			{{- end }}
 {{- /* slice type */}}
 			{{- if eq $ad.Kind.String "slice" }}
-				{{ $name }} = value.NewSliceSerializer[{{ Serializer.RelName $ad.ElemType }}]({{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.SliceOpts $ad) }})
+				{{ $name }} = values.NewSliceSerializer[{{ Serializer.RelName $ad.ElemType }}]({{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.SliceOpts $ad) }})
 			{{- end }}
 {{- /* map type */}}
 			{{- if eq $ad.Kind.String "map" }}
-				{{ $name }} = value.NewMapSerializer[{{ Serializer.RelName $ad.KeyType }}, {{ Serializer.RelName $ad.ElemType }}]({{ Serializer.Key $ad $gops }}, {{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.MapOpts $ad) }})
+				{{ $name }} = values.NewMapSerializer[{{ Serializer.RelName $ad.KeyType }}, {{ Serializer.RelName $ad.ElemType }}]({{ Serializer.Key $ad $gops }}, {{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.MapOpts $ad) }})
 			{{- end }}
 {{- /* ptr type */}}
 			{{- if eq $ad.Kind.String "ptr" }}
-				{{ $name }} = value.NewPtrSerializer[{{ Serializer.RelName $ad.ElemType }}]({{ Serializer.Elem $ad $gops }})
+				{{ $name }} = values.NewPtrSerializer[{{ Serializer.RelName $ad.ElemType }}]({{ Serializer.Elem $ad $gops }})
 			{{- end }}
 		{{- end }}
 	)

@@ -12,7 +12,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
 	wscalar "github.com/malivvan/binco/wire/scalar"
-	wvalue "github.com/malivvan/binco/wire/value"
+	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
 
@@ -34,42 +34,42 @@ type wireCase struct {
 
 // wireCases returns one representative value per wire codec family.
 func wireCases() []wireCase {
-	sl := wvalue.NewSliceSerializer[int32](wscalar.Int32)
-	mp := wvalue.NewMapSerializer[int, int](wvarint.Int, wvarint.Int)
-	typed := wvalue.NewTypedSerializer(binco.Type(7), wvarint.Int32)
+	sl := wvalues.NewSliceSerializer[int32](wscalar.Int32)
+	mp := wvalues.NewMapSerializer[int, int](wvarint.Int, wvarint.Int)
+	typed := wvalues.NewTypedSerializer(binco.Type(7), wvarint.Int32)
 	return []wireCase{
 		{
-			name:           "value.String",
+			name:           "values.String",
 			lengthPrefixed: true,
-			encode:         func(w wire.Writer) (int, error) { return wvalue.String.Marshal("hello world", w) },
+			encode:         func(w wire.Writer) (int, error) { return wvalues.String.Marshal("hello world", w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wvalue.String.Unmarshal(r)
+				_, n, err := wvalues.String.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wvalue.String.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wvalues.String.Skip(r) },
 		},
 		{
-			name:           "value.ByteSlice",
+			name:           "values.ByteSlice",
 			lengthPrefixed: true,
-			encode:         func(w wire.Writer) (int, error) { return wvalue.ByteSlice.Marshal([]byte{1, 2, 3}, w) },
+			encode:         func(w wire.Writer) (int, error) { return wvalues.ByteSlice.Marshal([]byte{1, 2, 3}, w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wvalue.ByteSlice.Unmarshal(r)
+				_, n, err := wvalues.ByteSlice.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wvalue.ByteSlice.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wvalues.ByteSlice.Skip(r) },
 		},
 		{
 			name:           "value slice of int",
 			lengthPrefixed: true,
 			encode: func(w wire.Writer) (int, error) {
-				return wvalue.NewSliceSerializer[int](wvarint.Int).Marshal([]int{1, 2, 300}, w)
+				return wvalues.NewSliceSerializer[int](wvarint.Int).Marshal([]int{1, 2, 300}, w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wvalue.NewSliceSerializer[int](wvarint.Int).Unmarshal(r)
+				_, n, err := wvalues.NewSliceSerializer[int](wvarint.Int).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wvalue.NewSliceSerializer[int](wvarint.Int).Skip(r)
+				return wvalues.NewSliceSerializer[int](wvarint.Int).Skip(r)
 			},
 		},
 		{
@@ -93,14 +93,14 @@ func wireCases() []wireCase {
 			skip: func(r wire.Reader) (int, error) { return mp.Skip(r) },
 		},
 		{
-			name:           "value.String",
+			name:           "values.String",
 			lengthPrefixed: true,
-			encode:         func(w wire.Writer) (int, error) { return wvalue.String.Marshal("hello world", w) },
+			encode:         func(w wire.Writer) (int, error) { return wvalues.String.Marshal("hello world", w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wvalue.String.Unmarshal(r)
+				_, n, err := wvalues.String.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wvalue.String.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wvalues.String.Skip(r) },
 		},
 		{
 			name:           "typeid typed int32",
@@ -115,44 +115,44 @@ func wireCases() []wireCase {
 		{
 			name: "typeid optional typ",
 			encode: func(w wire.Writer) (int, error) {
-				return wvalue.OptionalTypeID.Marshal(binco.Type(0), w)
+				return wvalues.OptionalTypeID.Marshal(binco.Type(0), w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wvalue.OptionalTypeID.Unmarshal(r)
+				_, n, err := wvalues.OptionalTypeID.Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wvalue.OptionalTypeID.Skip(r)
+				return wvalues.OptionalTypeID.Skip(r)
 			},
 		},
 		{
-			name:           "value.Array",
+			name:           "values.Array",
 			lengthPrefixed: true,
 			encode: func(w wire.Writer) (int, error) {
-				return wvalue.NewArraySerializer[[3]int32, int32](wscalar.Int32).
+				return wvalues.NewArraySerializer[[3]int32, int32](wscalar.Int32).
 					Marshal([3]int32{1, -2, 3}, w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wvalue.NewArraySerializer[[3]int32, int32](wscalar.Int32).
+				_, n, err := wvalues.NewArraySerializer[[3]int32, int32](wscalar.Int32).
 					Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wvalue.NewArraySerializer[[3]int32, int32](wscalar.Int32).Skip(r)
+				return wvalues.NewArraySerializer[[3]int32, int32](wscalar.Int32).Skip(r)
 			},
 		},
 		{
-			name: "value.Ptr",
+			name: "values.Ptr",
 			encode: func(w wire.Writer) (int, error) {
 				v := int32(-7)
-				return wvalue.NewPtrSerializer(wscalar.Int32).Marshal(&v, w)
+				return wvalues.NewPtrSerializer(wscalar.Int32).Marshal(&v, w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wvalue.NewPtrSerializer(wscalar.Int32).Unmarshal(r)
+				_, n, err := wvalues.NewPtrSerializer(wscalar.Int32).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wvalue.NewPtrSerializer(wscalar.Int32).Skip(r)
+				return wvalues.NewPtrSerializer(wscalar.Int32).Skip(r)
 			},
 		},
 		{

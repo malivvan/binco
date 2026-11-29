@@ -4,4 +4,4 @@
 {{- $serializerVar := Serializer.Var .FullName }}
 {{- $type := Serializer.RelName .FullName }}
 
-var {{ $typedSerializerVar }} = value.NewTypedSerializer({{ $typeVar }}, {{ $serializerVar }})
+var {{ $typedSerializerVar }} = values.NewTypedSerializer({{ $typeVar }}, {{ $serializerVar }})

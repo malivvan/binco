@@ -6,7 +6,7 @@ import ()
 const (
 	VarintPkg          = "varint"
 	ScalarPkg          = "scalar"
-	ValuePkg           = "value"
+	ValuePkg           = "values"
 	DefTimeSerializer  = "TimeUnixUTC"
 	TimeSerializerRule = "time_serializer"
 )
@@ -77,7 +77,7 @@ func portableRules(tops TypeOptions) map[string]codecRef {
 //
 // The buffer tree has a zero-copy codec for strings and byte slices, so the
 // unsafe mode names StringView and ByteSliceView. A wire cannot hand out bytes
-// it has not read yet, so the wire rules keep the copying codec of wire/value.
+// it has not read yet, so the wire rules keep the copying codec of wire/values.
 func nativeRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
 	var (
 		m              = make(map[string]codecRef)

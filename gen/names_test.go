@@ -110,10 +110,10 @@ func TestSerializerFnsOf(t *testing.T) {
 		{"byte", TypeOptions{}, "scalar.Byte"},
 		{"float64", TypeOptions{}, "scalar.Float64"},
 		{"float32", TypeOptions{}, "scalar.Float32"},
-		{"bool", TypeOptions{}, "value.Bool"},
-		{"string", TypeOptions{}, "value.String"},
-		{"[]byte", TypeOptions{}, "value.ByteSlice"},
-		{"[]uint8", TypeOptions{}, "value.ByteSlice"},
+		{"bool", TypeOptions{}, "values.Bool"},
+		{"string", TypeOptions{}, "values.String"},
+		{"[]byte", TypeOptions{}, "values.ByteSlice"},
+		{"[]uint8", TypeOptions{}, "values.ByteSlice"},
 		{"time.Time", TypeOptions{}, "scalar.TimeUnixUTC"},
 		{"time.Time", TypeOptions{TimeUnit: TimeUnitNano}, "scalar.TimeUnixNano"},
 		{"target.Foo", TypeOptions{}, "FooBinco"},
@@ -134,9 +134,9 @@ func TestSerializerFnsOf(t *testing.T) {
 		{"int8", "scalar.Int8"},
 		{"uint64", "scalar.Uint64"},
 		{"float64", "scalar.Float64"},
-		{"bool", "value.Bool"},
-		{"string", "value.StringView"},
-		{"[]byte", "value.ByteSliceView"},
+		{"bool", "values.Bool"},
+		{"string", "values.StringView"},
+		{"[]byte", "values.ByteSliceView"},
 		{"time.Time", "scalar.TimeUnixUTC"},
 	} {
 		value, err := unsafeFns.Of(FullName(tc.name), TypeOptions{}, unsafeFns.gopts)
@@ -152,10 +152,10 @@ func TestSerializerFnsOf(t *testing.T) {
 	if value, err := notUnsafe.Of("int", TypeOptions{}, notUnsafe.gopts); err != nil || value != "scalar.Int" {
 		t.Fatalf("not-unsafe Of(int) = (%q, %v)", value, err)
 	}
-	if value, err := notUnsafe.Of("string", TypeOptions{}, notUnsafe.gopts); err != nil || value != "value.String" {
+	if value, err := notUnsafe.Of("string", TypeOptions{}, notUnsafe.gopts); err != nil || value != "values.String" {
 		t.Fatalf("not-unsafe Of(string) = (%q, %v)", value, err)
 	}
-	if value, err := notUnsafe.Of("[]byte", TypeOptions{}, notUnsafe.gopts); err != nil || value != "value.ByteSliceView" {
+	if value, err := notUnsafe.Of("[]byte", TypeOptions{}, notUnsafe.gopts); err != nil || value != "values.ByteSliceView" {
 		t.Fatalf("not-unsafe Of([]byte) = (%q, %v)", value, err)
 	}
 }
@@ -171,7 +171,7 @@ func TestSerializerFnsKeyElem(t *testing.T) {
 	must := mustName(t)
 	f := newTestSerializerFns(t)
 	anon := AnonType{KeyType: "string", ElemType: "int"}
-	if got := must(f.Key(anon, f.gopts)); got != "value.String" {
+	if got := must(f.Key(anon, f.gopts)); got != "values.String" {
 		t.Fatalf("Key = %q", got)
 	}
 	if got := must(f.Elem(anon, f.gopts)); got != "varint.Int" {
@@ -200,25 +200,25 @@ func TestSerializerFnsOpts(t *testing.T) {
 	}{
 		{"string empty", must(f.StringOpts(AnonType{})), ""},
 		{"string len serializer", must(f.StringOpts(AnonType{LenSerializer: "scalar.Int"})),
-			"value.WithStringLenSerializer(scalar.Int)"},
+			"values.WithStringLenSerializer(scalar.Int)"},
 		{"string all", must(f.StringOpts(AnonType{LenSerializer: "scalar.Int", LenVl: "vl"})),
-			"value.WithStringLenSerializer(scalar.Int), value.WithStringLenValidator(vl)"},
+			"values.WithStringLenSerializer(scalar.Int), values.WithStringLenValidator(vl)"},
 		{"string nil", must(f.StringOpts(AnonType{LenSerializer: "nil", LenVl: "nil"})), ""},
 		{"byte slice all", must(f.ByteSliceOpts(AnonType{LenSerializer: "scalar.Int", LenVl: "vl"})),
-			"value.WithBytesLenSerializer(scalar.Int), value.WithBytesLenValidator(vl)"},
+			"values.WithBytesLenSerializer(scalar.Int), values.WithBytesLenValidator(vl)"},
 		{"array all",
 			must(f.ArrayOpts(AnonType{ElemType: "int", LenSerializer: "scalar.Int", ElemVl: "ev"})),
-			"value.WithArrayLenSerializer[int](scalar.Int), value.WithArrayElemValidator[int](ev)"},
+			"values.WithArrayLenSerializer[int](scalar.Int), values.WithArrayElemValidator[int](ev)"},
 		{"slice all", must(f.SliceOpts(AnonType{ElemType: "int", LenSerializer: "scalar.Int",
 			LenVl: "lv", ElemVl: "ev"})),
-			"value.WithSliceLenSerializer[int](scalar.Int), value.WithSliceLenValidator[int](lv), " +
-				"value.WithSliceElemValidator[int](ev)"},
+			"values.WithSliceLenSerializer[int](scalar.Int), values.WithSliceLenValidator[int](lv), " +
+				"values.WithSliceElemValidator[int](ev)"},
 		{"map all", must(f.MapOpts(AnonType{KeyType: "int", ElemType: "string",
 			LenSerializer: "scalar.Int", LenVl: "lv", KeyVl: "kv", ElemVl: "ev"})),
-			"value.WithMapLenSerializer[int, string](scalar.Int), " +
-				"value.WithMapLenValidator[int, string](lv), " +
-				"value.WithMapKeyValidator[int, string](kv), " +
-				"value.WithMapValueValidator[int, string](ev)"},
+			"values.WithMapLenSerializer[int, string](scalar.Int), " +
+				"values.WithMapLenValidator[int, string](lv), " +
+				"values.WithMapKeyValidator[int, string](kv), " +
+				"values.WithMapValueValidator[int, string](ev)"},
 	}
 	for _, tc := range tests {
 		if tc.got != tc.want {
@@ -525,8 +525,8 @@ func TestOfNamesTheDocumentedTypes(t *testing.T) {
 		{"int64", TypeOptions{}, "varint.Int64"},
 		{"int64", TypeOptions{NumEncoding: NumEncodingVarintPositive}, "varint.PositiveInt64"},
 		{"uint32", TypeOptions{}, "varint.Uint32"},
-		{"string", TypeOptions{}, "value.String"},
-		{"[]byte", TypeOptions{}, "value.ByteSlice"},
+		{"string", TypeOptions{}, "values.String"},
+		{"[]byte", TypeOptions{}, "values.ByteSlice"},
 		{"time.Time", TypeOptions{}, "scalar.TimeUnixUTC"},
 	} {
 		got, err := f.Of(FullName(tc.name), tc.tops, GeneratorOptions{})
@@ -577,7 +577,7 @@ func TestIsStdlibType(t *testing.T) {
 		{"os.FileMode", true},
 		{"example.com/x.Type", false},
 		{"int", false},
-		{"value.String", false},
+		{"values.String", false},
 	} {
 		if got := isStdlibType(FullName(tc.name)); got != tc.want {
 			t.Fatalf("isStdlibType(%q) = %v, want %v", tc.name, got, tc.want)

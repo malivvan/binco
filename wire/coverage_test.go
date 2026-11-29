@@ -9,7 +9,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	wvalue "github.com/malivvan/binco/wire/value"
+	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
 
@@ -56,12 +56,12 @@ func TestSliceWriter(t *testing.T) {
 // TestEncoderPaths covers every way an Encoder can be built, plus Flush and
 // Reset on a buffered and an unbuffered encoder.
 func TestEncoderPaths(t *testing.T) {
-	payload := wireBytes(t, wvalue.String, "hi")
+	payload := wireBytes(t, wvalues.String, "hi")
 
 	// A plain io.Writer is buffered.
 	var plain bytes.Buffer
 	e := wire.NewEncoder(&plain)
-	if _, err := wire.EncodeTo(e, wvalue.String, "hi"); err != nil {
+	if _, err := wire.EncodeTo(e, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo: %v", err)
 	}
 	if err := e.Flush(); err != nil {
@@ -78,7 +78,7 @@ func TestEncoderPaths(t *testing.T) {
 	if e2.Writer() != bw {
 		t.Fatal("NewEncoder did not reuse the *bufio.Writer")
 	}
-	if _, err := wire.EncodeTo(e2, wvalue.String, "hi"); err != nil {
+	if _, err := wire.EncodeTo(e2, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo: %v", err)
 	}
 	if err := e2.Flush(); err != nil {
@@ -94,7 +94,7 @@ func TestEncoderPaths(t *testing.T) {
 	if e3.Writer() != &direct {
 		t.Fatal("NewEncoder did not reuse the Writer")
 	}
-	if _, err := wire.EncodeTo(e3, wvalue.String, "hi"); err != nil {
+	if _, err := wire.EncodeTo(e3, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo: %v", err)
 	}
 	if err := e3.Flush(); err != nil {
@@ -107,7 +107,7 @@ func TestEncoderPaths(t *testing.T) {
 	// Reset retargets a buffered encoder.
 	var other bytes.Buffer
 	e.Reset(&other)
-	if _, err := wire.EncodeTo(e, wvalue.String, "hi"); err != nil {
+	if _, err := wire.EncodeTo(e, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo after Reset: %v", err)
 	}
 	if err := e.Flush(); err != nil {
@@ -128,10 +128,10 @@ func TestEncoderPaths(t *testing.T) {
 // TestDecoderPaths covers every way a Decoder can be built, plus Reset on a
 // buffered and an unbuffered decoder.
 func TestDecoderPaths(t *testing.T) {
-	payload := wireBytes(t, wvalue.String, "hi")
+	payload := wireBytes(t, wvalues.String, "hi")
 	decode := func(t *testing.T, d *wire.Decoder) string {
 		t.Helper()
-		v, _, err := wire.DecodeFrom(d, wvalue.String)
+		v, _, err := wire.DecodeFrom(d, wvalues.String)
 		if err != nil || v != "hi" {
 			t.Fatalf("DecodeFrom = (%q, %v)", v, err)
 		}
@@ -168,11 +168,11 @@ func TestDecoderPaths(t *testing.T) {
 // TestEncoderWrapsAPlainWriter checks the buffering branch of NewEncoder and the
 // buffered branch of Reset.
 func TestEncoderWrapsAPlainWriter(t *testing.T) {
-	want := wireBytes(t, wvalue.String, "hi")
+	want := wireBytes(t, wvalues.String, "hi")
 
 	var buf bytes.Buffer
 	e := wire.NewEncoder(onlyWriter{w: &buf})
-	if _, err := wire.EncodeTo(e, wvalue.String, "hi"); err != nil {
+	if _, err := wire.EncodeTo(e, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo: %v", err)
 	}
 	if err := e.Flush(); err != nil {
@@ -184,7 +184,7 @@ func TestEncoderWrapsAPlainWriter(t *testing.T) {
 
 	var other bytes.Buffer
 	e.Reset(onlyWriter{w: &other})
-	if _, err := wire.EncodeTo(e, wvalue.String, "hi"); err != nil {
+	if _, err := wire.EncodeTo(e, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo after Reset: %v", err)
 	}
 	if err := e.Flush(); err != nil {
@@ -197,13 +197,13 @@ func TestEncoderWrapsAPlainWriter(t *testing.T) {
 
 // TestDecoderWrapsAPlainReader checks the buffering branch of NewDecoder.
 func TestDecoderWrapsAPlainReader(t *testing.T) {
-	payload := wireBytes(t, wvalue.String, "hi")
+	payload := wireBytes(t, wvalues.String, "hi")
 	d := wire.NewDecoder(onlyReader{r: bytes.NewReader(payload)})
-	if v, _, err := wire.DecodeFrom(d, wvalue.String); err != nil || v != "hi" {
+	if v, _, err := wire.DecodeFrom(d, wvalues.String); err != nil || v != "hi" {
 		t.Fatalf("DecodeFrom = (%q, %v)", v, err)
 	}
 	d.Reset(bytes.NewReader(payload))
-	if v, _, err := wire.DecodeFrom(d, wvalue.String); err != nil || v != "hi" {
+	if v, _, err := wire.DecodeFrom(d, wvalues.String); err != nil || v != "hi" {
 		t.Fatalf("DecodeFrom after Reset = (%q, %v)", v, err)
 	}
 }
@@ -233,17 +233,17 @@ func (s budgetSerializer) SkipBudget(r wire.Reader, b *binco.Budget) (int, error
 
 func TestWireBudgetHelpers(t *testing.T) {
 	var buf bytes.Buffer
-	if _, err := wire.Encode(wvalue.String, &buf, "hello"); err != nil {
+	if _, err := wire.Encode(wvalues.String, &buf, "hello"); err != nil {
 		t.Fatal(err)
 	}
 	bs := buf.Bytes()
-	if v, n, err := wire.UnmarshalBudget(wvalue.String, wire.NewReader(bytes.NewReader(bs)), binco.NewBudget(5, 0)); err != nil || v != "hello" || n != len(bs) {
+	if v, n, err := wire.UnmarshalBudget(wvalues.String, wire.NewReader(bytes.NewReader(bs)), binco.NewBudget(5, 0)); err != nil || v != "hello" || n != len(bs) {
 		t.Fatalf("UnmarshalBudget = (%q, %d, %v)", v, n, err)
 	}
-	if _, _, err := wire.DecodeBudget(wvalue.String, bytes.NewReader(bs), binco.NewBudget(4, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
+	if _, _, err := wire.DecodeBudget(wvalues.String, bytes.NewReader(bs), binco.NewBudget(4, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
 		t.Fatalf("DecodeBudget over = %v", err)
 	}
-	if _, err := wire.SkipBudget(wvalue.String, wire.NewReader(bytes.NewReader(bs)), binco.NewBudget(5, 0)); err != nil {
+	if _, err := wire.SkipBudget(wvalues.String, wire.NewReader(bytes.NewReader(bs)), binco.NewBudget(5, 0)); err != nil {
 		t.Fatalf("SkipBudget: %v", err)
 	}
 	var oneBuf bytes.Buffer

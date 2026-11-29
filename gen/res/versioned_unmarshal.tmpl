@@ -2,7 +2,7 @@
 {{- $v := Serializer.Val . }}
 {{- $fulp := Tmpl.UnmarshalLastParam true .Gops }}
 {{- $ulp := Tmpl.UnmarshalLastParam false .Gops }}
-typ, n, err := value.TypeID.Unmarshal({{ $fulp }})
+typ, n, err := values.TypeID.Unmarshal({{ $fulp }})
 if err != nil {
 	return
 }

@@ -72,7 +72,7 @@ make bench
 
 go test -short ./...                   # skips the generated-code compile test
 go test -tags=fuzz -run='^$' ./...     # type-check the fuzz targets
-go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./value
+go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./values
 ```
 
 `make fmt` only lists files that need formatting; it does not rewrite them. `make
@@ -106,8 +106,8 @@ Every codec package has a wire twin that emits and accepts identical bytes:
 `wire/`. The wire tree is a separate implementation, not a wrapper: a
 buffer codec knows the whole input, a wire codec must cope with what has
 arrived. The one deliberate exception is the zero-copy half of `value`: a wire
-cannot hand out a view of bytes it has not read yet, so `value.StringView` and
-`value.ByteSliceView` have no wire twin - `wire/value` copies. `wire/golden_test.go` guards that duplication - it encodes
+cannot hand out a view of bytes it has not read yet, so `values.StringView` and
+`values.ByteSliceView` have no wire twin - `wire/values` copies. `wire/golden_test.go` guards that duplication - it encodes
 with one side and decodes with the other, both ways, and compares the bytes. Add a
 value to that table when you change a codec family.
 
@@ -161,7 +161,7 @@ user code ──► gen ──► res/*.tmpl ──► generated source
                  └─► imports + path validation
 user code ──► value ──► varint, scalar ──► binco
                  │
-                 └─► wire ──► wire/value, wire/scalar ──► binco
+                 └─► wire ──► wire/values, wire/scalar ──► binco
 ```
 
 `gen` is one package: the stages the generator runs are files in it, not
@@ -207,9 +207,9 @@ constructors honour every validator, so there is no second constructor family:
 validators are options. Constructors return `binco.Serializer[T]` (wire:
 `wire.Serializer[T]`), which is all a caller needs.
 
-Generated code spells them `value.WithSliceLenValidator` and so on; it never
+Generated code spells them `values.WithSliceLenValidator` and so on; it never
 names an option package of its own. Hand-written code aliases the wire libraries
-`wvalue`, `wscalar`, ... Keep those spellings.
+`wvalues`, `wscalar`, ... Keep those spellings.
 
 ### 4.5 Limits and safety
 
@@ -218,7 +218,7 @@ names an option package of its own. Hand-written code aliases the wire libraries
 | `binco.CheckLength` / `CheckLengthElem` | every length-prefixed codec | compares against the remaining bytes without adding, so a hostile length is `ErrTruncated`, not a panic |
 | `binco.AllocHint` | slice/map/blob decoding | caps the initial allocation by the input, so five bytes cannot ask for gigabytes |
 | `binco.MaxZeroSizeElements` | containers of zero-byte elements | `ErrTooLargeLength` above the cap |
-| `binco.Depth` / `MaxDepth` | `value.PointerSerializer` | nesting per decoded value |
+| `binco.Depth` / `MaxDepth` | `values.PointerSerializer` | nesting per decoded value |
 | `binco.Budget` / `DecodeBudget` | nested containers and generated structs | opt-in byte/element budget, `ErrBudgetExceeded` |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
 | canonical varints | `varint` | `ErrNonCanonical` for a non-shortest encoding |
@@ -236,8 +236,8 @@ and only what two packages share is exported.
 |--------|-------|---------|
 | little-endian byte coding (`putLE*`, `readLE*`, `SkipInteger*`, word helpers) | `scalar/integer.go` | the `scalar` codecs |
 | little-endian wire coding (`writeLE*`, `readLE*`, `SkipInteger*`, word helpers) | `wire/scalar/memory.go` | the `wire/scalar` codecs |
-| bounded wire reads (`CopyN`, `ReadFull`, `ReadFixed`, `DiscardFixed`) | `wire/io.go` | `wire`, `wire/scalar`, `wire/value` |
-| fixed-width bulk decision (`binco.FixedWidthOf`) | `numbers.go` | `value`, `wire/value` |
+| bounded wire reads (`CopyN`, `ReadFull`, `ReadFixed`, `DiscardFixed`) | `wire/io.go` | `wire`, `wire/scalar`, `wire/values` |
+| fixed-width bulk decision (`binco.FixedWidthOf`) | `numbers.go` | `value`, `wire/values` |
 | import pruning (`processImports`) and path validation (`checkModulePath`, `checkImportPath`) | `gen/imports.go`, `gen/path.go` | `gen` |
 
 `gen/test` holds the fixture types the generator tests reflect over; it is a
@@ -300,7 +300,7 @@ The format is specified in README §13. Repository-side rules:
   format.
 * **Maps are unordered** unless `NewSortedMapSerializer` is used; do not make a
   test depend on map order.
-* **Pointer ids start at zero per value** and are reset by `value.WrapPointer`.
+* **Pointer ids start at zero per value** and are reset by `values.WrapPointer`.
 * **Type identifiers must be pinned** (`gen.WithType`) for anything that
   outlives a build; `Generator.TypeRegistry` returns the mapping for a golden file.
 * **Every generated struct carries a `SchemaFingerprint`** constant (SHA-256 of
@@ -308,7 +308,7 @@ The format is specified in README §13. Repository-side rules:
   the early warning the README promises.
 * **An interface payload writes the concrete type's identifier then its payload**,
   and nil is the reserved identifier `0`. The identifier is read through
-  `value.OptionalTypeID`, which accepts zero; `value.TypeID` keeps
+  `values.OptionalTypeID`, which accepts zero; `values.TypeID` keeps
   rejecting it. `any` adds no bytes of its own and no new wire type.
 
 ## 7. The code generator
@@ -427,7 +427,7 @@ The suite is table-driven and lives next to the code. It covers:
 | `varint` | `FuzzUnmarshal` |
 | `wire` | `FuzzWireDecode` (one value per wire family: no panic, no over-read, `Skip` agreement) |
 | `wire/varint` | `FuzzUnmarshal`, `FuzzSkip` |
-| `wire/value` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzType`, `FuzzTyped`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
+| `wire/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzType`, `FuzzTyped`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
 | `wire/scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `gen` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
@@ -522,7 +522,7 @@ drift.
   `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per
   run).
 * **Aliases** in imports: `w…` for the wire packages in hand-written code
-  (`wvalue`, `wscalar`, `wvarint`). The generator needs no alias: every option it
+  (`wvalues`, `wscalar`, `wvarint`). The generator needs no alias: every option it
   takes is a name in `gen`.
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named

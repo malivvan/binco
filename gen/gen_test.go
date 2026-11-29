@@ -147,7 +147,7 @@ func TestGenerateStruct(t *testing.T) {
 	mustContain(t, src,
 		"var SimpleStructBinco = simpleStructBinco{}",
 		"n = varint.Int.Marshal(v.Num, bs)",
-		"return n + value.String.Marshal(v.Str, bs[n:])",
+		"return n + values.String.Marshal(v.Str, bs[n:])",
 		"v.Num, n, err = varint.Int.Unmarshal(bs)",
 		"var IgnoredFieldStructBinco = ignoredFieldStructBinco{}",
 		"var TimeBinco = timeBinco{}",
@@ -178,8 +178,8 @@ func TestGenerateInterface(t *testing.T) {
 		"StructImplType  binco.Type = 1",
 		"DefinedImplType binco.Type = 2",
 		"var UniversalBinco = universalBinco{depth: new(binco.DepthCounter)}",
-		"var StructImplTypedBinco = value.NewTypedSerializer(StructImplType, StructImplBinco)",
-		"var DefinedImplTypedBinco = value.NewTypedSerializer(DefinedImplType, DefinedImplBinco)",
+		"var StructImplTypedBinco = values.NewTypedSerializer(StructImplType, StructImplBinco)",
+		"var DefinedImplTypedBinco = values.NewTypedSerializer(DefinedImplType, DefinedImplBinco)",
 		"case StructImplType:",
 		"binco.NewUnexpectedTypeError(typ)",
 	)
@@ -213,7 +213,7 @@ func TestGenerateWire(t *testing.T) {
 		"func (s simpleStructBinco) Marshal(v SimpleStruct, w wire.Writer) (n int, err error)",
 		"func (s simpleStructBinco) Unmarshal(r wire.Reader) (v SimpleStruct, n int, err error)",
 		"func (s simpleStructBinco) Skip(r wire.Reader) (n int, err error)",
-		`"github.com/malivvan/binco/wire/value"`,
+		`"github.com/malivvan/binco/wire/values"`,
 	)
 	if strings.Contains(src, `"github.com/malivvan/binco"`) &&
 		!strings.Contains(src, "UnmarshalBudget") {
@@ -230,7 +230,7 @@ func TestGenerateUnsafeModes(t *testing.T) {
 	mustContain(t, src,
 		`"github.com/malivvan/binco/scalar"`,
 		"scalar.Int.Marshal(v.Num, bs)",
-		"value.StringView.Marshal(v.Str, bs[n:])",
+		"values.StringView.Marshal(v.Str, bs[n:])",
 	)
 
 	g = newGenerator(t, gen.WithNotUnsafe())
@@ -238,7 +238,7 @@ func TestGenerateUnsafeModes(t *testing.T) {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src = generate(t, g)
-	mustContain(t, src, "scalar.Int.Marshal(v.Num, bs)", "value.String.Marshal(v.Str, bs[n:])")
+	mustContain(t, src, "scalar.Int.Marshal(v.Num, bs)", "values.String.Marshal(v.Str, bs[n:])")
 }
 
 func TestCustomSerializerName(t *testing.T) {

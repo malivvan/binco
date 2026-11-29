@@ -9,7 +9,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	wvalue "github.com/malivvan/binco/wire/value"
+	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
 
@@ -23,24 +23,24 @@ func (p plainReader) Read(b []byte) (int, error) { return p.r.Read(b) }
 // reader in a bufio.Reader per call, read ahead, and drop the next message.
 func TestDecodeDoesNotSwallowTheNextMessage(t *testing.T) {
 	var first, second bytes.Buffer
-	if _, err := wire.Encode(wvalue.String, &first, "hello"); err != nil {
+	if _, err := wire.Encode(wvalues.String, &first, "hello"); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
-	if _, err := wire.Encode(wvalue.String, &second, "world"); err != nil {
+	if _, err := wire.Encode(wvalues.String, &second, "world"); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
 	payload := append(append([]byte{}, first.Bytes()...), second.Bytes()...)
 
 	r := plainReader{bytes.NewReader(payload)}
-	got, n, err := wire.Decode(wvalue.String, r)
+	got, n, err := wire.Decode(wvalues.String, r)
 	if err != nil || got != "hello" || n != first.Len() {
 		t.Fatalf("first Decode = (%q, %d, %v)", got, n, err)
 	}
-	got, n, err = wire.Decode(wvalue.String, r)
+	got, n, err = wire.Decode(wvalues.String, r)
 	if err != nil || got != "world" || n != second.Len() {
 		t.Fatalf("second Decode = (%q, %d, %v)", got, n, err)
 	}
-	if _, _, err = wire.Decode(wvalue.String, r); !errors.Is(err, io.EOF) {
+	if _, _, err = wire.Decode(wvalues.String, r); !errors.Is(err, io.EOF) {
 		t.Fatalf("third Decode = %v, want io.EOF", err)
 	}
 }
@@ -50,13 +50,13 @@ func TestDecodeDoesNotSwallowTheNextMessage(t *testing.T) {
 func TestDecoderReusesOneBuffer(t *testing.T) {
 	var buf bytes.Buffer
 	for _, v := range []string{"a", "bb", "ccc"} {
-		if _, err := wire.Encode(wvalue.String, &buf, v); err != nil {
+		if _, err := wire.Encode(wvalues.String, &buf, v); err != nil {
 			t.Fatalf("Encode: %v", err)
 		}
 	}
 	d := wire.NewDecoder(&buf)
 	for _, want := range []string{"a", "bb", "ccc"} {
-		got, _, err := wire.DecodeFrom(d, wvalue.String)
+		got, _, err := wire.DecodeFrom(d, wvalues.String)
 		if err != nil || got != want {
 			t.Fatalf("DecodeFrom = (%q, %v), want %q", got, err, want)
 		}
@@ -68,10 +68,10 @@ func TestDecoderReusesOneBuffer(t *testing.T) {
 func TestTruncatedWireIsUnexpectedEOF(t *testing.T) {
 	r := func(bs ...byte) wire.Reader { return wire.NewReader(bytes.NewReader(bs)) }
 
-	if _, _, err := wvalue.String.Unmarshal(r()); !errors.Is(err, io.EOF) {
+	if _, _, err := wvalues.String.Unmarshal(r()); !errors.Is(err, io.EOF) {
 		t.Fatalf("empty wire returned %v, want io.EOF", err)
 	}
-	if _, _, err := wvalue.String.Unmarshal(r(5, 'a')); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, _, err := wvalues.String.Unmarshal(r(5, 'a')); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("truncated string returned %v, want io.ErrUnexpectedEOF", err)
 	}
 	if _, _, err := wvarint.Uint64.Unmarshal(r(0x80)); !errors.Is(err, io.ErrUnexpectedEOF) {
@@ -85,13 +85,13 @@ func TestWireHugeLengthIsBounded(t *testing.T) {
 	maxInt64 := []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f}
 
 	before := allocBytes()
-	if _, _, err := wvalue.String.Unmarshal(wire.NewReader(bytes.NewReader(maxInt64))); err == nil {
+	if _, _, err := wvalues.String.Unmarshal(wire.NewReader(bytes.NewReader(maxInt64))); err == nil {
 		t.Fatal("truncated string returned no error")
 	}
-	if _, _, err := wvalue.ByteSlice.Unmarshal(wire.NewReader(bytes.NewReader(maxInt64))); err == nil {
+	if _, _, err := wvalues.ByteSlice.Unmarshal(wire.NewReader(bytes.NewReader(maxInt64))); err == nil {
 		t.Fatal("truncated blob returned no error")
 	}
-	if _, _, err := wvalue.NewSliceSerializer(wvarint.Int).Unmarshal(
+	if _, _, err := wvalues.NewSliceSerializer(wvarint.Int).Unmarshal(
 		wire.NewReader(bytes.NewReader([]byte{0x80, 0x80, 0x80, 0x80, 0x01}))); err == nil {
 		t.Fatal("truncated slice returned no error")
 	}
@@ -112,7 +112,7 @@ func TestWireZeroSizeElementsAreBounded(t *testing.T) {
 	if _, err := wvarint.PositiveInt.Marshal(binco.MaxZeroSizeElements+1, &buf); err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	if _, _, err := wvalue.NewSliceSerializer(zeroSerializer{}).Unmarshal(
+	if _, _, err := wvalues.NewSliceSerializer(zeroSerializer{}).Unmarshal(
 		wire.NewReader(&buf)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Unmarshal returned %v, want ErrTooLargeLength", err)
 	}

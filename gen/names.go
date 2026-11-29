@@ -90,28 +90,28 @@ func (f SerializerFns) MapOpts(anonType AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "value.WithMapLenSerializer[%v, %v](%v)", keyType, elemType,
+		fmt.Fprintf(&b, "values.WithMapLenSerializer[%v, %v](%v)", keyType, elemType,
 			anonType.LenSerializer)
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "value.WithMapLenValidator[%v, %v](%v)", keyType, elemType,
+		fmt.Fprintf(&b, "values.WithMapLenValidator[%v, %v](%v)", keyType, elemType,
 			anonType.LenVl)
 	}
 	if anonType.KeyVl != "" && anonType.KeyVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "value.WithMapKeyValidator[%v, %v](%v)", keyType, elemType,
+		fmt.Fprintf(&b, "values.WithMapKeyValidator[%v, %v](%v)", keyType, elemType,
 			anonType.KeyVl)
 	}
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "value.WithMapValueValidator[%v, %v](%v)", keyType, elemType, anonType.ElemVl)
+		fmt.Fprintf(&b, "values.WithMapValueValidator[%v, %v](%v)", keyType, elemType, anonType.ElemVl)
 	}
 	return b.String(), nil
 }
@@ -127,19 +127,19 @@ func (f SerializerFns) SliceOpts(anonType AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "value.WithSliceLenSerializer[%v](%v)", elemType, anonType.LenSerializer)
+		fmt.Fprintf(&b, "values.WithSliceLenSerializer[%v](%v)", elemType, anonType.LenSerializer)
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "value.WithSliceLenValidator[%v](%v)", elemType, anonType.LenVl)
+		fmt.Fprintf(&b, "values.WithSliceLenValidator[%v](%v)", elemType, anonType.LenVl)
 	}
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "value.WithSliceElemValidator[%v](%v)", elemType, anonType.ElemVl)
+		fmt.Fprintf(&b, "values.WithSliceElemValidator[%v](%v)", elemType, anonType.ElemVl)
 	}
 	return b.String(), nil
 }
@@ -148,13 +148,13 @@ func (f SerializerFns) SliceOpts(anonType AnonType) (string, error) {
 func (f SerializerFns) ByteSliceOpts(anonType AnonType) (string, error) {
 	b := strings.Builder{}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "value.WithBytesLenSerializer(%v)", anonType.LenSerializer)
+		fmt.Fprintf(&b, "values.WithBytesLenSerializer(%v)", anonType.LenSerializer)
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "value.WithBytesLenValidator(%v)", anonType.LenVl)
+		fmt.Fprintf(&b, "values.WithBytesLenValidator(%v)", anonType.LenVl)
 	}
 	return b.String(), nil
 }
@@ -170,13 +170,13 @@ func (f SerializerFns) ArrayOpts(anonType AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "value.WithArrayLenSerializer[%v](%v)", elemType, anonType.LenSerializer)
+		fmt.Fprintf(&b, "values.WithArrayLenSerializer[%v](%v)", elemType, anonType.LenSerializer)
 	}
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "value.WithArrayElemValidator[%v](%v)", elemType, anonType.ElemVl)
+		fmt.Fprintf(&b, "values.WithArrayElemValidator[%v](%v)", elemType, anonType.ElemVl)
 	}
 	return b.String(), nil
 }
@@ -185,13 +185,13 @@ func (f SerializerFns) ArrayOpts(anonType AnonType) (string, error) {
 func (f SerializerFns) StringOpts(anonData AnonType) (string, error) {
 	b := strings.Builder{}
 	if anonData.LenSerializer != "" && anonData.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "value.WithStringLenSerializer(%v)", anonData.LenSerializer)
+		fmt.Fprintf(&b, "values.WithStringLenSerializer(%v)", anonData.LenSerializer)
 	}
 	if anonData.LenVl != "" && anonData.LenVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "value.WithStringLenValidator(%v)", anonData.LenVl)
+		fmt.Fprintf(&b, "values.WithStringLenValidator(%v)", anonData.LenVl)
 	}
 	return b.String(), nil
 }
@@ -279,7 +279,7 @@ func (f SerializerFns) Of(fullName FullName, tops TypeOptions,
 		return "", fmt.Errorf("internal bug: unpredicted case %v", fullName)
 	}
 	// The mode may pick a codec the Go type does not spell, such as the
-	// zero-copy value.StringView.
+	// zero-copy values.StringView.
 	if ref.name != "" {
 		serializerName = ref.name
 	}

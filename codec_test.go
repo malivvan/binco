@@ -6,11 +6,11 @@ import (
 	"errors"
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
 	wscalar "github.com/malivvan/binco/wire/scalar"
-	wvalue "github.com/malivvan/binco/wire/value"
+	wvalues "github.com/malivvan/binco/wire/values"
 	"os/exec"
 	"reflect"
 	"testing"
@@ -304,14 +304,14 @@ func TestToolingCommands(t *testing.T) {
 // TestDecodeExact covers the D9 note that Decode ignores trailing bytes: a
 // protocol that carries exactly one value per message needs the strict variant.
 func TestDecodeExact(t *testing.T) {
-	bs := binco.Encode(value.String, "hi")
+	bs := binco.Encode(values.String, "hi")
 	bs = append(bs, 0xff)
 
 	// Decode keeps ignoring trailing bytes, which is the documented behaviour.
-	if v, err := binco.Decode(value.String, bs); err != nil || v != "hi" {
+	if v, err := binco.Decode(values.String, bs); err != nil || v != "hi" {
 		t.Fatalf("Decode = (%q, %v)", v, err)
 	}
-	if _, err := binco.DecodeExact(value.String, bs); !errors.Is(err, binco.ErrTrailingBytes) {
+	if _, err := binco.DecodeExact(values.String, bs); !errors.Is(err, binco.ErrTrailingBytes) {
 		t.Fatalf("DecodeExact returned %v, want ErrTrailingBytes", err)
 	}
 	exact := binco.Encode(varint.Int, 300)
@@ -324,7 +324,7 @@ func TestDecodeExact(t *testing.T) {
 // trailing-bytes check: the caller needs the real cause.
 func TestDecodeExactReportsDecodeErrors(t *testing.T) {
 	// A string that declares five bytes and carries one.
-	if _, err := binco.DecodeExact(value.String, []byte{5, 'a'}); !errors.Is(err, binco.ErrTruncated) {
+	if _, err := binco.DecodeExact(values.String, []byte{5, 'a'}); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("DecodeExact of a truncated value = %v, want ErrTruncated", err)
 	}
 }
@@ -377,13 +377,13 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 		want = append(want, littleEndianInt32(v)...)
 	}
 
-	if got := binco.Encode(value.NewSliceSerializer[int32](scalar.Int32), vals); !bytes.Equal(got, want) {
+	if got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32), vals); !bytes.Equal(got, want) {
 		t.Fatalf("buffer slice = %v, want %v", got, want)
 	}
 
 	var buf [64]byte
 	w := wire.NewSliceWriter(buf[:])
-	n, err := wvalue.NewSliceSerializer[int32](wscalar.Int32).Marshal(vals, w)
+	n, err := wvalues.NewSliceSerializer[int32](wscalar.Int32).Marshal(vals, w)
 	if err != nil {
 		t.Fatalf("wire Marshal: %v", err)
 	}
@@ -391,7 +391,7 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 		t.Fatalf("wire slice = %v, want %v", got, want)
 	}
 
-	back, err := binco.Decode(value.NewSliceSerializer[int32](scalar.Int32), want)
+	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32), want)
 	if err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
@@ -404,11 +404,11 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 
 // TestEmptySliceUsesTheSameBytesOnBothPaths checks the zero-length shortcut.
 func TestEmptySliceUsesTheSameBytesOnBothPaths(t *testing.T) {
-	got := binco.Encode(value.NewSliceSerializer[int32](scalar.Int32), []int32{})
+	got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32), []int32{})
 	if !bytes.Equal(got, []byte{0}) {
 		t.Fatalf("empty slice = %v, want [0]", got)
 	}
-	back, err := binco.Decode(value.NewSliceSerializer[int32](scalar.Int32), got)
+	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32), got)
 	if err != nil || back == nil || len(back) != 0 {
 		t.Fatalf("empty slice round trip = (%v, %v), want an empty non-nil slice", back, err)
 	}
@@ -460,7 +460,7 @@ func TestFixedWidthOfReportsEveryWidth(t *testing.T) {
 // element codec's little-endian bytes, on any host.
 func TestArrayCodecIsHostIndependent(t *testing.T) {
 	elems := [3]int32{1, -2, 3}
-	codec := value.NewArraySerializer[[3]int32, int32](scalar.Int32)
+	codec := values.NewArraySerializer[[3]int32, int32](scalar.Int32)
 
 	want := []byte{3}
 	for _, v := range elems {
@@ -496,11 +496,11 @@ func TestBigEndianHost(t *testing.T) {
 	for _, v := range vals {
 		want = append(want, littleEndianInt32(v)...)
 	}
-	got := binco.Encode(value.NewSliceSerializer[int32](scalar.Int32), vals)
+	got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32), vals)
 	if !bytes.Equal(got, want) {
 		t.Fatalf("slice = %v, want %v", got, want)
 	}
-	back, err := binco.Decode(value.NewSliceSerializer[int32](scalar.Int32), got)
+	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32), got)
 	if err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
@@ -521,18 +521,18 @@ func TestMarshalPanicsWithOneSentinel(t *testing.T) {
 	}{
 		{"varint.Int", func() { varint.Int.Marshal(300, nil) }},
 		{"scalar.Int64", func() { scalar.Int64.Marshal(1, nil) }},
-		{"value.Bool", func() { value.Bool.Marshal(true, nil) }},
-		{"value.String", func() { value.String.Marshal("abcd", make([]byte, 2)) }},
-		{"value.ByteSlice", func() { value.ByteSlice.Marshal([]byte{1, 2}, make([]byte, 1)) }},
-		{"value.Slice", func() {
-			value.NewSliceSerializer(varint.Int).Marshal([]int{1, 2, 3}, make([]byte, 2))
+		{"values.Bool", func() { values.Bool.Marshal(true, nil) }},
+		{"values.String", func() { values.String.Marshal("abcd", make([]byte, 2)) }},
+		{"values.ByteSlice", func() { values.ByteSlice.Marshal([]byte{1, 2}, make([]byte, 1)) }},
+		{"values.Slice", func() {
+			values.NewSliceSerializer(varint.Int).Marshal([]int{1, 2, 3}, make([]byte, 2))
 		}},
-		{"value.Map", func() {
-			value.NewMapSerializer(varint.Int, varint.Int).Marshal(map[int]int{1: 1}, nil)
+		{"values.Map", func() {
+			values.NewMapSerializer(varint.Int, varint.Int).Marshal(map[int]int{1: 1}, nil)
 		}},
-		{"value.Ptr", func() {
+		{"values.Ptr", func() {
 			v := 1
-			value.NewPtrSerializer(varint.Int).Marshal(&v, nil)
+			values.NewPtrSerializer(varint.Int).Marshal(&v, nil)
 		}},
 	}
 	for _, tc := range tests {

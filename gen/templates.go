@@ -130,7 +130,7 @@ func (f TmplFns) PtrType(name FullName) (ok bool) {
 // reader of the marker cannot drift, and so that a short buffer panics with
 // binco.ErrBufferTooSmall instead of a runtime index error.
 func (f TmplFns) NilInterfaceMarshal(opts GeneratorOptions) string {
-	return "return value.OptionalTypeID.Marshal(0, " +
+	return "return values.OptionalTypeID.Marshal(0, " +
 		f.MarshalLastParam(true, opts) + ")"
 }
 

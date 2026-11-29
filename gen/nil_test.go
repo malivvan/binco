@@ -18,8 +18,8 @@ func TestNilInterfaceIsRepresentable(t *testing.T) {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	mustContain(t, generate(t, g),
-		"if v == nil {\n\t\treturn value.OptionalTypeID.Marshal(0, bs)\n\t}",
-		"typ, n, err := value.OptionalTypeID.Unmarshal(bs)",
+		"if v == nil {\n\t\treturn values.OptionalTypeID.Marshal(0, bs)\n\t}",
+		"typ, n, err := values.OptionalTypeID.Unmarshal(bs)",
 		"case 0:\n\t\t// The writer stored a nil interface value.\n\t\treturn nil, n, nil",
 		"if v == nil {\n\t\treturn 1\n\t}",
 		"case 0:\n\t\treturn n, nil",

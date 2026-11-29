@@ -34,15 +34,15 @@ func TestGenerateAnyInterface(t *testing.T) {
 		"var anyBinco = anyBincoImpl{depth: new(binco.DepthCounter)}",
 		"func (s anyBincoImpl) Marshal(v any, bs []byte) (n int)",
 		"func (s anyBincoImpl) Unmarshal(bs []byte) (v any, n int, err error)",
-		"return value.OptionalTypeID.Marshal(0, bs)",
-		"typ, n, err := value.OptionalTypeID.Unmarshal(bs)",
+		"return values.OptionalTypeID.Marshal(0, bs)",
+		"typ, n, err := values.OptionalTypeID.Unmarshal(bs)",
 		"case 0:\n\t\t// The writer stored a nil interface value.\n\t\treturn nil, n, nil",
 		"case AnyRecordType:",
 		"case AnyNumberType:",
-		"var AnyRecordTypedBinco = value.NewTypedSerializer(AnyRecordType, AnyRecordBinco)",
+		"var AnyRecordTypedBinco = values.NewTypedSerializer(AnyRecordType, AnyRecordBinco)",
 		"anyBinco.Marshal(v.Payload, bs[n:])",
-		"value.NewMapSerializer[string, any](value.String, anyBinco",
-		"value.NewSliceSerializer[any](anyBinco)",
+		"values.NewMapSerializer[string, any](values.String, anyBinco",
+		"values.NewSliceSerializer[any](anyBinco)",
 	)
 }
 
@@ -101,7 +101,7 @@ func TestAddDefinedTypeAnyNeedsRegistration(t *testing.T) {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
 	mustContain(t, generate(t, g),
-		"value.NewSliceSerializer[any](anyBinco)",
+		"values.NewSliceSerializer[any](anyBinco)",
 		"[]any(v)",
 	)
 }
@@ -155,9 +155,9 @@ func TestGenerateWireAny(t *testing.T) {
 	mustContain(t, src,
 		"func (s anyBincoImpl) Marshal(v any, w wire.Writer) (n int, err error)",
 		"func (s anyBincoImpl) Unmarshal(r wire.Reader) (v any, n int, err error)",
-		"return value.OptionalTypeID.Marshal(0, w)",
+		"return values.OptionalTypeID.Marshal(0, w)",
 		"anyBinco.Marshal(v.Payload, w)",
-		"\"github.com/malivvan/binco/wire/value\"",
+		"\"github.com/malivvan/binco/wire/values\"",
 	)
 }
 
@@ -230,5 +230,5 @@ func TestGenerateAnyPointerField(t *testing.T) {
 	if err := g.AddStruct(reflect.TypeFor[testdata.AnyPointer]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	mustContain(t, generate(t, g), "value.NewPtrSerializer[any](anyBinco)")
+	mustContain(t, generate(t, g), "values.NewPtrSerializer[any](anyBinco)")
 }
