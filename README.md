@@ -202,10 +202,10 @@ Add the import you need:
 
 ```go
 import (
-	"github.com/malivvan/binco"        // core: interfaces, helpers, errors, type identifiers
+	"github.com/malivvan/binco"         // core: interfaces, helpers, errors, type identifiers
 	"github.com/malivvan/binco/varint" // variable-length numbers
 	"github.com/malivvan/binco/scalar" // fixed-width numbers and time
-	"github.com/malivvan/binco/values"  // bool, string, []byte, pointers, containers, arrays
+	"github.com/malivvan/binco/values" // bool, string, []byte, pointers, containers, arrays
 	"github.com/malivvan/binco/wire"   // wire API
 )
 ```
