@@ -15,6 +15,7 @@ func TestNormalizeFlagSpelling(t *testing.T) {
 		{[]string{"./..."}, []string{"./..."}},
 		{[]string{"-debug"}, []string{"--debug"}},
 		{[]string{"-dry-run"}, []string{"--dry-run"}},
+		{[]string{"-verbose"}, []string{"--verbose"}},
 		{[]string{"-scan"}, []string{"--scan"}},
 		{[]string{"-logfile", "x.log"}, []string{"--logfile", "x.log"}},
 		{[]string{"-loglevel=warn"}, []string{"--loglevel=warn"}},
@@ -42,7 +43,7 @@ func TestNormalizeFlagSpelling(t *testing.T) {
 func TestRootCommandFlags(t *testing.T) {
 	t.Parallel()
 	cmd := newRootCmd()
-	flags := []string{"debug", "logfile", "loglevel"}
+	flags := []string{"debug", "verbose", "logfile", "loglevel"}
 	for _, name := range flags {
 		if cmd.PersistentFlags().Lookup(name) == nil {
 			t.Errorf("persistent flag %q is not registered", name)

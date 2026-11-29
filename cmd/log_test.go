@@ -87,10 +87,10 @@ func TestSetupLoggingConsoleAndFile(t *testing.T) {
 	}
 }
 
-func TestSetupLoggingDebugLevel(t *testing.T) {
+func TestSetupLoggingVerboseLevel(t *testing.T) {
 	resetLogger(t)
 	var console bytes.Buffer
-	closeFile, err := setupLogging(logOptions{Debug: true, Out: &console})
+	closeFile, err := setupLogging(logOptions{Verbose: true, Out: &console})
 	if err != nil {
 		t.Fatalf("setupLogging: %v", err)
 	}
@@ -101,11 +101,11 @@ func TestSetupLoggingDebugLevel(t *testing.T) {
 	}
 }
 
-func TestSetupLoggingExplicitLevelWinsOverDebug(t *testing.T) {
+func TestSetupLoggingExplicitLevelWinsOverVerbose(t *testing.T) {
 	resetLogger(t)
 	var console bytes.Buffer
 	closeFile, err := setupLogging(logOptions{
-		Debug:         true,
+		Verbose:       true,
 		Level:         "error",
 		LevelExplicit: true,
 		Out:           &console,

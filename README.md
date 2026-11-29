@@ -4963,7 +4963,8 @@ single-dash spelling and the GNU double-dash one (`-debug` or `--debug`).
 | Flag | Meaning |
 |------|---------|
 | `-o`, `-output` | generated file name, relative to each package directory (default `binco.gen.go`) |
-| `-debug` | verbose logging, and keep the temporary generator program on disk |
+| `-verbose` | verbose logging: sets the level to `debug` unless `-loglevel` is given |
+| `-debug` | keep the temporary generator program on disk, and continue after a failing package |
 | `-dry-run` | dry run: scan, render and validate, but change nothing |
 | `-scan` | read-only audit of the selected packages for encodings binco could replace |
 | `-logfile=<path>` | also write the log to this file as JSON |
@@ -4979,10 +4980,10 @@ shows `would write`.
 packages: they write no generated file, no `binco.failed.gen.go` diagnostic and
 no kept generator (even when `-debug` is also set, which logs a warning), and
 they resolve packages with `-mod=readonly` so `go.mod` and `go.sum` stay
-untouched. The only file either mode can create is an explicit `-logfile`. `-debug` lowers the level to `debug`
-unless `-loglevel` says otherwise. A package without directives is skipped; a
-failing package stops the run at the first error, and `-debug` lets the run
-continue across packages for triage.
+untouched. The only file either mode can create is an explicit `-logfile`.
+`-verbose` lowers the level to `debug` unless `-loglevel` says otherwise. A
+package without directives is skipped; a failing package stops the run at the
+first error, and `-debug` lets the run continue across packages for triage.
 
 **Directive syntax**
 

@@ -15,6 +15,7 @@ type cliOptions struct {
 	debug    bool
 	dryRun   bool
 	scan     bool
+	verbose  bool
 	logFile  string
 	logLevel string
 	outName  string
@@ -52,7 +53,7 @@ pipeline runs but no file is written.`,
 				Level:         opts.logLevel,
 				LevelExplicit: flagChanged(cmd, "loglevel"),
 				File:          opts.logFile,
-				Debug:         opts.debug,
+				Verbose:       opts.verbose,
 			})
 			if err != nil {
 				return err
@@ -75,7 +76,9 @@ pipeline runs but no file is written.`,
 		},
 	}
 	cmd.PersistentFlags().BoolVar(&opts.debug, "debug", false,
-		"verbose logging; keep the temporary generator program")
+		"keep the temporary generator program; continue after a failing package")
+	cmd.PersistentFlags().BoolVar(&opts.verbose, "verbose", false,
+		"verbose logging: set the level to debug unless -loglevel is given")
 	cmd.PersistentFlags().BoolVar(&opts.dryRun, "dry-run", false,
 		"report what would be generated without writing any file")
 	cmd.PersistentFlags().BoolVar(&opts.scan, "scan", false,

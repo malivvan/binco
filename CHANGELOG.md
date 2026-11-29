@@ -17,6 +17,8 @@ from it.
   written instead of touching the filesystem (no output, no failure dump, no
   kept generator even with `-debug`, and `-mod=readonly` for the go tool), and a
   pretty-printed per-package summary table at the end of every run.
+- The CLI's `-debug` only keeps the temporary generator and continues after a
+  failing package; verbose logging moved to the new `-verbose` flag.
 - CLI flags `-logfile` (a JSON log file) and `-loglevel` (trace to disabled);
   the console output is always zerolog's console format, with colors on a
   terminal, and long flags accept both `-flag` and `--flag`.

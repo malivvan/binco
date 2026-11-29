@@ -15,13 +15,13 @@ import (
 type logOptions struct {
 	// Level is the minimum level to log. An empty string means info.
 	Level string
-	// LevelExplicit reports whether Level came from the command line, so -debug
-	// does not override it.
+	// LevelExplicit reports whether Level came from the command line, so
+	// -verbose does not override it.
 	LevelExplicit bool
 	// File is the path of a JSON log file; empty disables it.
 	File string
-	// Debug lowers the level to debug when Level is not explicit.
-	Debug bool
+	// Verbose lowers the level to debug when Level is not explicit.
+	Verbose bool
 	// Out is the console destination; nil means os.Stderr.
 	Out io.Writer
 }
@@ -41,7 +41,7 @@ func setupLogging(opts logOptions) (closeFile func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	if opts.Debug && !opts.LevelExplicit {
+	if opts.Verbose && !opts.LevelExplicit {
 		level = zerolog.DebugLevel
 	}
 
