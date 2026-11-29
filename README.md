@@ -194,12 +194,12 @@ described in [The wire format](#13-the-wire-format) is frozen for the v1 series.
 Release notes live in [CHANGELOG.md](./CHANGELOG.md).
 
 * Go 1.27.3 or newer.
-* The **library packages have no third-party dependencies**: they import only
-  the standard library. `go.mod` requires cobra and zerolog for the `cmd` package
-  (the code-generation command) and nothing else; there is no `vendor`
-  directory. The generator's import fixing and path validation live in
-  `internal/` as small local implementations that replace `golang.org/x/tools`
-  and `golang.org/x/mod` (see [`AGENTS.md`](./AGENTS.md)).
+* The **library has no third-party dependencies**: `go.mod` requires nothing,
+  and there is no `go.sum` or `vendor` directory. The CLI is a separate module
+  (`cmd/go.mod`) and is the only consumer of cobra and zerolog. The generator's
+  import fixing and path validation live in `internal/` as small local
+  implementations that replace `golang.org/x/tools` and `golang.org/x/mod` (see
+  [`AGENTS.md`](./AGENTS.md)).
 
 Add the import you need:
 
@@ -4949,11 +4949,13 @@ package.
 `binco` is a command line front end for the generator: it reads `//binco:`
 comments out of your types, renders the usual `emitter.Generator` program,
 runs it, and writes `binco.gen.go` next to the package. The implementation is
-the main package `./cmd`, which is part of the module.
+the main package `./cmd`, a nested module (`cmd/go.mod`, module
+`github.com/malivvan/binco/cmd`) so the library stays dependency-free.
 
 ```bash
-make cli-build                  # reproducible binary, -trimpath -ldflags='-s -w'
-go run ./cmd ./...              # or run it directly
+go install github.com/malivvan/binco/cmd@latest
+make cli-build                  # or: cd cmd && go build -o ../binco .
+cd cmd && go run . ./...        # run from a checkout without installing
 binco ./...                     # every package in the module
 binco ./pkg/people              # one package
 binco .                         # the current directory (the default)

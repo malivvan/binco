@@ -386,7 +386,9 @@ func checkRetired(text, name string) []string {
 	}
 	sort.Strings(terms)
 	for _, term := range terms {
-		if strings.Contains(text, term) {
+		// Match whole words only: "compose" is retired, "decomposes" is not.
+		pattern := regexp.MustCompile(`\b` + regexp.QuoteMeta(term) + `\b`)
+		if pattern.MatchString(text) {
 			problems = append(problems, fmt.Sprintf("%s: retired name %q (%s)",
 				name, term, retiredNames[term]))
 		}

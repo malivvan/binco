@@ -29,9 +29,10 @@ from it.
   from `//binco:` comments attached to the package clause, type declarations
   and struct fields. It renders the usual `emitter.Generator` program, runs it,
   and writes `binco.gen.go` in each package; `--debug` keeps the temporary
-  program for inspection. Build it with `go build -o binco ./cmd/` (or
-  `make cli-build`) and run `go run ./cmd`. CI tests the CLI and publishes
-  static binaries with every release.
+  program for inspection. Build it with `make cli-build` (or
+  `cd cmd && go build -o ../binco .`) or install it with
+  `go install github.com/malivvan/binco/cmd@latest`. CI tests the CLI and
+  publishes static binaries with every release.
 
 ### Changed
 
@@ -68,9 +69,12 @@ from it.
   `github.com/malivvan/binco/emitter`, and its option and helper packages live
   under `emitter/...`. `codegen.Generator` and the other exported identifiers
   are now `emitter.*`.
-- The CLI is no longer a nested module: `cmd` is a main package in the root
-  module. cobra and zerolog are now dependencies of the module, imported by
-  `cmd` alone.
+- The CLI is a nested module again (`cmd/go.mod`, module
+  `github.com/malivvan/binco/cmd`). It requires the library through a
+  `replace` directive and carries cobra and zerolog, so the library's `go.mod`
+  stays dependency-free and has no `go.sum`. Build it with `make cli-build` or
+  `cd cmd && go build -o ../binco .`; `go install github.com/malivvan/binco/cmd@vX.Y.Z`
+  ignores the replace and builds against the released library.
 - The generator fixtures moved from `testdata/` to `internal/testdata/`, so
   every package outside `internal/` belongs to the public API.
 - The README and `binco --help` note that "binco" is short for BINary COdec.
