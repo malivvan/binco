@@ -55,9 +55,6 @@ type Cat struct{ Name string }
 		if pkgs[0].Dir != filepath.Join(dir, "people") {
 			t.Errorf("Dir = %q", pkgs[0].Dir)
 		}
-		if pkgs[0].ModuleDir != dir {
-			t.Errorf("ModuleDir = %q; want %q", pkgs[0].ModuleDir, dir)
-		}
 	})
 
 	t.Run("recursive", func(t *testing.T) {

@@ -75,7 +75,6 @@ func generatePackage(ctx context.Context, info pkgInfo, outName string,
 		return result, err
 	}
 	pkg.ImportPath = info.ImportPath
-	pkg.ModuleDir = info.ModuleDir
 	if pkg.Name == "" {
 		pkg.Name = info.Name
 	}

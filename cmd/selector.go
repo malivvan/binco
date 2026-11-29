@@ -14,17 +14,6 @@ type pkgInfo struct {
 	Dir        string
 	ImportPath string
 	Name       string
-	ModuleDir  string
-}
-
-// goListEntry is the JSON shape of one `go list -json` object.
-type goListEntry struct {
-	Dir        string
-	ImportPath string
-	Name       string
-	Module     *struct {
-		Dir string
-	}
 }
 
 // expandSelector resolves a package selector the way `go test` accepts it.
@@ -55,7 +44,7 @@ func expandSelectorMod(ctx context.Context, selector string, readOnly bool) ([]p
 	var out []pkgInfo
 	dec := json.NewDecoder(&stdout)
 	for {
-		var entry goListEntry
+		var entry pkgInfo
 		err := dec.Decode(&entry)
 		if err == io.EOF {
 			break
@@ -63,15 +52,7 @@ func expandSelectorMod(ctx context.Context, selector string, readOnly bool) ([]p
 		if err != nil {
 			return nil, fmt.Errorf("go list %s: decoding output: %w", selector, err)
 		}
-		info := pkgInfo{
-			Dir:        entry.Dir,
-			ImportPath: entry.ImportPath,
-			Name:       entry.Name,
-		}
-		if entry.Module != nil {
-			info.ModuleDir = entry.Module.Dir
-		}
-		out = append(out, info)
+		out = append(out, entry)
 	}
 	return out, nil
 }

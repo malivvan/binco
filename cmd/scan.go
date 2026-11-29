@@ -15,7 +15,7 @@ import (
 //
 // Test files and generated files are ignored, so a previous binco.gen.go never
 // feeds back into the next run. The returned Package has Dir set; the caller
-// fills ImportPath, Name and ModuleDir from `go list`.
+// fills ImportPath and Name from `go list`.
 func scanPackage(dir string) (*Package, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -190,7 +190,6 @@ func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
 		if err = scanFields(fset, ts.Type.(*ast.StructType), ty); err != nil {
 			return fmt.Errorf("%s: %w", ts.Name.Name, err)
 		}
-		ty.HasFieldDirectives = anyFieldDirected(ty.Fields)
 	}
 	pkg.Types = append(pkg.Types, ty)
 	return nil
@@ -244,16 +243,6 @@ func hasFieldDirectives(ts *ast.TypeSpec) bool {
 	for _, field := range st.Fields.List {
 		if (field.Comment != nil && hasBincoLine(field.Comment)) ||
 			(field.Doc != nil && hasBincoLine(field.Doc)) {
-			return true
-		}
-	}
-	return false
-}
-
-// anyFieldDirected reports whether at least one field carries a directive.
-func anyFieldDirected(fields []*Field) bool {
-	for _, f := range fields {
-		if f.Ignore || f.TypeOpts != (TypeOptions{}) {
 			return true
 		}
 	}

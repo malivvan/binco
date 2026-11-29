@@ -34,6 +34,10 @@ from it.
 
 ### Changed
 
+- The CLI's scan and selector model dropped unused state
+  (`Package.ModuleDir`, `Type.HasFieldDirectives`, `TypeRef.IsZero` and
+  `Mode.String`), decodes `go list` output straight into `pkgInfo`, and the
+  console logger reads its verbosity under the same mutex it writes with.
 - The CLI uses a small internal console logger and table printer instead of
   zerolog, so `cmd` has no third-party dependencies at all. The `-logfile` and
   `-loglevel` flags are removed: logging always goes to stderr, and `-verbose`

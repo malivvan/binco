@@ -124,11 +124,14 @@ func (e *event) field(key, value string) *event {
 // write formats and writes one line. Debug events are dropped unless the
 // logger is verbose.
 func (l *logger) write(sev level, msg, fields string) {
-	if l == nil || (sev == levelDebug && !l.verbose) {
+	if l == nil {
 		return
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if sev == levelDebug && !l.verbose {
+		return
+	}
 	_, _ = fmt.Fprintf(l.w, "%s %s %s%s\n",
 		time.Now().Format(time.RFC3339), sev.String(), msg, fields)
 }

@@ -21,26 +21,11 @@ const (
 	ModeNotUnsafe
 )
 
-// String names the mode in errors.
-func (m Mode) String() string {
-	switch m {
-	case ModeSafe:
-		return "safe"
-	case ModeUnsafe:
-		return "unsafe"
-	case ModeNotUnsafe:
-		return "notunsafe"
-	default:
-		return "unknown"
-	}
-}
-
 // Package is the configuration scanned out of one Go package.
 type Package struct {
 	Dir        string
 	ImportPath string
 	Name       string
-	ModuleDir  string
 	Gen        GenConfig
 	Types      []*Type
 }
@@ -116,8 +101,6 @@ type Type struct {
 	// the directive named a unit in UnderlyingTimeUnit.
 	UnderlyingTime     bool
 	UnderlyingTimeUnit *tpopts.TimeUnit
-	// HasFieldDirectives is true when at least one field carries a directive.
-	HasFieldDirectives bool
 
 	// Interface, Register, Impls, DefinedImpls and Marshaller describe an
 	// interface declaration.
@@ -189,9 +172,6 @@ func (r TypeRef) String() string {
 	}
 	return b.String()
 }
-
-// IsZero reports whether the reference is unset.
-func (r TypeRef) IsZero() bool { return r.Name == "" }
 
 // parseTypeRef parses a type reference as it appears in a directive value.
 //
