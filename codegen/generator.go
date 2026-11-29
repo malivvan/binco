@@ -36,6 +36,10 @@ type Generator struct {
 	anonTypes    map[spec.AnonSerializerName]spec.AnonType
 	queue        []queued
 	dtmGroups    [][]dtmEntry
+	// typedDTMs holds the identifier of every type AddTyped wrapped that no
+	// registration group has claimed yet.
+	typedDTMs    map[string]dtmEntry
+	typedOrder   []string
 	dtmIDs       map[string]binco.DTM
 	resolvedDTMs map[string]binco.DTM
 	opts         genopts.Options
@@ -66,9 +70,21 @@ func (g *Generator) resolveDTMs() ([][]dtmValue, error) {
 	next := 1
 	seenIDs := map[binco.DTM]string{}
 	seenNames := map[string]string{}
-	groups := make([][]dtmValue, 0, len(g.dtmGroups))
+	allGroups := g.dtmGroups
+	if len(g.typedDTMs) > 0 {
+		// Types with a typed serializer but no interface or versioned
+		// registration still need their identifier declared.
+		allGroups = make([][]dtmEntry, 0, len(g.dtmGroups)+len(g.typedOrder))
+		allGroups = append(allGroups, g.dtmGroups...)
+		for _, name := range g.typedOrder {
+			if entry, ok := g.typedDTMs[name]; ok {
+				allGroups = append(allGroups, []dtmEntry{entry})
+			}
+		}
+	}
+	groups := make([][]dtmValue, 0, len(allGroups))
 	resolved := make(map[string]binco.DTM, len(g.dtmIDs))
-	for _, group := range g.dtmGroups {
+	for _, group := range allGroups {
 		values := make([]dtmValue, 0, len(group))
 		for _, e := range group {
 			if other, dup := seenNames[e.Name]; dup {
@@ -210,7 +226,14 @@ func (g *Generator) templateImports() []string {
 	return imports
 }
 
+// addDTM records the wire identifiers of one registration group.
+//
+// A type that AddTyped already wrapped had its identifier recorded in
+// typedDTMs; the group now declares it, so the pending declaration is dropped.
 func (g *Generator) addDTM(entries []dtmEntry) {
+	for _, e := range entries {
+		delete(g.typedDTMs, string(e.FullName))
+	}
 	g.dtmGroups = append(g.dtmGroups, entries)
 }
 
@@ -380,7 +403,7 @@ func (g *Generator) AddInterface(t reflect.Type, opts ...intropts.SetOption) (
 }
 
 // AddTyped generates the typed serializer for t: the wire identifier followed by
-// the payload.
+// the payload, and declares the identifier constant it refers to.
 //
 // The serializer for the type itself must already be registered.
 func (g *Generator) AddTyped(t reflect.Type, opts ...tpopts.SetOption) (
@@ -391,6 +414,18 @@ func (g *Generator) AddTyped(t reflect.Type, opts ...tpopts.SetOption) (
 	tp, err := g.builder.BuildTyped(t)
 	if err != nil {
 		return
+	}
+	entry, err := g.typeDTMEntry(t)
+	if err != nil {
+		return
+	}
+	// The typed serializer reads the identifier constant. Record it as pending:
+	// an interface or versioned registration that adds t declares it as part of
+	// its group, and whatever is left over becomes its own group when the file
+	// is resolved.
+	if _, ok := g.typedDTMs[string(entry.FullName)]; !ok {
+		g.typedDTMs[string(entry.FullName)] = entry
+		g.typedOrder = append(g.typedOrder, string(entry.FullName))
 	}
 	g.queue = append(g.queue, queued{typedSerializerTmpl, tp})
 	return
@@ -484,6 +519,7 @@ func NewGenerator(opts ...genopts.SetOption) (g *Generator, err error) {
 		foreignTypes: foreignTypes,
 		anonTypes:    map[spec.AnonSerializerName]spec.AnonType{},
 		queue:        []queued{},
+		typedDTMs:    map[string]dtmEntry{},
 		dtmIDs:       dtmIDs,
 		opts:         settings,
 	}

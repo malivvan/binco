@@ -127,3 +127,43 @@ func TestNegativeDTMIsRejected(t *testing.T) {
 		t.Fatal("NewGenerator accepted a negative identifier")
 	}
 }
+
+// TestAddTypedDeclaresDTM covers the identifier of a standalone typed
+// serializer: AddTyped generates code that reads <Type>DTM, so it must declare
+// the constant itself.
+func TestAddTypedDeclaresDTM(t *testing.T) {
+	g := newGenerator(t)
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	if err := g.AddTyped(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+		t.Fatalf("AddTyped: %v", err)
+	}
+	src := generate(t, g)
+	mustContain(t, src, "SimpleStructDTM binco.DTM = 1", "SimpleStructTypedBinco")
+
+	registry, err := g.DTMRegistry()
+	if err != nil {
+		t.Fatalf("DTMRegistry: %v", err)
+	}
+	if registry["testdata.SimpleStruct"] != 1 {
+		t.Fatalf("registry = %v", registry)
+	}
+}
+
+// TestAddTypedDoesNotDuplicateDTM covers the interface registration path:
+// AddTyped already declared every implementation's identifier, so the
+// registration must not emit a second constant with the same name.
+func TestAddTypedDoesNotDuplicateDTM(t *testing.T) {
+	g := newGenerator(t)
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
+		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
+		intropts.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+		t.Fatalf("RegisterInterface: %v", err)
+	}
+	src := generate(t, g)
+	mustContain(t, src, "StructImplDTM  binco.DTM = 1", "DefinedImplDTM binco.DTM = 2")
+	if got := strings.Count(src, "StructImplDTM  binco.DTM = 1"); got != 1 {
+		t.Fatalf("StructImplDTM declared %d times:\n%s", got, src)
+	}
+}

@@ -17,7 +17,7 @@ Executed in order; each line is committed on its own.
 - [x] 5. `render.go` + renderer tests
 - [x] 6. `program.go`
 - [x] 7. `selector.go` + tests
-- [ ] 8. `run.go`, `log.go`, `root.go`, `main.go`
+- [x] 8. `run.go`, `log.go`, `root.go`, `main.go`
 - [ ] 9. `e2e_test.go`, CLI test suite
 - [ ] 10. CI workflow
 - [ ] 11. Makefile, `.gitignore`
