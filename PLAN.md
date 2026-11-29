@@ -2336,3 +2336,6 @@ steps in each task.
 - [x] REL-10 — streaming helper parity: `stream.Marshal`/`MarshalTyped`,
   `stream/value.MarshalByteSlice`/`SizeByteSlice`/`SkipByteSlice`, and
   `stream/scalar.SkipInteger8/16/32/64`.
+- [x] REL-08 — `TestGeneratedCodeCompilesInEveryMode` builds the generated
+  fixture in the safe, unsafe, notunsafe and streaming modes (including the
+  stream+mode combinations).
