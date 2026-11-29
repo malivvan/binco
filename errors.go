@@ -33,7 +33,7 @@ var ErrNonCanonical = errors.New(ErrorPrefix + "non-canonical varint")
 // cannot return an error panic with it.
 var ErrWrongSize = errors.New(ErrorPrefix + "size mismatch")
 
-// ErrTrailingBytes reports input that continues after a complete values.
+// ErrTrailingBytes reports input that continues after a complete value.
 var ErrTrailingBytes = errors.New(ErrorPrefix + "trailing bytes")
 
 // ErrWrongType reports a value that was encoded under one type and is read

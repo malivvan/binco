@@ -1,14 +1,13 @@
 # binco [![Go Reference](https://pkg.go.dev/badge/github.com/malivvan/binco.svg)](https://pkg.go.dev/github.com/malivvan/binco) [![Release](https://img.shields.io/github/v/release/malivvan/binco.svg?sort=semver)](https://github.com/malivvan/binco/releases/latest) [![CI](https://github.com/malivvan/binco/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/malivvan/binco/actions/workflows/ci.yml) [![codecov](https://codecov.io/gh/malivvan/binco/branch/master/graph/badge.svg)](https://codecov.io/gh/malivvan/binco) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-`binco` - short for **bin**ary **co**dec - is a binary codec toolkit for Go.
-It gives you codecs for every built-in type, a zero-copy fast path, pointer
-mapping for graphs, type identifiers for polymorphic data, a streaming API, and
-a code generator that writes serializers for your own types.
+`binco` - short for **bin**ary **co**dec - is a binary codec toolkit for Go:
+codecs for every built-in type, a zero-copy fast path, pointer mapping for
+graphs, type identifiers for polymorphic data, a streaming API, and a code
+generator that writes serializers for your own types.
 
-The format it implements is schema-driven: sender and receiver share the same
-type definitions, so a payload contains values only - no field names, no type
-tags, no alignment padding. Everything the receiver needs is in the code, not in
-the bytes:
+The format is schema-driven. Sender and receiver share the same type definitions,
+so a payload carries values only - no field names, no type tags, no alignment
+padding. Everything the receiver needs is in the code, not in the bytes:
 
 ```go
 type Foo struct {
@@ -20,11 +19,9 @@ type Foo struct {
 Foo{A: 300, B: true, C: "hi"}    ->    [216 4 1 2 104 105]
 ```
 
-That is the whole idea. The rest of this document explains how to use it for
-every kind of data you are likely to serialize. New here? The
-[Start here](#start-here) table maps a task to the section that answers it. If
-you are working on the library itself, [`AGENTS.md`](./AGENTS.md) covers the
-architecture, conventions and commands.
+That is the whole idea. The [Start here](#start-here) table maps a task to the
+section that answers it; [`AGENTS.md`](./AGENTS.md) covers the architecture,
+conventions and commands if you are changing the library itself.
 
 ## Start here
 
@@ -133,31 +130,29 @@ architecture, conventions and commands.
 
 ### Small payloads by construction
 
-There is no per-field metadata, so the cost of a payload is the cost of its
-values. Numbers use a variable-length encoding when that saves space, a
-fixed-width encoding when speed matters more, and you pick per field. The same
-struct above occupies five bytes, of which four carry actual information.
+There is no per-field metadata, so a payload costs exactly its values. You pick
+per field whether a number uses a variable-length encoding that saves space or a
+fixed-width one that is faster. The struct above occupies six bytes, and none of
+them is metadata.
 
 ### Fast paths, chosen at compile time
 
 Every encoding decision is static: which codec, which width, which length
-prefix. The generator inlines the whole structure of a type, and the `direct`
-package avoids copies for strings and byte slices while keeping scalar work
-branch-free. Nothing in the hot path uses reflection, interfaces you did not ask
-for, or map lookups.
+prefix. The generator inlines the structure of a type, and `direct` avoids copies
+for strings and byte slices while keeping scalar work branch-free. Nothing on the
+hot path uses reflection, unasked-for interfaces or map lookups.
 
 ### Zero allocations when you want them
 
-`Size` reports the exact number of bytes a value needs, and `Marshal` writes
-into a buffer you own. A steady-state encoder can therefore reuse one buffer and
-allocate nothing at all. `binco.Encode` is the convenient version that allocates
-for you.
+`Size` reports the exact number of bytes a value needs and `Marshal` writes into
+a buffer you own, so a steady-state encoder can reuse one buffer and allocate
+nothing. `binco.Encode` is the convenient version that allocates for you.
 
 ### Complete coverage of Go's type system
 
 Numbers of every width, `bool`, `byte`, `complex64`/`complex128`, `string`,
 `[]byte`, arrays, slices, maps, pointers, `time.Time`, defined types, interfaces
-and multiple versions of a type - in memory and over streams, with validation,
+and several versions of one type - in memory and over streams, with validation,
 skipping, budgets, schema envelopes and optional zero-copy decoding. `uintptr`,
 `chan`, `func` and `unsafe.Pointer` are intentionally unsupported: they do not
 describe portable data.
@@ -166,23 +161,23 @@ describe portable data.
 
 The format is documented below byte by byte. Buffer and streaming codecs emit
 identical bytes, the zero-copy codecs are byte-compatible with the portable
-ones, and generation is reproducible for the same inputs and version. Two processes using different codec
-families still interoperate.
+ones, and generation is reproducible for the same inputs and version, so two
+processes using different codec families still interoperate.
 
 ### What binco does not do
 
-* No schema evolution magic: the schema lives in your code, so changing it is a
-  code change with the usual compatibility rules (see
-  [Compatibility rules](#1312-compatibility-rules)).
-* No framing: a payload has no overall length prefix or delimiter. Add framing
-  at the protocol layer when needed. A type identifier can dispatch heterogeneous
-  values, but does not delimit an unknown payload; see
-  [Streaming protocols](#611-streaming-protocols).
-* No reflection at run time: reflection exists only in the code generator.
-* No canonical map order by default: a Go map iterates in a random order, so
-  encoding one is not deterministic. `values.NewSortedMapSerializer` writes
-  the entries sorted by their encoded key bytes when the bytes must be
-  reproducible; see [Collections](#65-collections).
+* **No schema evolution magic.** The schema lives in your code, so changing it
+  is a code change under the usual compatibility rules
+  ([Compatibility rules](#1312-compatibility-rules)).
+* **No framing.** A payload has no overall length prefix or delimiter; add
+  framing at the protocol layer. A type identifier can dispatch heterogeneous
+  values but does not delimit an unknown payload
+  ([Streaming protocols](#611-streaming-protocols)).
+* **No reflection at run time.** Reflection exists only in the code generator.
+* **No canonical map order by default.** A Go map iterates in a random order, so
+  encoding one is not deterministic. `values.NewSortedMapSerializer` writes the
+  entries sorted by their encoded key bytes when the bytes must be reproducible
+  ([Collections](#65-collections)).
 
 
 ## 2. Install and requirements
@@ -192,32 +187,30 @@ go get github.com/malivvan/binco@latest
 ```
 
 The project is preparing v1.0.0, its first stable release. Until that tag is
-published, the API is not frozen; the wire format described in
-[The wire format](#13-the-wire-format) will be frozen for the v1 series.
-Published release notes are available on
-[GitHub](https://github.com/malivvan/binco/releases).
+published the API is not frozen; the wire format in
+[The wire format](#13-the-wire-format) is frozen from the v1 series on. Release
+notes are on [GitHub](https://github.com/malivvan/binco/releases).
 
 * Go 1.27.3 or newer.
-* The **library has no third-party dependencies**: `go.mod` requires nothing,
-  and there is no `go.sum` or `vendor` directory. `make offline deps-check`
-  enforces the offline build and the absence of a dependency in CI. The CLI is a separate module
-  (`cmd/go.mod`) and has no third-party dependencies either. The generator's
-  import fixing and path validation live in `internal/` as small local
-  implementations that replace `golang.org/x/tools` and `golang.org/x/mod` (see
-  [`AGENTS.md`](./AGENTS.md)).
+* **No third-party dependencies.** `go.mod` requires nothing: no `go.sum`, no
+  `vendor/`. `make offline deps-check` enforces that in CI. The CLI is a
+  separate dependency-free module (`cmd/go.mod`), and the generator's import
+  fixing and path validation are local implementations in `internal/` that
+  replace `golang.org/x/tools` and `golang.org/x/mod`
+  (see [`AGENTS.md`](./AGENTS.md)).
 
 Add the import you need:
 
 ```go
 import (
-	"github.com/malivvan/binco"            // core: interfaces, helpers, errors, Type
-	"github.com/malivvan/binco/varint"     // variable-length numbers
-	"github.com/malivvan/binco/scalar"     // fixed-width numbers and time
+	"github.com/malivvan/binco"         // core: interfaces, helpers, errors, type identifiers
+	"github.com/malivvan/binco/varint"  // variable-length numbers
+	"github.com/malivvan/binco/scalar"  // fixed-width numbers and time
 	"github.com/malivvan/binco/values"  // bool, string, []byte, pointers, slices, maps
-	"github.com/malivvan/binco/direct"    // zero-copy scalars and containers
-	"github.com/malivvan/binco/pointer"     // pointer mapping
-	"github.com/malivvan/binco/typeid"     // type identifiers
-	"github.com/malivvan/binco/stream"    // streaming API
+	"github.com/malivvan/binco/direct"  // zero-copy scalars and containers
+	"github.com/malivvan/binco/pointer" // pointer mapping
+	"github.com/malivvan/binco/typeid"  // type identifiers
+	"github.com/malivvan/binco/stream"  // streaming API
 )
 ```
 
@@ -639,7 +632,7 @@ bs = binco.Encode(values.ByteSlice, blob)   // [3 1 2 3]
 ```
 
 Strings are UTF-8 by convention, byte slices are fixed. Both are length-prefixed,
-so `nil` and `""`/`[]byte{}` encode identically and decode to an empty values.
+so `nil` and `""`/`[]byte{}` encode identically and decode to an empty value.
 
 **Bounding a length.** Never trust a length from the network: allocate only
 after a validator accepted it.
@@ -1976,8 +1969,8 @@ stack.
 ### 6.9 Polymorphism with interfaces
 
 An interface field can hold several concrete types, so the payload must say
-which one. Each implementation gets a Type and the interface codec dispatches on
-it.
+which one. Each implementation gets a type identifier and the interface codec
+dispatches on it.
 
 **Marshalling without a type switch.** If every implementation satisfies
 `binco.MarshallerTyped`, the interface codec delegates to
@@ -2151,8 +2144,8 @@ Type prefix: 1 (1 byte), data: [10]
 ```
 
 **An interface with a dispatch table.** Unmarshalling needs the concrete type,
-which is unknown until the Type is read, so the interface codec switches on it
-(or looks it up in a `map[binco.Type]`). The second program implements an
+which is unknown until the identifier is read, so the interface codec switches
+on it (or looks it up in a `map[binco.Type]`). The second program implements an
 `Instruction` interface with two concrete instructions and reports unknown ids
 with `binco.NewUnexpectedTypeError`.
 
@@ -2396,10 +2389,10 @@ unknown instruction: unexpected instruction: binco: unexpected type 99
 ```
 
 **Interface inside a struct.** Nothing special: the field's codec is the
-interface codec, and the Type is written where the field sits.
+interface codec, and the identifier is written where the field sits.
 
-**"Oneof" with a marker field.** If you prefer explicit tags over Types, encode
-a small enum before the value:
+**"Oneof" with a marker field.** If you prefer explicit tags over identifiers,
+encode a small enum before the value:
 
 ```go
 type Shape struct {
@@ -2408,13 +2401,14 @@ type Shape struct {
 }
 ```
 
-Types cost the same byte and are less error-prone, so prefer them.
+Type identifiers cost the same byte and are less error-prone, so prefer them.
 
 ### 6.10 Versioning and migration
 
-Type versions are Types plus a dispatcher. The recommended strategy is one
-Type per version: each version has its own codec, the current codec reads all of
-them, and old payloads are converted by a migration function. Old payloads stay
+A versioned type is a set of type identifiers plus a dispatcher. The
+recommended strategy is one identifier per version: each version has its own
+codec, the current codec reads all of them, and old payloads are converted by a
+migration function. Old payloads stay
 readable forever, and new payloads only ever contain the current version.
 
 The complete program below has `FooV1` and `FooV2`, writes the current version,
@@ -2678,14 +2672,14 @@ unknown version: unexpected version: binco: unexpected type 99
 ```
 
 **Other strategies.** A version field inside the payload (a `uint8` first field)
-is cheaper than a Type when the type is already inside a typed envelope, but it
-cannot express a change of the payload's overall shape. Side-by-side types with
-their own Types work when the versions are semantically different rather than
-successive revisions.
+is cheaper than an identifier when the type is already inside a typed envelope,
+but it cannot express a change of the payload's overall shape. Side-by-side types
+with their own identifiers work when the versions are semantically different
+rather than successive revisions.
 
 **Rules of thumb.**
 
-* Never change the meaning of an existing Type.
+* Never change the meaning of an existing type identifier.
 * Keep the old version's codec, not just its data, for as long as payloads can
   exist (logs, queues, archives).
 * Migrations run while decoding; keep them allocation-free where possible.
@@ -2695,9 +2689,9 @@ successive revisions.
 
 A stream has no structure of its own, so the codec supplies it. Three patterns
 cover most protocols: a fixed sequence both sides know, type-tagged messages
-(DTS), and length-prefixed frames.
+(each one starts with its type identifier), and length-prefixed frames.
 
-The complete program below is a DTS: it writes a login, a chat message, an
+The complete program below is type-tagged: it writes a login, a chat message, an
 upload (which the reader skips without allocating) and another chat message on
 one connection, then demonstrates that an unknown message type stops the
 reader.
@@ -3032,12 +3026,13 @@ Output:
    0 messages were received before the unknown one
 ```
 
-Three rules make a DTS robust:
+Three rules make a type-tagged protocol robust:
 
 * Treat `io.EOF` **between** messages as a clean shutdown;
   `io.ErrUnexpectedEOF` **inside** a message is a truncated wire.
 * Flush after each message if the peer should react to it immediately.
-* Never ignore an unknown Type: its length is unknowable, so skipping it would
+* Never ignore an unknown type identifier: its length is unknowable, so skipping
+  it would
   desynchronise the wire. Report `binco.NewUnexpectedTypeError(typ)` and stop.
 
 **Length-prefixed frames.** When you need to buffer a message before decoding
@@ -3624,7 +3619,7 @@ type IPv4 [4]byte // 4 bytes, validated on decode if you need a mask
 ```
 
 **Wrapper codecs** are useful for cross-cutting behaviour. A codec that logs
-sizes, counts calls, or enforces a budget values without touching the payload:
+sizes, counts calls, or enforces a budget, without touching the payload:
 
 ```go
 type countingCodec[T any] struct {
@@ -3653,7 +3648,7 @@ A type can encode itself through `binco.Marshaller` (`MarshalBinco`,
 `SizeBinco`) or `binco.MarshallerTyped` (`MarshalTypedBinco`, `SizeTypedBinco`).
 `binco.Marshal` and `binco.MarshalTyped` then need no serializer argument.
 Decoding has no shorthand, because the payload does not carry its type: name the
-serializer, or read the Type first and dispatch.
+serializer, or read the identifier first and dispatch.
 
 The method names carry the package name so a type can also satisfy
 `encoding/json`, `encoding/binary` and friends without collisions. The complete
@@ -4103,22 +4098,22 @@ fields, length-prefixed values for `string`/`bytes`, a varint tag in
 front of each field if you want Protobuf's wire layout. The library does not
 implement Protobuf, but its codecs are a building block for such formats.
 
-**Files and object storage.** Prefix a file with a Type if it can contain several
-types, or write one type per file and keep the type in the file name or
-metadata. A common envelope is:
+**Files and object storage.** Prefix a file with a type identifier if it can
+contain several types, or write one type per file and keep the type in the file
+name or metadata. A common envelope is:
 
 ```
 [Type][compressed payload][checksum]
 ```
 
-where the checksum covers the Type and the payload.
+where the checksum covers the identifier and the payload.
 
 **Caches.** Cache entries are values: encode the key's scope, the payload and
 an expiry timestamp, and decode defensively (validators, bounded lengths).
 
-**Database blobs.** The same applies: store a Type plus the payload, and version
-the schema with the Type strategy. Keep the codec of every version for as long as
-rows can exist.
+**Database blobs.** The same applies: store a type identifier plus the payload,
+and version the schema with the identifier strategy. Keep the codec of every
+version for as long as rows can exist.
 
 **Across languages.** The format rules are in
 [The wire format](#13-the-wire-format): LEB128 varint, ZigZag for signed values,
@@ -4348,9 +4343,10 @@ through binco.Serializer[int]: size=2
 (`//go:generate go run ./gen`). `genopts.WithPath` is the only required option:
 it is the import path of the package the generated file belongs to.
 
-Naming: the serializer variable is `<Type>Binco`, a Type constant is `<Type>Type`,
-and a typed serializer is `<Type>TypedBinco`. Use `genopts.WithSerializer` to
-change it (see [Serialization options](#75-serialization-options)).
+Naming: the serializer variable is `<Type>Binco`, the identifier constant is
+`<Type>Type`, and a typed serializer is `<Type>TypedBinco`. Use
+`genopts.WithSerializer` to change it
+(see [Serialization options](#75-serialization-options)).
 
 ### 7.2 Generator configuration
 
@@ -4474,8 +4470,8 @@ g.AddInterface(reflect.TypeFor[Shape](),
 ```
 
 **RegisterInterface** - the convenience form: adds each implementation (struct
-or defined type), its typed serializer, the Type constants and the interface
-codec:
+or defined type), its typed serializer, the identifier constants and the
+interface codec:
 
 ```go
 g.RegisterInterface(reflect.TypeFor[Shape](),
@@ -4800,7 +4796,7 @@ string of 100 characters: accepted, "aaaaaaaa"…
 
 ### 7.6 Interfaces
 
-The generated interface codec writes a Type and dispatches on it:
+The generated interface codec writes a type identifier and dispatches on it:
 
 ```go
 var ShapeBinco = shapeBinco{}
@@ -4828,16 +4824,18 @@ if m, ok := v.(binco.MarshallerTyped); ok {
 panic(...)
 ```
 
-Either way the receiver switches on the Type and reports `UnexpectedTypeError` for
-unknown ids. A nil interface value is written as the reserved identifier `0` and
-decodes back to nil, so `Marshal(nil)` no longer panics.
+Either way the receiver switches on the identifier and reports
+`UnexpectedTypeError` for unknown ids. A nil interface value is written as the
+reserved identifier `0` and decodes back to nil, so `Marshal(nil)` no longer
+panics.
 
 #### The empty interface
 
 `reflect.TypeFor[any]()` registers a closed set of implementations for `any`.
 Every `any` field, `[]any` and `map[string]any` in a type the generator renders
-then writes the Type of the value's concrete type followed by its payload; a nil
-value is the reserved identifier `0`, so the bytes are the same as a named
+then writes the identifier of the value's concrete type followed by its
+payload; a nil value is the reserved identifier `0`, so the bytes are the same
+as a named
 interface ([Type identifiers](#1310-type-identifiers)).
 
 ```go
@@ -5253,8 +5251,8 @@ v, err := binco.Decode(varint.Int, bs)   // Unmarshal without the byte count
 type Type uint
 ```
 
-`Type` is the wire type identifier (Type). Identifiers are positive; zero is
-reserved for a nil interface values. It is a `uint` so a decoded identifier cannot
+`Type` is the wire type identifier. Identifiers are positive; zero is
+reserved for a nil interface value. It is a `uint` so a decoded identifier cannot
 be negative, while the wire codec still rejects zero and values that do not fit
 the host word.
 
@@ -5642,7 +5640,7 @@ bs, err := g.Generate()
 | `binco.ErrWrongType` | a pointer identifier was defined by another type |
 | `binco.ErrTrailingBytes` | `binco.DecodeExact` read a complete value followed by more bytes |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` was built with mismatched type parameters |
-| `binco.ErrNilInterface` | reserved for custom codecs; generated codecs encode nil as Type 0 |
+| `binco.ErrNilInterface` | reserved for custom codecs; generated codecs encode nil as identifier 0 |
 | `binco.ErrDuplicateType` | the generator assigned the same type identifier twice |
 | `emitter.ErrNameCollision` | two types would be generated under the same name |
 | `emitter.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
@@ -5691,7 +5689,7 @@ if errors.As(err, &wrong) {
 * Treat every length as hostile: the codecs already cap what a length can make
   them allocate, and the validating codecs let you reject implausible ones before
   they are read.
-* Reject unknown Types in protocols; do not attempt to skip them.
+* Reject unknown type identifiers in protocols; do not attempt to skip them.
 * A payload can legitimately be empty; distinguish "empty message" from
   "connection closed" by protocol design, not by guessing.
 * Pointer identifiers are typed: a payload cannot reinterpret one type as another
@@ -5721,8 +5719,9 @@ is automatic; element validators keep the per-element path.
 **Pick the codec family per field.**
 
 * `varint` for small and medium integers, ids, counters, lengths.
-* `scalar` for values above the thresholds in [Fixed width](#134-fixed-width), for constant-size
-  records, and when CPU matters more than bytes.
+* `scalar` for values above the thresholds in
+  [Fixed width](#134-fixed-width), for constant-size records, and when CPU
+  matters more than bytes.
 * `direct` for scalars and blobs on paths where the aliasing rules are
   acceptable; it is correct on every byte order.
 
@@ -5866,7 +5865,7 @@ nil []byte      ->  [0]
 ```
 
 A nil string/byte slice and an empty one produce the same bytes and both decode
-to an empty, non-nil values. Byte slices carry no UTF-8 meaning, so invalid UTF-8
+to an empty, non-nil value. Byte slices carry no UTF-8 meaning, so invalid UTF-8
 survives a round trip inside `[]byte` but not necessarily inside `string`
 (Go does not validate on conversion, so in practice it survives there too).
 
@@ -5987,7 +5986,8 @@ Types identify the codec for heterogeneous values; they do not carry a payload
 length, so the selected codec or an outer protocol must determine where that
 value ends.
 
-An empty-interface value has no identifier of its own: the writer stores the Type
+An empty-interface value has no identifier of its own: the writer stores the
+identifier
 of the concrete type followed by that type's payload, and the reserved identifier
 `0` means nil. The bytes are identical to a named interface, and a reader that
 does not know the concrete type reports `binco.UnexpectedTypeError`. Interface
@@ -6034,7 +6034,8 @@ sequence with the same codecs. In practice:
 
 * Adding a trailing field, if old readers may stop early and new readers get a
   payload that contains it. Old payloads lack the bytes, so new readers must
-  know the format version some other way (a Type, an envelope, or a version field
+  know the format version some other way (an identifier, an envelope, or a version
+  field
   at the front).
 * Changing a codec's *implementation* (`values.String` to `direct.String`, a
   generator mode switch) - the bytes are identical.
@@ -6045,7 +6046,7 @@ sequence with the same codecs. In practice:
 * Reordering or removing fields.
 * Changing a field's codec or unit (`varint` to `scalar`, seconds to milliseconds).
 * Changing a length codec.
-* Reusing a Type for different data.
+* Reusing a type identifier for different data.
 
 When a break is unavoidable, introduce a new version and keep the reader able to
 decode the old one; see [Versioning and migration](#610-versioning-and-migration).
