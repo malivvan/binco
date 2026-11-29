@@ -85,13 +85,9 @@ func (s *Server) Run(addr string) error {
 // args[0], if any, must be a map[interface{}]interface{} of message values.
 func (s *Server) Broadcast(method string, v interface{}, args ...interface{}) {
 	msg := s.NewMessage(CmdNotify, method, v, args...)
-	s.mux.Lock()
-	defer func() {
-		msg.Release()
-		s.mux.Unlock()
-	}()
+	defer msg.Release()
 
-	for c := range s.clients {
+	for _, c := range s.clientsSnapshot() {
 		msg.Retain()
 		_ = c.PushMsg(msg, TimeZero)
 	}
@@ -101,18 +97,26 @@ func (s *Server) Broadcast(method string, v interface{}, args ...interface{}) {
 // filter returns true. A nil filter matches all.
 func (s *Server) BroadcastWithFilter(method string, v interface{}, filter func(*Client) bool, args ...interface{}) {
 	msg := s.NewMessage(CmdNotify, method, v, args...)
-	s.mux.Lock()
-	defer func() {
-		msg.Release()
-		s.mux.Unlock()
-	}()
+	defer msg.Release()
 
-	for c := range s.clients {
+	for _, c := range s.clientsSnapshot() {
 		if filter == nil || filter(c) {
 			msg.Retain()
 			_ = c.PushMsg(msg, TimeZero)
 		}
 	}
+}
+
+// clientsSnapshot copies the current client set so that a broadcast does not
+// hold the Server lock while a client's callbacks run.
+func (s *Server) clientsSnapshot() []*Client {
+	s.mux.Lock()
+	clients := make([]*Client, 0, len(s.clients))
+	for c := range s.clients {
+		clients = append(clients, c)
+	}
+	s.mux.Unlock()
+	return clients
 }
 
 // ForEach calls h for each conn. It holds the Server's lock, so h must not
@@ -141,18 +145,19 @@ func (s *Server) ForEachWithFilter(h func(*Client), filter func(*Client) bool) {
 // accept loop to exit; use Shutdown to wait. When the loop exits, all conns
 // are stopped.
 func (s *Server) Stop() error {
-	s.setRunning(false)
 	s.mux.Lock()
 	ln := s.Listener
 	chStop := s.chStop
 	s.mux.Unlock()
+	if ln == nil || chStop == nil {
+		return ErrServerNotRunning
+	}
+	s.setRunning(false)
 	defer Info("%v \"%v\" Stop", s.Handler.LogTag(), ln.Addr())
 	_ = ln.Close()
+	// Stop returns immediately; Shutdown waits for the accept loop.
 	select {
-	case err := <-chStop:
-		_ = err
-	case <-time.After(time.Second):
-		return ErrTimeout
+	case <-chStop:
 	default:
 	}
 	return nil
@@ -161,16 +166,18 @@ func (s *Server) Stop() error {
 // Shutdown closes the listener and waits for the accept loop to exit and stop
 // all conns. It returns ErrTimeout if ctx is done first.
 func (s *Server) Shutdown(ctx context.Context) error {
-	s.setRunning(false)
 	s.mux.Lock()
 	ln := s.Listener
 	chStop := s.chStop
 	s.mux.Unlock()
+	if ln == nil || chStop == nil {
+		return ErrServerNotRunning
+	}
+	s.setRunning(false)
 	defer Info("%v \"%v\" Shutdown", s.Handler.LogTag(), ln.Addr())
 	_ = ln.Close()
 	select {
-	case err := <-chStop:
-		_ = err
+	case <-chStop:
 	case <-ctx.Done():
 		return ErrTimeout
 	}
@@ -207,14 +214,19 @@ func (s *Server) deleteClient(c *Client) {
 	s.mux.Unlock()
 }
 
-// clearClients stops all conns asynchronously and empties the client set.
+// clearClients stops all conns and empties the client set.
 func (s *Server) clearClients() {
 	s.mux.Lock()
+	clients := make([]*Client, 0, len(s.clients))
 	for c := range s.clients {
-		go c.Stop()
+		clients = append(clients, c)
 	}
 	s.clients = map[*Client]Empty{}
 	s.mux.Unlock()
+
+	for _, c := range clients {
+		c.Stop()
+	}
 }
 
 // temporary reports whether an accept error is worth retrying. It is the

@@ -49,8 +49,26 @@ var (
 	// no dialer is given.
 	ErrClientInvalidPoolDialers = errors.New("invalid dialers: empty array")
 
+	// ErrClientInvalidPoolSize is returned by NewClientPool for a size <= 0.
+	ErrClientInvalidPoolSize = errors.New("invalid pool size, should be > 0")
+
+	// ErrClientNilDialer is returned when a client is created or restarted
+	// without a DialerFunc.
+	ErrClientNilDialer = errors.New("nil dialer")
+
+	// ErrClientNilConn is returned when a dialer returns a nil conn and no
+	// error.
+	ErrClientNilConn = errors.New("nil connection")
+
 	// ErrClientInvalidAsyncHandler is returned when the async handler is nil.
 	ErrClientInvalidAsyncHandler = errors.New("invalid async handler: should not be nil")
+)
+
+// server errors
+var (
+	// ErrServerNotRunning is returned by Stop and Shutdown before the Server
+	// has been served.
+	ErrServerNotRunning = errors.New("server is not running")
 )
 
 // message errors

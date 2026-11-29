@@ -823,6 +823,24 @@ func TestClientPool_Errors(t *testing.T) {
 		t.Fatalf("NewClientPoolFromDialers = %v", err)
 	}
 	pool.Stop()
+
+	if _, err := NewClientPool(tcpDialer(addr), 0, h); err != ErrClientInvalidPoolSize {
+		t.Fatalf("NewClientPool(size 0) = %v", err)
+	}
+	if _, err := NewClient(nil); err != ErrClientNilDialer {
+		t.Fatalf("NewClient(nil) = %v", err)
+	}
+	if _, err := NewClient(func() (net.Conn, error) { return nil, nil }); err != ErrClientNilConn {
+		t.Fatalf("NewClient(nil conn) = %v", err)
+	}
+	if err := (&Client{Handler: NewHandler()}).Restart(); err != ErrClientNilDialer {
+		t.Fatalf("Restart without a dialer = %v", err)
+	}
+
+	var empty ClientPool
+	if empty.Size() != 0 || empty.Get(0) != nil || empty.Next() != nil || empty.Handler() != nil {
+		t.Fatal("an empty ClientPool should return nil")
+	}
 }
 
 // trackingAllocator hands out buffers like a pooling allocator does and

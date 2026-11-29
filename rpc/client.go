@@ -88,6 +88,9 @@ type Client struct {
 	// Restart waits on it so that the old loop's teardown never overlaps with,
 	// and clobbers, the state of the new generation.
 	recvDone chan struct{}
+	// sendDone is closed when the current generation's sendLoop returns, or
+	// nil when the Client has no send loop (AsyncWritev or synchronous writes).
+	sendDone chan struct{}
 
 	// The writev send queue, used with Handler.AsyncWritev. writevBuffers
 	// holds the buffers to write and writevMsgs the queued Messages in order,
@@ -704,18 +707,26 @@ func (c *Client) PushMsg(msg *Message, timeout time.Duration) error {
 // state: pending calls, Streams and values are dropped. It returns the
 // Dialer's error if dialing fails. It is only for client-role Clients.
 func (c *Client) Restart() error {
+	if c.Dialer == nil {
+		return ErrClientNilDialer
+	}
+
 	c.mux.Lock()
 	recvDone := c.recvDone
+	sendDone := c.sendDone
 	c.mux.Unlock()
 
 	c.Stop()
 
-	// Wait for the old recvLoop to exit before building the new generation.
-	// Otherwise its teardown (reconnect cleanup and closeAndClean) may run
+	// Wait for the old loops to exit before building the new generation.
+	// Otherwise their teardown (reconnect cleanup and closeAndClean) may run
 	// after the new state is installed, e.g. setting running back to false.
-	// Stop has already closed the conn and chClose, so it returns promptly.
+	// Stop has already closed the conn and chClose, so they return promptly.
 	if recvDone != nil {
 		<-recvDone
+	}
+	if sendDone != nil {
+		<-sendDone
 	}
 
 	c.mux.Lock()
@@ -724,6 +735,9 @@ func (c *Client) Restart() error {
 		conn, err := c.Dialer()
 		if err != nil {
 			return err
+		}
+		if conn == nil {
+			return ErrClientNilConn
 		}
 
 		preConn := c.Conn
@@ -751,8 +765,14 @@ func (c *Client) Restart() error {
 		chSend, chClose := c.chSend, c.chClose
 		recvDone := make(chan struct{})
 		c.recvDone = recvDone
+		c.sendDone = nil
 		if c.Handler.AsyncWrite() && !c.Handler.AsyncWritev() {
-			go Safe(func() { c.sendLoop(chSend, chClose) })
+			sendDone := make(chan struct{})
+			c.sendDone = sendDone
+			go Safe(func() {
+				defer close(sendDone)
+				c.sendLoop(chSend, chClose)
+			})
 		}
 		go Safe(func() {
 			defer close(recvDone)
@@ -762,7 +782,11 @@ func (c *Client) Restart() error {
 		c.running.Store(true)
 		c.reconnecting.Store(false)
 
-		Info("%v\t[%v] Restarted to [%v]", c.Handler.LogTag(), preConn.RemoteAddr(), conn.RemoteAddr())
+		if preConn != nil {
+			Info("%v\t[%v] Restarted to [%v]", c.Handler.LogTag(), preConn.RemoteAddr(), conn.RemoteAddr())
+		} else {
+			Info("%v\tRestarted to [%v]", c.Handler.LogTag(), conn.RemoteAddr())
+		}
 	}
 
 	return nil
@@ -799,11 +823,15 @@ func (c *Client) Stop() {
 	// Signal the current generation's loops to stop. Restart installs a new
 	// chClose for the next generation, so the old loops keep seeing their own
 	// closed channel and never resume even after running is set to true again.
-	closeChan(c.chClose)
+	if c.chClose != nil {
+		closeChan(c.chClose)
+	}
 	conn := c.Conn
 	c.mux.Unlock()
 
-	_ = conn.Close()
+	if conn != nil {
+		_ = conn.Close()
+	}
 }
 
 // closeAndClean stops the generation owning chClose: it closes chClose (see
@@ -816,7 +844,9 @@ func (c *Client) closeAndClean(chClose chan Empty) {
 	conn := c.Conn
 	c.mux.Unlock()
 
-	_ = conn.Close()
+	if conn != nil {
+		_ = conn.Close()
+	}
 
 	// Drop the messages still in the writev queue. A batch belongs to whoever
 	// takes it out under writevMux, so this never handles the messages a
@@ -1236,10 +1266,16 @@ func (c *Client) run() {
 		chSend, chClose := c.chSend, c.chClose
 		recvDone := make(chan struct{})
 		c.recvDone = recvDone
+		c.sendDone = nil
 		// AsyncWritev takes precedence: pushWritev starts a writer on demand,
 		// so there is no sendLoop.
 		if c.Handler.AsyncWrite() && !c.Handler.AsyncWritev() {
-			go Safe(func() { c.sendLoop(chSend, chClose) })
+			sendDone := make(chan struct{})
+			c.sendDone = sendDone
+			go Safe(func() {
+				defer close(sendDone)
+				c.sendLoop(chSend, chClose)
+			})
 		}
 		go Safe(func() {
 			defer close(recvDone)
@@ -1481,9 +1517,15 @@ func newClientWithConn(conn net.Conn, handler Handler, onStop func(*Client)) *Cl
 // args[0], if it is a Handler, is used as is; otherwise the Client uses a
 // clone of DefaultHandler.
 func NewClient(dialer DialerFunc, args ...interface{}) (*Client, error) {
+	if dialer == nil {
+		return nil, ErrClientNilDialer
+	}
 	conn, err := dialer()
 	if err != nil {
 		return nil, err
+	}
+	if conn == nil {
+		return nil, ErrClientNilConn
 	}
 
 	var handler Handler
@@ -1531,14 +1573,25 @@ func (pool *ClientPool) Size() int {
 	return len(pool.clients)
 }
 
-// Get returns the Client at index, modulo the pool size.
+// Get returns the Client at index, modulo the pool size. A negative index is
+// treated as zero.
 func (pool *ClientPool) Get(index int) *Client {
+	if pool.size == 0 {
+		return nil
+	}
+	if index < 0 {
+		index = 0
+	}
 	return pool.clients[uint64(index)%pool.size]
 }
 
 // Next returns the next Client in round robin, skipping the ones stopped or
-// reconnecting. If all of them are, it returns the last one tried.
+// reconnecting. If all of them are, it returns the last one tried. An empty
+// pool returns nil.
 func (pool *ClientPool) Next() *Client {
+	if pool.size == 0 {
+		return nil
+	}
 	var client = pool.clients[atomic.AddUint64(&pool.round, 1)%pool.size]
 	if client.running.Load() && !client.reconnecting.Load() {
 		return client
@@ -1553,9 +1606,13 @@ func (pool *ClientPool) Next() *Client {
 }
 
 // Handler returns the Handler of the next Client, which all Clients share
-// when the pool is created with one Handler.
+// when the pool is created with one Handler. It returns nil for an empty pool.
 func (pool *ClientPool) Handler() Handler {
-	return pool.Next().Handler
+	client := pool.Next()
+	if client == nil {
+		return nil
+	}
+	return client.Handler
 }
 
 // Stop stops all Clients.
@@ -1570,6 +1627,9 @@ func (pool *ClientPool) Stop() {
 // DefaultHandler. If any dial fails, the created Clients are stopped and the
 // error is returned.
 func NewClientPool(dialer DialerFunc, size int, args ...interface{}) (*ClientPool, error) {
+	if size <= 0 {
+		return nil, ErrClientInvalidPoolSize
+	}
 	pool := &ClientPool{
 		size:    uint64(size),
 		round:   0xFFFFFFFFFFFFFFFF,

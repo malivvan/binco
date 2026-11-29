@@ -273,3 +273,13 @@ func TestServer_AcceptErrors(t *testing.T) {
 		t.Fatalf("Serve = %v, want the fatal error", err)
 	}
 }
+
+func TestServer_NotRunning(t *testing.T) {
+	s := NewServer()
+	if err := s.Stop(); err != ErrServerNotRunning {
+		t.Fatalf("Stop before Serve = %v", err)
+	}
+	if err := s.Shutdown(context.Background()); err != ErrServerNotRunning {
+		t.Fatalf("Shutdown before Serve = %v", err)
+	}
+}
