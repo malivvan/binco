@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -80,36 +76,36 @@ func startEchoServer(t *testing.T, setup func(h Handler)) *echoServer {
 		h.Handle(routeEcho, func(ctx *Request) {
 			var s string
 			if err := ctx.Bind(&s); err != nil {
-				ctx.Error(err)
+				_ = ctx.Error(err)
 				return
 			}
-			ctx.Write(s)
+			_ = ctx.Write(s)
 		})
 		h.Handle(routeEchoBytes, func(ctx *Request) {
-			ctx.Write(ctx.Body())
+			_ = ctx.Write(ctx.Body())
 		})
 		h.Handle(routeEchoStruct, func(ctx *Request) {
 			var p payload
 			if err := ctx.Bind(&p); err != nil {
-				ctx.Error(err)
+				_ = ctx.Error(err)
 				return
 			}
 			p.A++
-			ctx.Write(&p)
+			_ = ctx.Write(&p)
 		})
 		h.Handle(routeError, func(ctx *Request) {
-			ctx.Error("remote error")
+			_ = ctx.Error("remote error")
 		})
 		h.Handle(routeErrorValue, func(ctx *Request) {
-			ctx.Write(errors.New("remote error value"))
+			_ = ctx.Write(errors.New("remote error value"))
 		})
 		h.Handle(routeSleep, func(ctx *Request) {
 			time.Sleep(200 * time.Millisecond)
-			ctx.Write("late")
+			_ = ctx.Write("late")
 		}, true)
 		h.Handle(routeNotify, func(ctx *Request) {
 			var s string
-			ctx.Bind(&s)
+			_ = ctx.Bind(&s)
 			es.notified <- s
 		})
 		// Async so that the blocking Recv never runs on the read goroutine.
@@ -121,7 +117,7 @@ func startEchoServer(t *testing.T, setup func(h Handler)) *echoServer {
 					stream.CloseSend()
 					return
 				}
-				stream.Send(s)
+				_ = stream.Send(s)
 			}
 		}, true)
 	})
@@ -309,8 +305,8 @@ func TestRPC_ServerToClient(t *testing.T) {
 			setup(h)
 			h.Handle(routeEcho, func(ctx *Request) {
 				var s string
-				ctx.Bind(&s)
-				ctx.Write("client:" + s)
+				_ = ctx.Bind(&s)
+				_ = ctx.Write("client:" + s)
 			})
 		})
 		sc := recvWithin(t, svrClients, "server-side client")

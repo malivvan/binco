@@ -1,13 +1,10 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
 	"fmt"
 	"io"
 	"os"
+	"sync"
 	"time"
 )
 
@@ -20,7 +17,27 @@ var (
 
 	// DefaultLogger is the logger used by rpc, at LevelInfo by default.
 	DefaultLogger Logger = &logger{level: LevelInfo}
+
+	loggerMux sync.RWMutex
+	outputMux sync.RWMutex
 )
+
+// logOutput returns the current Output under the output mutex.
+func logOutput() io.Writer {
+	outputMux.RLock()
+	w := Output
+	outputMux.RUnlock()
+	return w
+}
+
+// setOutput replaces Output and returns the previous writer.
+func setOutput(w io.Writer) io.Writer {
+	outputMux.Lock()
+	old := Output
+	Output = w
+	outputMux.Unlock()
+	return old
+}
 
 const (
 	// LevelAll enables all logs.
@@ -46,9 +63,19 @@ type Logger interface {
 	Error(format string, v ...interface{})
 }
 
+// currentLogger returns DefaultLogger under the logger mutex.
+func currentLogger() Logger {
+	loggerMux.RLock()
+	l := DefaultLogger
+	loggerMux.RUnlock()
+	return l
+}
+
 // SetLogger replaces DefaultLogger.
 func SetLogger(l Logger) {
+	loggerMux.Lock()
 	DefaultLogger = l
+	loggerMux.Unlock()
 }
 
 // SetLevel sets the level of DefaultLogger. An invalid level is reported to
@@ -56,9 +83,11 @@ func SetLogger(l Logger) {
 func SetLevel(lvl int) {
 	switch lvl {
 	case LevelAll, LevelDebug, LevelInfo, LevelWarn, LevelError, LevelNone:
-		DefaultLogger.SetLevel(lvl)
+		if l := currentLogger(); l != nil {
+			l.SetLevel(lvl)
+		}
 	default:
-		fmt.Fprintf(Output, "invalid log level: %v", lvl)
+		_, _ = fmt.Fprintf(logOutput(), "invalid log level: %v", lvl)
 	}
 }
 
@@ -73,62 +102,62 @@ func (l *logger) SetLevel(lvl int) {
 	case LevelAll, LevelDebug, LevelInfo, LevelWarn, LevelError, LevelNone:
 		l.level = lvl
 	default:
-		fmt.Fprintf(Output, "invalid log level: %v", lvl)
+		_, _ = fmt.Fprintf(logOutput(), "invalid log level: %v", lvl)
 	}
 }
 
 // Debug writes a message to Output at LevelDebug.
 func (l *logger) Debug(format string, v ...interface{}) {
 	if LevelDebug >= l.level {
-		fmt.Fprintf(Output, time.Now().Format(TimeFormat)+" [DBG] "+format+"\n", v...)
+		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(TimeFormat)+" [DBG] "+format+"\n", v...)
 	}
 }
 
 // Info writes a message to Output at LevelInfo.
 func (l *logger) Info(format string, v ...interface{}) {
 	if LevelInfo >= l.level {
-		fmt.Fprintf(Output, time.Now().Format(TimeFormat)+" [INF] "+format+"\n", v...)
+		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(TimeFormat)+" [INF] "+format+"\n", v...)
 	}
 }
 
 // Warn writes a message to Output at LevelWarn.
 func (l *logger) Warn(format string, v ...interface{}) {
 	if LevelWarn >= l.level {
-		fmt.Fprintf(Output, time.Now().Format(TimeFormat)+" [WRN] "+format+"\n", v...)
+		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(TimeFormat)+" [WRN] "+format+"\n", v...)
 	}
 }
 
 // Error writes a message to Output at LevelError.
 func (l *logger) Error(format string, v ...interface{}) {
 	if LevelError >= l.level {
-		fmt.Fprintf(Output, time.Now().Format(TimeFormat)+" [ERR] "+format+"\n", v...)
+		_, _ = fmt.Fprintf(logOutput(), time.Now().Format(TimeFormat)+" [ERR] "+format+"\n", v...)
 	}
 }
 
 // Debug logs a message at LevelDebug via DefaultLogger, if it is not nil.
 func Debug(format string, v ...interface{}) {
-	if DefaultLogger != nil {
-		DefaultLogger.Debug(format, v...)
+	if l := currentLogger(); l != nil {
+		l.Debug(format, v...)
 	}
 }
 
 // Info logs a message at LevelInfo via DefaultLogger, if it is not nil.
 func Info(format string, v ...interface{}) {
-	if DefaultLogger != nil {
-		DefaultLogger.Info(format, v...)
+	if l := currentLogger(); l != nil {
+		l.Info(format, v...)
 	}
 }
 
 // Warn logs a message at LevelWarn via DefaultLogger, if it is not nil.
 func Warn(format string, v ...interface{}) {
-	if DefaultLogger != nil {
-		DefaultLogger.Warn(format, v...)
+	if l := currentLogger(); l != nil {
+		l.Warn(format, v...)
 	}
 }
 
 // Error logs a message at LevelError via DefaultLogger, if it is not nil.
 func Error(format string, v ...interface{}) {
-	if DefaultLogger != nil {
-		DefaultLogger.Error(format, v...)
+	if l := currentLogger(); l != nil {
+		l.Error(format, v...)
 	}
 }

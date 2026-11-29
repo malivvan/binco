@@ -1,14 +1,9 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"sync"
 	"sync/atomic"
 )
 
@@ -122,7 +117,7 @@ func (h Header) message(handler Handler) (*Message, error) {
 	}
 
 	// msg := &Message{Buffer: handler.Malloc(HeadLen + bodyLen)}
-	msg := messagePool.Get().(*Message)
+	msg := &Message{}
 	msg.handler = handler
 	msg.Buffer = handler.Malloc(HeadLen + bodyLen)
 
@@ -130,22 +125,16 @@ func (h Header) message(handler Handler) (*Message, error) {
 	return msg, nil
 }
 
-var (
-	messagePool = sync.Pool{
-		New: func() interface{} {
-			return &Message{}
-		},
-	}
-
-	emptyMessage = Message{}
-)
+var emptyMessage = Message{}
 
 // Message is an rpc message: the header, the method name and the payload
 // data, laid out contiguously in Buffer.
 //
-// Messages are pooled and reference counted: the count starts at 0, Retain
-// increments it and Release decrements it; the Message is freed when it drops
-// below 0, so each Retain needs one extra Release.
+// Messages are reference counted: the count starts at 0, Retain increments it
+// and Release decrements it; the buffers are freed when it drops below 0, so
+// each Retain needs one extra Release. Message objects themselves are not
+// reused: a stale Release can then never hand a live Message to another
+// goroutine.
 type Message struct {
 	// ref is the first field to keep it 64-bit aligned on 32-bit platforms.
 	ref int32
@@ -172,19 +161,16 @@ func (m *Message) Retain() int32 {
 }
 
 // Release decrements the reference count and returns the new value. When it
-// reaches -1, the buffers are freed by Handler.Free and the Message goes back
-// to the pool.
+// reaches -1, the buffers are freed by Handler.Free and the Message is reset.
+// A second Release on a reset Message does nothing.
 func (m *Message) Release() int32 {
 	n := atomic.AddInt32(&m.ref, -1)
-	if n == -1 {
-		if m.handler != nil {
-			m.handler.Free(m.Buffer)
-			if m.bodyPooled && m.body != nil {
-				m.handler.Free(m.body)
-			}
+	if n == -1 && m.handler != nil {
+		m.handler.Free(m.Buffer)
+		if m.bodyPooled && m.body != nil {
+			m.handler.Free(m.body)
 		}
 		*m = emptyMessage
-		messagePool.Put(m)
 	}
 	return n
 }
@@ -194,11 +180,10 @@ func (m *Message) ResetAttrs() {
 	binary.LittleEndian.PutUint32(m.Buffer[HeaderIndexBodyLenEnd:HeaderIndexSeqBegin], 0)
 }
 
-// Payback puts the Message back to the pool without freeing its buffers,
-// regardless of the reference count.
+// Payback resets the Message without freeing its buffers, regardless of the
+// reference count. It must not be used after that.
 func (m *Message) Payback() {
 	*m = emptyMessage
-	messagePool.Put(m)
 }
 
 // Len returns the length of Buffer.
@@ -433,7 +418,7 @@ func newMessage(cmd byte, method string, v interface{}, isError bool, isAsync bo
 	}
 
 	// msg = &Message{Buffer: h.Malloc(HeadLen + bodyLen), values: values}
-	msg = messagePool.Get().(*Message)
+	msg = &Message{}
 	msg.values = values
 	msg.handler = h
 	msg.Buffer = h.Malloc(HeadLen + bodyLen)
@@ -467,7 +452,7 @@ func newWritevMessage(cmd byte, method string, v interface{}, isError bool, isAs
 		h = DefaultHandler
 	}
 
-	msg := messagePool.Get().(*Message)
+	msg := &Message{}
 	msg.values = values
 	msg.handler = h
 	msg.Buffer = h.Malloc(HeadLen + len(method))

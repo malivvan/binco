@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -100,9 +96,9 @@ func newSingleflightServer(t *testing.T, hits *int32) string {
 		echo := func(ctx *Request) {
 			atomic.AddInt32(hits, 1)
 			var req sfReq
-			ctx.Bind(&req)
+			_ = ctx.Bind(&req)
 			time.Sleep(time.Second / 10)
-			ctx.Write(fmt.Sprintf("resp:%d", req.ID))
+			_ = ctx.Write(fmt.Sprintf("resp:%d", req.ID))
 		}
 		for _, m := range []string{methodSingleflight, methodSingleflightKey, methodSingleflightCtx, methodSingleflightAsc} {
 			h.Handle(m, echo, true)
@@ -110,9 +106,9 @@ func newSingleflightServer(t *testing.T, hits *int32) string {
 		h.Handle(methodSingleflightStruct, func(ctx *Request) {
 			atomic.AddInt32(hits, 1)
 			var req sfReq
-			ctx.Bind(&req)
+			_ = ctx.Bind(&req)
 			time.Sleep(time.Second / 10)
-			ctx.Write(&sfResp{ID: req.ID, Name: fmt.Sprintf("name-%d", req.ID), Tags: []string{"a", "b"}})
+			_ = ctx.Write(&sfResp{ID: req.ID, Name: fmt.Sprintf("name-%d", req.ID), Tags: []string{"a", "b"}})
 		}, true)
 	})
 	return addr

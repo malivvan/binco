@@ -26,9 +26,14 @@ type Allocator interface {
 	Free(buf []byte)
 }
 
-// DefaultAllocator is the package-level Allocator: a BufferPool with a single
-// pool of 64-byte-initial buffers.
-var DefaultAllocator Allocator = New(64, 64)
+// DefaultAllocator is the package-level Allocator. It is a NativeAllocator, so
+// buffers are reclaimed by the garbage collector and can never be handed to a
+// second message while one is still using them. Install a BufferPool with
+//
+//	rpc.DefaultAllocator = rpc.New(64, 64)
+//
+// to recycle buffers instead.
+var DefaultAllocator Allocator = &NativeAllocator{}
 
 // BufferPool is an Allocator backed by two sync.Pools: one for buffers smaller
 // than bigSize and one for the others. Buffers grow as needed and are reused
@@ -302,8 +307,8 @@ func (bp *BufferPool) LogDebugInfo() {
 	fmt.Println("---------------------------------------------------------")
 }
 
-// NativeAllocator allocates with make and lets the GC recycle buffers. It does
-// not implement Append and AppendString, so it is not a full Allocator.
+// NativeAllocator allocates with make and lets the GC recycle buffers. It is
+// the default allocator; Free is a no-op.
 type NativeAllocator struct{}
 
 // Malloc returns make([]byte, size).
@@ -324,6 +329,16 @@ func (a *NativeAllocator) Realloc(buf []byte, size int) []byte {
 
 // Free does nothing.
 func (a *NativeAllocator) Free(buf []byte) {
+}
+
+// Append returns append(buf, more...).
+func (a *NativeAllocator) Append(buf []byte, more ...byte) []byte {
+	return append(buf, more...)
+}
+
+// AppendString returns append(buf, more...).
+func (a *NativeAllocator) AppendString(buf []byte, more string) []byte {
+	return append(buf, more...)
 }
 
 // Malloc calls DefaultAllocator.Malloc.

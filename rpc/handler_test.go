@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -31,8 +27,8 @@ func TestNewHandler(t *testing.T) {
 
 	// The default WrapReader buffers the conn.
 	a, b := net.Pipe()
-	defer a.Close()
-	defer b.Close()
+	defer func() { _ = a.Close() }()
+	defer func() { _ = b.Close() }()
 	if _, ok := h.WrapReader(a).(*bufio.Reader); !ok {
 		t.Fatal("WrapReader should return a bufio.Reader")
 	}
@@ -47,12 +43,12 @@ func TestNewHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	conn, err := net.Dial("tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	h.OnConnected(&Client{Conn: conn})
 }
 
@@ -219,18 +215,18 @@ func TestHandler_Middleware(t *testing.T) {
 		})
 		h.Handle("/a", func(ctx *Request) {
 			trace <- "handler"
-			ctx.Write("ok")
+			_ = ctx.Write("ok")
 		})
 		h.Handle("/abort", func(ctx *Request) {
 			trace <- "abort"
-			ctx.Write("aborted")
+			_ = ctx.Write("aborted")
 			ctx.Abort()
 		})
 		// Middlewares added later run after the handlers already registered.
 		h.Use(func(ctx *Request) { trace <- "after" })
 		h.HandleNotFound(func(ctx *Request) {
 			trace <- "notfound"
-			ctx.Error("custom not found")
+			_ = ctx.Error("custom not found")
 		})
 	})
 	c := dialClient(t, addr, nil)
@@ -307,7 +303,7 @@ func TestHandler_Singleflight(t *testing.T) {
 // net.Pipe, without running its loops, to call Handler.Recv directly.
 func rawClient(t *testing.T, h Handler) (*Client, *peer) {
 	a, b := net.Pipe()
-	t.Cleanup(func() { a.Close(); b.Close() })
+	t.Cleanup(func() { _ = a.Close(); _ = b.Close() })
 	c := &Client{Conn: a, Handler: h, Head: make([]byte, 4)}
 	c.initReader()
 	return c, &peer{t: t, conn: b}
@@ -318,7 +314,7 @@ func TestHandler_Recv(t *testing.T) {
 		h := NewHandler()
 		h.SetReadTimeout(time.Second)
 		c, p := rawClient(t, h)
-		go p.write(newMessage(CmdNotify, "m", "data", false, false, 3, nil, nil).Buffer)
+		go p.writeAsync(newMessage(CmdNotify, "m", "data", false, false, 3, nil, nil).Buffer)
 		msg, err := h.Recv(c)
 		if err != nil || msg.Cmd() != CmdNotify || msg.Method() != "m" || string(msg.Data()) != "data" || msg.Seq() != 3 {
 			t.Fatalf("Recv = %v, %v", msg, err)
@@ -349,7 +345,7 @@ func TestHandler_Recv(t *testing.T) {
 		h := NewHandler()
 		h.SetMaxBodyLen(4)
 		c, p := rawClient(t, h)
-		go p.write(newMessage(CmdNotify, "m", "data", false, false, 1, nil, nil).Buffer)
+		go p.writeAsync(newMessage(CmdNotify, "m", "data", false, false, 1, nil, nil).Buffer)
 		if _, err := h.Recv(c); err == nil {
 			t.Fatal("Recv of a too long body should fail")
 		}
@@ -360,7 +356,7 @@ func TestHandler_Recv(t *testing.T) {
 		c, p := rawClient(t, h)
 		go func() {
 			p.write(newMessage(CmdNotify, "m", "data", false, false, 1, nil, nil).Buffer[:10])
-			p.conn.Close()
+			_ = p.conn.Close()
 		}()
 		if _, err := h.Recv(c); err == nil {
 			t.Fatal("Recv of a truncated message should fail")
@@ -370,9 +366,9 @@ func TestHandler_Recv(t *testing.T) {
 
 func TestHandler_Send(t *testing.T) {
 	a, b := net.Pipe()
-	defer a.Close()
-	defer b.Close()
-	go io.Copy(io.Discard, b)
+	defer func() { _ = a.Close() }()
+	defer func() { _ = b.Close() }()
+	go func() { _, _ = io.Copy(io.Discard, b) }()
 
 	h := NewHandler()
 	h.SetWriteTimeout(time.Second)
@@ -408,7 +404,7 @@ func TestHandler_OnMessage(t *testing.T) {
 
 	t.Run("SyncHandler", func(t *testing.T) {
 		_, p := newPeerClient(t, func(h Handler) {
-			h.Handle("/sync", func(ctx *Request) { ctx.Write("sync") }, false)
+			h.Handle("/sync", func(ctx *Request) { _ = ctx.Write("sync") }, false)
 		})
 		p.write(request(CmdRequest, "/sync", 5))
 		if m := p.read(); m.Cmd() != CmdResponse || m.Seq() != 5 || string(m.Data()) != "sync" {
@@ -420,7 +416,7 @@ func TestHandler_OnMessage(t *testing.T) {
 		// A panic in a handler on the read goroutine is recovered.
 		_, p := newPeerClient(t, func(h Handler) {
 			h.Handle("/panic", func(ctx *Request) { panic("boom") }, false)
-			h.Handle("/ok", func(ctx *Request) { ctx.Write("ok") }, false)
+			h.Handle("/ok", func(ctx *Request) { _ = ctx.Write("ok") }, false)
 		})
 		p.write(request(CmdRequest, "/panic", 1))
 		p.write(request(CmdRequest, "/ok", 2))
@@ -431,7 +427,7 @@ func TestHandler_OnMessage(t *testing.T) {
 
 	t.Run("InvalidMethodLen", func(t *testing.T) {
 		_, p := newPeerClient(t, func(h Handler) {
-			h.Handle("/ok", func(ctx *Request) { ctx.Write("ok") }, false)
+			h.Handle("/ok", func(ctx *Request) { _ = ctx.Write("ok") }, false)
 		})
 		// Method length 0, and longer than the body: both dropped.
 		bad := newMessage(CmdRequest, "", "req", false, false, 1, nil, nil)
@@ -567,7 +563,7 @@ func TestHandler_Request(t *testing.T) {
 		t.Fatal("Cancel should cancel the context")
 	}
 
-	h.SetContext(nil, nil)
+	h.SetContext(context.Background(), nil)
 	h.Cancel() // no cancel func
 	newCtx, cancel := context.WithCancel(context.Background())
 	h.SetContext(newCtx, cancel)

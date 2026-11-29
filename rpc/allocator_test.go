@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -158,7 +154,7 @@ func withStdoutDiscarded(t *testing.T, f func()) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer null.Close()
+	defer func() { _ = null.Close() }()
 	old := os.Stdout
 	os.Stdout = null
 	defer func() { os.Stdout = old }()

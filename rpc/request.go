@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -206,14 +202,15 @@ func (ctx *Request) writeDirectly(v interface{}, isError bool) error {
 		isError = true
 	}
 	rsp := newMessage(CmdResponse, req.method(), v, isError, req.IsAsync(), req.Seq(), cli.Handler, ctx.Message.values)
-	if !cli.reconnecting {
+	if !cli.reconnecting.Load() {
 		coders := cli.Handler.Coders()
 		for j := 0; j < len(coders); j++ {
 			rsp = coders[j].Encode(cli, rsp)
 		}
-		_, err := cli.Handler.Send(cli.Conn, rsp.Buffer)
+		conn := cli.currentConn()
+		_, err := cli.Handler.Send(conn, rsp.Buffer)
 		if err != nil {
-			cli.Conn.Close()
+			_ = conn.Close()
 		}
 		return err
 	}

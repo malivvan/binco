@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -63,7 +59,7 @@ func TestServer_Broadcast(t *testing.T) {
 		dialClient(t, addr, func(h Handler) {
 			h.Handle("/b", func(ctx *Request) {
 				var s string
-				ctx.Bind(&s)
+				_ = ctx.Bind(&s)
 				got <- s
 			})
 		})
@@ -119,8 +115,8 @@ func TestServer_MaxLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
-	conn.SetReadDeadline(time.Now().Add(waitTimeout))
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetReadDeadline(time.Now().Add(waitTimeout))
 	if _, err := conn.Read(make([]byte, 1)); err != io.EOF {
 		t.Fatalf("Read = %v, want io.EOF", err)
 	}
@@ -144,9 +140,9 @@ func TestServer_KickInHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	waitFor(t, "client accepted", func() bool { return serverClients(s) == 1 })
-	conn.Write(newMessage(CmdNotify, "/kick", nil, false, false, 1, nil, nil).Buffer)
+	_, _ = conn.Write(newMessage(CmdNotify, "/kick", nil, false, false, 1, nil, nil).Buffer)
 	recvWithin(t, disconnected, "OnDisconnected")
 	waitFor(t, "client removed", func() bool { return serverClients(s) == 0 && atomic.LoadInt64(&s.CurrLoad) == 0 })
 }
@@ -171,7 +167,7 @@ func TestServer_StopAndShutdown(t *testing.T) {
 		}
 		// Serve returns once stopped. Its error is the last Accept result: the
 		// closed listener's error, or nil if Stop came right after an accept.
-		recvWithin(t, served, "Serve")
+		_ = recvWithin(t, served, "Serve")
 		// All conns are stopped.
 		recvWithin(t, disconnected, "OnDisconnected")
 		if serverClients(s) != 0 {
@@ -185,7 +181,7 @@ func TestServer_StopAndShutdown(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		go s.Serve(ln)
+		go func() { _ = s.Serve(ln) }()
 		waitFor(t, "server running", s.isRunning)
 		if err := s.Shutdown(context.Background()); err != nil {
 			t.Fatalf("Shutdown = %v", err)
@@ -196,7 +192,7 @@ func TestServer_StopAndShutdown(t *testing.T) {
 		// The accept loop does not exit while Accept keeps blocking.
 		ln := newFakeListener()
 		s := NewServer()
-		go s.Serve(ln)
+		go func() { _ = s.Serve(ln) }()
 		waitFor(t, "server running", s.isRunning)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 		defer cancel()
@@ -215,7 +211,7 @@ func TestServer_Run(t *testing.T) {
 	}
 
 	s = NewServer()
-	s.Handler.Handle(routeEcho, func(ctx *Request) { ctx.Write(ctx.Body()) })
+	s.Handler.Handle(routeEcho, func(ctx *Request) { _ = ctx.Write(ctx.Body()) })
 	served := make(chan error, 1)
 	go func() { served <- s.Run("127.0.0.1:0") }()
 	waitFor(t, "server running", s.isRunning)
@@ -229,8 +225,8 @@ func TestServer_Run(t *testing.T) {
 		t.Fatalf("Call = %v, %q", err, rsp)
 	}
 	c.Stop()
-	s.Stop()
-	recvWithin(t, served, "Run")
+	_ = s.Stop()
+	_ = recvWithin(t, served, "Run")
 }
 
 // fakeListener is a net.Listener whose Accept results are fed by the test.

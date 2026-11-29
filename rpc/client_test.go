@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -56,7 +52,7 @@ func TestClient_State(t *testing.T) {
 	if err := c.CheckState(); err != nil {
 		t.Fatalf("CheckState = %v", err)
 	}
-	c.reconnecting = true
+	c.reconnecting.Store(true)
 	if err := c.CheckState(); err != ErrClientReconnecting {
 		t.Fatalf("CheckState = %v, want ErrClientReconnecting", err)
 	}
@@ -350,7 +346,7 @@ func TestClient_DropWhileReconnecting(t *testing.T) {
 	t.Run("Sync", func(t *testing.T) {
 		h, dropped := newHandler(func(h Handler) { h.SetAsyncWrite(false) })
 		c, _, _ := pipeClient(t, h)
-		c.reconnecting = true
+		c.reconnecting.Store(true)
 		msg := c.newRequestMessage(CmdRequest, "m", nil, false, false)
 		sess := newSession(msg.Seq())
 		c.addSession(msg.Seq(), sess)
@@ -367,20 +363,20 @@ func TestClient_DropWhileReconnecting(t *testing.T) {
 		if *dropped != 2 {
 			t.Fatalf("dropped %v, want 2", *dropped)
 		}
-		c.reconnecting = false
+		c.reconnecting.Store(false)
 	})
 
 	t.Run("Writev", func(t *testing.T) {
 		h, dropped := newHandler(func(h Handler) { h.SetAsyncWritev(true) })
 		c, _, _ := pipeClient(t, h)
-		c.reconnecting = true
+		c.reconnecting.Store(true)
 		if err := c.pushWritev(c.newRequestMessage(CmdNotify, "m", nil, false, true)); err != ErrClientReconnecting {
 			t.Fatalf("pushWritev = %v", err)
 		}
 		if *dropped != 1 {
 			t.Fatalf("dropped %v, want 1", *dropped)
 		}
-		c.reconnecting = false
+		c.reconnecting.Store(false)
 	})
 
 	for _, mode := range []config{
@@ -391,7 +387,7 @@ func TestClient_DropWhileReconnecting(t *testing.T) {
 		t.Run(mode.name, func(t *testing.T) {
 			h, dropped := newHandler(mode.setup)
 			c, _, _ := pipeClient(t, h)
-			c.reconnecting = true
+			c.reconnecting.Store(true)
 			c.chSend <- c.newRequestMessage(CmdNotify, "m", nil, false, true)
 			waitFor(t, "dropped", func() bool { return atomic.LoadInt32(dropped) == 1 })
 			c.Stop()
@@ -422,7 +418,7 @@ func TestClient_WritevDropAfterWriteError(t *testing.T) {
 			t.Fatalf("Notify: %v", err)
 		}
 	}
-	p.conn.Close()
+	_ = p.conn.Close()
 	waitFor(t, "queued messages dropped", func() bool { return atomic.LoadInt32(&dropped) == 3 })
 	// Each dropped message is also done, besides the failed first one.
 	waitFor(t, "messages done", func() bool { return atomic.LoadInt32(&done) == 4 })
@@ -468,10 +464,10 @@ func TestClient_ResponseParsing(t *testing.T) {
 	if err := c.parseData(data, nil); err != nil {
 		t.Fatalf("parseData(nil) = %v", err)
 	}
-	if c.parseData(data, &s); s != "\x02\x00" {
+	if err := c.parseData(data, &s); err != nil || s != "\x02\x00" {
 		t.Fatalf("parseData(string) = %q", s)
 	}
-	if c.parseData(data, &b); string(b) != s {
+	if err := c.parseData(data, &b); err != nil || string(b) != s {
 		t.Fatalf("parseData(bytes) = %q", b)
 	}
 	if err := c.parseData(data, &p); err != nil || p.A != 1 {
@@ -481,7 +477,7 @@ func TestClient_ResponseParsing(t *testing.T) {
 
 func TestClient_Restart(t *testing.T) {
 	_, addr := startServer(t, func(h Handler) {
-		h.Handle(routeEcho, func(ctx *Request) { ctx.Write(ctx.Body()) })
+		h.Handle(routeEcho, func(ctx *Request) { _ = ctx.Write(ctx.Body()) })
 	})
 	for _, mode := range writeModes {
 		mode := mode
@@ -562,7 +558,7 @@ func TestClient_Reconnect(t *testing.T) {
 	stream := c.NewStream(routeStream)
 
 	// Breaking the conn fails them all, and the Client reconnects at once.
-	p1.conn.Close()
+	_ = p1.conn.Close()
 	if err := recvWithin(t, callErr, "Call"); err != ErrClientReconnecting {
 		t.Fatalf("pending Call = %v", err)
 	}
@@ -583,7 +579,7 @@ func TestClient_Reconnect(t *testing.T) {
 
 	// The Client works on the new conn.
 	// The Stream's EOF may be sent on the new conn first.
-	go c.Notify("m", "after", time.Second)
+	go func() { _ = c.Notify("m", "after", time.Second) }()
 	m := p2.read()
 	if m.Cmd() == CmdStream {
 		m = p2.read()
@@ -614,7 +610,7 @@ func TestClient_ReconnectAttempts(t *testing.T) {
 			t.Fatalf("NewClient: %v", err)
 		}
 		defer c.Stop()
-		recvWithin(t, peers, "first conn").conn.Close()
+		_ = recvWithin(t, peers, "first conn").conn.Close()
 
 		if info := recvWithin(t, infos, "failed attempt"); info.Success || info.Err != errDial || info.Times != 1 {
 			t.Fatalf("unexpected info %+v", info)
@@ -641,7 +637,7 @@ func TestClient_ReconnectAttempts(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewClient: %v", err)
 		}
-		recvWithin(t, peers, "first conn").conn.Close()
+		_ = recvWithin(t, peers, "first conn").conn.Close()
 
 		recvWithin(t, disconnected, "OnDisconnected")
 		if err := c.CheckState(); err != ErrClientStopped {
@@ -670,7 +666,7 @@ func TestClient_ReconnectAttempts(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewClient: %v", err)
 		}
-		recvWithin(t, peers, "first conn").conn.Close()
+		_ = recvWithin(t, peers, "first conn").conn.Close()
 		recvWithin(t, infos, "failed attempt")
 		c.Stop()
 		recvWithin(t, disconnected, "OnDisconnected")
@@ -701,7 +697,7 @@ func TestNewClient(t *testing.T) {
 
 func TestPool(t *testing.T) {
 	_, addr := startServer(t, func(h Handler) {
-		h.Handle(routeEcho, func(ctx *Request) { ctx.Write(ctx.Body()) })
+		h.Handle(routeEcho, func(ctx *Request) { _ = ctx.Write(ctx.Body()) })
 	})
 	h := NewHandler()
 	pool, err := NewPool(tcpDialer(addr), 3, h)

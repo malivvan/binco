@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -97,7 +93,7 @@ func (s *Server) Broadcast(method string, v interface{}, args ...interface{}) {
 
 	for c := range s.clients {
 		msg.Retain()
-		c.PushMsg(msg, TimeZero)
+		_ = c.PushMsg(msg, TimeZero)
 	}
 }
 
@@ -114,7 +110,7 @@ func (s *Server) BroadcastWithFilter(method string, v interface{}, filter func(*
 	for c := range s.clients {
 		if filter == nil || filter(c) {
 			msg.Retain()
-			c.PushMsg(msg, TimeZero)
+			_ = c.PushMsg(msg, TimeZero)
 		}
 	}
 }
@@ -151,9 +147,10 @@ func (s *Server) Stop() error {
 	chStop := s.chStop
 	s.mux.Unlock()
 	defer Info("%v \"%v\" Stop", s.Handler.LogTag(), ln.Addr())
-	ln.Close()
+	_ = ln.Close()
 	select {
-	case <-chStop:
+	case err := <-chStop:
+		_ = err
 	case <-time.After(time.Second):
 		return ErrTimeout
 	default:
@@ -170,9 +167,10 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	chStop := s.chStop
 	s.mux.Unlock()
 	defer Info("%v \"%v\" Shutdown", s.Handler.LogTag(), ln.Addr())
-	ln.Close()
+	_ = ln.Close()
 	select {
-	case <-chStop:
+	case err := <-chStop:
+		_ = err
 	case <-ctx.Done():
 		return ErrTimeout
 	}
@@ -219,6 +217,13 @@ func (s *Server) clearClients() {
 	s.mux.Unlock()
 }
 
+// temporary reports whether an accept error is worth retrying. It is the
+// documented retry signal, expressed without the deprecated net.Error.Temporary
+// method on the net.Error interface.
+type temporary interface {
+	Temporary() bool
+}
+
 // runLoop accepts conns until the Server stops or Accept fails with a
 // non-temporary error; temporary errors are retried after 50ms. On exit it
 // stops all conns and closes chStop.
@@ -248,11 +253,11 @@ func (s *Server) runLoop() error {
 				s.addClient(cli)
 				s.Handler.OnConnected(cli)
 			} else {
-				conn.Close()
+				_ = conn.Close()
 				s.subLoad()
 			}
 		} else if s.isRunning() {
-			if ne, ok := err.(net.Error); ok && ne.Temporary() {
+			if ne, ok := err.(temporary); ok && ne.Temporary() {
 				Error("%v Accept error: %v; retrying...", s.Handler.LogTag(), err)
 				time.Sleep(time.Second / 20)
 			} else {

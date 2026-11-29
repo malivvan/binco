@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -77,8 +73,8 @@ type Client struct {
 	// Head is the buffer for reading the body length of each message.
 	Head Header
 
-	running      bool
-	reconnecting bool
+	running      atomic.Bool
+	reconnecting atomic.Bool
 
 	mux             sync.Mutex
 	sessionMap      map[uint64]*rpcSession
@@ -115,7 +111,19 @@ type Client struct {
 // SetState sets the running state directly. It is only meant for Clients
 // driven by an external non-blocking conn framework.
 func (c *Client) SetState(running bool) {
-	c.running = running
+	c.running.Store(running)
+}
+
+// currentConn returns the current connection under the Client's mutex.
+//
+// Conn changes on reconnect and Restart, so every internal read goes through
+// this helper. The conn itself is safe for concurrent use; only the field
+// needs synchronisation.
+func (c *Client) currentConn() net.Conn {
+	c.mux.Lock()
+	conn := c.Conn
+	c.mux.Unlock()
+	return conn
 }
 
 // IsClient reports whether c is a client-role Client, i.e. it has a Dialer.
@@ -165,18 +173,18 @@ func (c *Client) Delete(key interface{}) {
 
 // Ping writes a ping message directly to the conn, bypassing the send queue.
 func (c *Client) Ping() {
-	c.Conn.Write(PingMessage.Buffer)
+	_, _ = c.currentConn().Write(PingMessage.Buffer)
 }
 
 // Pong writes a pong message directly to the conn, bypassing the send queue.
 func (c *Client) Pong() {
-	c.Conn.Write(PongMessage.Buffer)
+	_, _ = c.currentConn().Write(PongMessage.Buffer)
 }
 
 // Keepalive sends a Ping every interval (30s if interval <= 0) while the
 // Client is running. It returns immediately.
 func (c *Client) Keepalive(interval time.Duration) {
-	if c.running {
+	if c.running.Load() {
 		if interval <= 0 {
 			interval = time.Second * 30
 		}
@@ -274,7 +282,7 @@ func (c *Client) callSingleflight(ctx context.Context, method string, req interf
 // conn is closed on a write error. While reconnecting, msg is dropped and
 // ErrClientReconnecting is returned.
 func (c *Client) writeSync(msg *Message) error {
-	if c.reconnecting {
+	if c.reconnecting.Load() {
 		c.dropMessage(msg)
 		return ErrClientReconnecting
 	}
@@ -282,9 +290,10 @@ func (c *Client) writeSync(msg *Message) error {
 	for j := 0; j < len(coders); j++ {
 		msg = coders[j].Encode(c, msg)
 	}
-	_, err := c.Handler.Send(c.Conn, msg.Buffer)
+	conn := c.currentConn()
+	_, err := c.Handler.Send(conn, msg.Buffer)
 	if err != nil {
-		c.Conn.Close()
+		_ = conn.Close()
 	}
 	c.Handler.OnMessageDone(c, msg)
 	return err
@@ -716,7 +725,7 @@ func (c *Client) Restart() error {
 
 	c.mux.Lock()
 	defer c.mux.Unlock()
-	if !c.running {
+	if !c.running.Load() {
 		conn, err := c.Dialer()
 		if err != nil {
 			return err
@@ -755,8 +764,8 @@ func (c *Client) Restart() error {
 			c.recvLoop(chClose)
 		})
 
-		c.running = true
-		c.reconnecting = false
+		c.running.Store(true)
+		c.reconnecting.Store(false)
 
 		Info("%v\t[%v] Restarted to [%v]", c.Handler.LogTag(), preConn.RemoteAddr(), conn.RemoteAddr())
 	}
@@ -791,14 +800,15 @@ func closeChan(ch chan Empty) {
 // exits.
 func (c *Client) Stop() {
 	c.mux.Lock()
-	c.running = false
+	c.running.Store(false)
 	// Signal the current generation's loops to stop. Restart installs a new
 	// chClose for the next generation, so the old loops keep seeing their own
 	// closed channel and never resume even after running is set to true again.
 	closeChan(c.chClose)
+	conn := c.Conn
 	c.mux.Unlock()
 
-	c.Conn.Close()
+	_ = conn.Close()
 }
 
 // closeAndClean stops the generation owning chClose: it closes chClose (see
@@ -806,11 +816,12 @@ func (c *Client) Stop() {
 // and OnDisconnected.
 func (c *Client) closeAndClean(chClose chan Empty) {
 	c.mux.Lock()
-	c.running = false
+	c.running.Store(false)
 	closeChan(chClose)
+	conn := c.Conn
 	c.mux.Unlock()
 
-	c.Conn.Close()
+	_ = conn.Close()
 
 	// Drop the messages still in the writev queue. A batch belongs to whoever
 	// takes it out under writevMux, so this never handles the messages a
@@ -839,10 +850,10 @@ func (c *Client) drainWritev() {
 // CheckState returns ErrClientStopped if the Client is not running,
 // ErrClientReconnecting if it is reconnecting, or nil.
 func (c *Client) CheckState() error {
-	if !c.running {
+	if !c.running.Load() {
 		return ErrClientStopped
 	}
-	if c.reconnecting {
+	if c.reconnecting.Load() {
 		return ErrClientReconnecting
 	}
 	return nil
@@ -935,7 +946,7 @@ func (c *Client) pushMessage(msg *Message, timer *time.Timer) error {
 // pushWritev appends msg to the writev queue and starts a writevLoop if none
 // is running. It never blocks on I/O.
 func (c *Client) pushWritev(msg *Message) error {
-	if c.reconnecting {
+	if c.reconnecting.Load() {
 		c.dropMessage(msg)
 		return ErrClientReconnecting
 	}
@@ -950,7 +961,7 @@ func (c *Client) pushWritev(msg *Message) error {
 	}
 
 	c.writevMux.Lock()
-	if !c.running {
+	if !c.running.Load() {
 		c.writevMux.Unlock()
 		c.Handler.OnMessageDone(c, msg)
 		return ErrClientStopped
@@ -993,7 +1004,7 @@ func (c *Client) writevLoop() {
 		// Once the conn is broken, drop the queued messages instead of writing
 		// them, but keep looping until the queue is empty so that writevSending
 		// is only cleared then.
-		if closed || c.reconnecting {
+		if closed || c.reconnecting.Load() {
 			for _, m := range msgs {
 				c.dropMessage(m)
 			}
@@ -1002,8 +1013,9 @@ func (c *Client) writevLoop() {
 		}
 
 		// SendN consumes bufs, so the callbacks below go by msgs.
-		if _, err := c.Handler.SendN(c.Conn, bufs); err != nil {
-			c.Conn.Close()
+		conn := c.currentConn()
+		if _, err := c.Handler.SendN(conn, bufs); err != nil {
+			_ = conn.Close()
 			for _, m := range msgs {
 				c.Handler.OnMessageDone(c, m)
 			}
@@ -1068,7 +1080,7 @@ func (c *Client) parseResponse(msg *Message, rsp interface{}) error {
 // addSession registers a pending call, unless the Client is stopped.
 func (c *Client) addSession(seq uint64, session *rpcSession) {
 	c.mux.Lock()
-	if c.running {
+	if c.running.Load() {
 		c.sessionMap[seq] = session
 	}
 	c.mux.Unlock()
@@ -1117,7 +1129,7 @@ func (c *Client) dropMessage(msg *Message) {
 // addAsyncHandler registers a pending CallAsync, unless the Client is stopped.
 func (c *Client) addAsyncHandler(seq uint64, ah *asyncHandler) {
 	c.mux.Lock()
-	if c.running {
+	if c.running.Load() {
 		c.asyncHandlerMap[seq] = ah
 	}
 	c.mux.Unlock()
@@ -1166,7 +1178,7 @@ func (c *Client) clearAsyncHandler() {
 
 func (c *Client) deleteStream(id uint64, local bool) {
 	c.mux.Lock()
-	if c.running {
+	if c.running.Load() {
 		var streamMap map[uint64]*Stream
 		if local {
 			streamMap = c.streamLocalMap
@@ -1182,7 +1194,7 @@ func (c *Client) deleteStream(id uint64, local bool) {
 // the Stream from the Client. local selects the Streams created on this side.
 func (c *Client) getStreamAndPushMsg(id uint64, local, done bool) (stream *Stream, ok bool) {
 	c.mux.Lock()
-	if c.running {
+	if c.running.Load() {
 		var streamMap map[uint64]*Stream
 		if local {
 			streamMap = c.streamLocalMap
@@ -1221,8 +1233,8 @@ func (c *Client) clearStream() {
 func (c *Client) run() {
 	c.mux.Lock()
 	defer c.mux.Unlock()
-	if !c.running {
-		c.running = true
+	if !c.running.Load() {
+		c.running.Store(true)
 		c.initReader()
 		// Capture this generation's channels; a later Restart installs new ones.
 		chSend, chClose := c.chSend, c.chClose
@@ -1258,7 +1270,7 @@ func (c *Client) recvLoop(chClose chan Empty) {
 	var (
 		err  error
 		msg  *Message
-		addr = c.Conn.RemoteAddr().String()
+		addr = c.currentConn().RemoteAddr().String()
 	)
 
 	Debug("%v\t%v\trecvLoop start", c.Handler.LogTag(), addr)
@@ -1279,7 +1291,7 @@ func (c *Client) recvLoop(chClose chan Empty) {
 			c.Handler.OnMessage(c, msg)
 		}
 	} else {
-		go c.Handler.OnConnected(c)
+		c.Handler.OnConnected(c)
 
 		for !chanClosed(chClose) {
 		RECV:
@@ -1292,14 +1304,14 @@ func (c *Client) recvLoop(chClose chan Empty) {
 				c.Handler.OnMessage(c, msg)
 			}
 
-			c.reconnecting = true
+			c.reconnecting.Store(true)
 
-			c.Conn.Close()
+			_ = c.currentConn().Close()
 			c.clearSession()
 			c.clearAsyncHandler()
 			c.clearStream()
 
-			// if c.running {
+			// if c.running.Load() {
 			// 	Info("%v\t%v\tReconnect Start", c.Handler.LogTag(), addr)
 			// }
 			maxReconnectTimes := c.Handler.MaxReconnectTimes()
@@ -1314,11 +1326,12 @@ func (c *Client) recvLoop(chClose chan Empty) {
 					Err:      err,
 				}
 				if err == nil {
+					c.mux.Lock()
 					c.Conn = conn
-
 					c.initReader()
+					c.mux.Unlock()
 
-					c.reconnecting = false
+					c.reconnecting.Store(false)
 
 					Info("%v\t%v\tReconnected", c.Handler.LogTag(), addr)
 
@@ -1326,7 +1339,7 @@ func (c *Client) recvLoop(chClose chan Empty) {
 					// already the new conn here.
 					c.Handler.OnReconnect(c, info)
 
-					go c.Handler.OnConnected(c)
+					c.Handler.OnConnected(c)
 
 					goto RECV
 				}
@@ -1346,7 +1359,7 @@ func (c *Client) recvLoop(chClose chan Empty) {
 // closed, then drains the remaining ones. Working on its own channels keeps a
 // superseded loop from competing with the one a Restart starts.
 func (c *Client) sendLoop(chSend chan *Message, chClose chan Empty) {
-	addr := c.Conn.RemoteAddr().String()
+	addr := c.currentConn().RemoteAddr().String()
 	Debug("%v\t%v\tsendLoop start", c.Handler.LogTag(), addr)
 	defer Debug("%v\t%v\tsendLoop stop", c.Handler.LogTag(), addr)
 
@@ -1365,13 +1378,14 @@ func (c *Client) normalSendLoop(chSend chan *Message, chClose chan Empty) {
 	for {
 		select {
 		case msg = <-chSend:
-			if !c.reconnecting {
+			if !c.reconnecting.Load() {
 				coders = c.Handler.Coders()
 				for j := 0; j < len(coders); j++ {
 					msg = coders[j].Encode(c, msg)
 				}
-				if _, err := c.Handler.Send(c.Conn, msg.Buffer); err != nil {
-					c.Conn.Close()
+				conn := c.currentConn()
+				if _, err := c.Handler.Send(conn, msg.Buffer); err != nil {
+					_ = conn.Close()
 				}
 				c.Handler.OnMessageDone(c, msg)
 			} else {
@@ -1417,7 +1431,7 @@ func (c *Client) batchSendLoop(chSend chan *Message, chClose chan Empty) {
 				}
 			}
 		}
-		if !c.reconnecting {
+		if !c.reconnecting.Load() {
 			chLen = len(chSend)
 			coders = c.Handler.Coders()
 			for i := 0; i < chLen && len(buffer) < sendBufferSize; i++ {
@@ -1435,18 +1449,19 @@ func (c *Client) batchSendLoop(chSend chan *Message, chClose chan Empty) {
 				buffer = c.Handler.Append(buffer, msg.Buffer...)
 				c.Handler.OnMessageDone(c, msg)
 			}
+			conn := c.currentConn()
 			if len(buffer) == 0 {
 				for j := 0; j < len(coders); j++ {
 					msg = coders[j].Encode(c, msg)
 				}
-				_, err := c.Handler.Send(c.Conn, msg.Buffer)
+				_, err := c.Handler.Send(conn, msg.Buffer)
 				if err != nil {
-					c.Conn.Close()
+					_ = conn.Close()
 				}
 				c.Handler.OnMessageDone(c, msg)
 			} else {
-				if _, err := c.Handler.Send(c.Conn, buffer); err != nil {
-					c.Conn.Close()
+				if _, err := c.Handler.Send(conn, buffer); err != nil {
+					_ = conn.Close()
 				}
 				buffer = buffer[0:0]
 			}
@@ -1545,12 +1560,12 @@ func (pool *Pool) Get(index int) *Client {
 // reconnecting. If all of them are, it returns the last one tried.
 func (pool *Pool) Next() *Client {
 	var client = pool.clients[atomic.AddUint64(&pool.round, 1)%pool.size]
-	if client.running && !client.reconnecting {
+	if client.running.Load() && !client.reconnecting.Load() {
 		return client
 	}
 	for i := uint64(1); i < pool.size; i++ {
 		client = pool.clients[atomic.AddUint64(&pool.round, 1)%pool.size]
-		if client.running && !client.reconnecting {
+		if client.running.Load() && !client.reconnecting.Load() {
 			return client
 		}
 	}

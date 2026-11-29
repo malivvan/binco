@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -13,15 +9,14 @@ import (
 // capture runs f with Output redirected, and returns what was written.
 func capture(f func()) string {
 	var buf bytes.Buffer
-	old := Output
-	Output = &buf
-	defer func() { Output = old }()
+	old := setOutput(&buf)
+	defer func() { setOutput(old) }()
 	f()
 	return buf.String()
 }
 
 func TestLevels(t *testing.T) {
-	old := DefaultLogger
+	old := currentLogger()
 	defer SetLogger(old)
 	SetLogger(&logger{level: LevelInfo})
 
@@ -61,7 +56,7 @@ func TestLevels(t *testing.T) {
 }
 
 func TestInvalidLevel(t *testing.T) {
-	old := DefaultLogger
+	old := currentLogger()
 	defer SetLogger(old)
 	l := &logger{level: LevelWarn}
 	SetLogger(l)
@@ -78,7 +73,7 @@ func TestInvalidLevel(t *testing.T) {
 }
 
 func TestNilLogger(t *testing.T) {
-	old := DefaultLogger
+	old := currentLogger()
 	defer SetLogger(old)
 	SetLogger(nil)
 	out := capture(func() {

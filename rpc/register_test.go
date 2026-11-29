@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -74,11 +70,11 @@ func (s *calcService) AddBinding(ctx *Request) {
 	s.bindings++
 	req, rsp := &calcReq{}, &calcRsp{}
 	if err := ctx.Bind(req); err != nil {
-		ctx.Error(err)
+		_ = ctx.Error(err)
 		return
 	}
 	s.Add(ctx, req, rsp)
-	ctx.Write(rsp)
+	_ = ctx.Write(rsp)
 }
 
 func (s *calcService) Sub(ctx context.Context, req *calcReq, rsp *calcRsp) {
@@ -95,11 +91,11 @@ func (s *calcService) Mul(ctx context.Context, req *calcReq, rsp *calcRsp) {
 
 func (s *calcService) MulBinding(ctx *Request) error { return nil }
 
-func (s *calcService) Ping(ctx *Request) { ctx.Write("pong") }
+func (s *calcService) Ping(ctx *Request) { _ = ctx.Write("pong") }
 
 func (s *calcService) Helper()                                              {}
 func (s *calcService) Other(ctx context.Context, req calcReq, rsp *calcRsp) {}
-func (s *calcService) unexported(ctx *Request)                              {}
+func (s *calcService) unexported(ctx *Request)                              {} //nolint:unused
 
 func TestRegister(t *testing.T) {
 	svc := &calcService{}
@@ -159,7 +155,7 @@ func TestRegister_Names(t *testing.T) {
 	}
 
 	// Registering the same service name twice panics on the duplicates.
-	mustPanic(t, "duplicate Register", func() { h.Register("", &calcService{}) })
+	mustPanic(t, "duplicate Register", func() { _ = h.Register("", &calcService{}) })
 }
 
 type noMethodService struct{}
@@ -172,6 +168,6 @@ func TestRegister_Invalid(t *testing.T) {
 	if err := h.Register("S", nil); err == nil {
 		t.Fatal("Register(nil) should fail")
 	}
-	mustPanic(t, "Register without eligible methods", func() { h.Register("S", noMethodService{}) })
-	mustPanic(t, "Register with too long a name", func() { h.Register(strings.Repeat("s", MaxMethodLen), &calcService{}) })
+	mustPanic(t, "Register without eligible methods", func() { _ = h.Register("S", noMethodService{}) })
+	mustPanic(t, "Register with too long a name", func() { _ = h.Register(strings.Repeat("s", MaxMethodLen), &calcService{}) })
 }

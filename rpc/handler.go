@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -868,12 +864,12 @@ func newStructHandler(fn reflect.Value, reqType, rspType reflect.Type) HandlerFu
 	return func(ctx *Request) {
 		req := reflect.New(reqType.Elem())
 		if err := ctx.Bind(req.Interface()); err != nil {
-			ctx.Error(err)
+			_ = ctx.Error(err)
 			return
 		}
 		rsp := reflect.New(rspType.Elem())
 		fn.Call([]reflect.Value{reflect.ValueOf(ctx), req, rsp})
-		ctx.Write(rsp.Interface())
+		_ = ctx.Write(rsp.Interface())
 	}
 }
 
@@ -898,7 +894,7 @@ func (h *handler) handle(method string, cb HandlerFunc, args ...interface{}) {
 		}
 		copy(rh.handlers, h.middles)
 		rh.handlers[len(h.middles)] = func(ctx *Request) {
-			ctx.Error(ErrMethodNotFound)
+			_ = ctx.Error(ErrMethodNotFound)
 			ctx.Next()
 		}
 		h.routes[""] = rh
@@ -957,13 +953,14 @@ func (h *handler) Recv(c *Client) (*Message, error) {
 		message *Message
 	)
 
+	conn := c.currentConn()
 	if h.beforeRecv != nil {
-		if err = h.beforeRecv(c.Conn); err != nil {
+		if err = h.beforeRecv(conn); err != nil {
 			return nil, err
 		}
 	}
 	if h.readTimeout > 0 {
-		c.Conn.SetReadDeadline(time.Now().Add(h.readTimeout))
+		_ = conn.SetReadDeadline(time.Now().Add(h.readTimeout))
 	}
 
 	_, err = io.ReadFull(c.Reader, c.Head[:])
@@ -990,7 +987,7 @@ func (h *handler) Send(conn net.Conn, buffer []byte) (int, error) {
 		}
 	}
 	if h.writeTimeout > 0 {
-		conn.SetWriteDeadline(time.Now().Add(h.writeTimeout))
+		_ = conn.SetWriteDeadline(time.Now().Add(h.writeTimeout))
 	}
 
 	n, err := conn.Write(buffer)
@@ -1004,7 +1001,7 @@ func (h *handler) SendN(conn net.Conn, buffers net.Buffers) (int, error) {
 		}
 	}
 	if h.writeTimeout > 0 {
-		conn.SetWriteDeadline(time.Now().Add(h.writeTimeout))
+		_ = conn.SetWriteDeadline(time.Now().Add(h.writeTimeout))
 	}
 
 	n64, err := buffers.WriteTo(conn)
@@ -1196,7 +1193,7 @@ func (h *handler) NewMessage(cmd byte, method string, v interface{}, isError boo
 }
 
 func (h *handler) NewMessageWithBuffer(buffer []byte) *Message {
-	msg := messagePool.Get().(*Message)
+	msg := &Message{}
 	msg.Buffer = buffer
 	msg.handler = h
 	return msg
@@ -1236,8 +1233,8 @@ func NewHandler() Handler {
 		return bufio.NewReaderSize(conn, h.recvBufferSize)
 	}
 	h.HandleConnected(func(cli *Client) {
-		if tcpConn, ok := cli.Conn.(*net.TCPConn); ok {
-			tcpConn.SetNoDelay(false)
+		if tcpConn, ok := cli.currentConn().(*net.TCPConn); ok {
+			_ = tcpConn.SetNoDelay(false)
 		}
 	})
 	ctx, cancel := context.WithCancel(context.Background())

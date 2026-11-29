@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -163,7 +159,7 @@ func TestStream_RemoteSyncHandler(t *testing.T) {
 	h := NewHandler()
 	h.HandleStream("/s", func(s *Stream) {
 		var v string
-		s.Recv(&v)
+		_ = s.Recv(&v)
 		got <- v
 		if err := s.Recv(&v); err == io.EOF {
 			got <- "eof"
@@ -196,11 +192,11 @@ func TestStream_SendModes(t *testing.T) {
 	t.Run("Reconnecting", func(t *testing.T) {
 		c, _, _ := pipeClient(t, NewHandler())
 		s := c.NewStream("/s")
-		c.reconnecting = true
+		c.reconnecting.Store(true)
 		if err := s.Send("x"); err != ErrClientReconnecting {
 			t.Fatalf("Send = %v", err)
 		}
-		c.reconnecting = false
+		c.reconnecting.Store(false)
 	})
 
 	t.Run("AsyncQueueTimeout", func(t *testing.T) {

@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -176,11 +172,11 @@ func TestRequest_WriteDirectlyFailures(t *testing.T) {
 	c, conn, _ := pipeClient(t, h)
 
 	// Dropped while reconnecting.
-	c.reconnecting = true
+	c.reconnecting.Store(true)
 	if err := newTestRequest(c, CmdRequest, nil).Write("x"); err != ErrClientReconnecting || dropped != 1 {
 		t.Fatalf("Write while reconnecting = %v, dropped %v", err, dropped)
 	}
-	c.reconnecting = false
+	c.reconnecting.Store(false)
 
 	// A write error closes the conn.
 	conn.setFailWrite(true)

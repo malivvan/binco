@@ -15,6 +15,7 @@ type Stream struct {
 	method        string
 	local         bool
 	chData        chan *Message
+	chRecvClosed  chan struct{}
 	stateRecv     int32
 	stateSend     int32
 	stateCloseCnt int32
@@ -38,7 +39,10 @@ func (s *Stream) onMessage(msg *Message) {
 	if msg != nil {
 		select {
 		case s.chData <- msg:
+		case <-s.chRecvClosed:
+			s.cli.Handler.OnMessageDone(s.cli, msg)
 		case <-s.cli.chClose:
+			s.cli.Handler.OnMessageDone(s.cli, msg)
 		}
 	}
 }
@@ -47,7 +51,7 @@ func (s *Stream) onMessage(msg *Message) {
 // by Recv, after which it returns io.EOF.
 func (s *Stream) CloseRecv() {
 	if atomic.CompareAndSwapInt32(&s.stateRecv, 0, 1) {
-		close(s.chData)
+		close(s.chRecvClosed)
 		s.halfClose()
 	}
 }
@@ -81,14 +85,15 @@ func (s *Stream) Recv(v interface{}) error {
 		return io.EOF
 	}
 	select {
-	case msg, ok := <-s.chData:
-		if !ok {
+	case msg := <-s.chData:
+		return s.recvMsg(msg, v)
+	case <-s.chRecvClosed:
+		select {
+		case msg := <-s.chData:
+			return s.recvMsg(msg, v)
+		default:
 			return io.EOF
 		}
-		data := msg.Data()
-		err := BytesToValue(data, v)
-		s.cli.Handler.OnMessageDone(s.cli, msg)
-		return err
 	case <-s.cli.chClose:
 		return ErrClientStopped
 	}
@@ -98,15 +103,26 @@ func (s *Stream) Recv(v interface{}) error {
 func (s *Stream) RecvContext(ctx context.Context, v interface{}) error {
 	select {
 	case msg := <-s.chData:
-		data := msg.Data()
-		err := BytesToValue(data, v)
-		s.cli.Handler.OnMessageDone(s.cli, msg)
-		return err
+		return s.recvMsg(msg, v)
+	case <-s.chRecvClosed:
+		select {
+		case msg := <-s.chData:
+			return s.recvMsg(msg, v)
+		default:
+			return io.EOF
+		}
 	case <-ctx.Done():
 		return ErrTimeout
 	case <-s.cli.chClose:
 		return ErrClientStopped
 	}
+}
+
+// recvMsg decodes one queued message and releases it.
+func (s *Stream) recvMsg(msg *Message, v interface{}) error {
+	err := BytesToValue(msg.Data(), v)
+	s.cli.Handler.OnMessageDone(s.cli, msg)
+	return err
 }
 
 // RecvWith is an alias of RecvContext.
@@ -198,14 +214,15 @@ func (s *Stream) send(ctx context.Context, v interface{}, eof bool, args ...inte
 			return ErrTimeout
 		}
 	} else {
-		if !c.reconnecting {
+		if !c.reconnecting.Load() {
 			coders := c.Handler.Coders()
 			for j := 0; j < len(coders); j++ {
 				msg = coders[j].Encode(c, msg)
 			}
-			_, err := c.Handler.Send(c.Conn, msg.Buffer)
+			conn := c.currentConn()
+			_, err := c.Handler.Send(conn, msg.Buffer)
 			if err != nil {
-				c.Conn.Close()
+				_ = conn.Close()
 			}
 			c.Handler.OnMessageDone(c, msg)
 			return err
@@ -239,11 +256,12 @@ func (client *Client) newStream(method string, id uint64, local bool) *Stream {
 		id = atomic.AddUint64(&client.seq, 1)
 	}
 	stream := &Stream{
-		id:     id,
-		cli:    client,
-		method: method,
-		chData: make(chan *Message, client.Handler.StreamQueueSize()),
-		local:  local,
+		id:           id,
+		cli:          client,
+		method:       method,
+		chData:       make(chan *Message, client.Handler.StreamQueueSize()),
+		chRecvClosed: make(chan struct{}),
+		local:        local,
 	}
 	client.mux.Lock()
 	if local {

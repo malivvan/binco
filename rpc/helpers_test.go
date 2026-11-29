@@ -1,7 +1,3 @@
-// Copyright 2020 lesismal. All rights reserved.
-// Use of this source code is governed by an MIT-style
-// license that can be found in the LICENSE file.
-
 package rpc
 
 import (
@@ -110,11 +106,11 @@ func serve(t *testing.T, s *Server) string {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		s.Serve(ln)
+		_ = s.Serve(ln)
 	}()
 	waitFor(t, "server running", s.isRunning)
 	t.Cleanup(func() {
-		s.Stop()
+		_ = s.Stop()
 		<-done
 	})
 	return ln.Addr().String()
@@ -124,7 +120,7 @@ func serve(t *testing.T, s *Server) string {
 func clientRunning(c *Client) bool {
 	c.mux.Lock()
 	defer c.mux.Unlock()
-	return c.running
+	return c.running.Load()
 }
 
 // tcpDialer returns a DialerFunc for addr.
@@ -194,7 +190,7 @@ func (p *peer) read() *Message {
 
 // tryRead reads one raw message within d.
 func (p *peer) tryRead(d time.Duration) (*Message, error) {
-	p.conn.SetReadDeadline(time.Now().Add(d))
+	_ = p.conn.SetReadDeadline(time.Now().Add(d))
 	head := make([]byte, HeadLen)
 	if _, err := io.ReadFull(p.conn, head); err != nil {
 		return nil, err
@@ -211,9 +207,18 @@ func (p *peer) tryRead(d time.Duration) (*Message, error) {
 // write writes raw bytes, failing the test after waitTimeout.
 func (p *peer) write(b []byte) {
 	p.t.Helper()
-	p.conn.SetWriteDeadline(time.Now().Add(waitTimeout))
+	_ = p.conn.SetWriteDeadline(time.Now().Add(waitTimeout))
 	if _, err := p.conn.Write(b); err != nil {
 		p.t.Fatalf("peer write: %v", err)
+	}
+}
+
+// writeAsync is write for a goroutine: Fatalf must run on the test goroutine,
+// so a failure is reported with Errorf instead.
+func (p *peer) writeAsync(b []byte) {
+	_ = p.conn.SetWriteDeadline(time.Now().Add(waitTimeout))
+	if _, err := p.conn.Write(b); err != nil {
+		p.t.Errorf("peer write: %v", err)
 	}
 }
 
@@ -227,7 +232,7 @@ func pipeClient(t *testing.T, h Handler) (*Client, *testConn, *peer) {
 	c := newClientWithConn(conn, h, nil)
 	t.Cleanup(func() {
 		c.Stop()
-		b.Close()
+		_ = b.Close()
 	})
 	return c, conn, &peer{t: t, conn: b}
 }
@@ -238,7 +243,7 @@ func pipeDialer(t *testing.T) (DialerFunc, chan *peer) {
 	peers := make(chan *peer, 8)
 	return func() (net.Conn, error) {
 		a, b := net.Pipe()
-		t.Cleanup(func() { b.Close() })
+		t.Cleanup(func() { _ = b.Close() })
 		peers <- &peer{t: t, conn: b}
 		return a, nil
 	}, peers
