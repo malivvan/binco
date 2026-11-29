@@ -1,6 +1,7 @@
 package emitter
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 	"text/template"
@@ -569,5 +570,45 @@ func TestNewSerializerFnsErrors(t *testing.T) {
 	_, err = NewSerializerFns(cnvtr.NewTypeNameConverter(opts), nil, nil, TmplFns{}, opts)
 	if err == nil {
 		t.Fatal("NewSerializerFns ignored a failing conversion")
+	}
+}
+
+func TestIsStdlibType(t *testing.T) {
+	for name, want := range map[string]bool{
+		"time.Time": true, "time.Duration": true, "os.FileMode": true,
+		"example.com/x.Type": false, "int": false, "values.String": false,
+	} {
+		if got := isStdlibType(typename.FullName(name)); got != want {
+			t.Fatalf("isStdlibType(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestValidateBranches(t *testing.T) {
+	f := newTestSerializerFns(t)
+	cases := []struct {
+		name string
+		want error
+	}{
+		{"int", nil},
+		{"time.Duration", nil},
+		{"pkg.Foo", nil},
+		{"target.Foo", ErrNoSerializer},
+		{"time.Location", ErrNoSerializer},
+		{"any", ErrNoAnySerializer},
+		{"[]target.Foo", ErrNoSerializer},
+		{"map[string]target.Foo", ErrNoSerializer},
+	}
+	for _, tc := range cases {
+		err := f.Validate(typename.FullName(tc.name), tpopts.Options{})
+		if tc.want == nil {
+			if err != nil {
+				t.Fatalf("Validate(%q) = %v", tc.name, err)
+			}
+			continue
+		}
+		if !errors.Is(err, tc.want) {
+			t.Fatalf("Validate(%q) = %v, want %v", tc.name, err, tc.want)
+		}
 	}
 }

@@ -931,3 +931,27 @@ func TestGeneratedCodeCompilesInEveryMode(t *testing.T) {
 		})
 	}
 }
+
+func TestGeneratorErrorBranches(t *testing.T) {
+	if _, err := emitter.NewGenerator(genopts.WithPath("bad path")); err == nil {
+		t.Fatal("NewGenerator accepted an invalid path")
+	}
+	g := newGenerator(t)
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.SimpleStruct]()); err == nil {
+		t.Fatal("AddDefinedType accepted a struct")
+	}
+	if err := g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo]()); err == nil {
+		t.Fatal("RegisterVersioned accepted no versions")
+	}
+	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
+		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
+		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]())); err == nil {
+		if _, err = g.Generate(); err == nil {
+			t.Fatal("duplicate implementation was accepted through Generate")
+		}
+	}
+	g = newGenerator(t)
+	if err := g.AddStruct(reflect.TypeFor[testdata.TwoDurations]()); err != nil {
+		t.Fatalf("TwoDurations: %v", err)
+	}
+}

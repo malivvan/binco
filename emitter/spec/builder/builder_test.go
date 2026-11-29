@@ -533,3 +533,17 @@ func TestAnonNamesDependOnEveryDimension(t *testing.T) {
 		}
 	}
 }
+
+func TestNewNotTimeUnderlyingError(t *testing.T) {
+	err := bldr.NewNotTimeUnderlyingError(reflect.TypeFor[struct{}]())
+	if !strings.Contains(err.Error(), "time.Time") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestCollectAnonOpNoopMethods(t *testing.T) {
+	op := &bldr.CollectAnonOp{}
+	op.ProcessLeftSquare()
+	op.ProcessComma()
+	op.ProcessRightSquare()
+}

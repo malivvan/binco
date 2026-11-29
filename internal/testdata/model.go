@@ -258,3 +258,10 @@ type ComplexFields struct {
 	C64  complex64
 	C128 complex128
 }
+
+// TwoDurations repeats a standard-library defined type so the generator's
+// automatic serializer is reused rather than declared twice.
+type TwoDurations struct {
+	A time.Duration
+	B time.Duration
+}

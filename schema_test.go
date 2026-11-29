@@ -39,6 +39,18 @@ func TestSchemaSerializerMismatch(t *testing.T) {
 	if _, _, err := s.Unmarshal(bs[:binco.SchemaFingerprintSize-1]); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("truncated Unmarshal = %v, want ErrTruncated", err)
 	}
+	if _, err := s.Skip(bs); !errors.Is(err, binco.ErrSchemaMismatch) {
+		t.Fatalf("Skip mismatch = %v, want ErrSchemaMismatch", err)
+	}
+	if _, err := s.Skip(bs[:binco.SchemaFingerprintSize-1]); !errors.Is(err, binco.ErrTruncated) {
+		t.Fatalf("truncated Skip = %v, want ErrTruncated", err)
+	}
+	if err := binco.ValidateSchemaFingerprint("zz"); !errors.Is(err, binco.ErrWrongFormat) {
+		t.Fatalf("invalid fingerprint = %v, want ErrWrongFormat", err)
+	}
+	if err := binco.ValidateSchemaFingerprint(strings.Repeat("z", binco.SchemaFingerprintSize)); !errors.Is(err, binco.ErrWrongFormat) {
+		t.Fatalf("invalid hex fingerprint = %v, want ErrWrongFormat", err)
+	}
 }
 
 func TestSchemaSerializerInvalidFingerprint(t *testing.T) {

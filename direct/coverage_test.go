@@ -119,3 +119,55 @@ func TestArrayUnmarshalErrors(t *testing.T) {
 		t.Fatalf("Unmarshal of a non-empty payload into [0]int = %v, want ErrWrongLength", err)
 	}
 }
+
+func TestDirectBudget(t *testing.T) {
+	s := direct.String
+	bs := binco.Encode(s, "hello")
+	if _, err := binco.DecodeBudget(s, bs, binco.NewBudget(5, 0)); err != nil {
+		t.Fatalf("string DecodeBudget: %v", err)
+	}
+	if _, err := binco.SkipBudget(s, bs, binco.NewBudget(5, 0)); err != nil {
+		t.Fatalf("string SkipBudget: %v", err)
+	}
+	checked := direct.NewStringSerializer(stropts.WithLenValidator(
+		binco.ValidatorFn[int](func(int) error { return nil })))
+	if _, err := binco.DecodeBudget(checked, bs, binco.NewBudget(5, 0)); err != nil {
+		t.Fatalf("checked string DecodeBudget: %v", err)
+	}
+	blob := direct.ByteSlice
+	bbs := binco.Encode(blob, []byte("hello"))
+	if _, err := binco.DecodeBudget(blob, bbs, binco.NewBudget(5, 0)); err != nil {
+		t.Fatalf("blob DecodeBudget: %v", err)
+	}
+	if _, err := binco.SkipBudget(blob, bbs, binco.NewBudget(5, 0)); err != nil {
+		t.Fatalf("blob SkipBudget: %v", err)
+	}
+	checkedBlob := direct.NewByteSliceSerializer(bslopts.WithLenValidator(
+		binco.ValidatorFn[int](func(int) error { return nil })))
+	if _, err := binco.DecodeBudget(checkedBlob, bbs, binco.NewBudget(5, 0)); err != nil {
+		t.Fatalf("checked blob DecodeBudget: %v", err)
+	}
+	arr := direct.NewArraySerializer[[2]int, int](varint.Int)
+	abs := binco.Encode(arr, [2]int{1, 2})
+	if _, err := binco.DecodeBudget(arr, abs, binco.NewBudget(0, 2)); err != nil {
+		t.Fatalf("array DecodeBudget: %v", err)
+	}
+	if _, err := binco.SkipBudget(arr, abs, binco.NewBudget(0, 2)); err != nil {
+		t.Fatalf("array SkipBudget: %v", err)
+	}
+}
+
+func TestDirectBudgetErrors(t *testing.T) {
+	bs := binco.Encode(direct.String, "hello")
+	if _, err := binco.DecodeBudget(direct.String, bs, binco.NewBudget(4, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
+		t.Fatalf("string over = %v", err)
+	}
+	if _, err := binco.DecodeBudget(direct.String, bs[:1], binco.NewBudget(10, 0)); !errors.Is(err, binco.ErrTruncated) {
+		t.Fatalf("string truncated = %v", err)
+	}
+	arr := direct.NewArraySerializer[[2]int, int](varint.Int)
+	abs := binco.Encode(arr, [2]int{1, 2})
+	if _, err := binco.DecodeBudget(arr, abs, binco.NewBudget(0, 1)); !errors.Is(err, binco.ErrBudgetExceeded) {
+		t.Fatalf("array over = %v", err)
+	}
+}

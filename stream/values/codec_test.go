@@ -438,3 +438,17 @@ func decode[T any](t *testing.T, s stream.Serializer[T], bs []byte) (T, error) {
 	}
 	return got, err
 }
+
+func TestByteSliceHelpers(t *testing.T) {
+	var buf bytes.Buffer
+	n, err := values.MarshalByteSlice([]byte("abc"), wvarint.PositiveInt, &buf)
+	if err != nil || n != values.SizeByteSlice([]byte("abc"), wvarint.PositiveInt) {
+		t.Fatalf("MarshalByteSlice = (%d, %v)", n, err)
+	}
+	if n, err := values.SkipByteSlice(stream.NewReader(bytes.NewReader(buf.Bytes())), wvarint.PositiveInt); err != nil || n != len(buf.Bytes()) {
+		t.Fatalf("SkipByteSlice = (%d, %v)", n, err)
+	}
+	if _, err := values.SkipByteSlice(stream.NewReader(bytes.NewReader(buf.Bytes()[:1])), wvarint.PositiveInt); err == nil {
+		t.Fatal("truncated SkipByteSlice accepted")
+	}
+}

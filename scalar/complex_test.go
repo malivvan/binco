@@ -40,3 +40,23 @@ func TestComplexTruncated(t *testing.T) {
 		t.Fatal("truncated complex128 accepted")
 	}
 }
+
+func TestComplexFixedWidthAndSkip(t *testing.T) {
+	if scalar.Complex64.FixedWidth() != 8 || scalar.Complex128.FixedWidth() != 16 {
+		t.Fatalf("complex widths = %d/%d", scalar.Complex64.FixedWidth(), scalar.Complex128.FixedWidth())
+	}
+	bs := binco.Encode(scalar.Complex64, complex64(complex(1, 2)))
+	if n, err := scalar.Complex64.Skip(bs); err != nil || n != 8 {
+		t.Fatalf("complex64 Skip = (%d, %v)", n, err)
+	}
+	if _, err := scalar.Complex64.Skip(bs[:7]); err == nil {
+		t.Fatal("truncated complex64 Skip accepted")
+	}
+	bs = binco.Encode(scalar.Complex128, complex128(complex(3, 4)))
+	if n, err := scalar.Complex128.Skip(bs); err != nil || n != 16 {
+		t.Fatalf("complex128 Skip = (%d, %v)", n, err)
+	}
+	if _, err := scalar.Complex128.Skip(bs[:15]); err == nil {
+		t.Fatal("truncated complex128 Skip accepted")
+	}
+}

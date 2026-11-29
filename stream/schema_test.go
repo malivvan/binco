@@ -3,6 +3,7 @@ package stream_test
 import (
 	"bytes"
 	"errors"
+	"io"
 	"testing"
 
 	"github.com/malivvan/binco"
@@ -20,8 +21,42 @@ func TestSchemaSerializerStream(t *testing.T) {
 	if err != nil || got != 300 || n != len(bs) {
 		t.Fatalf("round trip = (%d, %d, %v)", got, n, err)
 	}
+	if got := s.Size(300); got != len(bs) {
+		t.Fatalf("Size = %d, want %d", got, len(bs))
+	}
+	if n, err := s.Skip(stream.NewReader(bytes.NewReader(bs))); err != nil || n != len(bs) {
+		t.Fatalf("Skip = (%d, %v)", n, err)
+	}
 	bs[0] ^= 1
 	if _, _, err := s.Unmarshal(stream.NewReader(bytes.NewReader(bs))); !errors.Is(err, binco.ErrSchemaMismatch) {
 		t.Fatalf("mismatch = %v, want ErrSchemaMismatch", err)
+	}
+	if _, err := s.Skip(stream.NewReader(bytes.NewReader(bs))); !errors.Is(err, binco.ErrSchemaMismatch) {
+		t.Fatalf("Skip mismatch = %v, want ErrSchemaMismatch", err)
+	}
+	if _, _, err := s.Unmarshal(stream.NewReader(bytes.NewReader(bs[:63]))); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("truncated = %v, want io.ErrUnexpectedEOF", err)
+	}
+	defer func() {
+		if err, ok := recover().(error); !ok || !errors.Is(err, binco.ErrWrongFormat) {
+			t.Fatalf("invalid fingerprint panic = %v", recover())
+		}
+	}()
+	stream.NewSchemaSerializer("short", varint.Int)
+}
+
+func TestSchemaSerializerMarshalStream(t *testing.T) {
+	s := stream.NewSchemaSerializer(fingerprint, varint.Int)
+	var buf bytes.Buffer
+	n, err := s.Marshal(300, &buf)
+	if err != nil || n != s.Size(300) || buf.Len() != n {
+		t.Fatalf("Marshal = (%d, %v, len %d)", n, err, buf.Len())
+	}
+	if !bytes.HasPrefix(buf.Bytes(), []byte(fingerprint)) {
+		t.Fatalf("payload does not start with the fingerprint")
+	}
+	got, _, err := s.Unmarshal(stream.NewReader(bytes.NewReader(buf.Bytes())))
+	if err != nil || got != 300 {
+		t.Fatalf("round trip = (%d, %v)", got, err)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
+	"github.com/malivvan/binco/stream"
 	arropts "github.com/malivvan/binco/stream/config/array"
 	stropts "github.com/malivvan/binco/stream/config/string"
 	"github.com/malivvan/binco/stream/direct"
@@ -118,5 +119,34 @@ func TestCheckedTextReportsAnEmptyStream(t *testing.T) {
 	// A body that never arrives is unexpected EOF.
 	if _, _, err := text.Unmarshal(bytes.NewReader([]byte{5})); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("checked string Unmarshal of a truncated body = %v, want io.ErrUnexpectedEOF", err)
+	}
+}
+
+func TestDirectStreamBudget(t *testing.T) {
+	var buf bytes.Buffer
+	if _, err := stream.Encode(direct.String, &buf, "hello"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := stream.UnmarshalBudget(direct.String, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(5, 0)); err != nil {
+		t.Fatalf("string UnmarshalBudget: %v", err)
+	}
+	if _, err := stream.SkipBudget(direct.String, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(5, 0)); err != nil {
+		t.Fatalf("string SkipBudget: %v", err)
+	}
+	checked := direct.NewStringSerializer(stropts.WithLenValidator(
+		binco.ValidatorFn[int](func(int) error { return nil })))
+	if _, _, err := stream.UnmarshalBudget(checked, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(5, 0)); err != nil {
+		t.Fatalf("checked string UnmarshalBudget: %v", err)
+	}
+	var abuf bytes.Buffer
+	arr := direct.NewArraySerializer[[2]int, int](varint.Int)
+	if _, err := stream.Encode(arr, &abuf, [2]int{1, 2}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := stream.UnmarshalBudget(arr, stream.NewReader(bytes.NewReader(abuf.Bytes())), binco.NewBudget(0, 2)); err != nil {
+		t.Fatalf("array UnmarshalBudget: %v", err)
+	}
+	if _, err := stream.SkipBudget(arr, stream.NewReader(bytes.NewReader(abuf.Bytes())), binco.NewBudget(0, 2)); err != nil {
+		t.Fatalf("array SkipBudget: %v", err)
 	}
 }
