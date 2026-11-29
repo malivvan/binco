@@ -203,10 +203,6 @@ func (ctx *Request) writeDirectly(v interface{}, isError bool) error {
 	}
 	rsp := newMessage(CmdResponse, req.method(), v, isError, req.IsAsync(), req.Seq(), cli.Handler, ctx.Message.values)
 	if !cli.reconnecting.Load() {
-		coders := cli.Handler.Coders()
-		for j := 0; j < len(coders); j++ {
-			rsp = coders[j].Encode(cli, rsp)
-		}
 		conn := cli.currentConn()
 		_, err := cli.Handler.Send(conn, rsp.Buffer)
 		if err != nil {

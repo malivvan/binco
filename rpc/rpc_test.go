@@ -47,7 +47,6 @@ var writeModes = []config{
 // variants are features orthogonal to the write mode.
 var variants = []config{
 	{"Plain", func(h Handler) {}},
-	{"Coder", func(h Handler) { h.UseCoder(xorCoder{}) }},
 	{"Pool", func(h Handler) { h.EnablePool(true) }},
 	{"SyncResponse", func(h Handler) { h.SetAsyncResponse(false) }},
 }
@@ -610,20 +609,6 @@ func pipeDialer(t *testing.T) (DialerFunc, chan *peer) {
 		peers <- &peer{t: t, conn: b}
 		return a, nil
 	}, peers
-}
-
-// xorCoder is a MessageCoder flipping every byte after the body length.
-type xorCoder struct{}
-
-func (xorCoder) Encode(c *Client, m *Message) *Message {
-	for i := HeaderIndexBodyLenEnd; i < len(m.Buffer); i++ {
-		m.Buffer[i] ^= 0xFF
-	}
-	return m
-}
-
-func (xorCoder) Decode(c *Client, m *Message) *Message {
-	return xorCoder{}.Encode(c, m)
 }
 
 // payload is a struct encoded with binco stream codecs.

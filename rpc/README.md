@@ -167,7 +167,7 @@ expires.
 
 ## Handler
 
-`Handler` holds the routes, middleware, coders, callbacks and settings shared by
+`Handler` holds the routes, middleware, callbacks and settings shared by
 connections. Configure it before it is used.
 
 ```go
@@ -205,8 +205,6 @@ Other Handler hooks:
 * `HandleMessageDone`, `HandleMessageDropped`, `HandleSessionMiss`;
 * `HandleRequestDone`, which releases a pooled `Request`;
 * `BeforeRecv` / `BeforeSend` for I/O hooks;
-* `UseCoder` for message coders (compression, encryption) applied to the whole
-  frame, in order on encode and reverse order on decode;
 * `Dedupe(method, keyFunc...)` to de-duplicate concurrent calls;
 * `Use`, `Handle`, `HandleStream`, `HandleNotFound`;
 * the transport and queue settings (`SetAsyncWrite`, `SetAsyncWritev`,

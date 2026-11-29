@@ -73,8 +73,8 @@ type streamHandler struct {
 // A Handler is not safe for concurrent modification: configure it before it
 // is used by any Client or Server.
 type Handler interface {
-	// Clone returns a copy of the Handler with its own middlewares, coders,
-	// routes and context. Callbacks are shared.
+	// Clone returns a copy of the Handler with its own middlewares, routes and
+	// context. Callbacks are shared.
 	Clone() Handler
 
 	// LogTag returns the prefix of the Handler's log lines.
@@ -256,13 +256,6 @@ type Handler interface {
 	// Request.Abort. Stream handlers are not affected.
 	Use(h HandlerFunc)
 
-	// UseCoder appends a MessageCoder. Encode is called in registration order
-	// before a message is sent, Decode in reverse order after one is received.
-	UseCoder(coder MessageCoder)
-
-	// Coders returns the registered MessageCoders.
-	Coders() []MessageCoder
-
 	// Handle registers the handler of a method, after the middlewares
 	// registered so far. It panics if method is empty (use HandleNotFound),
 	// too long, or already registered.
@@ -313,10 +306,9 @@ type Handler interface {
 	// An optional bool arg overrides AsyncResponse, as for Handle.
 	HandleStream(m string, h StreamHandlerFunc, args ...interface{})
 
-	// OnMessage dispatches a received message: it answers pings, decodes the
-	// message with the coders, then runs the handler chain for requests and
-	// notifies, completes the matching call for responses, or feeds the
-	// matching Stream for stream messages.
+	// OnMessage dispatches a received message: it answers pings, then runs the
+	// handler chain for requests and notifies, completes the matching call for
+	// responses, or feeds the matching Stream for stream messages.
 	OnMessage(c *Client, m *Message)
 
 	// Malloc allocates a message buffer, with make by default.
@@ -407,8 +399,7 @@ type handler struct {
 	// computing the key from req.
 	dedupes map[string]func(req interface{}) string
 
-	middles   []HandlerFunc
-	msgCoders []MessageCoder
+	middles []HandlerFunc
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -420,9 +411,6 @@ func (h *handler) Clone() Handler {
 	cp := *h
 	cp.middles = make([]HandlerFunc, len(h.middles))
 	copy(cp.middles, h.middles)
-
-	cp.msgCoders = make([]MessageCoder, len(h.msgCoders))
-	copy(cp.msgCoders, h.msgCoders)
 
 	cp.routes = map[string]*routerHandler{}
 	for k, v := range h.routes {
@@ -697,16 +685,6 @@ func (h *handler) Use(cb HandlerFunc) {
 		rh.handlers[len(v.handlers)] = cbWithNext
 		h.routes[k] = rh
 	}
-}
-
-func (h *handler) UseCoder(coder MessageCoder) {
-	if coder != nil {
-		h.msgCoders = append(h.msgCoders, coder)
-	}
-}
-
-func (h *handler) Coders() []MessageCoder {
-	return h.msgCoders
 }
 
 func (h *handler) Handle(method string, cb HandlerFunc, args ...interface{}) {
@@ -1017,10 +995,6 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 		return
 	case CmdPong:
 		return
-	}
-
-	for i := len(h.msgCoders) - 1; i >= 0; i-- {
-		msg = h.msgCoders[i].Decode(c, msg)
 	}
 
 	ml := msg.MethodLen()
@@ -1401,11 +1375,6 @@ func SetMaxBodyLen(l int) {
 // Use calls DefaultHandler.Use.
 func Use(h HandlerFunc) {
 	DefaultHandler.Use(h)
-}
-
-// UseCoder calls DefaultHandler.UseCoder.
-func UseCoder(coder MessageCoder) {
-	DefaultHandler.UseCoder(coder)
 }
 
 // Handle calls DefaultHandler.Handle.

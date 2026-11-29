@@ -21,7 +21,7 @@ func TestNewHandler(t *testing.T) {
 	if h.LogTag() != "[ARPC CLI]" || !h.BatchRecv() || !h.BatchSend() || !h.AsyncWrite() || h.AsyncWritev() ||
 		!h.AsyncResponse() || h.RecvBufferSize() != 8192 || h.SendBufferSize() != 0 || h.SendQueueSize() != 4096 ||
 		h.StreamQueueSize() != 4 || h.MaxBodyLen() != DefaultMaxBodyLen || h.MaxReconnectTimes() != 0 ||
-		h.ReadTimeout() != 0 || h.WriteTimeout() != 0 || len(h.Coders()) != 0 {
+		h.ReadTimeout() != 0 || h.WriteTimeout() != 0 {
 		t.Fatalf("unexpected defaults: %+v", h)
 	}
 	if ctx, cancel := h.Context(); ctx == nil || cancel == nil {
@@ -133,7 +133,6 @@ func TestHandler_Clone(t *testing.T) {
 	h := NewHandler()
 	h.SetLogTag("orig")
 	h.Use(func(*Request) {})
-	h.UseCoder(xorCoder{})
 	h.Handle("/a", func(*Request) {})
 	h.HandleStream("/s", func(*Stream) {})
 	h.Dedupe("/a")
@@ -141,7 +140,7 @@ func TestHandler_Clone(t *testing.T) {
 	cp := h.Clone()
 	origCtx, _ := h.Context()
 	cpCtx, _ := cp.Context()
-	if cp.LogTag() != "orig" || len(cp.Coders()) != 1 || origCtx == cpCtx {
+	if cp.LogTag() != "orig" || origCtx == cpCtx {
 		t.Fatal("Clone should copy the settings with a new context")
 	}
 	if _, ok := cp.DedupeKey("/a", 1); !ok {
@@ -150,12 +149,11 @@ func TestHandler_Clone(t *testing.T) {
 
 	// Changes to the clone do not affect the original.
 	cp.Use(func(*Request) {})
-	cp.UseCoder(xorCoder{})
 	cp.Handle("/b", func(*Request) {})
 	cp.HandleStream("/t", func(*Stream) {})
 	cp.Dedupe("/b")
 	o, c := h.(*handler), cp.(*handler)
-	if len(o.middles) != 1 || len(o.msgCoders) != 1 || len(o.routes["/a"].handlers) != 2 ||
+	if len(o.middles) != 1 || len(o.routes["/a"].handlers) != 2 ||
 		o.routes["/b"] != nil || o.streams["/t"] != nil || o.dedupes["/b"] != nil {
 		t.Fatal("changes to the clone leaked into the original")
 	}
@@ -260,18 +258,6 @@ func TestHandler_Middleware(t *testing.T) {
 		t.Fatalf("Call = %v", err)
 	}
 	expect("before", "wrap in", "after", "notfound", "wrap out")
-}
-
-func TestHandler_UseCoder(t *testing.T) {
-	h := NewHandler()
-	h.UseCoder(nil)
-	if len(h.Coders()) != 0 {
-		t.Fatal("UseCoder(nil) should be ignored")
-	}
-	h.UseCoder(xorCoder{})
-	if len(h.Coders()) != 1 {
-		t.Fatal("UseCoder should append")
-	}
 }
 
 func TestHandler_Dedupe(t *testing.T) {
@@ -668,7 +654,6 @@ func TestDefaultHandlerFuncs(t *testing.T) {
 		}
 
 		Use(func(*Request) {})
-		UseCoder(xorCoder{})
 		Handle("/a", func(*Request) {})
 		HandleNotFound(func(*Request) {})
 		Dedupe("/a")
@@ -678,7 +663,7 @@ func TestDefaultHandlerFuncs(t *testing.T) {
 		EnablePool(true)
 		EnablePool(false)
 		hh := h.(*handler)
-		if len(hh.middles) != 1 || len(hh.msgCoders) != 1 || hh.routes["/a"] == nil || hh.routes["Calc.Add"] == nil {
+		if len(hh.middles) != 1 || hh.routes["/a"] == nil || hh.routes["Calc.Add"] == nil {
 			t.Fatal("package-level routes not applied to DefaultHandler")
 		}
 		if _, ok := h.DedupeKey("/a", 1); !ok {

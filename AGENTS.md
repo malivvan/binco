@@ -443,7 +443,7 @@ The suite is table-driven and lives next to the code. It covers:
   compile → run cycle in a temporary module;
 * the empty interface: registration order, missing registration, map keys, nil
   identifiers, and both trees;
-* `rpc`: every write mode (sync, async, batch, writev), coders, pools, streams,
+* `rpc`: every write mode (sync, async, batch, writev), pools, streams,
   dedupe, reconnect, and the binco stream body encode/decode paths.
 
 ### Fuzz targets (build tag `fuzz`)

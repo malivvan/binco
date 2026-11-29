@@ -491,13 +491,3 @@ func checkMethod(method string) error {
 	}
 	return nil
 }
-
-// MessageCoder transforms Messages on the wire, e.g. for compression or
-// encryption. Coders are applied in order on Encode and in reverse order on
-// Decode.
-type MessageCoder interface {
-	// Encode transforms a Message before it is sent.
-	Encode(*Client, *Message) *Message
-	// Decode transforms a received Message before it is handled.
-	Decode(*Client, *Message) *Message
-}

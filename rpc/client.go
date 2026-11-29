@@ -277,18 +277,13 @@ func (c *Client) callDedupe(ctx context.Context, method string, req interface{},
 	return c.applySharedResult(call.result, call.data, rsp)
 }
 
-// writeSync encodes msg with the coders and writes it on the calling
-// goroutine, used when neither AsyncWritev nor AsyncWrite is enabled. The
-// conn is closed on a write error. While reconnecting, msg is dropped and
-// ErrClientReconnecting is returned.
+// writeSync writes msg on the calling goroutine, used when neither AsyncWritev
+// nor AsyncWrite is enabled. The conn is closed on a write error. While
+// reconnecting, msg is dropped and ErrClientReconnecting is returned.
 func (c *Client) writeSync(msg *Message) error {
 	if c.reconnecting.Load() {
 		c.dropMessage(msg)
 		return ErrClientReconnecting
-	}
-	coders := c.Handler.Coders()
-	for j := 0; j < len(coders); j++ {
-		msg = coders[j].Encode(c, msg)
 	}
 	conn := c.currentConn()
 	_, err := c.Handler.Send(conn, msg.Buffer)
@@ -951,15 +946,6 @@ func (c *Client) pushWritev(msg *Message) error {
 		return ErrClientReconnecting
 	}
 
-	// Coders work on a contiguous Buffer and may return a new Message, so run
-	// them before queuing. newRequestMessage builds contiguous messages when
-	// there are coders.
-	if coders := c.Handler.Coders(); len(coders) > 0 {
-		for j := 0; j < len(coders); j++ {
-			msg = coders[j].Encode(c, msg)
-		}
-	}
-
 	c.writevMux.Lock()
 	if !c.running.Load() {
 		c.writevMux.Unlock()
@@ -1037,9 +1023,7 @@ func (c *Client) newRequestMessage(cmd byte, method string, v interface{}, isErr
 		values = args[0].(map[interface{}]interface{})
 	}
 	seq := atomic.AddUint64(&c.seq, 1)
-	// Keep the data apart from the header only for writev without coders, as
-	// coders need a contiguous buffer.
-	if c.Handler.AsyncWritev() && len(c.Handler.Coders()) == 0 {
+	if c.Handler.AsyncWritev() {
 		return newWritevMessage(cmd, method, v, isError, isAsync, seq, c.Handler, values)
 	}
 	return newMessage(cmd, method, v, isError, isAsync, seq, c.Handler, values)
@@ -1374,15 +1358,10 @@ func (c *Client) sendLoop(chSend chan *Message, chClose chan Empty) {
 // are dropped.
 func (c *Client) normalSendLoop(chSend chan *Message, chClose chan Empty) {
 	var msg *Message
-	var coders []MessageCoder
 	for {
 		select {
 		case msg = <-chSend:
 			if !c.reconnecting.Load() {
-				coders = c.Handler.Coders()
-				for j := 0; j < len(coders); j++ {
-					msg = coders[j].Encode(c, msg)
-				}
 				conn := c.currentConn()
 				if _, err := c.Handler.Send(conn, msg.Buffer); err != nil {
 					_ = conn.Close()
@@ -1410,7 +1389,6 @@ func (c *Client) normalSendLoop(chSend chan *Message, chClose chan Empty) {
 func (c *Client) batchSendLoop(chSend chan *Message, chClose chan Empty) {
 	var msg *Message
 	var chLen int
-	var coders []MessageCoder
 	var buffer = c.Handler.Malloc(2048)[0:0]
 	var sendBufferSize = c.Handler.SendBufferSize()
 	// Free the buffer held at exit: Append may have replaced, and freed, the
@@ -1433,27 +1411,17 @@ func (c *Client) batchSendLoop(chSend chan *Message, chClose chan Empty) {
 		}
 		if !c.reconnecting.Load() {
 			chLen = len(chSend)
-			coders = c.Handler.Coders()
 			for i := 0; i < chLen && len(buffer) < sendBufferSize; i++ {
 				if len(buffer) == 0 {
-					for j := 0; j < len(coders); j++ {
-						msg = coders[j].Encode(c, msg)
-					}
 					buffer = c.Handler.Append(buffer, msg.Buffer...)
 					c.Handler.OnMessageDone(c, msg)
 				}
 				msg = <-chSend
-				for j := 0; j < len(coders); j++ {
-					msg = coders[j].Encode(c, msg)
-				}
 				buffer = c.Handler.Append(buffer, msg.Buffer...)
 				c.Handler.OnMessageDone(c, msg)
 			}
 			conn := c.currentConn()
 			if len(buffer) == 0 {
-				for j := 0; j < len(coders); j++ {
-					msg = coders[j].Encode(c, msg)
-				}
 				_, err := c.Handler.Send(conn, msg.Buffer)
 				if err != nil {
 					_ = conn.Close()

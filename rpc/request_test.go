@@ -128,7 +128,6 @@ func TestRequest_Write(t *testing.T) {
 	for _, async := range []bool{true, false} {
 		h := NewHandler()
 		h.SetAsyncWrite(async)
-		h.UseCoder(xorCoder{})
 		c, _, p := pipeClient(t, h)
 
 		check := func(name string, write func(ctx *Request) error, wantErr bool, wantData string) {
@@ -137,7 +136,7 @@ func TestRequest_Write(t *testing.T) {
 			ctx.Message.SetAsync(true)
 			done := make(chan error, 1)
 			go func() { done <- write(ctx) }()
-			rsp := xorCoder{}.Decode(nil, p.read())
+			rsp := p.read()
 			if err := recvWithin(t, done, name); err != nil {
 				t.Fatalf("async=%v %s: %v", async, name, err)
 			}

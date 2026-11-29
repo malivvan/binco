@@ -215,10 +215,6 @@ func (s *Stream) send(ctx context.Context, v interface{}, eof bool, args ...inte
 		}
 	} else {
 		if !c.reconnecting.Load() {
-			coders := c.Handler.Coders()
-			for j := 0; j < len(coders); j++ {
-				msg = coders[j].Encode(c, msg)
-			}
 			conn := c.currentConn()
 			_, err := c.Handler.Send(conn, msg.Buffer)
 			if err != nil {
