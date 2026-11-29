@@ -8,9 +8,9 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	wvalues "github.com/malivvan/binco/wire/values"
 	snative "github.com/malivvan/binco/wire/direct"
 	wscalar "github.com/malivvan/binco/wire/scalar"
+	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
 )
 

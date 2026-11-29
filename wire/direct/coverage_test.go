@@ -8,8 +8,8 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	wvalues "github.com/malivvan/binco/wire/values"
 	"github.com/malivvan/binco/wire/direct"
+	wvalues "github.com/malivvan/binco/wire/values"
 	"github.com/malivvan/binco/wire/varint"
 )
 
