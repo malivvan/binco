@@ -34,6 +34,9 @@ from it.
 
 ### Changed
 
+- Every exported package-level identifier now has a doc comment: the
+  `internal/testdata` fixtures and the `genopts` generator-mode constants were
+  the last gaps.
 - The CLI's scan and selector model dropped unused state
   (`Package.ModuleDir`, `Type.HasFieldDirectives`, `TypeRef.IsZero` and
   `Mode.String`), decodes `go list` output straight into `pkgInfo`, and the

@@ -10,60 +10,79 @@ import (
 	"github.com/malivvan/binco/varnum"
 )
 
+// Int is a defined integer.
 type Int int
 
+// IntSlice is a defined slice of Int.
 type IntSlice []int
 
+// IntHolder wraps an Int.
 type IntHolder struct {
 	V Int
 }
 
+// Str is a defined string.
 type Str string
 
+// SimpleStruct has one int and one string field.
 type SimpleStruct struct {
 	Num int
 	Str string
 }
 
+// IgnoredFieldStruct exercises ignored fields.
 type IgnoredFieldStruct struct {
 	Num int
 	Str string
 }
 
+// Time is a defined time.Time.
 type Time time.Time
 
+// Universal is implemented by StructImpl and DefinedImpl.
 type Universal interface {
 	Describe() string
 }
 
+// StructImpl is a struct implementation of Universal.
 type StructImpl struct {
 	Value int
 }
 
 func (i StructImpl) Describe() string { return "struct" }
 
+// DefinedImpl is a defined-type implementation of Universal.
 type DefinedImpl string
 
 func (i DefinedImpl) Describe() string { return string(i) }
 
+// VerFooVer1 is the first version of VerFoo.
 type VerFooVer1 int
 
+// VerFooVer2 is the current version of VerFoo.
 type VerFooVer2 string
 
+// VerFoo is a versioned type built on VerFooVer2.
 type VerFoo VerFooVer2
 
+// MigrateVerFooVer1 migrates VerFooVer1 to VerFoo.
 func MigrateVerFooVer1(v VerFooVer1) VerFoo {
 	return VerFoo(VerFooVer2("migrated"))
 }
 
+// ValidateInt accepts any Int.
 func ValidateInt(v Int) error { return nil }
 
+// ValidateLength accepts any length.
 func ValidateLength(n int) error { return nil }
 
+// ValidateElem accepts any element.
 func ValidateElem(v int) error { return nil }
 
+// ValidateKey accepts any key.
 func ValidateKey(s string) error { return nil }
 
+// FullStruct covers every field family the generator supports.
 type FullStruct struct {
 	B   bool
 	By  byte
@@ -89,10 +108,12 @@ type FullStruct struct {
 	IF  Universal
 }
 
+// SelfSerialized implements the buffer marshaller interfaces.
 type SelfSerialized struct {
 	V int
 }
 
+// SelfSerializedDTM is the pinned identifier of SelfSerialized.
 const SelfSerializedDTM binco.DTM = 42
 
 func (SelfSerialized) Describe() string { return "self" }
@@ -114,10 +135,12 @@ func (s SelfSerialized) SizeTypedBinco() (size int) {
 	return varnum.PositiveInt.Size(int(SelfSerializedDTM)) + s.SizeBinco()
 }
 
+// StreamSelfSerialized implements the streaming marshaller interfaces.
 type StreamSelfSerialized struct {
 	V int
 }
 
+// StreamSelfSerializedDTM is its pinned identifier.
 const StreamSelfSerializedDTM binco.DTM = 43
 
 func (StreamSelfSerialized) Describe() string { return "stream-self" }
@@ -137,18 +160,22 @@ func (s StreamSelfSerialized) SizeTypedBinco() (size int) {
 		wvarnum.PositiveInt.Size(s.V)
 }
 
+// Namer is a named interface with two implementations.
 type Namer interface {
 	Name() string
 }
 
+// NamedA implements Namer.
 type NamedA struct{}
 
 func (NamedA) Name() string { return "a" }
 
+// NamedB implements Namer for a defined type.
 type NamedB int
 
 func (NamedB) Name() string { return "b" }
 
+// UnsupportedFieldStruct has a field the generator rejects.
 type UnsupportedFieldStruct struct {
 	C chan int
 }
@@ -164,6 +191,7 @@ type AnyEvent struct {
 // AnyNumber and AnyRecord are implementations the tests register for any.
 type AnyNumber int
 
+// AnyRecord is a struct implementation of any.
 type AnyRecord struct {
 	Name  string
 	Count int
@@ -197,6 +225,7 @@ type ArrayWidths struct {
 	Four  [4]int
 }
 
+// LengthEncodings uses two different length codecs.
 type LengthEncodings struct {
 	A []int
 	B []int
