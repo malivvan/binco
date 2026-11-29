@@ -4,7 +4,7 @@ GO        ?= go
 PKGS      := $(shell $(GO) list ./...)
 COVEROUT  ?= coverage.out
 
-.PHONY: build test race vet fmt lint cover clean doc-check portable portable-quick cli-build cli-release cli-test cli-vet cli-race cli-lint
+.PHONY: build test race vet fmt lint cover clean doc-check portable portable-quick cli-build cli-release cli-test cli-vet cli-race cli-lint offline deps-check cli-portable bench
 
 build:
 	$(GO) build ./...
@@ -128,3 +128,23 @@ cli-race:
 
 cli-lint:
 	cd cmd && golangci-lint run
+
+# Offline and dependency-free guarantees (see AGENTS.md section 2).
+offline:
+	GOPROXY=off $(GO) build ./...
+	GOPROXY=off $(GO) test -count=1 ./...
+	cd cmd && GOPROXY=off $(GO) test -count=1 ./...
+	cd cmd && GOPROXY=off $(GO) build -trimpath -o /dev/null .
+
+deps-check:
+	@test ! -e go.sum || { echo "go.sum must not exist"; exit 1; }
+	@test ! -d vendor || { echo "vendor/ must not exist"; exit 1; }
+	@cd cmd && test ! -e go.sum || { echo "cmd/go.sum must not exist"; exit 1; }
+	@cd cmd && test ! -d vendor || { echo "cmd/vendor/ must not exist"; exit 1; }
+
+# Cross-build the declared CLI release matrix.
+cli-portable:
+	@set -eu; while read -r goos goarch; do 	  [ -z "$$goos" ] && continue; 	  case "$$goos" in \#*) continue;; esac; 	  printf 'cli build %-16s ' "$$goos/$$goarch"; 	  ( cd cmd && GOOS="$$goos" GOARCH="$$goarch" CGO_ENABLED=0 	      $(GO) build -trimpath -o /dev/null . ) || { echo failed >&2; exit 1; }; 	  echo ok; 	done < cmd/targets.txt
+
+bench:
+	$(GO) test -run='^$$' -bench=. -benchmem ./...

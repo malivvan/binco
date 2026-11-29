@@ -248,6 +248,31 @@ jobs:
           path: ${{ matrix.package }}/testdata/fuzz
           if-no-files-found: ignore
 
+  offline:
+    name: Offline / no dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.mod
+      - run: make deps-check
+      - run: make offline
+
+  cli-portable:
+    name: CLI portability
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: cmd/go.mod
+          cache: true
+          cache-dependency-path: cmd/go.mod
+      - run: make cli-portable
+
   # The CLI is a nested module (cmd/go.mod), so the root ./... patterns do not
   # see it. This job builds, vets and tests it through the Makefile; the
   # end-to-end test compiles a throwaway module against the working tree.
@@ -293,7 +318,7 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
+        run: gh release create "$GITHUB_REF_NAME" --draft --generate-notes --verify-tag
 
   # The CLI is published as static binaries for every target the library
   # supports. It runs after the release exists, and only when every test job
@@ -335,24 +360,15 @@ jobs:
             else
               (cd dist && tar czf "${name}.tar.gz" "$name" && rm -f "$name")
             fi
-          done <<'TARGETS'
-          linux amd64
-          linux arm64
-          linux 386
-          linux arm
-          linux loong64
-          linux riscv64
-          linux s390x
-          darwin amd64
-          darwin arm64
-          windows amd64
-          windows arm64
-          windows 386
-          freebsd amd64
-          openbsd amd64
-          TARGETS
+          done < cmd/targets.txt
+          (cd dist && find . -maxdepth 1 -type f ! -name 'checksums.txt' -print0 | sort -z | xargs -0 sha256sum > checksums.txt)
 
       - name: Upload binaries to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+
+      - name: Publish the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false
