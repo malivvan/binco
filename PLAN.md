@@ -2322,3 +2322,14 @@ record of the v1.0.0 implementation work.
 This table is a reminder, not a substitute for the doc-comment and docs update
 steps in each task.
 
+
+
+---
+
+## Progress Log
+
+- [x] REL-05 — unresolved field serializers are rejected by `AddStruct`.
+- [x] REL-06 — standard-library defined types are auto-generated as
+  `AddDefinedType` serializers (`time.Duration`, `time.Month`, `time.Weekday`,
+  `os.FileMode`/`fs.FileMode`).
+- [x] REL-07 — `WithUnderlyingTime` requires a `time.Time`-convertible type.

@@ -9,6 +9,19 @@ from it.
 
 ### Added
 
+- Generator support for the standard-library defined types `time.Duration`,
+  `time.Month`, `time.Weekday` and `os.FileMode`: a field of one of those types
+  now gets a generated defined-type serializer automatically.
+
+### Fixed
+
+- `emitter.AddStruct` rejects a field whose named type has no generated
+  serializer instead of emitting an undefined `<Type>Binco` reference.
+- `stopts.WithUnderlyingTime` rejects a type that is not convertible to and from
+  `time.Time` instead of generating uncompilable code.
+
+### Added
+
 - The CLI help (`binco --help`) now documents the complete `//binco:` comment
   format: lexical rules, the package/type/field scopes, every key and its
   generated option, values and aliases, type references and examples.

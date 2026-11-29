@@ -34,6 +34,11 @@ func NewNotStructError(t reflect.Type) error {
 	return fmt.Errorf("requires a defined struct, but %v is not", t)
 }
 
+// NewNotTimeUnderlyingError reports a type that does not wrap time.Time.
+func NewNotTimeUnderlyingError(t reflect.Type) error {
+	return fmt.Errorf("%v does not have time.Time as its underlying type; stopts.WithUnderlyingTime needs a defined wrapper such as type Stamp time.Time", t)
+}
+
 // NewTwoPathsSameAliasError reports two import paths that share a package name.
 func NewTwoPathsSameAliasError(pkgPath1, pkgPath2 typename.PkgPath,
 	alias typename.Package) error {

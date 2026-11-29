@@ -33,6 +33,9 @@ type Generator struct {
 	builder      bldr.TypeBuilder
 	converter    cnvtr.TypeNameConverter
 	foreignTypes map[typename.FullName]struct{}
+	registered   map[typename.FullName]struct{}
+	autoDefined  map[typename.FullName]struct{}
+	serializers  SerializerFns
 	anonTypes    map[spec.AnonSerializerName]spec.AnonType
 	queue        []queued
 	dtmGroups    [][]dtmEntry
@@ -55,6 +58,13 @@ func (g *Generator) isForeign(t reflect.Type) bool {
 func (g *Generator) markForeign(t reflect.Type, fullName typename.FullName) {
 	if g.isForeign(t) {
 		g.foreignTypes[fullName] = struct{}{}
+	}
+}
+
+// markRegistered records that the generator emits a serializer for fullName.
+func (g *Generator) markRegistered(fullName typename.FullName) {
+	if g.registered != nil {
+		g.registered[fullName] = struct{}{}
 	}
 }
 
@@ -186,6 +196,7 @@ func (g *Generator) addStructUnderlyingTime(t reflect.Type, sops stopts.Options)
 		return
 	}
 	g.markForeign(t, definedType.FullName)
+	g.markRegistered(definedType.FullName)
 	g.queue = append(g.queue, queued{definedTypeSerializerTmpl, definedType})
 	return
 }
@@ -314,6 +325,7 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 		// The flag is set before the implementations are added: one of them may
 		// itself hold an empty interface.
 		g.anyRegistered = true
+		g.markRegistered("any")
 	}
 	var (
 		l       = len(rops.StructImpls) + len(rops.DefinedTypeImpls)
@@ -376,6 +388,7 @@ func (g *Generator) AddVersioned(t reflect.Type, opts ...veropts.SetOption) (
 		return
 	}
 	g.markForeign(t, versionedType.FullName)
+	g.markRegistered(versionedType.FullName)
 	g.queue = append(g.queue, queued{versionedSerializerTmpl, versionedType})
 	return nil
 }
@@ -398,6 +411,7 @@ func (g *Generator) AddInterface(t reflect.Type, opts ...intropts.SetOption) (
 		g.anyRegistered = true
 	}
 	g.markForeign(t, interfaceType.FullName)
+	g.markRegistered(interfaceType.FullName)
 	g.queue = append(g.queue, queued{interfaceSerializerTmpl, interfaceType})
 	return
 }
@@ -453,17 +467,40 @@ func (g *Generator) AddStruct(t reflect.Type, opts ...stopts.SetOption) (
 		if len(sops.Fields) > 0 && fd.Index < len(sops.Fields) {
 			tops = sops.Fields[fd.Index].Type
 		}
-		if err = g.builder.CollectAnonTypes(fd.FullName, g.anonTypes, tops); err != nil {
+		if err = g.ensureStdlibDefined(fd.FullName, t.Field(fd.Index).Type); err != nil {
 			return
 		}
 		if !g.anyRegistered && g.builder.UsesAny(fd.FullName) {
 			return fmt.Errorf("%w: field %s of %s; call RegisterInterface(reflect.TypeFor[any](), ...) first",
 				ErrNoAnySerializer, fd.FieldName, structType.FullName)
 		}
+		if t.Field(fd.Index).Type.Kind() != reflect.Interface {
+			if err = g.serializers.Validate(fd.FullName, tops); err != nil {
+				return fmt.Errorf("field %s of %s: %w", fd.FieldName, structType.FullName, err)
+			}
+		}
+		if err = g.builder.CollectAnonTypes(fd.FullName, g.anonTypes, tops); err != nil {
+			return
+		}
 	}
 	g.markForeign(t, structType.FullName)
+	g.markRegistered(structType.FullName)
 	g.queue = append(g.queue, queued{structSerializerTmpl, structType})
 	return
+}
+
+// ensureStdlibDefined adds a serializer for a standard-library defined type
+// the first time a field refers to it. The generated serializer converts the
+// defined value to its underlying type, which a raw field expression cannot do.
+func (g *Generator) ensureStdlibDefined(name typename.FullName, ft reflect.Type) error {
+	if _, ok := stdlibDefinedTypes[string(name)]; !ok {
+		return nil
+	}
+	if _, ok := g.autoDefined[name]; ok {
+		return nil
+	}
+	g.autoDefined[name] = struct{}{}
+	return g.AddDefinedType(ft)
 }
 
 // AddDefinedType generates the serializer for a defined type whose underlying
@@ -478,6 +515,10 @@ func (g *Generator) AddDefinedType(t reflect.Type, opts ...tpopts.SetOption) (
 		return
 	}
 	g.markForeign(t, definedType.FullName)
+	g.markRegistered(definedType.FullName)
+	if err = g.serializers.Validate(definedType.UnderlyingTypeName, tops); err != nil {
+		return fmt.Errorf("underlying type of %s: %w", definedType.FullName, err)
+	}
 	if err = g.builder.CollectAnonTypes(definedType.UnderlyingTypeName,
 		g.anonTypes, tops); err != nil {
 		return
@@ -498,6 +539,7 @@ func NewGenerator(opts ...genopts.SetOption) (g *Generator, err error) {
 	}
 	var (
 		foreignTypes = map[typename.FullName]struct{}{}
+		registered   = map[typename.FullName]struct{}{}
 		converter    = cnvtr.NewTypeNameConverter(settings)
 		builder      = bldr.NewTypeBuilder(converter, settings)
 	)
@@ -506,7 +548,8 @@ func NewGenerator(opts ...genopts.SetOption) (g *Generator, err error) {
 		return nil, err
 	}
 	rootTmpl := template.New("base")
-	if err = registerFns(builder, converter, foreignTypes, rootTmpl, settings); err != nil {
+	serializerFns, err := registerFns(builder, converter, foreignTypes, registered, rootTmpl, settings)
+	if err != nil {
 		return nil, err
 	}
 	if err = registerTemplates(rootTmpl); err != nil {
@@ -517,6 +560,9 @@ func NewGenerator(opts ...genopts.SetOption) (g *Generator, err error) {
 		builder:      builder,
 		converter:    converter,
 		foreignTypes: foreignTypes,
+		registered:   registered,
+		autoDefined:  map[typename.FullName]struct{}{},
+		serializers:  serializerFns,
 		anonTypes:    map[spec.AnonSerializerName]spec.AnonType{},
 		queue:        []queued{},
 		typedDTMs:    map[string]dtmEntry{},
@@ -571,13 +617,14 @@ var templatesFS embed.FS
 // registerFns installs the template helper functions.
 func registerFns(builder bldr.TypeBuilder, converter cnvtr.TypeNameConverter,
 	foreignTypes map[typename.FullName]struct{},
+	registered map[typename.FullName]struct{},
 	tmpl *template.Template,
 	gopts genopts.Options,
-) error {
+) (SerializerFns, error) {
 	tmplFns := TmplFns{tmpl: tmpl}
-	serializerFns, err := NewSerializerFns(converter, builder, foreignTypes, tmplFns, gopts)
+	serializerFns, err := newSerializerFns(converter, builder, foreignTypes, registered, tmplFns, gopts)
 	if err != nil {
-		return err
+		return SerializerFns{}, err
 	}
 	m := map[string]any{}
 	m["Tmpl"] = func() TmplFns {
@@ -587,7 +634,7 @@ func registerFns(builder bldr.TypeBuilder, converter cnvtr.TypeNameConverter,
 		return serializerFns
 	}
 	tmpl.Funcs(m)
-	return nil
+	return serializerFns, nil
 }
 
 // registerTemplates parses the embedded templates.

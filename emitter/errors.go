@@ -13,6 +13,12 @@ var ErrCodeGenFailed = fmt.Errorf("code generation failed: ensure all emitter.Ge
 // name. The second type needs an explicit name through genopts.WithSerializer.
 var ErrNameCollision = errors.New("generated name collision")
 
+// ErrNoSerializer reports a field type for which no serializer will exist.
+//
+// Add the type with AddStruct/AddDefinedType, or name an existing codec with
+// genopts.WithSerializer, before adding a type that refers to it.
+var ErrNoSerializer = errors.New("no serializer for type")
+
 // ErrNoAnySerializer reports a type that holds the empty interface before the
 // interface serializer was registered.
 //

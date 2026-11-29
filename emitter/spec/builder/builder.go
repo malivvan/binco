@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/malivvan/binco/emitter/classifier"
 	genopts "github.com/malivvan/binco/emitter/config/gen"
@@ -188,6 +189,11 @@ func (b TypeBuilder) BuildTimeType(t reflect.Type, uops stopts.UnderlyingTimeOpt
 ) (definedType spec.DefinedType, err error) {
 	if !classifier.DefinedStruct(t) {
 		err = NewNotStructError(t)
+		return
+	}
+	timeType := reflect.TypeFor[time.Time]()
+	if !t.ConvertibleTo(timeType) || !timeType.ConvertibleTo(t) {
+		err = NewNotTimeUnderlyingError(t)
 		return
 	}
 	var tops tpopts.Options

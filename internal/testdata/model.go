@@ -2,6 +2,7 @@
 package testdata
 
 import (
+	"os"
 	"time"
 
 	"github.com/malivvan/binco"
@@ -229,4 +230,25 @@ type ArrayWidths struct {
 type LengthEncodings struct {
 	A []int
 	B []int
+}
+
+// UnregisteredCount is a defined type the tests deliberately do not register.
+type UnregisteredCount int
+
+// HoldsUnregistered has a field whose serializer was never generated.
+type HoldsUnregistered struct {
+	N UnregisteredCount
+}
+
+// StdlibDefined exercises the standard-library defined-type rules.
+type StdlibDefined struct {
+	Duration time.Duration
+	Month    time.Month
+	Weekday  time.Weekday
+	Mode     os.FileMode
+}
+
+// NotTime is a struct that does not wrap time.Time.
+type NotTime struct {
+	N int
 }

@@ -22,6 +22,7 @@ type SerializerFns struct {
 	converter       cnvtr.TypeNameConverter
 	builder         TypeBuilder
 	foreignTypes    map[typename.FullName]struct{}
+	registered      map[typename.FullName]struct{}
 	serializerNames map[typename.FullName]string
 	names           map[string]typename.FullName
 	utilFns         TmplFns
@@ -287,6 +288,81 @@ func (f SerializerFns) Of(fullName typename.FullName, tops tpopts.Options,
 	return pkg + "." + serializerName, nil
 }
 
+// Validate reports whether the generator can name a serializer for fullName.
+//
+// A defined type in the target package must have been added with one of the
+// Add* methods (or named with genopts.WithSerializer); a foreign type keeps the
+// <pkg>.<Type>Binco convention, except for standard-library types that cannot
+// contain generated code.
+func (f SerializerFns) Validate(fullName typename.FullName, tops tpopts.Options) error {
+	anonType, ok, err := f.builder.BuildAnonType(fullName, tops)
+	if err != nil {
+		return fmt.Errorf("cannot get a serializer for %v: %w", fullName, err)
+	}
+	if ok {
+		if anonType.KeyType != "" {
+			if err = f.Validate(anonType.KeyType, tpopts.Options{}); err != nil {
+				return err
+			}
+		}
+		if anonType.ElemType != "" {
+			if err = f.Validate(anonType.ElemType, tpopts.Options{}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	switch fullName {
+	case "any":
+		if _, ok := f.registered[fullName]; !ok {
+			return fmt.Errorf("%w: call RegisterInterface(reflect.TypeFor[any](), ...) before adding a type that holds any", ErrNoAnySerializer)
+		}
+		return nil
+	}
+	if _, ok := portableRules(tops)[string(fullName)]; ok {
+		return nil
+	}
+	if underlying, ok := stdlibDefinedTypes[string(fullName)]; ok {
+		if underlying == string(fullName) {
+			return fmt.Errorf("%w: %v maps to itself", ErrNoSerializer, fullName)
+		}
+		return f.Validate(typename.FullName(underlying), tops)
+	}
+	if _, ok := f.registered[fullName]; ok {
+		return nil
+	}
+	if f.isTargetType(fullName) {
+		return fmt.Errorf("%w: %v; add it with AddStruct/AddDefinedType, or name an existing codec with genopts.WithSerializer", ErrNoSerializer, fullName)
+	}
+	if isStdlibType(fullName) {
+		return fmt.Errorf("%w: %v; standard-library types need a built-in mapping or an explicit AddDefinedType in the target package", ErrNoSerializer, fullName)
+	}
+	return nil
+}
+
+// isTargetType reports whether fullName belongs to the package being generated.
+func (f SerializerFns) isTargetType(fullName typename.FullName) bool {
+	prefix := string(f.gopts.Package) + "."
+	return strings.HasPrefix(string(fullName), prefix)
+}
+
+// isStdlibType reports whether fullName names a type in a standard-library
+// package that cannot contain generated code.
+func isStdlibType(fullName typename.FullName) bool {
+	name := string(fullName)
+	dot := strings.IndexByte(name, '.')
+	if dot <= 0 {
+		return false
+	}
+	switch name[:dot] {
+	case "time", "os", "net", "crypto", "sync", "reflect", "unsafe", "runtime",
+		"encoding", "math", "io", "bytes", "strings", "sort", "errors", "flag",
+		"context", "log", "regexp", "strconv", "unicode", "hash", "database":
+		return true
+	}
+	return false
+}
+
 // Val is the name of the value parameter in generated methods.
 func (f SerializerFns) Val(tp any) string {
 	return "v"
@@ -362,6 +438,21 @@ func NewSerializerFns(converter cnvtr.TypeNameConverter,
 	utilFns TmplFns,
 	gopts genopts.Options,
 ) (SerializerFns, error) {
+	return newSerializerFns(converter, builder, foreignTypes, nil, utilFns, gopts)
+}
+
+// newSerializerFns is NewSerializerFns with the registry the generator shares
+// with its Add* methods.
+func newSerializerFns(converter cnvtr.TypeNameConverter,
+	builder TypeBuilder,
+	foreignTypes map[typename.FullName]struct{},
+	registered map[typename.FullName]struct{},
+	utilFns TmplFns,
+	gopts genopts.Options,
+) (SerializerFns, error) {
+	if registered == nil {
+		registered = map[typename.FullName]struct{}{}
+	}
 	serializerNames := map[typename.FullName]string{}
 	for t, serializerName := range gopts.SerializerNames {
 		cname, err := typename.TypeCompleteName(t)
@@ -373,12 +464,14 @@ func NewSerializerFns(converter cnvtr.TypeNameConverter,
 			return SerializerFns{}, err
 		}
 		serializerNames[fullName] = serializerName
+		registered[fullName] = struct{}{}
 	}
 
 	return SerializerFns{
 		converter:       converter,
 		builder:         builder,
 		foreignTypes:    foreignTypes,
+		registered:      registered,
 		serializerNames: serializerNames,
 		names:           map[string]typename.FullName{},
 		utilFns:         utilFns,
