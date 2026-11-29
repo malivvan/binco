@@ -9,3 +9,8 @@ dist/
 
 # `go build .` inside cmd/ writes the main package binary as cmd/cmd.
 /cmd/cmd
+
+# Windows variants of the same build outputs.
+binco.exe
+/cmd/cmd.exe
+*.test.exe

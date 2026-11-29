@@ -25,7 +25,7 @@ lint:
 	golangci-lint run --timeout=5m --build-tags=fuzz
 
 clean:
-	rm -f binco cmd/cmd coverage.out coverage.html
+	rm -f binco binco.exe cmd/cmd cmd/cmd.exe coverage.out coverage.html *.test *.test.exe
 	rm -rf dist
 
 # Coverage of every package in the module.

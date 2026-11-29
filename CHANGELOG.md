@@ -34,6 +34,9 @@ from it.
 
 ### Changed
 
+- Ignore and clean the Windows build artifacts too (`binco.exe`,
+  `cmd/cmd.exe`, `*.test.exe`), and document the CLI check command without a
+  bare `go build ./...`, which would leave `cmd/cmd` behind.
 - Every exported package-level identifier now has a doc comment: the
   `internal/testdata` fixtures and the `genopts` generator-mode constants were
   the last gaps.

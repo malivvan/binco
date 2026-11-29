@@ -83,7 +83,8 @@ make portable-quick              # the cross-section only, for iteration
 make build test race vet fmt lint cover doc-check portable portable-quick
 
 # The CLI is a nested module (cmd/go.mod), so the commands above do not see it.
-cd cmd && go build ./... && go vet ./... && go test ./...
+cd cmd && go vet ./... && go test ./...
+# (go build ./... inside cmd writes cmd/cmd; make cli-build uses -o instead.)
 make cli-build                    # build the binary as ./binco
 make cli-test cli-vet             # the same checks the test-cli CI job runs
 make cli-race cli-lint            # race detector and golangci-lint for the CLI
