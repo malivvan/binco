@@ -112,7 +112,7 @@ type encodingScan struct {
 // runScan scans the selected packages for encodings binco could replace and
 // prints a detailed report.
 func runScan(ctx context.Context, selector string) error {
-	pkgs, err := expandSelector(ctx, selector)
+	pkgs, err := expandSelectorMod(ctx, selector, true)
 	if err != nil {
 		return err
 	}

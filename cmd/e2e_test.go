@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -75,6 +77,34 @@ type Kind interface {
 	return pkgDir
 }
 
+// snapshotDir records the relative path and content of every file under dir.
+func snapshotDir(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	snapshot := make(map[string]string)
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		snapshot[rel] = string(data)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("snapshot %s: %v", dir, err)
+	}
+	return snapshot
+}
+
 func TestEndToEnd(t *testing.T) {
 	if testing.Short() {
 		t.Skip("end-to-end generation runs the go tool")
@@ -120,18 +150,30 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("the generator directory was kept without --debug: %v", kept)
 	}
 
-	// A dry run reports the work but leaves the filesystem alone.
+	// A dry run reports the work but leaves the filesystem alone, and even
+	// --debug does not keep the temporary generator in that mode.
 	if err = os.Remove(out); err != nil {
 		t.Fatal(err)
 	}
-	if err = runGenerate(ctx, "./...", "binco.gen.go", generateOptions{Dry: true}); err != nil {
+	before := snapshotDir(t, pkgDir)
+	if err = runGenerate(ctx, "./...", "binco.gen.go", generateOptions{Dry: true, Debug: true}); err != nil {
 		t.Fatalf("runGenerate --dry-run: %v", err)
+	}
+	if after := snapshotDir(t, pkgDir); !reflect.DeepEqual(before, after) {
+		t.Fatalf("a dry run changed the package directory: before %v, after %v", before, after)
 	}
 	if _, err = os.Stat(out); !os.IsNotExist(err) {
 		t.Fatalf("a dry run wrote %s", out)
 	}
 	if _, err = os.Stat(filepath.Join(pkgDir, "binco.failed.gen.go")); !os.IsNotExist(err) {
 		t.Fatalf("a dry run wrote binco.failed.gen.go: %v", err)
+	}
+	kept, err = filepath.Glob(filepath.Join(os.Getenv("TMPDIR"), "binco-gen-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 0 {
+		t.Fatalf("a dry run kept the generator even with --debug: %v", kept)
 	}
 
 	// A second run with --debug keeps the generator source on disk.

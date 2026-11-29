@@ -33,7 +33,19 @@ type goListEntry struct {
 // working directory when dir is empty): ".", "./...", import paths, path
 // wildcards and "all" all behave exactly as they do for the go tool.
 func expandSelector(ctx context.Context, selector string) ([]pkgInfo, error) {
-	cmd := exec.CommandContext(ctx, "go", "list", "-json", selector)
+	return expandSelectorMod(ctx, selector, false)
+}
+
+// expandSelectorMod is expandSelector with an optional read-only guarantee:
+// with readOnly it passes -mod=readonly, so resolving the packages cannot
+// update go.mod or go.sum.
+func expandSelectorMod(ctx context.Context, selector string, readOnly bool) ([]pkgInfo, error) {
+	args := []string{"list"}
+	if readOnly {
+		args = append(args, "-mod=readonly")
+	}
+	args = append(args, "-json", selector)
+	cmd := exec.CommandContext(ctx, "go", args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

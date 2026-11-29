@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -171,7 +172,11 @@ var _ = json.Marshal
 `,
 	})
 	t.Chdir(dir)
+	before := snapshotDir(t, dir)
 	if err := runScan(context.Background(), "./..."); err != nil {
 		t.Fatalf("runScan: %v", err)
+	}
+	if after := snapshotDir(t, dir); !reflect.DeepEqual(before, after) {
+		t.Fatalf("a scan changed the module:\nbefore: %v\nafter:  %v", before, after)
 	}
 }

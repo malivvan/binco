@@ -16,13 +16,15 @@ import (
 //
 // The program is compiled in the module context of pkg.Dir, so it can import
 // both the target package and github.com/malivvan/binco/codegen through the
-// user's go.mod. The scratch directory is removed unless debug is set.
-func runProgram(ctx context.Context, pkg *Package, src []byte, debug bool) ([]byte, error) {
+// user's go.mod. The scratch directory is removed unless debug is set and the
+// run is not dry: a dry run must not leave anything behind.
+func runProgram(ctx context.Context, pkg *Package, src []byte, debug, dry bool) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "binco-gen-*")
 	if err != nil {
 		return nil, err
 	}
-	if !debug {
+	keep := debug && !dry
+	if !keep {
 		defer os.RemoveAll(dir)
 	}
 	filename := filepath.Join(dir, "main.go")
@@ -31,11 +33,17 @@ func runProgram(ctx context.Context, pkg *Package, src []byte, debug bool) ([]by
 	}
 	log.Debug().Str("dir", dir).Msg("wrote the temporary generator")
 	log.Debug().Str("source", string(src)).Msg("generator source")
-	if debug {
+	if keep {
 		log.Info().Str("dir", dir).Msg("kept the temporary generator")
 	}
 
-	cmd := exec.CommandContext(ctx, "go", "run", filename)
+	args := []string{"run"}
+	if dry {
+		// Resolving the ad-hoc program must not add entries to go.mod/go.sum.
+		args = append(args, "-mod=readonly")
+	}
+	args = append(args, filename)
+	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = pkg.Dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

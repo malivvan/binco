@@ -648,5 +648,9 @@ Release checklist:
   `stopts.WithField` per struct field, in declaration order, including ignored
   fields; a blank line between a `//binco:` comment and its declaration means
   the directive does not attach.
+* **`-dry-run` and `-scan` are read-only.** They write no generated file, no
+  failure dump and no kept generator (even with `-debug`), and they pass
+  `-mod=readonly` to the go tool; only an explicit `-logfile` is created. Keep
+  this guarantee when changing the pipeline.
 * **`/tmp` size.** Some sandboxes have a small `/tmp`; if `go test -race` fails
   with a disk-quota error, set `GOTMPDIR` to a directory on a larger disk.

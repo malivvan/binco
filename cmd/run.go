@@ -33,7 +33,11 @@ type packageResult struct {
 // A failing package is reported with its import path. Processing stops at the
 // first error unless debug is set, where continuing gives more context.
 func runGenerate(ctx context.Context, selector, outName string, opts generateOptions) error {
-	pkgs, err := expandSelector(ctx, selector)
+	if opts.Dry && opts.Debug {
+		log.Warn().Msg("--debug is ignored in dry-run mode: the temporary generator is not kept")
+		opts.Debug = false
+	}
+	pkgs, err := expandSelectorMod(ctx, selector, opts.Dry)
 	if err != nil {
 		return err
 	}
@@ -88,7 +92,7 @@ func generatePackage(ctx context.Context, info pkgInfo, outName string,
 		result.Status = "failed"
 		return result, err
 	}
-	out, err := runProgram(ctx, pkg, src, opts.Debug)
+	out, err := runProgram(ctx, pkg, src, opts.Debug, opts.Dry)
 	if err != nil {
 		result.Status = "failed"
 		return result, err
