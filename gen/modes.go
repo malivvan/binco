@@ -1,7 +1,5 @@
 package gen
 
-import ()
-
 // The package names the generated code refers to.
 const (
 	VarintPkg          = "varint"
