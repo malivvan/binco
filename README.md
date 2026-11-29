@@ -32,9 +32,11 @@ package `./cmd` of this module, so the usual command installs it:
 go install github.com/malivvan/binco/cmd@latest
 ```
 
-Every release also publishes an archive for each target in the CLI release
-matrix (`CLI_TARGETS` in the Makefile, mirrored in the publish workflow) next to
-a `checksums.txt`. From a checkout, build the working tree instead:
+Every release also publishes the uncompressed binary for each target in the CLI
+release matrix (`CLI_TARGETS` in the Makefile, mirrored in the publish workflow)
+next to a `checksums.txt`. A downloaded binary is the executable itself: on Linux
+and macOS run `chmod +x binco_linux_amd64` first, and on Windows use the `.exe`
+asset. From a checkout, build the working tree instead:
 
 ```bash
 make cli-build        # builds ./binco from the checkout
@@ -5169,9 +5171,10 @@ declared contract. Every target also builds as a
 BSDs are not shipped as CLI binaries.
 
 The release runs the repository benchmarks first and appends a styled
-benchmark table to the draft release body. Every archive is then built and
-uploaded, a `checksums.txt` is generated from the archives, and only then is the
-draft published. A failed CLI build therefore leaves an invisible draft instead of a
+benchmark table to the draft release body. Every target's binary is then built
+and uploaded as it is - no archive, so a download is the executable - a
+`checksums.txt` is generated from those binaries, and only then is the draft
+published. A failed CLI build therefore leaves an invisible draft instead of a
 public tag with no binaries.
 
 ## 8. Package guide

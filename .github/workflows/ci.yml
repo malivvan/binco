@@ -496,18 +496,13 @@ jobs:
             name="binco_${goos}_${goarch}${ext}"
             make cli-release GOOS="$goos" GOARCH="$goarch" OUT="dist/${name}" \
               CLI_VERSION="$GITHUB_REF_NAME"
-            if [ "$goos" = "windows" ]; then
-              (cd dist && zip -q "${name%.exe}.zip" "$name" && rm -f "$name")
-            else
-              (cd dist && tar czf "${name}.tar.gz" "$name" && rm -f "$name")
-            fi
             built=$((built + 1))
           done
           if [ "$built" -eq 0 ]; then
             echo "::error::CLI_TARGETS is empty"
             exit 1
           fi
-          echo "packaged ${built} CLI targets"
+          echo "built ${built} CLI binaries"
           (cd dist && find . -maxdepth 1 -type f ! -name 'checksums.txt' -print0 | sort -z | xargs -0 sha256sum > checksums.txt)
 
       - name: Upload binaries to the release

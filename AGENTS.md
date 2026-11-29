@@ -553,7 +553,7 @@ drift.
 | `<target>` (fuzz) | one matrix entry per fuzz target, named after it: 15 s on a push, 5 min on the nightly schedule |
 | `Test CLI` | `make cli-build cli-vet cli-test cli-race` |
 | `Release` | on a `v*` tag, after every test job and `Build CLI`: verifies the tag names the module version, runs `go test -bench`, updates a styled benchmark table in the draft notes |
-| `Release CLI` | on a `v*` tag: builds every target in `CLI_TARGETS`, writes `checksums.txt`, uploads archives and publishes the draft |
+| `Release CLI` | on a `v*` tag: builds every target in `CLI_TARGETS`, writes `checksums.txt`, uploads the raw binaries and publishes the draft |
 | `Build CLI` | `make cli-cross`: builds the command for exactly the `CLI_TARGETS` matrix |
 
 ### Definition of done
@@ -577,9 +577,11 @@ drift.
 2. Run `make fmt vet test race doc-check lint cli-vet cli-test cli-race cli-lint`,
    `GOARCH=386 go test ./...`, `make offline deps-check`, and `make cross`.
 3. Tag `vX.Y.Z` and push it. CI runs benchmarks, builds every target in
-   `CLI_TARGETS`, uploads archives and checksums, and publishes the draft.
-4. Verify the release contains every archive and that
-   `sha256sum -c checksums.txt` succeeds.
+   `CLI_TARGETS`, uploads the binaries and their checksums, and publishes the
+   draft.
+4. Verify the release contains one raw binary per `CLI_TARGETS` entry (Windows
+   with `.exe`, nothing compressed) and that `sha256sum -c checksums.txt`
+   succeeds.
 
 ## 13. Easy-to-miss details
 
