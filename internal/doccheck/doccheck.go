@@ -1,4 +1,4 @@
-// Command doccheck verifies that README.md and AGENTS.md match the repository.
+// Package doccheck verifies that README.md and AGENTS.md match the repository.
 //
 // The checks are mechanical so that documentation drift fails CI instead of
 // surviving until a user hits it:
@@ -11,8 +11,9 @@
 //   - every "README §N" reference in AGENTS.md names an existing section;
 //   - none of the retired names in retiredNames appears.
 //
-// Run it with "make doc-check"; the Docs CI job runs it on every push.
-package main
+// The test in this package runs it through "make doc-check"; the Docs CI job
+// and the normal test suite run the same test.
+package doccheck
 
 import (
 	"fmt"
@@ -87,39 +88,31 @@ func mustSymbolRE() *regexp.Regexp {
 	return regexp.MustCompile(`\b(` + strings.Join(names, "|") + `)\.([A-Z]\w*)`)
 }
 
-func main() {
-	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "doccheck: %v\n", err)
-		os.Exit(1)
-	}
-}
-
-func run() error {
-	root, err := findRoot()
-	if err != nil {
-		return err
-	}
+// Check verifies README.md and AGENTS.md under root.
+//
+// It returns the problems it found and the number of packages it looked up. An
+// error means the check could not run, not that the documentation is wrong.
+func Check(root string) (problems []string, packages int, err error) {
 	readmeBytes, err := os.ReadFile(filepath.Join(root, "README.md"))
 	if err != nil {
-		return err
+		return nil, 0, err
 	}
 	agentsBytes, err := os.ReadFile(filepath.Join(root, "AGENTS.md"))
 	if err != nil {
-		return err
+		return nil, 0, err
 	}
 	readme := string(readmeBytes)
 	agents := string(agentsBytes)
 
 	api := make(map[string]map[string]bool, len(aliases))
 	for alias, dir := range aliases {
-		names, err := exported(root, dir)
-		if err != nil {
-			return err
+		names, docErr := exported(root, dir)
+		if docErr != nil {
+			return nil, 0, docErr
 		}
 		api[alias] = names
 	}
 
-	var problems []string
 	problems = append(problems, checkAnchors(readme, "README.md")...)
 	problems = append(problems, checkSymbols(readme, "README.md", api)...)
 	problems = append(problems, checkSymbols(agents, "AGENTS.md", api)...)
@@ -128,19 +121,11 @@ func run() error {
 	problems = append(problems, checkReadmeRefs(agents, readme)...)
 	problems = append(problems, checkRetired(readme, "README.md")...)
 	problems = append(problems, checkRetired(agents, "AGENTS.md")...)
-
-	if len(problems) > 0 {
-		for _, problem := range problems {
-			fmt.Fprintf(os.Stderr, "doccheck: %s\n", problem)
-		}
-		return fmt.Errorf("%d problem(s)", len(problems))
-	}
-	fmt.Printf("doccheck: %d packages, README.md and AGENTS.md are consistent\n", len(api))
-	return nil
+	return problems, len(api), nil
 }
 
-// findRoot walks up from the working directory to the repository root.
-func findRoot() (string, error) {
+// FindRoot walks up from the working directory to the repository root.
+func FindRoot() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return "", err

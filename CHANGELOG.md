@@ -35,10 +35,10 @@ from it.
 
 ### Changed
 
-- The `scripts/` directory is gone. `doccheck` and `portable` are now Go
-  commands under `tools/` (`go run ./tools/doccheck`,
-  `go run ./tools/portable [-quick]`), so the checks need no shell or Python
-  and the full target list lives in typed code.
+- The `scripts/` directory is gone and the checks live where they are run:
+  `make doc-check` runs the consistency test in `internal/doccheck`, and
+  `make portable` / `make portable-quick` carry the cross-build matrix in the
+  Makefile. The CI jobs call those Makefile targets.
 - Coverage is uploaded to Codecov (with `CODECOV_TOKEN`) instead of Coveralls,
   and the README badge points at the Codecov dashboard.
 

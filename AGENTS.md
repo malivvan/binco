@@ -129,7 +129,6 @@ it, and delete it if a stray copy is left behind.
 ├── cmd/                the binco CLI: a nested module (cmd/go.mod)
 ├── internal/           shared implementation details (see §4.6)
 ├── testdata/           fixture types used by the generator tests
-├── tools/              doccheck (docs) and portable (every target) Go tools
 ├── Makefile            build/test/cover/lint entry points
 └── .github/workflows/  CI
 ```
@@ -281,6 +280,7 @@ import it.
 | `wireio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
 | `importfix` | prunes unused imports, dedupes, groups, gofmts | `codegen` |
 | `modpath` | module and import path validation | `codegen/typename`, `codegen/config/gen` |
+| `doccheck` | the README/AGENTS consistency checks behind `make doc-check` | the docs test |
 
 ## 5. Errors and panics
 
@@ -474,12 +474,11 @@ already committed under `varnum/testdata/fuzz`).
 
 ### Portability
 
-* `tools/portable` (run with `go run ./tools/portable`) cross-compiles every
-target in `go tool dist list`
-  (`go build ./...`), then compiles the test files on a representative
-  cross-section with `go test -exec=/bin/true`: both byte orders (ppc64, s390x,
-  mips, mips64), 32-bit hosts, Windows, the BSDs and both wasm environments.
-  `make portable` runs it; the `Portability` CI job runs it on every push.
+* `make portable` (and `make portable-quick`) cross-compiles every target in
+  `go tool dist list` (`go build ./...`), then compiles the test files on a
+  representative cross-section with `go test -exec=/bin/true`: both byte
+  orders (ppc64, s390x, mips, mips64), 32-bit hosts, Windows, the BSDs and both
+  wasm environments. The `Portability` CI job runs it on every push.
 * `endianness_test.go` and `endianness_bigendian_test.go` pin the byte order and
   the fast-path guard (see §6). `TestSliceBulkPathMatchesTheElementLoop` checks
   that the bulk copy and the per-element loop produce identical bytes on any
@@ -508,8 +507,8 @@ row when you add a codec family.
 
 ### Documentation
 
-`tools/doccheck` (also `make doc-check`; the `Docs` CI job) verifies that the
-two documents match the code:
+`internal/doccheck` (run by `make doc-check`; the `Docs` CI job and the normal
+test suite) verifies that the two documents match the code:
 
 * every internal link in README.md resolves to a heading;
 * every `package.Symbol` mentioned in README.md or AGENTS.md is exported by that
@@ -571,11 +570,11 @@ README does not exist, so it cannot drift.
 |-----|--------------|
 | `Test` | gofmt check, `go vet`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `go build ./...`, Codecov upload |
 | `Test (GOARCH=386)` | `GOARCH=386 go test ./...` on 32-bit |
-| `Portability` | `go run ./tools/portable`: build every Go target, test-compile the cross-section |
-| `Docs` | `go run ./tools/doccheck`: links, documented symbols, numbering, retired names |
-| `Lint` | `golangci-lint run --build-tags=fuzz` |
+| `Portability` | `make portable`: build every Go target, test-compile the cross-section |
+| `Docs` | `make doc-check`: links, documented symbols, numbering, retired names |
+| `Lint` | `make lint`: `golangci-lint run --timeout=5m --build-tags=fuzz` |
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
-| `Test CLI (cmd)` | `go build`, `go vet` and `go test` in the nested `cmd` module |
+| `Test CLI (cmd)` | `make cli-build cli-vet cli-test` for the nested `cmd` module |
 | `Publish release` | on a `v*` tag: creates the GitHub release |
 | `Publish binco CLI` | on a `v*` tag: cross-builds the CLI for every supported target and uploads the archives |
 

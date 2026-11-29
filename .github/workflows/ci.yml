@@ -41,18 +41,18 @@ jobs:
           fi
 
       - name: Vet
-        run: go vet ./...
+        run: make vet
 
       # The race run below exercises the same tests; this plain run keeps the
       # result readable.
       - name: Test (no race detector)
-        run: go test ./...
+        run: make test
 
       - name: Test
         run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
 
       - name: Build every package
-        run: go build ./...
+        run: make build
 
       # Coverage is generated on every run and only sent on a push: a pull
       # request from a fork has no access to the Codecov token.
@@ -107,7 +107,7 @@ jobs:
           cache-dependency-path: go.mod
 
       - name: Build and test-compile every target
-        run: go run ./tools/portable
+        run: make portable
 
   lint:
     name: Lint
@@ -130,12 +130,12 @@ jobs:
           install-only: true
 
       - name: Run golangci-lint
-        run: golangci-lint run --timeout=5m --build-tags=fuzz
+        run: make lint
 
   # README.md and AGENTS.md are part of the contract. This job verifies every
   # internal link, every documented symbol (through `go doc`), the section
   # numbering, the table of contents and that no retired name survives; see
-  # tools/doccheck.
+  # make doc-check.
   docs:
     name: Docs
     runs-on: ubuntu-latest
@@ -151,7 +151,7 @@ jobs:
           cache-dependency-path: go.mod
 
       - name: Check documentation
-        run: go run ./tools/doccheck
+        run: make doc-check
 
   # Fuzz targets live behind the "fuzz" build tag, so `go test ./...` does not
   # run them. Each target gets a short run here; run them longer with
@@ -261,16 +261,13 @@ jobs:
           cache-dependency-path: cmd/go.mod
 
       - name: Build
-        working-directory: cmd
-        run: go build ./...
+        run: make cli-build
 
       - name: Vet
-        working-directory: cmd
-        run: go vet ./...
+        run: make cli-vet
 
       - name: Test
-        working-directory: cmd
-        run: go test ./...
+        run: make cli-test
 
   release:
     name: Publish release
