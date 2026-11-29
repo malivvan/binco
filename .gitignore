@@ -6,3 +6,6 @@ coverage.html
 # The CLI binary built locally (make cli-build) and the release archives.
 binco
 dist/
+
+# `go build ./...` inside cmd/ writes the main package binary as cmd/cmd.
+/cmd/cmd
