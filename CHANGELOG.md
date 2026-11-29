@@ -88,6 +88,9 @@ from it.
 
 ### Fixed
 
+- `FuzzDTM` registered two fuzz functions, so the `Fuzz FuzzDTM` CI job
+  panicked with `F.Fuzz called more than once` as soon as it started. It now
+  registers one target that checks both the plain and the optional identifier.
 - `emitter.AddTyped` declares the `<Type>DTM` constant its generated code
   reads. `AddStruct` + `AddTyped` and `AddStruct` + `AddTyped` +
   `AddInterface` now produce compiling code without an interface or versioned
