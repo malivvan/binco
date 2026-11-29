@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/malivvan/binco/gen"
 )
 
 // scanPackage parses the Go files in dir and returns the //binco: configuration
@@ -94,9 +96,9 @@ func (m *modeSelection) apply(pkg *Package) {
 	case m.wire:
 		pkg.Gen.Wire = true
 	case m.unsafe:
-		pkg.Gen.Mode = ModeUnsafe
+		pkg.Gen.Mode = gen.ModeUnsafe
 	case m.notUnsafe:
-		pkg.Gen.Mode = ModeNotUnsafe
+		pkg.Gen.Mode = gen.ModeNotUnsafe
 	}
 }
 

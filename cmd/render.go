@@ -194,9 +194,9 @@ func (r *renderer) genOptLines() []string {
 	switch {
 	case r.pkg.Gen.Wire:
 		out = append(out, "gen.WithWire()")
-	case r.pkg.Gen.Mode == ModeUnsafe:
+	case r.pkg.Gen.Mode == gen.ModeUnsafe:
 		out = append(out, "gen.WithUnsafe()")
-	case r.pkg.Gen.Mode == ModeNotUnsafe:
+	case r.pkg.Gen.Mode == gen.ModeNotUnsafe:
 		out = append(out, "gen.WithNotUnsafe()")
 	}
 	for _, imp := range r.pkg.Gen.Imports {

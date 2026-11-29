@@ -279,11 +279,11 @@ func TestRenderGeneratorOptions(t *testing.T) {
 func TestRenderModes(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		mode Mode
+		mode gen.Mode
 		want string
 	}{
-		{ModeUnsafe, "gen.WithUnsafe()"},
-		{ModeNotUnsafe, "gen.WithNotUnsafe()"},
+		{gen.ModeUnsafe, "gen.WithUnsafe()"},
+		{gen.ModeNotUnsafe, "gen.WithNotUnsafe()"},
 	}
 	for _, tt := range tests {
 		src := renderString(t, &Package{

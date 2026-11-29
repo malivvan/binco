@@ -9,18 +9,6 @@ import (
 	"github.com/malivvan/binco/gen"
 )
 
-// Mode is the generator-wide codec family selected by the mode flags.
-type Mode int
-
-const (
-	// ModeSafe selects the copying codecs (the generator default).
-	ModeSafe Mode = iota
-	// ModeUnsafe selects the zero-copy codecs.
-	ModeUnsafe
-	// ModeNotUnsafe selects the zero-copy codecs with the copying string codec.
-	ModeNotUnsafe
-)
-
 // Package is the configuration scanned out of one Go package.
 type Package struct {
 	Dir        string
@@ -38,7 +26,7 @@ func (p *Package) Directed() bool {
 // GenConfig is the package-scope configuration.
 type GenConfig struct {
 	Wire    bool
-	Mode    Mode
+	Mode    gen.Mode
 	Path    string // "" means the import path reported by go list
 	Package string // "" means the package name reported by go list
 	Imports []Import
