@@ -4,7 +4,7 @@ GO        ?= go
 PKGS      := $(shell $(GO) list ./...)
 COVEROUT  ?= coverage.out
 
-.PHONY: build test race vet fmt lint cover doc-check portable portable-quick cli-build cli-test cli-vet
+.PHONY: build test race vet fmt lint cover doc-check portable portable-quick cli-build cli-release cli-test cli-vet
 
 build:
 	$(GO) build ./...
@@ -94,8 +94,20 @@ portable-quick:
 
 # The CLI is the main package ./cmd, part of this module. Build it with -o:
 # "go build ./cmd" would try to write a file named cmd next to the directory.
+# Release builds are reproducible and stripped: no local paths, no debug info.
+CLI_LDFLAGS ?= -s -w
+CLI_BUILD   ?= -trimpath -ldflags='$(CLI_LDFLAGS)'
+
 cli-build:
-	$(GO) build -o binco ./cmd/
+	$(GO) build $(CLI_BUILD) -o binco ./cmd/
+
+# cli-release builds one target, for the release job:
+#   make cli-release GOOS=linux GOARCH=amd64 OUT=dist/binco
+GOOS     ?= $(shell $(GO) env GOOS)
+GOARCH   ?= $(shell $(GO) env GOARCH)
+OUT      ?= dist/binco
+cli-release:
+	GOOS=$(GOOS) GOARCH=$(GOARCH) CGO_ENABLED=0 $(GO) build $(CLI_BUILD) -o $(OUT) ./cmd/
 
 cli-test:
 	$(GO) test ./cmd/

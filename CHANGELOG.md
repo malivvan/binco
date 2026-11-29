@@ -35,6 +35,9 @@ from it.
 
 ### Changed
 
+- CLI builds are reproducible and stripped: `make cli-build` and the new
+  `make cli-release` (used by the release job for every target) always pass
+  `-trimpath -ldflags='-s -w'`.
 - The generator package moved from `codegen` to `emitter`: import
   `github.com/malivvan/binco/emitter`, and its option and helper packages live
   under `emitter/...`. `codegen.Generator` and the other exported identifiers

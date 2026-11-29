@@ -4952,7 +4952,7 @@ runs it, and writes `binco.gen.go` next to the package. The implementation is
 the main package `./cmd`, which is part of the module.
 
 ```bash
-go build -o binco ./cmd/        # from a checkout
+make cli-build                  # reproducible binary, -trimpath -ldflags='-s -w'
 go run ./cmd ./...              # or run it directly
 binco ./...                     # every package in the module
 binco ./pkg/people              # one package
@@ -5169,6 +5169,10 @@ Because `stream` is set, the serializers take a `wirefmt.Reader` and a
 `wirefmt.Writer`; without it they take `[]byte`, exactly as in
 [Streaming mode](#79-streaming-mode). The result is ordinary generated code:
 commit it and run the CLI in CI to fail when it drifts.
+
+Release binaries are built with `-trimpath -ldflags='-s -w'`: `make cli-build`
+and `make cli-release GOOS=… GOARCH=… OUT=…` always pass them, and the release
+job builds every target through `cli-release`.
 
 ## 8. Package guide
 

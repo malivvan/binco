@@ -320,8 +320,7 @@ jobs:
             ext=""
             [ "$goos" = "windows" ] && ext=".exe"
             name="binco_${goos}_${goarch}${ext}"
-            GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 \
-              go build -trimpath -ldflags='-s -w' -o "dist/${name}" ./cmd/
+            make cli-release GOOS="$goos" GOARCH="$goarch" OUT="dist/${name}"
             if [ "$goos" = "windows" ]; then
               (cd dist && zip -q "${name%.exe}.zip" "$name" && rm -f "$name")
             else

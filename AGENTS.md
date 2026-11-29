@@ -579,7 +579,7 @@ README does not exist, so it cannot drift.
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
 | `Test CLI (cmd)` | `make cli-build cli-vet cli-test` for `cmd` |
 | `Publish release` | on a `v*` tag: creates the GitHub release |
-| `Publish binco CLI` | on a `v*` tag: cross-builds the CLI for every supported target and uploads the archives |
+| `Publish binco CLI` | on a `v*` tag: `make cli-release` for every supported target (`-trimpath -ldflags='-s -w'`) and uploads the archives |
 
 ### Definition of done
 
