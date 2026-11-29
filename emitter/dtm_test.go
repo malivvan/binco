@@ -10,7 +10,7 @@ import (
 	"github.com/malivvan/binco/emitter"
 	genopts "github.com/malivvan/binco/emitter/config/gen"
 	intropts "github.com/malivvan/binco/emitter/config/interface"
-	"github.com/malivvan/binco/internal/testdata"
+	"github.com/malivvan/binco/testdata"
 )
 
 // TestExplicitDTMIDs covers D2: pinned identifiers are emitted as literal
@@ -120,7 +120,7 @@ func TestMixedDTMIDModesFail(t *testing.T) {
 // to be encoded as a huge unsigned values.
 func TestNegativeDTMIsRejected(t *testing.T) {
 	_, err := emitter.NewGenerator(
-		genopts.WithPath("github.com/malivvan/binco/internal/testdata"),
+		genopts.WithPath("github.com/malivvan/binco/testdata"),
 		genopts.WithDTM(reflect.TypeFor[testdata.StructImpl](), 0),
 	)
 	if err == nil {

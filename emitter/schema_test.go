@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/malivvan/binco/internal/testdata"
+	"github.com/malivvan/binco/testdata"
 )
 
 // simpleStructFingerprint is the committed fingerprint of testdata.SimpleStruct.

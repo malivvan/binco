@@ -8,7 +8,7 @@ import (
 
 	"github.com/malivvan/binco/emitter"
 	stopts "github.com/malivvan/binco/emitter/config/struct"
-	"github.com/malivvan/binco/internal/testdata"
+	"github.com/malivvan/binco/testdata"
 )
 
 func TestStdlibDefinedTypes(t *testing.T) {

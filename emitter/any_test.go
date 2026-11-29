@@ -12,7 +12,7 @@ import (
 	genopts "github.com/malivvan/binco/emitter/config/gen"
 	intropts "github.com/malivvan/binco/emitter/config/interface"
 	stopts "github.com/malivvan/binco/emitter/config/struct"
-	"github.com/malivvan/binco/internal/testdata"
+	"github.com/malivvan/binco/testdata"
 )
 
 // registerAny declares the union the empty interface dispatches over.

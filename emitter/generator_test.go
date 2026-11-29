@@ -18,11 +18,11 @@ import (
 	stopts "github.com/malivvan/binco/emitter/config/struct"
 	tpopts "github.com/malivvan/binco/emitter/config/type"
 	veropts "github.com/malivvan/binco/emitter/config/versioned"
-	"github.com/malivvan/binco/internal/testdata"
-	other "github.com/malivvan/binco/internal/testdata/other"
+	"github.com/malivvan/binco/testdata"
+	other "github.com/malivvan/binco/testdata/other"
 )
 
-const modelPkgPath = "github.com/malivvan/binco/internal/testdata"
+const modelPkgPath = "github.com/malivvan/binco/testdata"
 
 func newGenerator(t *testing.T, opts ...genopts.SetOption) *emitter.Generator {
 	t.Helper()
@@ -280,7 +280,7 @@ func TestGeneratedCodeCompilesAndRuns(t *testing.T) {
 		t.Fatalf("MkdirAll: %v", err)
 	}
 
-	fixture, err := os.ReadFile(filepath.Join(repoRoot, "internal", "testdata", "model.go"))
+	fixture, err := os.ReadFile(filepath.Join(repoRoot, "testdata", "model.go"))
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}
@@ -731,11 +731,11 @@ func TestGenerateReportsInvalidGeneratedSource(t *testing.T) {
 // the import block builder.
 func TestGeneratedImportsUseTheConfiguredAlias(t *testing.T) {
 	g := newGenerator(t,
-		genopts.WithImportAlias("github.com/malivvan/binco/internal/testdata/other", "oth"))
+		genopts.WithImportAlias("github.com/malivvan/binco/testdata/other", "oth"))
 	if err := g.AddStruct(reflect.TypeFor[other.SameName]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	mustContain(t, generate(t, g), `oth "github.com/malivvan/binco/internal/testdata/other"`)
+	mustContain(t, generate(t, g), `oth "github.com/malivvan/binco/testdata/other"`)
 }
 
 // TestRegisterVersionedErrors covers the two ways registering versions fails
@@ -798,7 +798,7 @@ func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
 func TestNewGeneratorRejectsConflictingAliases(t *testing.T) {
 	_, err := emitter.NewGenerator(
 		genopts.WithPath(modelPkgPath),
-		genopts.WithImportAlias("github.com/malivvan/binco/internal/testdata/other", "testdata"),
+		genopts.WithImportAlias("github.com/malivvan/binco/testdata/other", "testdata"),
 		genopts.WithDTM(reflect.TypeFor[other.SameName](), 1),
 	)
 	if err == nil {
@@ -853,7 +853,7 @@ func TestGeneratedCodeCompilesInEveryMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture, err := os.ReadFile(filepath.Join(root, "internal", "testdata", "model.go"))
+	fixture, err := os.ReadFile(filepath.Join(root, "testdata", "model.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

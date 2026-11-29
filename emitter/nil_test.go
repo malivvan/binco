@@ -6,7 +6,7 @@ import (
 
 	intropts "github.com/malivvan/binco/emitter/config/interface"
 	veropts "github.com/malivvan/binco/emitter/config/versioned"
-	"github.com/malivvan/binco/internal/testdata"
+	"github.com/malivvan/binco/testdata"
 )
 
 // TestNilInterfaceIsRepresentable covers D5: a nil interface value used to panic

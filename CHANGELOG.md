@@ -168,7 +168,7 @@ from it.
   `cmd/cmd.exe`, `*.test.exe`), and document the CLI check command without a
   bare `go build ./...`, which would leave `cmd/cmd` behind.
 - Every exported package-level identifier now has a doc comment: the
-  `internal/testdata` fixtures and the `genopts` generator-mode constants were
+  `testdata` fixtures and the `genopts` generator-mode constants were
   the last gaps.
 - The CLI's scan and selector model dropped unused state
   (`Package.ModuleDir`, `Type.HasFieldDirectives`, `TypeRef.IsZero` and
@@ -220,7 +220,7 @@ from it.
   replaces the library with `..`, so the library's `go.mod` stays
   dependency-free and has no `go.sum`. Build it from a checkout with
   `make cli-build` or `cd cmd && go build -o ../binco .`.
-- The generator fixtures moved from `testdata/` to `internal/testdata/`, so
+- The generator fixtures moved from `testdata/` to `testdata/`, so
   every package outside `internal/` belongs to the public API.
 - The README and `binco --help` note that "binco" is short for BINary COdec.
 - The `scripts/` directory is gone and the checks live where they are run:
