@@ -12,8 +12,8 @@ import (
 	intropts "github.com/malivvan/binco/codegen/config/interface"
 	stopts "github.com/malivvan/binco/codegen/config/struct"
 	veropts "github.com/malivvan/binco/codegen/config/versioned"
-	"github.com/malivvan/binco/testdata"
-	other "github.com/malivvan/binco/testdata/other"
+	"github.com/malivvan/binco/internal/testdata"
+	other "github.com/malivvan/binco/internal/testdata/other"
 )
 
 // TestDuplicateDTMNamesAreRejected checks that two registered types with the
@@ -74,11 +74,11 @@ func TestGenerateReportsInvalidGeneratedSource(t *testing.T) {
 // the import block builder.
 func TestGeneratedImportsUseTheConfiguredAlias(t *testing.T) {
 	g := newGenerator(t,
-		genopts.WithImportAlias("github.com/malivvan/binco/testdata/other", "oth"))
+		genopts.WithImportAlias("github.com/malivvan/binco/internal/testdata/other", "oth"))
 	if err := g.AddStruct(reflect.TypeFor[other.SameName]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	mustContain(t, generate(t, g), `oth "github.com/malivvan/binco/testdata/other"`)
+	mustContain(t, generate(t, g), `oth "github.com/malivvan/binco/internal/testdata/other"`)
 }
 
 // TestRegisterVersionedErrors covers the two ways registering versions fails
@@ -141,7 +141,7 @@ func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
 func TestNewGeneratorRejectsConflictingAliases(t *testing.T) {
 	_, err := codegen.NewGenerator(
 		genopts.WithPath(modelPkgPath),
-		genopts.WithImportAlias("github.com/malivvan/binco/testdata/other", "testdata"),
+		genopts.WithImportAlias("github.com/malivvan/binco/internal/testdata/other", "testdata"),
 		genopts.WithDTM(reflect.TypeFor[other.SameName](), 1),
 	)
 	if err == nil {

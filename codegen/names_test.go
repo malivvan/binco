@@ -13,7 +13,7 @@ import (
 	bldr "github.com/malivvan/binco/codegen/spec/builder"
 	cnvtr "github.com/malivvan/binco/codegen/spec/converter"
 	"github.com/malivvan/binco/codegen/typename"
-	"github.com/malivvan/binco/testdata"
+	"github.com/malivvan/binco/internal/testdata"
 )
 
 const targetPkg = "example.com/target"
@@ -446,7 +446,7 @@ func TestFillCrossgen(t *testing.T) {
 		t.Fatal("the external type was not marked as cross-generated")
 	}
 
-	same := newGen(t, "github.com/malivvan/binco/testdata")
+	same := newGen(t, "github.com/malivvan/binco/internal/testdata")
 	same.markForeign(reflect.TypeFor[testdata.SimpleStruct](), "testdata.SimpleStruct")
 	if len(same.foreignTypes) != 0 {
 		t.Fatalf("a local type was marked as cross-generated: %v", same.foreignTypes)

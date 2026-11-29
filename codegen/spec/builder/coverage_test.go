@@ -17,7 +17,7 @@ import (
 	bldr "github.com/malivvan/binco/codegen/spec/builder"
 	cnvtr "github.com/malivvan/binco/codegen/spec/converter"
 	"github.com/malivvan/binco/codegen/typename"
-	"github.com/malivvan/binco/testdata"
+	"github.com/malivvan/binco/internal/testdata"
 )
 
 // errorConverter delegates to the real converter but fails for names that

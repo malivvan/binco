@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/codegen/typename"
-	"github.com/malivvan/binco/testdata"
+	"github.com/malivvan/binco/internal/testdata"
 )
 
 func TestTypeCompleteName(t *testing.T) {
@@ -28,9 +28,9 @@ func TestTypeCompleteName(t *testing.T) {
 		{reflect.TypeFor[map[string]any](), "map[string]any"},
 
 		{reflect.TypeFor[testdata.SimpleStruct](),
-			"github.com/malivvan/binco/testdata/testdata.SimpleStruct"},
+			"github.com/malivvan/binco/internal/testdata/testdata.SimpleStruct"},
 		{reflect.TypeFor[*testdata.SimpleStruct](),
-			"*github.com/malivvan/binco/testdata/testdata.SimpleStruct"},
+			"*github.com/malivvan/binco/internal/testdata/testdata.SimpleStruct"},
 	}
 	for _, tc := range tests {
 		got, err := typename.TypeCompleteName(tc.t)

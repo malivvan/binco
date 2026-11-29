@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/codegen/classifier"
-	"github.com/malivvan/binco/testdata"
+	"github.com/malivvan/binco/internal/testdata"
 )
 
 func TestDefined(t *testing.T) {

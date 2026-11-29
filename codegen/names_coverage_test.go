@@ -9,8 +9,8 @@ import (
 	"github.com/malivvan/binco/codegen/spec"
 	cnvtr "github.com/malivvan/binco/codegen/spec/converter"
 	"github.com/malivvan/binco/codegen/typename"
-	"github.com/malivvan/binco/testdata"
-	other "github.com/malivvan/binco/testdata/other"
+	"github.com/malivvan/binco/internal/testdata"
+	other "github.com/malivvan/binco/internal/testdata/other"
 )
 
 // badName is a name the scanner cannot parse, which is what a conversion error
@@ -115,10 +115,10 @@ func TestNewSerializerFnsErrors(t *testing.T) {
 	// A conversion that fails: two packages mapped to one alias cannot both be
 	// imported, so whichever is converted second is reported.
 	opts := genopts.New()
-	if err = genopts.WithImportAlias("github.com/malivvan/binco/testdata", "dup")(&opts); err != nil {
+	if err = genopts.WithImportAlias("github.com/malivvan/binco/internal/testdata", "dup")(&opts); err != nil {
 		t.Fatalf("WithImportAlias: %v", err)
 	}
-	if err = genopts.WithImportAlias("github.com/malivvan/binco/testdata/other", "dup")(&opts); err != nil {
+	if err = genopts.WithImportAlias("github.com/malivvan/binco/internal/testdata/other", "dup")(&opts); err != nil {
 		t.Fatalf("WithImportAlias: %v", err)
 	}
 	opts.SerializerNames = map[reflect.Type]string{

@@ -128,7 +128,6 @@ it, and delete it if a stray copy is left behind.
 ├── codegen/            the generator: API, spec model, builder, templates, scanner
 ├── cmd/                the binco CLI: a nested module (cmd/go.mod)
 ├── internal/           shared implementation details (see §4.6)
-├── testdata/           fixture types used by the generator tests
 ├── Makefile            build/test/cover/lint entry points
 └── .github/workflows/  CI
 ```
@@ -281,6 +280,7 @@ import it.
 | `importfix` | prunes unused imports, dedupes, groups, gofmts | `codegen` |
 | `modpath` | module and import path validation | `codegen/typename`, `codegen/config/gen` |
 | `doccheck` | the README/AGENTS consistency checks behind `make doc-check` | the docs test |
+| `testdata` | fixture types used by the generator and codec tests | `codegen` tests |
 
 ## 5. Errors and panics
 

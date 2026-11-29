@@ -15,10 +15,10 @@ import (
 	stopts "github.com/malivvan/binco/codegen/config/struct"
 	tpopts "github.com/malivvan/binco/codegen/config/type"
 	veropts "github.com/malivvan/binco/codegen/config/versioned"
-	"github.com/malivvan/binco/testdata"
+	"github.com/malivvan/binco/internal/testdata"
 )
 
-const modelPkgPath = "github.com/malivvan/binco/testdata"
+const modelPkgPath = "github.com/malivvan/binco/internal/testdata"
 
 func newGenerator(t *testing.T, opts ...genopts.SetOption) *codegen.Generator {
 	t.Helper()
@@ -275,7 +275,7 @@ func TestGeneratedCodeCompilesAndRuns(t *testing.T) {
 		t.Fatalf("MkdirAll: %v", err)
 	}
 
-	fixture, err := os.ReadFile(filepath.Join(repoRoot, "testdata", "model.go"))
+	fixture, err := os.ReadFile(filepath.Join(repoRoot, "internal", "testdata", "model.go"))
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}

@@ -15,10 +15,10 @@ import (
 	bldr "github.com/malivvan/binco/codegen/spec/builder"
 	cnvtr "github.com/malivvan/binco/codegen/spec/converter"
 	"github.com/malivvan/binco/codegen/typename"
-	"github.com/malivvan/binco/testdata"
+	"github.com/malivvan/binco/internal/testdata"
 )
 
-const pkgPath = "github.com/malivvan/binco/testdata"
+const pkgPath = "github.com/malivvan/binco/internal/testdata"
 
 func typenameFullName(s string) typename.FullName { return typename.FullName(s) }
 

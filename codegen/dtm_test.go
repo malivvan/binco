@@ -10,7 +10,7 @@ import (
 	"github.com/malivvan/binco/codegen"
 	genopts "github.com/malivvan/binco/codegen/config/gen"
 	intropts "github.com/malivvan/binco/codegen/config/interface"
-	"github.com/malivvan/binco/testdata"
+	"github.com/malivvan/binco/internal/testdata"
 )
 
 // TestExplicitDTMIDs covers D2: pinned identifiers are emitted as literal
@@ -120,7 +120,7 @@ func TestMixedDTMIDModesFail(t *testing.T) {
 // to be encoded as a huge unsigned value.
 func TestNegativeDTMIsRejected(t *testing.T) {
 	_, err := codegen.NewGenerator(
-		genopts.WithPath("github.com/malivvan/binco/testdata"),
+		genopts.WithPath("github.com/malivvan/binco/internal/testdata"),
 		genopts.WithDTM(reflect.TypeFor[testdata.StructImpl](), -1),
 	)
 	if err == nil {

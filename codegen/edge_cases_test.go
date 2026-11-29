@@ -9,8 +9,8 @@ import (
 	fldopts "github.com/malivvan/binco/codegen/config/field"
 	genopts "github.com/malivvan/binco/codegen/config/gen"
 	stopts "github.com/malivvan/binco/codegen/config/struct"
-	"github.com/malivvan/binco/testdata"
-	"github.com/malivvan/binco/testdata/other"
+	"github.com/malivvan/binco/internal/testdata"
+	"github.com/malivvan/binco/internal/testdata/other"
 )
 
 // TestAllFieldsIgnored covers a struct whose every field is left out: the

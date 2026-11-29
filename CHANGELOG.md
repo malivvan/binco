@@ -35,6 +35,8 @@ from it.
 
 ### Changed
 
+- The generator fixtures moved from `testdata/` to `internal/testdata/`, so
+  every package outside `internal/` belongs to the public API.
 - The README and `binco --help` note that "binco" is short for BINary COdec.
 
 - The `scripts/` directory is gone and the checks live where they are run:
