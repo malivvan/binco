@@ -1,0 +1,159 @@
+package main
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+// repoRoot returns the root of the library module, the parent of cmd/.
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate the test file")
+	}
+	return filepath.Dir(filepath.Dir(file))
+}
+
+// newTestModule writes a throwaway module that requires the library through a
+// replace directive and returns its root.
+func newTestModule(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	gomod := "module example.com/app\n\ngo 1.27.3\n\n" +
+		"require github.com/malivvan/binco v1.0.0\n\n" +
+		"replace github.com/malivvan/binco => " + repoRoot(t) + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// writeTestPackage writes the people package the end-to-end test generates for.
+func writeTestPackage(t *testing.T, moduleDir string) string {
+	t.Helper()
+	pkgDir := filepath.Join(moduleDir, "people")
+	if err := os.MkdirAll(pkgDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := `// Package people is the end-to-end fixture.
+//
+//binco:stream
+package people
+
+import "time"
+
+//binco:dtm=1;typed;validator=validatePerson
+type Person struct {
+	//binco:ignore
+	internalID uint64
+	//binco:time=secutc
+	Born time.Time
+	Name string
+}
+
+func (Person) kind() string { return "person" }
+
+func validatePerson(p Person) error { return nil }
+
+//binco:dtm=2;num=raw
+type Count int
+
+//binco:interface;impls=Person;marshaller
+type Kind interface {
+	kind() string
+}
+`
+	if err := os.WriteFile(filepath.Join(pkgDir, "types.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return pkgDir
+}
+
+func TestEndToEnd(t *testing.T) {
+	if testing.Short() {
+		t.Skip("end-to-end generation runs the go tool")
+	}
+	moduleDir := newTestModule(t)
+	pkgDir := writeTestPackage(t, moduleDir)
+
+	// Keep the scratch directory of the generator inside the test's tree so the
+	// cleanup assertions are independent of the host's /tmp.
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Chdir(moduleDir)
+
+	ctx := context.Background()
+	if err := runGenerate(ctx, "./...", "binco.gen.go", false); err != nil {
+		t.Fatalf("runGenerate: %v", err)
+	}
+	out := filepath.Join(pkgDir, "binco.gen.go")
+	src, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("generated file: %v", err)
+	}
+	for _, want := range []string{
+		"PersonBinco", "PersonTypedBinco", "PersonDTM",
+		"CountBinco", "KindBinco",
+		"wirefmt", // stream mode
+	} {
+		if !strings.Contains(string(src), want) {
+			t.Errorf("generated source does not contain %q", want)
+		}
+	}
+
+	build := exec.Command("go", "build", "./...")
+	build.Dir = moduleDir
+	if combined, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go build after generation: %v\n%s", err, combined)
+	}
+
+	kept, err := filepath.Glob(filepath.Join(os.Getenv("TMPDIR"), "binco-gen-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 0 {
+		t.Fatalf("the generator directory was kept without --debug: %v", kept)
+	}
+
+	// A second run with --debug keeps the generator source on disk.
+	if err := runGenerate(ctx, "./people", "binco.gen.go", true); err != nil {
+		t.Fatalf("runGenerate --debug: %v", err)
+	}
+	kept, err = filepath.Glob(filepath.Join(os.Getenv("TMPDIR"), "binco-gen-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 1 {
+		t.Fatalf("--debug kept %d generator directories; want 1", len(kept))
+	}
+	if _, err = os.Stat(filepath.Join(kept[0], "main.go")); err != nil {
+		t.Fatalf("the kept generator has no main.go: %v", err)
+	}
+}
+
+func TestEndToEndEmptyPackage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("end-to-end generation runs the go tool")
+	}
+	moduleDir := newTestModule(t)
+	pkgDir := filepath.Join(moduleDir, "empty")
+	if err := os.MkdirAll(pkgDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pkgDir, "types.go"),
+		[]byte("package empty\n\ntype Undirected struct{ A int }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(moduleDir)
+	if err := runGenerate(context.Background(), "./...", "binco.gen.go", false); err != nil {
+		t.Fatalf("runGenerate: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(pkgDir, "binco.gen.go")); !os.IsNotExist(err) {
+		t.Fatalf("a package without directives produced a file: %v", err)
+	}
+}
