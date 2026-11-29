@@ -274,10 +274,8 @@ func (s listCodec[T]) SkipBudget(bs []byte, budget *binco.Budget) (n int, err er
 
 // UnmarshalBudget decodes a validated slice, charging its elements.
 func (s checkedList[T]) UnmarshalBudget(bs []byte, budget *binco.Budget) (v []T, n int, err error) {
-	return unmarshalSliceBudget(bs, s.ElemSerializer, s.LenSerializer, budget, s.elemVlOrNil())
+	return unmarshalSliceBudget(bs, s.ElemSerializer, s.LenSerializer, budget, s.elemVl)
 }
-
-func (s checkedList[T]) elemVlOrNil() binco.Validator[T] { return s.elemVl }
 
 func unmarshalSliceBudget[T any](bs []byte, elemSerializer binco.Serializer[T],
 	lenSerializer binco.Serializer[int], budget *binco.Budget, elemVl binco.Validator[T],

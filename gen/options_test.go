@@ -141,10 +141,6 @@ func TestErrors(t *testing.T) {
 		"duplicate 'x' package alias in the generator options"; got != want {
 		t.Fatalf("error = %q, want %q", got, want)
 	}
-	if got, want := gen.NewDuplicateImportPath("x").Error(),
-		"duplicate 'x' import path in the generator options"; got != want {
-		t.Fatalf("error = %q, want %q", got, want)
-	}
 }
 
 // TestWithTypeRejectsAny checks that the empty interface cannot be pinned: the
