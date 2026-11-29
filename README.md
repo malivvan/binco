@@ -4370,8 +4370,8 @@ g, err := gen.NewGenerator(
 * *Unsafe*: fixed-width `scalar` codecs for numbers and time, `values.StringView`
   and `values.ByteSliceView` for strings and byte slices. A wire has no view
   codec, so generated wire code stays with `wire/values`.
-* *Not unsafe*: like unsafe, but strings use the copying `values` codec, which
-  removes the zero-copy side effects.
+* *Hybrid* (`gen.WithHybrid`): like unsafe, but strings use the copying
+  `values` codec, which removes the zero-copy side effects.
 
 `Generate` wraps `ErrCodeGenFailed` around the real cause, so
 `errors.Is(err, gen.ErrCodeGenFailed)` matches and the message names the
@@ -4540,7 +4540,7 @@ Options are attached to a type, then to a field with
 ```go
 gen.WithNumEncoding(gen.NumEncodingVarint)          // varint.Int
 gen.WithNumEncoding(gen.NumEncodingVarintPositive)  // varint.PositiveInt
-gen.WithNumEncoding(gen.NumEncodingFixed)             // scalar.Int
+gen.WithNumEncoding(gen.NumEncodingFixed)           // scalar.Int
 gen.WithTimeUnit(gen.TimeUnitMilli)
 gen.WithTypeValidator("Validate")
 gen.WithLenEncoding(gen.NumEncodingFixed)
@@ -4574,7 +4574,7 @@ func ValidateNoteLength(n int) error {
 #### Complete example
 
 The program below applies three options to one struct: a custom serializer name,
-raw fixed-width encoding for a number, and a length validator for a string. The
+fixed-width encoding for a number, and a length validator for a string. The
 generated file shows the effect directly.
 
 **`pkg/types.go`**
@@ -5614,6 +5614,7 @@ bs, err := g.Generate()
 | `binco.ErrDuplicateType` | the generator assigned the same type identifier twice |
 | `gen.ErrNameCollision` | two types would be generated under the same name |
 | `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
+| `gen.ErrNoSerializer` | a field type has no codec; add it with an `Add*` method or name one with `gen.WithSerializer` |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
 | `binco.UnexpectedTypeError` | a dispatcher read an unknown type identifier |
 | `binco.WrongTypeError` | `values.TypedSerializer` read a different identifier than its own |
@@ -5812,7 +5813,7 @@ float32 1.5   ->  [0 0 192 63]
 byte 7        ->  [7]
 ```
 
-Raw beats varint in size only for large values:
+Fixed width beats varint in size only for large values:
 
 | Type | Raw becomes smaller above |
 |------|---------------------------|
@@ -5887,7 +5888,7 @@ nil *string        ->  [1]
 &"hello world"     ->  [0 11 104 101 ... 100]
 ```
 
-Pointer mapping (`package ptrmap`) uses flag 2 to write a pointer graph once:
+Pointer mapping (`values.NewPointerSerializer`) uses flag 2 to write a pointer graph once:
 
 ```go
 ptr1, ptr2 := &10, &20
@@ -5932,8 +5933,8 @@ silently outside roughly 1678-2262 (`UnixMilli` has a far wider range).
 
 ### 13.10 Type identifiers
 
-A Type (data type metadata) is a positive integer written in front of a payload
-to name its type:
+A type identifier (`binco.Type`) is a positive integer written in front of a
+payload to name its type:
 
 ```
 Type 7 + int 300    ->  [7 216 4]
@@ -6006,12 +6007,11 @@ sequence with the same codecs. In practice:
 
 * Adding a trailing field, if old readers may stop early and new readers get a
   payload that contains it. Old payloads lack the bytes, so new readers must
-  know the format version some other way (an identifier, an envelope, or a version
-  field
-  at the front).
+  know the format version some other way (an identifier, an envelope, or a
+  version field at the front).
 * Changing a codec's *implementation* (`values.String` to `values.StringView`, a
   generator mode switch) - the bytes are identical.
-* Adding a new type with a new Type.
+* Adding a new type with a new type identifier.
 
 **Breaking changes**
 

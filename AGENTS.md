@@ -327,7 +327,7 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 | File / package | Responsibility |
 |----------------|----------------|
 | `gen.go` | package doc, public API, queue, identifier resolution, rendering, `Generate` |
-| `names.go` | naming (`FooBinco`, `FooTypedBinco`, `FooType`, schema constant), type→codec mapping (`Of`), name-collision detection |
+| `names.go` | naming (`FooBinco`, `FooTypedBinco`, `FooType`, schema constant), type→codec mapping (`SerializerOf`), name-collision detection |
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
 | `res/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `type_ids`, `anon_serializers` for the parts of the file itself |
@@ -365,11 +365,11 @@ no type to derive it from and must be named with
 ### Adding a type kind
 
 `Kind` (scan) → the builder (parse and validate) → the specification (fields) →
-`SerializerFns.Of` (codec choice) → templates (marshal/unmarshal/size/skip) → tests
+`SerializerFns.SerializerOf` (codec choice) → templates (marshal/unmarshal/size/skip) → tests
 for every mode (safe, unsafe, wire) and for the foreign and local cases.
 
 `KindAny` is the exception that proves the rule: it has no anonymous
-serializer and no runtime codec. `SerializerFns.Of` returns the generated union
+serializer and no runtime codec. `SerializerFns.SerializerOf` returns the generated union
 (`anyBinco`) for it, and `AddStruct`/`AddDefinedType` require that union to exist
 first (`gen.ErrNoAnySerializer`).
 
