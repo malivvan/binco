@@ -1,5 +1,7 @@
 package binco
 
+import "sync/atomic"
+
 // CheckLength reports whether a value of length bytes that starts at offset n
 // fits entirely in bs.
 //
@@ -119,3 +121,25 @@ func (d *Depth) Leave() {
 func (d *Depth) Reset() {
 	d.n = 0
 }
+
+// DepthCounter is a concurrency-safe recursion counter for codecs that cannot
+// carry a per-value Depth, such as generated interface dispatchers.
+//
+// It is shared by concurrent calls, so the limit is MaxPointerDepth rather
+// than MaxDepth: the counter measures active nesting across the process, not
+// the nesting of one value.
+type DepthCounter struct {
+	n atomic.Int64
+}
+
+// Enter records one level of nesting and reports ErrTooDeep above MaxPointerDepth.
+func (d *DepthCounter) Enter() error {
+	if d.n.Add(1) > MaxPointerDepth {
+		d.n.Add(-1)
+		return ErrTooDeep
+	}
+	return nil
+}
+
+// Leave ends one level of nesting.
+func (d *DepthCounter) Leave() { d.n.Add(-1) }

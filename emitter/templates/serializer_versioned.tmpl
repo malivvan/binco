@@ -6,9 +6,11 @@
 {{- $mslp := Tmpl.MarshalSignatureLastParam .Gops }}
 {{- $uslp := Tmpl.UnmarshalSignatureLastParam .Gops }}
 
-var {{ $serializerVar }} = {{ $serializerType }}{}
+var {{ $serializerVar }} = {{ $serializerType }}{depth: new(binco.DepthCounter)}
 
-type {{ $serializerType }} struct{}
+type {{ $serializerType }} struct {
+	depth *binco.DepthCounter
+}
 
 func (s {{ $serializerType }}) Marshal({{ $v }} {{ $type }}, {{ $mslp }}) (n int {{ if .Gops.Stream }} , err error {{ end }}) {
 	{{- Tmpl.Include "versioned_marshal.tmpl" . -}}

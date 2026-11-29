@@ -178,7 +178,7 @@ func TestGenerateInterface(t *testing.T) {
 	mustContain(t, src,
 		"StructImplDTM  binco.DTM = 1",
 		"DefinedImplDTM binco.DTM = 2",
-		"var UniversalBinco = universalBinco{}",
+		"var UniversalBinco = universalBinco{depth: new(binco.DepthCounter)}",
 		"var StructImplTypedBinco = typeid.NewSerializer(StructImplDTM, StructImplBinco)",
 		"var DefinedImplTypedBinco = typeid.NewSerializer(DefinedImplDTM, DefinedImplBinco)",
 		"case StructImplDTM:",
@@ -197,7 +197,7 @@ func TestGenerateVersioned(t *testing.T) {
 	mustContain(t, src,
 		"VerFooVer1DTM",
 		"VerFooVer2DTM",
-		"var VerFooBinco = verFooBinco{}",
+		"var VerFooBinco = verFooBinco{depth: new(binco.DepthCounter)}",
 		"v = MigrateVerFooVer1(tmp)",
 		"v = VerFoo(tmp)",
 	)

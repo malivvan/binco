@@ -1,5 +1,9 @@
 {{/* spec.InterfaceType */}}
 {{- $v := Serializer.Val . }}
+if err := s.depth.Enter(); err != nil {
+	panic(err)
+}
+defer s.depth.Leave()
 if {{ $v }} == nil {
 	return 1
 }

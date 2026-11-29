@@ -2339,3 +2339,6 @@ steps in each task.
 - [x] REL-08 — `TestGeneratedCodeCompilesInEveryMode` builds the generated
   fixture in the safe, unsafe, notunsafe and streaming modes (including the
   stream+mode combinations).
+- [x] REL-04 — generated interface/`any` serializers carry a
+  `*binco.DepthCounter` and guard Marshal/Unmarshal/Size/Skip; fragment tests
+  and the all-mode compile test pass.

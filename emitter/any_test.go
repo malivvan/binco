@@ -35,7 +35,7 @@ func TestGenerateAnyInterface(t *testing.T) {
 	src := generate(t, g)
 
 	mustContain(t, src,
-		"var anyBinco = anyBincoImpl{}",
+		"var anyBinco = anyBincoImpl{depth: new(binco.DepthCounter)}",
 		"func (s anyBincoImpl) Marshal(v any, bs []byte) (n int)",
 		"func (s anyBincoImpl) Unmarshal(bs []byte) (v any, n int, err error)",
 		"return typeid.OptionalDTMSerializer.Marshal(0, bs)",

@@ -1,6 +1,17 @@
 {{/* spec.InterfaceType */}}
 {{- $v := Serializer.Val . }}
 {{- $mlp := Tmpl.MarshalLastParam true .Gops }}
+{{- if .Gops.Stream }}
+if err = s.depth.Enter(); err != nil {
+	return
+}
+defer s.depth.Leave()
+{{- else }}
+if err := s.depth.Enter(); err != nil {
+	panic(err)
+}
+defer s.depth.Leave()
+{{- end }}
 if {{ $v }} == nil {
 	{{ Tmpl.NilInterfaceMarshal .Gops }}
 }

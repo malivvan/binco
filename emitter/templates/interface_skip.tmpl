@@ -2,6 +2,10 @@
 {{- $v := Serializer.Val . }}
 {{- $fulp := Tmpl.UnmarshalLastParam true .Gops }}
 {{- $ulp := Tmpl.UnmarshalLastParam false .Gops }}
+if err = s.depth.Enter(); err != nil {
+	return
+}
+defer s.depth.Leave()
 dtm, n, err := typeid.OptionalDTMSerializer.Unmarshal({{ $fulp }})
 if err != nil {
 	return
