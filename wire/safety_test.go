@@ -11,7 +11,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	wdirect "github.com/malivvan/binco/wire/direct"
 	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
@@ -94,14 +93,14 @@ func wireCases() []wireCase {
 			skip: func(r wire.Reader) (int, error) { return mp.Skip(r) },
 		},
 		{
-			name:           "direct.String",
+			name:           "values.String",
 			lengthPrefixed: true,
-			encode:         func(w wire.Writer) (int, error) { return wdirect.String.Marshal("hello world", w) },
+			encode:         func(w wire.Writer) (int, error) { return wvalues.String.Marshal("hello world", w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wdirect.String.Unmarshal(r)
+				_, n, err := wvalues.String.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wdirect.String.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wvalues.String.Skip(r) },
 		},
 		{
 			name:           "typeid typed int32",
@@ -127,19 +126,19 @@ func wireCases() []wireCase {
 			},
 		},
 		{
-			name:           "direct.Array",
+			name:           "values.Array",
 			lengthPrefixed: true,
 			encode: func(w wire.Writer) (int, error) {
-				return wdirect.NewArraySerializer[[3]int32, int32](wscalar.Int32).
+				return wvalues.NewArraySerializer[[3]int32, int32](wscalar.Int32).
 					Marshal([3]int32{1, -2, 3}, w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wdirect.NewArraySerializer[[3]int32, int32](wscalar.Int32).
+				_, n, err := wvalues.NewArraySerializer[[3]int32, int32](wscalar.Int32).
 					Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wdirect.NewArraySerializer[[3]int32, int32](wscalar.Int32).Skip(r)
+				return wvalues.NewArraySerializer[[3]int32, int32](wscalar.Int32).Skip(r)
 			},
 		},
 		{
@@ -175,16 +174,6 @@ func wireCases() []wireCase {
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) { return wscalar.TimeUnix.Skip(r) },
-		},
-		{
-			name:       "direct.Uint64",
-			fixedWidth: true,
-			encode:     func(w wire.Writer) (int, error) { return wdirect.Uint64.Marshal(1<<40, w) },
-			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wdirect.Uint64.Unmarshal(r)
-				return n, err
-			},
-			skip: func(r wire.Reader) (int, error) { return wdirect.Uint64.Skip(r) },
 		},
 	}
 }

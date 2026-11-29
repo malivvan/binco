@@ -9,10 +9,10 @@ import (
 	values "github.com/malivvan/binco/values"
 )
 
-// typeidFuzzType decodes arbitrary bytes as a type identifier. Identifiers are
+// FuzzType decodes arbitrary bytes as a type identifier. Identifiers are
 // positive, and an overlong or zero value must be rejected rather than wrapped.
 // It also checks the optional serializer, which accepts zero for nil.
-func typeidFuzzType(f *testing.F) {
+func FuzzType(f *testing.F) {
 	for _, seed := range [][]byte{
 		{}, {0}, {1}, {3}, {0x80}, {0x80, 0x01},
 		{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f},
@@ -78,9 +78,9 @@ func typeidCheckOptionalType(t *testing.T, bs []byte) {
 	}
 }
 
-// typeidFuzzTyped decodes arbitrary bytes as a typed payload and checks that a
+// FuzzTyped decodes arbitrary bytes as a typed payload and checks that a
 // foreign identifier is rejected instead of being decoded as data.
-func typeidFuzzTyped(f *testing.F) {
+func FuzzTyped(f *testing.F) {
 	for _, seed := range [][]byte{
 		{}, {0}, {1}, {7, 2}, {7}, {8, 2}, {7, 0x80},
 	} {

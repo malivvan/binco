@@ -98,11 +98,10 @@ conventions and commands if you are changing the library itself.
   * [varint](#82-varint)
   * [scalar](#83-scalar)
   * [values](#84-values)
-  * [direct](#85-direct)
-  * [pointer](#86-pointer)
-  * [type identifiers](#87-type-identifiers)
-  * [config](#88-config)
-  * [wire](#89-wire)
+  * [pointer](#85-pointer)
+  * [type identifiers](#86-type-identifiers)
+  * [config](#87-config)
+  * [wire](#88-wire)
 * [Cheat sheet](#9-cheat-sheet)
 * [Error reference](#10-error-reference)
 * [Correctness guarantees and security](#11-correctness-guarantees-and-security)
@@ -138,9 +137,10 @@ them is metadata.
 ### Fast paths, chosen at compile time
 
 Every encoding decision is static: which codec, which width, which length
-prefix. The generator inlines the structure of a type, and `direct` avoids copies
-for strings and byte slices while keeping scalar work branch-free. Nothing on the
-hot path uses reflection, unasked-for interfaces or map lookups.
+prefix. The generator inlines the structure of a type, and the zero-copy codecs
+(`values.StringView`, `values.ByteSliceView`) avoid copies for strings and byte
+slices while keeping scalar work branch-free. Nothing on the hot path uses
+reflection, unasked-for interfaces or map lookups.
 
 ### Zero allocations when you want them
 
@@ -206,8 +206,7 @@ import (
 	"github.com/malivvan/binco"         // core: interfaces, helpers, errors, type identifiers
 	"github.com/malivvan/binco/varint"  // variable-length numbers
 	"github.com/malivvan/binco/scalar"  // fixed-width numbers and time
-	"github.com/malivvan/binco/values"  // bool, string, []byte, pointers, slices, maps
-	"github.com/malivvan/binco/direct"  // zero-copy scalars and containers
+	"github.com/malivvan/binco/values"  // bool, string, []byte, pointers, containers, arrays
 	"github.com/malivvan/binco/pointer" // pointer mapping
 	"github.com/malivvan/binco/wire"  // wire API
 )
@@ -402,7 +401,7 @@ type Serializer[T any] interface {
 
 Codecs are values, not functions with hidden state. The exported ones are
 package-level variables (`varint.Int`, `values.String`, `scalar.Uint64`,
-`direct.Int32`, ...) and constructors (`values.NewSliceSerializer`, `pointer.NewPtrSerializer`,
+`scalar.Int32`, ...) and constructors (`values.NewSliceSerializer`, `pointer.NewPtrSerializer`,
 `values.NewTypedSerializer`, ...). Because the interface is generic, codecs combine: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
@@ -495,23 +494,24 @@ generated ones.
 
 ## 5. Choosing codecs
 
-Three families encode numbers, and they are interchangeable byte-wise only
-within a family:
+Two packages encode numbers, and they are interchangeable byte-wise only within
+a family:
 
 | Package | Encoding | Best for |
 |---------|----------|----------|
 | `varint` | LEB128, ZigZag for signed | small and medium numbers, ids, counters |
 | `scalar` | fixed width, little-endian | large numbers, random-access data, speed |
-| `direct` | fixed width, same bytes as `scalar`; zero-copy strings and blobs | hot paths, aliasing views |
 
-`direct` is byte-compatible with `scalar` for numbers and with `values` for
-strings and byte slices, so switching codecs never changes the format, only the
-code.
+`values` encodes everything that is not a number: bools, strings, byte slices,
+pointers, containers and arrays. It also holds the zero-copy pair
+(`values.StringView`, `values.ByteSliceView`), which emits the same bytes as
+`values.String` and `values.ByteSlice`, so switching between them never changes
+the format, only the code.
 
 **Points to weigh**
 
 * Space: varint wins below the thresholds in [Fixed width](#134-fixed-width).
-* Speed: `scalar` and `direct` win, because they avoid branches and bit assembly.
+* Speed: `scalar` wins, because it avoids branches and bit assembly.
 * Variance: `scalar` has constant size, which simplifies fixed-size records and
   random access into a wire of records.
 
@@ -527,10 +527,13 @@ extra and remove the local-time surprise.
 
 | Go type | safe (default) | `WithUnsafe` | `WithNotUnsafe` |
 |---------|----------------|--------------|-----------------|
-| `int`, `int64`, `int32`, `int16`, `uint`, ... | `varint` | `direct` | `direct` |
-| `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `direct` | `direct` |
-| `bool`, `string`, `[]byte` | `values` | `direct` | `direct` (`values` for strings) |
-| `time.Time` | `scalar.TimeUnixUTC` | `direct.TimeUnixUTC` | `direct.TimeUnixUTC` |
+| `int`, `int64`, `int32`, `int16`, `uint`, ... | `varint` | `scalar` | `scalar` |
+| `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `scalar` | `scalar` |
+| `bool` | `values.Bool` | `values.Bool` | `values.Bool` |
+| `string` | `values.String` | `values.StringView` | `values.String` |
+| `[]byte` | `values.ByteSlice` | `values.ByteSliceView` | `values.ByteSliceView` |
+| `complex64`, `complex128` | `scalar` | `scalar` | `scalar` |
+| `time.Time` | `scalar.TimeUnixUTC` | `scalar.TimeUnixUTC` | `scalar.TimeUnixUTC` |
 
 ## 6. Use cases
 
@@ -656,11 +659,11 @@ boundedBlob := values.NewByteSliceSerializer(
 )
 ```
 
-**Zero-copy variants.** If the buffer outlives the value, `direct` avoids the
-copy:
+**Zero-copy variants.** If the buffer outlives the value, `values.StringView` and
+`values.ByteSliceView` avoid the copy:
 
 ```go
-s, n, err := direct.String.Unmarshal(bs)   // s aliases bs
+s, n, err := values.StringView.Unmarshal(bs)   // s aliases bs
 ```
 
 Read [Zero-copy hot paths](#614-zero-copy-hot-paths) before using it.
@@ -862,13 +865,12 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
-	"github.com/malivvan/binco/direct"
 )
 
 func main() {
 	var (
 		value      = [3]int{1, 2, 3}
-		serializer = direct.NewArraySerializer[[3]int, int](varint.Int)
+		serializer = values.NewArraySerializer[[3]int, int](varint.Int)
 	)
 
 	size := serializer.Size(value)
@@ -3426,16 +3428,16 @@ value in reverse order, buffer that value first and use the buffer API.
 
 ### 6.14 Zero-copy hot paths
 
-`direct` decodes strings and byte slices without copying: the returned value
-**aliases the input buffer**. That is the fastest option and the easiest to get
-wrong. The program below shows the payload equivalence with `values`, the
-aliasing pitfall (a reused buffer changes strings that were already decoded), the
-fixes, and the array codec.
+`values.StringView` and `values.ByteSliceView` decode strings and byte slices
+without copying: the returned value **aliases the input buffer**. That is the
+fastest option and the easiest to get wrong. The program below shows the payload
+equivalence with the copying codecs, the aliasing pitfall (a reused buffer changes
+strings that were already decoded), the fixes, and the array codec.
 
-**`native/main.go`**
+**`view/main.go`**
 
 ```go
-// Command native shows the zero-copy codecs: decoded strings and slices point into the input buffer, so they must be copied when they outlive it.
+// Command view shows the zero-copy codecs: decoded strings and slices point into the input buffer, so they must be copied when they outlive it.
 package main
 
 import (
@@ -3445,14 +3447,13 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/direct"
 )
 
 func main() {
 
 	value := "hello"
-	fmt.Printf("direct.String: %v\n", binco.Encode(direct.String, value))
-	fmt.Printf("values.String:    %v\n\n", binco.Encode(values.String, value))
+	fmt.Printf("values.StringView: %v\n", binco.Encode(values.StringView, value))
+	fmt.Printf("values.String:     %v\n\n", binco.Encode(values.String, value))
 
 	messages := []string{"first", "second"}
 	buf := make([]byte, 64)
@@ -3463,9 +3464,9 @@ func main() {
 	)
 	for _, msg := range messages {
 
-		n := copy(buf, binco.Encode(direct.String, msg))
+		n := copy(buf, binco.Encode(values.StringView, msg))
 
-		str, _, err := direct.String.Unmarshal(buf[:n])
+		str, _, err := values.StringView.Unmarshal(buf[:n])
 		if err != nil {
 			panic(err)
 		}
@@ -3479,8 +3480,8 @@ func main() {
 	fmt.Printf("\naliased strings after the loop: %q\n", aliased)
 	fmt.Printf("copied strings after the loop:  %q\n", copied)
 
-	payload := binco.Encode(direct.ByteSlice, []byte{1, 2, 3})
-	data, _, err := direct.ByteSlice.Unmarshal(payload)
+	payload := binco.Encode(values.ByteSliceView, []byte{1, 2, 3})
+	data, _, err := values.ByteSliceView.Unmarshal(payload)
 	if err != nil {
 		panic(err)
 	}
@@ -3498,31 +3499,31 @@ func main() {
 
 	parts := make([]string, 0, 4)
 	for _, v := range []uint64{0, 40, 1 << 40, ^uint64(0)} {
-		bs := binco.Encode(direct.Uint64, v)
-		got, _, err := direct.Uint64.Unmarshal(bs)
+		bs := binco.Encode(scalar.Uint64, v)
+		got, _, err := scalar.Uint64.Unmarshal(bs)
 		if err != nil {
 			panic(err)
 		}
 		parts = append(parts, fmt.Sprintf("%d (%d bytes)", got, len(bs)))
 	}
-	fmt.Printf("direct.Uint64 round trips: %s\n", strings.Join(parts, ", "))
+	fmt.Printf("scalar.Uint64 round trips: %s\n", strings.Join(parts, ", "))
 
 	arr := [3]int32{7, 8, 9}
-	arrSerializer := direct.NewArraySerializer[[3]int32, int32](scalar.Int32)
+	arrSerializer := values.NewArraySerializer[[3]int32, int32](scalar.Int32)
 	arrBS := binco.Encode(arrSerializer, arr)
 	gotArr, _, err := arrSerializer.Unmarshal(arrBS)
 	if err != nil {
 		panic(err)
 	}
-	fmt.Printf("native array: %v → %v (%d bytes)\n", arr, gotArr, len(arrBS))
+	fmt.Printf("array: %v → %v (%d bytes)\n", arr, gotArr, len(arrBS))
 }
 ```
 
 Output:
 
 ```text
-direct.String: [5 104 101 108 108 111]
-values.String:    [5 104 101 108 108 111]
+values.StringView: [5 104 101 108 108 111]
+values.String:     [5 104 101 108 108 111]
 
 processing "first"
 processing "second"
@@ -3533,8 +3534,8 @@ copied strings after the loop:  ["first" "second"]
 decoded bytes: [1 2 3]
 after modifying the payload: [9 2 3] (the decoded slice changed)
 values.ByteSlice copied [9 2 3] and is unaffected by the payload change to [3 7 2 3]
-direct.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
-native array: [7 8 9] → [7 8 9] (13 bytes)
+scalar.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
+array: [7 8 9] → [7 8 9] (13 bytes)
 ```
 
 The rules:
@@ -3547,7 +3548,7 @@ The rules:
    while decoding.
 
 Scalars are converted through `encoding/binary` with an explicit little-endian
-order, so the package is correct on any host byte order and at an unaligned
+order, so the codecs are correct on any host byte order and at an unaligned
 offset. Only the array codec reinterprets memory, and it validates its type
 parameters at construction (`binco.ErrWrongArrayType`).
 
@@ -3966,8 +3967,8 @@ func writeOrder(w io.Writer, v Order) error {
 ```
 
 **Decoding allocations.** Slices, maps and strings allocate by construction.
-`direct.String`/`direct.ByteSlice` are the only zero-allocation decoders, and
-`Skip` is the only way to decode nothing. For a fixed-size message, decode into
+`values.StringView`/`values.ByteSliceView` are the only zero-allocation decoders,
+and `Skip` is the only way to decode nothing. For a fixed-size message, decode into
 reused fields (a slice's backing array can be reused by decoding into
 `v.Items[:0]` and appending, which is what `values` cannot do for you - it
 allocates a new slice each time).
@@ -4364,13 +4365,15 @@ g, err := emitter.NewGenerator(
 | `WithType` | pin the wire identifier of a versioned type or interface implementation |
 | `WithLogger` | receive the generator's warnings; the default discards them |
 | `WithWire` | generate wire codecs |
-| `WithUnsafe` | generate with `binco/direct` everywhere |
-| `WithNotUnsafe` | generate with `binco/direct`, except for strings |
+| `WithUnsafe` | generate with the fixed-width and zero-copy codecs everywhere |
+| `WithNotUnsafe` | `WithUnsafe`, except that strings keep the copying codec |
 
 **Modes**
 
 * *Portable* (default): `varint`, `scalar`, `values`. No `unsafe` package at all.
-* *Unsafe*: `binco/direct` for numbers, bools, strings, byte slices and time.
+* *Unsafe*: fixed-width `scalar` codecs for numbers and time, `values.StringView`
+  and `values.ByteSliceView` for strings and byte slices. A wire has no view
+  codec, so generated wire code stays with `wire/values`.
 * *Not unsafe*: like unsafe, but strings use the copying `values` codec, which
   removes the zero-copy side effects.
 
@@ -5192,9 +5195,10 @@ public tag with no binaries.
 
 ## 8. Package guide
 
-The public codec packages are `varint`, `scalar`, `values`, `direct`, `pointer`
-`values` also owns the type identifiers; `wire` mirrors each of them for readers and writers, and
-`emitter` is the code generator covered in [Code generation](#7-code-generation).
+The public codec packages are `varint`, `scalar`, `values` and `pointer`.
+`values` also owns the type identifiers and the option structs of its containers;
+`wire` mirrors each of them for readers and writers, and `emitter` is the code
+generator covered in [Code generation](#7-code-generation).
 
 ### 8.1 binco
 
@@ -5338,20 +5342,25 @@ scalar.SkipInteger8, scalar.SkipInteger16, scalar.SkipInteger32, scalar.SkipInte
 ### 8.4 values
 
 `values` holds the codecs for values that are not fixed-width scalars: bools,
-strings, byte slices, pointers and the container codecs (slices and maps).
+strings, byte slices, pointers, the container codecs (slices and maps) and
+arrays. It also holds the option structs those constructors take.
 
 ```go
 values.Bool
-values.String
-values.ByteSlice
+values.String, values.StringView
+values.ByteSlice, values.ByteSliceView
 
 values.NewStringSerializer(opts ...values.StringSetOption)         // string
+values.NewStringViewSerializer(opts ...values.StringSetOption)     // string, aliasing
 values.NewByteSliceSerializer(opts ...values.BytesSetOption)      // []byte
+values.NewByteSliceViewSerializer(opts ...values.BytesSetOption)  // []byte, aliasing
 values.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
 
 values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...values.SliceSetOption[T])
 values.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
 	valueSerializer binco.Serializer[V], opts ...values.MapSetOption[T, V])
+values.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
+	opts ...values.ArraySetOption[V])
 ```
 
 Every constructor honours the validators it is given, so there is one way to
@@ -5373,40 +5382,40 @@ values.UnmarshalValidSlice
 values.SkipBool
 ```
 
-### 8.5 direct
-
-Same wire format as `scalar`/`values`, faster, and zero-copy for strings and byte
-slices. Every scalar is available, plus arrays:
+**Zero-copy views.** `values.StringView` and `values.ByteSliceView` emit the
+same bytes as `values.String` and `values.ByteSlice`, but decoding returns a
+value that **aliases the input buffer** instead of a copy:
 
 ```go
-direct.Bool, direct.String, direct.ByteSlice
-direct.Byte, direct.Uint8 ... direct.Uint64, direct.Uint
-direct.Int8 ... direct.Int64, direct.Int
-direct.Float32, direct.Float64
-direct.Complex64, direct.Complex128
-direct.TimeUnix ... direct.TimeUnixNanoUTC
-
-direct.NewStringSerializer(opts ...values.StringSetOption)
-direct.NewByteSliceSerializer(opts ...values.BytesSetOption)
-direct.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V], opts ...values.ArraySetOption[V])
+s, n, err := values.StringView.Unmarshal(bs)   // s aliases bs
+b, n, err := values.ByteSliceView.Unmarshal(bs)
 ```
 
 Rules:
 
-* A decoded `string` or `[]byte` **aliases the input buffer**. It is valid while
-  the buffer is, and it must not be modified. Reusing the buffer (for example
-  from a `sync.Pool`) silently mutates values that were already decoded, and any
-  small string keeps the whole buffer alive.
-* Scalars are converted through `encoding/binary` with an explicit little-endian
-  order, so the codecs are correct on any host byte order and at an unaligned
-  offset. Only the array codec reinterprets memory, and it checks with reflection
-  that its two type parameters really describe an array of the element type
-  (panicking with `binco.ErrWrongArrayType` if they do not).
-* Arrays live only here: decoding into an array means reinterpreting the decoded
-  elements as the array type. The length is checked before any element is read,
-  and decoding fills the array in place.
+* A decoded `string` or `[]byte` is valid while the buffer is, and it must not be
+  modified. Reusing the buffer (for example from a `sync.Pool`) silently mutates
+  values that were already decoded, and any small string keeps the whole buffer
+  alive.
+* Copy it when it must outlive the buffer: `strings.Clone`, `bytes.Clone`, or the
+  copying codec.
+* The wire tree has no view codec: a wire cannot hand out bytes it has not read,
+  so `wire/values` always copies.
 
-### 8.6 pointer
+**Arrays.** `values.NewArraySerializer` encodes an array as its length followed
+by its elements, exactly like a slice:
+
+```go
+files := values.NewArraySerializer[[3]int, int](varint.Int) // [3]int from int elements
+```
+
+The length is checked before any element is read, so a payload of another length
+is `binco.ErrWrongLength` rather than a reinterpretation. The constructor checks
+with reflection that its two type parameters really describe an array of the
+element type and panics with `binco.ErrWrongArrayType` if they do not; decoding
+then fills the array memory in place instead of going through a temporary slice.
+
+### 8.5 pointer
 
 Pointer mapping: pointer identity, shared references and cycles.
 
@@ -5435,7 +5444,7 @@ instead of
 being cast with `unsafe.Pointer`. Recursive references stop at
 `binco.MaxDepth` with `binco.ErrTooDeep`.
 
-### 8.7 type identifiers
+### 8.6 type identifiers
 
 Type identifiers in front of payloads.
 
@@ -5457,7 +5466,7 @@ positive. `OptionalTypeSerializer` has the same encoding and accepts zero, which
 the reserved marker for a nil interface value; the generated interface codecs use
 it, so a nil value round-trips. The two agree on every non-zero identifier.
 
-### 8.8 config
+### 8.7 config
 
 Each container codec has a package under `config`. Options are function values
 applied to an `Options` struct; `Apply` is exported so generated code and your
@@ -5488,7 +5497,7 @@ The wire tree has the same options under `binco/wire/config/*`. In both
 trees the plain constructors honour the validators, so `WithLenValidator` is never
 silently ignored.
 
-### 8.9 wire
+### 8.8 wire
 
 The wire API mirrors the buffer API:
 
@@ -5554,10 +5563,9 @@ type MarshallerTyped interface {
 }
 ```
 
-Subpackages: `wire/varint`, `wire/scalar`, `wire/values`, `wire/direct`,
-`wire/pointer`. `wire/direct` has no byte slice
-codec: a wire cannot hand out a view of bytes it has not read yet, so byte slices
-go through `wire/values`.
+Subpackages: `wire/varint`, `wire/scalar`, `wire/values` and `wire/pointer`.
+`wire/values` has no view codec: a wire cannot hand out a view of bytes it has not
+read, so every string and byte slice is copied while decoding.
 
 
 ## 9. Cheat sheet
@@ -5577,7 +5585,7 @@ n := serializer.Marshal(v, bs)
 values.NewSliceSerializer(varint.Int)
 values.NewMapSerializer(values.String, varint.Int)
 values.NewPtrSerializer(values.String)
-direct.NewArraySerializer[[3]int, int](varint.Int)
+values.NewArraySerializer[[3]int, int](varint.Int)
 
 // Validation
 values.NewStringSerializer(values.WithStringLenValidator(vl))
@@ -5595,9 +5603,9 @@ pointer.NewPtrSerializer(ptrMap, revPointerMap, base)
 pointer.Wrap(ptrMap, revPointerMap, outer)
 
 // Zero copy
-direct.String.Unmarshal(bs)      // aliases bs
-direct.ByteSlice.Unmarshal(bs)   // aliases bs
-strings.Clone(s) / bytes.Clone(b) // make it independent
+values.StringView.Unmarshal(bs)     // aliases bs
+values.ByteSliceView.Unmarshal(bs)  // aliases bs
+strings.Clone(s) / bytes.Clone(b)   // make it independent
 
 // Wire
 wire.Encode(wvalues.String, w, "hi")
@@ -5634,7 +5642,7 @@ bs, err := g.Generate()
 | `emitter.ErrNameCollision` | two types would be generated under the same name |
 | `emitter.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
 | `binco.ErrUnsupportedIntSize` | kept for compatibility; no code path raises it now that `int` has a fixed wire width |
-| `binco.ErrUnsupportedArch` | kept for compatibility; `direct` supports every byte order, only the bulk fast path is gated by `HostLittleEndian` |
+| `binco.ErrUnsupportedArch` | kept for compatibility; every codec supports every byte order, only the bulk fast path is gated by `HostLittleEndian` |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
 | `binco.UnexpectedTypeError` | a dispatcher read an unknown type identifier |
 | `binco.WrongTypeError` | `values.TypedSerializer` read a different identifier than its own |
@@ -5661,8 +5669,9 @@ if errors.As(err, &wrong) {
   exactly that many; `Skip` advances exactly as far.
 * Encoding is deterministic except for maps (iteration order) and pointer ids
   (assignment order). Everything else is a pure function of the values.
-* Buffer codecs and wire codecs emit identical bytes; `scalar`/`direct` agree
-  on numbers; `values`/`direct` agree on strings and byte slices.
+* Buffer codecs and wire codecs emit identical bytes; `values.String` and
+  `values.StringView` agree on strings, `values.ByteSlice` and
+  `values.ByteSliceView` on byte slices.
 * Decoding never reads past the value it returns and never panics on malformed
   input.
 * Lengths are checked without overflow: a decoded `MaxInt64` length returns
@@ -5687,8 +5696,10 @@ if errors.As(err, &wrong) {
 * Nested pointers stop at `binco.MaxDepth` / `binco.MaxPointerDepth` with
   `ErrTooDeep` instead of exhausting the stack. Containers whose elements consume
   no bytes are capped by `binco.MaxZeroSizeElements`.
-* `binco/direct` converts scalars explicitly, so it is safe on any byte order and
-  at unaligned offsets. Its strings and slices still alias the input buffer.
+* `scalar` converts fixed-width values explicitly, so it is safe on any byte order
+  and at unaligned offsets. The `values` view codecs still alias the input buffer,
+  and the array codec reinterprets memory only after checking its type
+  parameters.
 * The generator validates validator and migration expressions before it emits
   them, replaces panics with errors, and reports name collisions instead of
   silently merging two types.
@@ -5702,7 +5713,7 @@ reuse. The `Encoder` pattern in
 shape for hot paths.
 
 **Encode fixed-width slices in bulk.** A slice whose element codec reports a
-fixed width (`scalar` and `direct` scalars) is copied in one operation instead of
+fixed width (`scalar`) is copied in one operation instead of
 one interface call per element, provided the host is little-endian. The fast path
 is automatic; element validators keep the per-element path.
 
@@ -5712,8 +5723,8 @@ is automatic; element validators keep the per-element path.
 * `scalar` for values above the thresholds in
   [Fixed width](#134-fixed-width), for constant-size records, and when CPU
   matters more than bytes.
-* `direct` for scalars and blobs on paths where the aliasing rules are
-  acceptable; it is correct on every byte order.
+* `values.StringView`/`values.ByteSliceView` for strings and blobs on paths where
+  the aliasing rules are acceptable. They are correct on every byte order.
 
 **Skip what you do not need.** `Skip` costs a few branches and no allocation.
 Decoding a field you immediately discard is pure overhead.
@@ -6027,7 +6038,7 @@ sequence with the same codecs. In practice:
   know the format version some other way (an identifier, an envelope, or a version
   field
   at the front).
-* Changing a codec's *implementation* (`values.String` to `direct.String`, a
+* Changing a codec's *implementation* (`values.String` to `values.StringView`, a
   generator mode switch) - the bytes are identical.
 * Adding a new type with a new Type.
 
@@ -6065,9 +6076,10 @@ versa (through a `bytes.Reader`/`bytes.Buffer`).
 [The wire format](#13-the-wire-format). `binco.DecodeExact` reports leftover
 bytes with `ErrTrailingBytes`.
 
-**Can I modify a decoded string or byte slice?** With `values`, yes: its
-codecs copy. With `direct`, no: the value aliases the input buffer. Copy it
-with `strings.Clone`/`bytes.Clone`, or use the `values` codecs.
+**Can I modify a decoded string or byte slice?** With `values.String` and
+`values.ByteSlice`, yes: they copy. With `values.StringView` and
+`values.ByteSliceView`, no: the value aliases the input buffer. Copy it with
+`strings.Clone`/`bytes.Clone`, or use the copying codecs.
 
 **Can I use binco for data that must be readable by a program in another
 language?** Yes. The format is described in [The wire format](#13-the-wire-format)

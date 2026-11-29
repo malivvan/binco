@@ -1,4 +1,4 @@
-package direct
+package values
 
 import (
 	"fmt"
@@ -7,7 +7,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	"github.com/malivvan/binco/wire/values"
 	"github.com/malivvan/binco/wire/varint"
 )
 
@@ -18,15 +17,15 @@ import (
 // read or write out of bounds through unsafe. A WithElemValidator option is
 // honoured.
 func NewArraySerializer[T, V any](elemSerializer wire.Serializer[V],
-	opts ...values.ArraySetOption[V],
+	opts ...ArraySetOption[V],
 ) wire.Serializer[T] {
-	o := values.ArrayOptions[V]{}
-	values.ApplyArrayOptions(opts, &o)
+	o := ArrayOptions[V]{}
+	ApplyArrayOptions(opts, &o)
 	return newArrayView[T, V](elemSerializer, o)
 }
 
 func newArrayView[T, V any](elemSerializer wire.Serializer[V],
-	o values.ArrayOptions[V],
+	o ArrayOptions[V],
 ) arrayView[T, V] {
 	length := validateArrayType[T, V]()
 	var lenSerializer wire.Serializer[int] = varint.PositiveInt
@@ -66,7 +65,7 @@ type arrayView[T, V any] struct {
 
 func (s arrayView[T, V]) Marshal(v T, w wire.Writer) (n int, err error) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
-	return values.MarshalSlice(sl, s.elemSerializer, s.lenSerializer, w)
+	return MarshalSlice(sl, s.elemSerializer, s.lenSerializer, w)
 }
 
 // Unmarshal checks the decoded length before it decodes anything, and fills the
@@ -112,7 +111,7 @@ func (s arrayView[T, V]) Unmarshal(r wire.Reader) (v T, n int, err error) {
 
 func (s arrayView[T, V]) Size(v T) (size int) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
-	return values.SizeSlice(sl, s.elemSerializer, s.lenSerializer)
+	return SizeSlice(sl, s.elemSerializer, s.lenSerializer)
 }
 
 // Skip advances over an encoded array.

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
+	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
@@ -142,4 +143,61 @@ func checkCodec[T any](t *testing.T, name string, ser binco.Serializer[T], bs []
 	if !reflect.DeepEqual(v, v2) {
 		t.Fatalf("%s: round-trip value %v != %v", name, v, v2)
 	}
+}
+
+// FuzzStringView decodes arbitrary bytes as a zero-copy string. The value
+// aliases the input, so the check compares it against the bytes it covers.
+func FuzzStringView(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {1, 'a'}, {3, 'a', 'b', 'c'}, {0x80}, {0x80, 0x01},
+		{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		checkCodec(t, "StringView", values.StringView, bs)
+	})
+}
+
+// FuzzBytesView exercises the zero-copy byte slice codec.
+func FuzzBytesView(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {1, 0xff}, {3, 1, 2, 3}, {0x80}, {0x80, 0x01},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		checkCodec(t, "ByteSliceView", values.ByteSliceView, bs)
+	})
+}
+
+// FuzzArray decodes arbitrary bytes as an array and checks the length rule.
+func FuzzArray(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {2, 2, 4}, {1, 2}, {2, 2}, {0xff},
+	} {
+		f.Add(seed)
+	}
+	serializer := values.NewArraySerializer[[2]int, int](scalar.Int)
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		v, n, err := serializer.Unmarshal(bs)
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		// Skip must report the same outcome as Unmarshal, including the
+		// fixed-length rejection.
+		skipN, skipErr := serializer.Skip(bs)
+		if (err == nil) != (skipErr == nil) {
+			t.Fatalf("Unmarshal = %v, Skip = %v", err, skipErr)
+		}
+		if err != nil {
+			return
+		}
+		if skipN != n {
+			t.Fatalf("Skip consumed %d, Unmarshal %d", skipN, n)
+		}
+		if got := serializer.Size(v); got != n {
+			t.Fatalf("Size = %d, Unmarshal consumed %d", got, n)
+		}
+	})
 }

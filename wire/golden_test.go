@@ -7,12 +7,10 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	wdirect "github.com/malivvan/binco/wire/direct"
 	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
@@ -160,19 +158,19 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 		{
 			name: "array of int32",
 			buffer: func() []byte {
-				return binco.Encode(direct.NewArraySerializer[[3]int32, int32](scalar.Int32),
+				return binco.Encode(values.NewArraySerializer[[3]int32, int32](scalar.Int32),
 					[3]int32{1, -2, 300})
 			},
 			wire: func() []byte {
-				return wireBytes(t, wdirect.NewArraySerializer[[3]int32, int32](wscalar.Int32),
+				return wireBytes(t, wvalues.NewArraySerializer[[3]int32, int32](wscalar.Int32),
 					[3]int32{1, -2, 300})
 			},
 			decodeWire: func(bs []byte) error {
-				return decodeWire(t, wdirect.NewArraySerializer[[3]int32, int32](wscalar.Int32),
+				return decodeWire(t, wvalues.NewArraySerializer[[3]int32, int32](wscalar.Int32),
 					bs, [3]int32{1, -2, 300})
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, direct.NewArraySerializer[[3]int32, int32](scalar.Int32),
+				return decodeBuffer(t, values.NewArraySerializer[[3]int32, int32](scalar.Int32),
 					bs, [3]int32{1, -2, 300})
 			},
 		},

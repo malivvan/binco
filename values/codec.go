@@ -1,5 +1,10 @@
-// Package value encodes the types that need more than a fixed-width number:
-// bools, strings, byte slices, pointers, slices and maps.
+// Package values encodes the types that need more than a fixed-width number:
+// bools, strings, byte slices, pointers, slices, maps and arrays.
+//
+// String and ByteSlice copy their value while decoding; StringView and
+// ByteSliceView alias the input buffer instead. The view codecs emit the same
+// bytes and are faster, but the value they return is only valid while the
+// buffer is, and the buffer must not be modified.
 //
 // Lengths are written with varint.PositiveInt unless a serializer passes another
 // length codec through options. Containers can be validated while decoding: a

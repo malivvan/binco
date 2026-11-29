@@ -251,9 +251,8 @@ func (f SerializerFns) Of(fullName typename.FullName, tops tpopts.Options,
 		return string(anonType.SerializerName), nil
 	}
 	var (
-		pkg            string
 		serializerName string
-		rules          map[string]string
+		rules          map[string]codecRef
 	)
 
 	switch opts.Mode {
@@ -264,7 +263,7 @@ func (f SerializerFns) Of(fullName typename.FullName, tops tpopts.Options,
 	case genopts.ModeUnsafe:
 		rules = nativeRules(tops, opts)
 	}
-	pkg, pst := rules[string(fullName)]
+	ref, pst := rules[string(fullName)]
 	if !pst {
 		return f.Var(fullName)
 	}
@@ -281,11 +280,16 @@ func (f SerializerFns) Of(fullName typename.FullName, tops tpopts.Options,
 	case "[]byte", "[]uint8":
 		serializerName = "ByteSlice"
 	case "time.Time":
-		serializerName = rules["time_serializer"]
+		serializerName = rules[TimeSerializerRule].name
 	default:
 		return "", fmt.Errorf("internal bug: unpredicted case %v", fullName)
 	}
-	return pkg + "." + serializerName, nil
+	// The mode may pick a codec the Go type does not spell, such as the
+	// zero-copy values.StringView.
+	if ref.name != "" {
+		serializerName = ref.name
+	}
+	return ref.pkg + "." + serializerName, nil
 }
 
 // Validate reports whether the generator can name a serializer for fullName.

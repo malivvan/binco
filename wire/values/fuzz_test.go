@@ -10,6 +10,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
+	"github.com/malivvan/binco/wire/scalar"
 	"github.com/malivvan/binco/wire/values"
 	"github.com/malivvan/binco/wire/varint"
 )
@@ -100,6 +101,38 @@ func FuzzMap(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		checkCodec(t, "Map", fuzzMap, bs)
+	})
+}
+
+// FuzzArray decodes arbitrary bytes as an array and checks the length rule: a
+// length that does not match the array type is rejected, not reinterpreted.
+func FuzzArray(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {2, 2, 4}, {1, 2}, {2, 2}, {0xff},
+	} {
+		f.Add(seed)
+	}
+	ser := values.NewArraySerializer[[2]int, int](scalar.Int)
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		v, n, err := ser.Unmarshal(bytes.NewReader(bs))
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		// Skip must report the same outcome as Unmarshal, including the
+		// fixed-length rejection.
+		skipN, skipErr := ser.Skip(bytes.NewReader(bs))
+		if (err == nil) != (skipErr == nil) {
+			t.Fatalf("Unmarshal = %v, Skip = %v", err, skipErr)
+		}
+		if err != nil {
+			return
+		}
+		if skipN != n {
+			t.Fatalf("Skip consumed %d, Unmarshal %d", skipN, n)
+		}
+		if got := ser.Size(v); got != n {
+			t.Fatalf("Size = %d, Unmarshal consumed %d", got, n)
+		}
 	})
 }
 

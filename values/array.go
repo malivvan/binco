@@ -1,16 +1,4 @@
-// Package direct encodes and decodes through direct memory access.
-//
-// The codecs here produce the same bytes as scalar and value, but they hand
-// out strings and byte slices that point into the input buffer instead of
-// copying it. That makes them the fastest option in this module, at one cost: a
-// decoded string or slice is only valid while its buffer is, and must not be
-// modified. Reusing the buffer (for example through a sync.Pool of read
-// buffers) silently mutates values that were already decoded, and any small
-// string keeps the whole buffer alive.
-//
-// Fixed-width scalars are converted with encoding/binary, so the
-
-package direct
+package values
 
 import (
 	"fmt"
@@ -18,7 +6,6 @@ import (
 	unsafe_mod "unsafe"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -32,16 +19,16 @@ import (
 // A WithElemValidator option is honoured; a WithLenSerializer option replaces
 // the length codec.
 func NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
-	opts ...values.ArraySetOption[V],
+	opts ...ArraySetOption[V],
 ) binco.Serializer[T] {
-	o := values.ArrayOptions[V]{}
-	values.ApplyArrayOptions(opts, &o)
+	o := ArrayOptions[V]{}
+	ApplyArrayOptions(opts, &o)
 
 	return newArrayView[T, V](elemSerializer, o)
 }
 
 func newArrayView[T, V any](elemSerializer binco.Serializer[V],
-	o values.ArrayOptions[V],
+	o ArrayOptions[V],
 ) arrayView[T, V] {
 	length := validateArrayType[T, V]()
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
@@ -82,7 +69,7 @@ type arrayView[T, V any] struct {
 
 func (s arrayView[T, V]) Marshal(v T, bs []byte) (n int) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
-	return values.MarshalSlice(sl, s.elemSerializer, s.lenSerializer, bs)
+	return MarshalSlice(sl, s.elemSerializer, s.lenSerializer, bs)
 }
 
 // Unmarshal checks the decoded length before it decodes or allocates anything,
@@ -128,7 +115,7 @@ func (s arrayView[T, V]) Unmarshal(bs []byte) (v T, n int, err error) {
 
 func (s arrayView[T, V]) Size(v T) (size int) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
-	return values.SizeSlice(sl, s.elemSerializer, s.lenSerializer)
+	return SizeSlice(sl, s.elemSerializer, s.lenSerializer)
 }
 
 // Skip advances over an encoded array.

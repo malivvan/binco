@@ -15,13 +15,15 @@ func TestNativeRulesHonoursPerTypeOptions(t *testing.T) {
 		TimeUnit:    tpopts.TimeUnitNano,
 	}
 	rules := nativeRules(tops, genopts.Options{Wire: true})
-	if got := rules["int64"]; got != tpopts.NumEncodingRaw.Package() {
+	if got := rules["int64"].pkg; got != tpopts.NumEncodingRaw.Package() {
 		t.Fatalf("int64 rule = %q, want %q", got, tpopts.NumEncodingRaw.Package())
 	}
-	if got := rules[TimeSerializerRule]; got != tpopts.TimeUnitNano.Serializer() {
+	if got := rules[TimeSerializerRule].name; got != tpopts.TimeUnitNano.Serializer() {
 		t.Fatalf("time rule = %q, want %q", got, tpopts.TimeUnitNano.Serializer())
 	}
-	if got := rules["[]byte"]; got != ValuePkg {
-		t.Fatalf("[]byte rule = %q, want %q", got, ValuePkg)
+	// A wire cannot hand out a view of bytes it has not read, so the unsafe
+	// wire mode keeps the copying byte-slice codec.
+	if got := rules["[]byte"]; got != (codecRef{pkg: ValuePkg}) {
+		t.Fatalf("[]byte rule = %+v, want the copying codec of %q", got, ValuePkg)
 	}
 }

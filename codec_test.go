@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
@@ -353,10 +352,6 @@ func TestWireBytesAreLittleEndianOnEveryHost(t *testing.T) {
 		{"scalar.Uint32", binco.Encode(scalar.Uint32, 0x01020304), []byte{0x04, 0x03, 0x02, 0x01}},
 		{"scalar.Uint64", binco.Encode(scalar.Uint64, 0x0102030405060708), []byte{8, 7, 6, 5, 4, 3, 2, 1}},
 		{"scalar.Float64", binco.Encode(scalar.Float64, 1.0), []byte{0, 0, 0, 0, 0, 0, 0xF0, 0x3F}},
-		{"direct.Uint16", binco.Encode(direct.Uint16, 0x1234), []byte{0x34, 0x12}},
-		{"direct.Uint32", binco.Encode(direct.Uint32, 0x01020304), []byte{0x04, 0x03, 0x02, 0x01}},
-		{"direct.Uint64", binco.Encode(direct.Uint64, 0x0102030405060708), []byte{8, 7, 6, 5, 4, 3, 2, 1}},
-		{"direct.Float64", binco.Encode(direct.Float64, 1.0), []byte{0, 0, 0, 0, 0, 0, 0xF0, 0x3F}},
 	}
 	for _, tc := range cases {
 		if !bytes.Equal(tc.got, tc.want) {
@@ -442,20 +437,20 @@ func TestFixedWidthGuardFollowsTheHost(t *testing.T) {
 // TestArrayCodecIsHostIndependent checks that the array codec inherits the
 // element codec's little-endian bytes, on any host.
 func TestArrayCodecIsHostIndependent(t *testing.T) {
-	values := [3]int32{1, -2, 3}
-	codec := direct.NewArraySerializer[[3]int32, int32](scalar.Int32)
+	elems := [3]int32{1, -2, 3}
+	codec := values.NewArraySerializer[[3]int32, int32](scalar.Int32)
 
 	want := []byte{3}
-	for _, v := range values {
+	for _, v := range elems {
 		want = append(want, littleEndianInt32(v)...)
 	}
-	got := binco.Encode(codec, values)
+	got := binco.Encode(codec, elems)
 	if !bytes.Equal(got, want) {
 		t.Fatalf("array = %v, want %v", got, want)
 	}
 	back, err := binco.Decode(codec, got)
-	if err != nil || back != values {
-		t.Fatalf("array round trip = (%v, %v), want %v", back, err, values)
+	if err != nil || back != elems {
+		t.Fatalf("array round trip = (%v, %v), want %v", back, err, elems)
 	}
 }
 

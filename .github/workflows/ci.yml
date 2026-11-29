@@ -181,14 +181,12 @@ jobs:
             target: FuzzMap
           - package: ./values
             target: FuzzPtr
-          - package: ./direct
-            target: FuzzString
-          - package: ./direct
-            target: FuzzBytes
-          - package: ./direct
+          - package: ./values
+            target: FuzzStringView
+          - package: ./values
+            target: FuzzBytesView
+          - package: ./values
             target: FuzzArray
-          - package: ./direct
-            target: FuzzScalars
           - package: ./scalar
             target: FuzzFixedWidth
           - package: ./scalar
@@ -213,12 +211,8 @@ jobs:
             target: FuzzFixedWidth
           - package: ./wire/scalar
             target: FuzzTime
-          - package: ./wire/direct
-            target: FuzzString
-          - package: ./wire/direct
+          - package: ./wire/values
             target: FuzzArray
-          - package: ./wire/direct
-            target: FuzzScalars
           - package: ./wire/pointer
             target: FuzzPointer
           - package: ./wire/pointer

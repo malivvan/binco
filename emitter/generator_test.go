@@ -234,9 +234,9 @@ func TestGenerateUnsafeModes(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		`"github.com/malivvan/binco/direct"`,
-		"direct.Int.Marshal(v.Num, bs)",
-		"direct.String.Marshal(v.Str, bs[n:])",
+		`"github.com/malivvan/binco/scalar"`,
+		"scalar.Int.Marshal(v.Num, bs)",
+		"values.StringView.Marshal(v.Str, bs[n:])",
 	)
 
 	g = newGenerator(t, genopts.WithNotUnsafe())
@@ -244,7 +244,7 @@ func TestGenerateUnsafeModes(t *testing.T) {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src = generate(t, g)
-	mustContain(t, src, "direct.Int.Marshal(v.Num, bs)", "values.String.Marshal(v.Str, bs[n:])")
+	mustContain(t, src, "scalar.Int.Marshal(v.Num, bs)", "values.String.Marshal(v.Str, bs[n:])")
 }
 
 func TestCustomSerializerName(t *testing.T) {

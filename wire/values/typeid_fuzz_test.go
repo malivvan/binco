@@ -11,8 +11,10 @@ import (
 	wvalues "github.com/malivvan/binco/wire/values"
 )
 
-func typeidFuzzType(f *testing.F) {
-	for typeid_, seed := range [][]byte{{}, {0}, {1}, {3}, {0x80}, {0x80, 0x01}} {
+// FuzzType decodes arbitrary bytes as a type identifier: an overlong or zero
+// value must be rejected rather than wrapped.
+func FuzzType(f *testing.F) {
+	for _, seed := range [][]byte{{}, {0}, {1}, {3}, {0x80}, {0x80, 0x01}} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
@@ -31,13 +33,15 @@ func typeidFuzzType(f *testing.F) {
 	})
 }
 
-func typeidFuzzTyped(f *testing.F) {
-	for typeid_, seed := range [][]byte{{}, {0}, {1}, {7, 2}, {7}, {8, 2}, {7, 0x80}} {
+// FuzzTyped decodes arbitrary bytes as a typed payload and checks that a foreign
+// identifier is rejected instead of being decoded as data.
+func FuzzTyped(f *testing.F) {
+	for _, seed := range [][]byte{{}, {0}, {1}, {7, 2}, {7}, {8, 2}, {7, 0x80}} {
 		f.Add(seed)
 	}
 	ser := wvalues.NewTypedSerializer[binco.Type](7, wvalues.TypeID)
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		typeid_, n, err := ser.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
+		_, n, err := ser.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
 		if n < 0 || n > len(bs) {
 			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
 		}
@@ -48,5 +52,3 @@ func typeidFuzzTyped(f *testing.F) {
 		}
 	})
 }
-
-var typeid_ = wire.Reader(nil)

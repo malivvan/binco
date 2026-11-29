@@ -85,8 +85,7 @@ exclude the nested `cmd/` module - use the `cli-*` targets.
 .
 ├── binco.go, codec.go, errors.go, length.go, numbers.go
 ├── budget.go, schema.go, pointer.go
-├── varint/, scalar/, values/, direct/, pointer/
-├── config/{array,bytes,map,slice,string}/
+├── varint/, scalar/, values/, pointer/
 ├── wire/              wire counterparts and wire helpers
 ├── emitter/             generator API, specs, templates and scanner
 ├── internal/            shared implementation and test fixtures
@@ -103,11 +102,12 @@ from a checkout with `make cli-build` or `cd cmd && go install .`.
 ### The two trees
 
 Every codec package has a wire twin that emits and accepts identical bytes:
-`binco` ↔ `wire`, and `varint`, `scalar`, `values`, `direct` and `pointer`
-↔ the same name under `wire/`. `config/*` ↔ `wire/config/*` hold
-options and have no wire bytes. The wire tree is a separate implementation, not
-a wrapper: a buffer codec knows the whole input, a wire codec must cope with
-what has arrived. `wire/golden_test.go` guards that duplication - it encodes
+`binco` ↔ `wire`, and `varint`, `scalar`, `values` and `pointer` ↔ the same
+name under `wire/`. The wire tree is a separate implementation, not a wrapper: a
+buffer codec knows the whole input, a wire codec must cope with what has
+arrived. The one deliberate exception is the zero-copy half of `values`: a wire
+cannot hand out a view of bytes it has not read yet, so `values.StringView` and
+`values.ByteSliceView` have no wire twin - `wire/values` copies. `wire/golden_test.go` guards that duplication - it encodes
 with one side and decodes with the other, both ways, and compares the bytes. Add a
 value to that table when you change a codec family.
 
@@ -157,14 +157,17 @@ emitter ──► templates ──► internal
    │
    ├─► spec ◄── spec/builder ◄── scanner, classifier, typename
    └─► spec/converter
-user code ──► pointer ──► values, direct ──► varint, scalar ──► binco
-                                    │
-                              config/* options
+user code ──► pointer ──► values ──► varint, scalar ──► binco
 ```
 
+The options of a container (`SliceOptions`, `MapOptions`, `BytesOptions`,
+`StringOptions`, `ArrayOptions`) live in `values` next to the codecs that read
+them.
+
 `binco` knows nothing about the codec packages: it defines the contract, the error
-values and the safety helpers. `varint`/`scalar`/`values`/`direct` depend only on
-`binco`, `config/*` and each other where a container needs an element codec.
+values and the safety helpers. `varint`/`scalar`/`values` depend only on `binco`
+and each other where a container needs an element codec. `internal` sits below
+all of them and must never import `values`.
 `pointer` combines codecs and adds no wire type of its own.
 `wire/*` mirrors the same layering, and `emitter` consumes the library and never
 the reverse.
@@ -175,12 +178,11 @@ the reverse.
 |---------|------|-------|
 | `varint` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
 | `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
-| `values` | length-prefixed containers and pointers | per-element interface dispatch |
-| `direct` | aliasing strings/blobs, arrays | scalars via `encoding/binary`; arrays validated at construction |
+| `values` | bools, length-prefixed containers, pointers and arrays | per-element dispatch; `StringView`/`ByteSliceView` alias the buffer, the plain codecs copy |
 | `pointer` | pointer identity, cycles | typed ids, per-value depth limit, `Wrap` clears the maps |
 
-Siblings must agree byte for byte: `varint`/`scalar`/`direct` on numbers,
-`values`/`direct` on strings and blobs, buffer and wire everywhere.
+Siblings must agree byte for byte: `varint`/`scalar` on numbers, `values` on
+strings and blobs, buffer and wire everywhere.
 
 An `any` (empty interface) field has no runtime codec. The generator emits a
 type-identifier dispatcher over the implementations registered with
@@ -190,14 +192,16 @@ the union before it can render a type that holds `any`.
 
 ### 4.4 Options
 
-`config/{array,bytes,map,slice,string}` hold the option structs. The plain `New*`
+`values` holds the option structs of its container codecs - `SliceOptions`,
+`ArrayOptions`, `BytesOptions`, `MapOptions` and `StringOptions` - one `With…`
+function per field and one `Apply…Options` helper each. The plain `New*`
 constructors honour every validator, so there is no second constructor family:
 validators are options. Constructors return `binco.Serializer[T]` (wire:
 `wire.Serializer[T]`), which is all a caller needs.
 
-Generated code names the option packages `arropts`, `bslopts`, `mapopts`, `slopts`
-and `stropts`, and the wire libraries `wvalues`, `wscalar`, ... in
-hand-written code. Keep those spellings.
+Generated code spells them `values.WithSliceLenValidator` and so on; it never
+names an option package of its own. Hand-written code aliases the wire libraries
+`wvalues`, `wscalar`, ... Keep those spellings.
 
 ### 4.5 Limits and safety
 
@@ -368,7 +372,7 @@ first (`emitter.ErrNoAnySerializer`).
 
 ### A new validator or option
 
-Options live in `emitter/config` for the generator and in `config/…` for the
+Options live in `emitter/config` for the generator and in `values` for the
 runtime. A runtime option is a field on the option struct plus a `With…` function;
 the constructor reads it in one place and the wire twin does the same. Never
 silently ignore an option: honour it or reject it.
@@ -398,24 +402,22 @@ The suite is table-driven and lives next to the code. It covers:
 
 | Package | Targets |
 |---------|---------|
-| `values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzType`, `FuzzTyped` |
-| `direct` | `FuzzString`, `FuzzBytes`, `FuzzArray`, `FuzzScalars` |
+| `values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzType`, `FuzzTyped`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray` |
 | `scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `pointer` | `FuzzPointer`, `FuzzPointerSlice` |
 | `varint` | `FuzzUnmarshal` |
 | `wire` | `FuzzWireDecode` (one value per wire family: no panic, no over-read, `Skip` agreement) |
 | `wire/varint` | `FuzzUnmarshal`, `FuzzSkip` |
-| `wire/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzType`, `FuzzTyped` |
+| `wire/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzType`, `FuzzTyped`, `FuzzArray` |
 | `wire/scalar` | `FuzzFixedWidth`, `FuzzTime` |
-| `wire/direct` | `FuzzString`, `FuzzArray`, `FuzzScalars` |
 | `wire/pointer` | `FuzzPointer`, `FuzzPointerSlice` |
 | `emitter/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the consumed
 count stays inside the input, `Skip` matches `Unmarshal`, and a decoded value
-round-trips with an exact `Size`. The buffer container targets and the `direct`
-targets run under a memory limit, so an allocation regression fails instead of
-killing the runner. Crashers land in `<package>/testdata/fuzz/<target>` - commit
+round-trips with an exact `Size`. The container targets and the zero-copy
+`values` targets run under a memory limit, so an allocation regression fails
+instead of killing the runner. Crashers land in `<package>/testdata/fuzz/<target>` - commit
 them as seeds (one is already committed under `varint/testdata/fuzz`).
 
 ### Portability
@@ -500,9 +502,8 @@ drift.
   `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per
   run).
 * **Aliases** in imports: `genopts` (generator), `tpopts`, `stopts`, `fldopts`,
-  `veropts`, `intropts`, `arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`, and
-  `w…` for the wire packages in hand-written code (`wvalues`, `wdirect`,
-  `wscalar`, `wvarint`, `wpointer`).
+  `veropts`, `intropts`, and `w…` for the wire packages in hand-written code
+  (`wvalues`, `wscalar`, `wvarint`, `wpointer`).
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named
   after it that carries the package doc.

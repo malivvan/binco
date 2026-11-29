@@ -9,7 +9,7 @@
 			{{- end }}
 {{- /* array type */}}
 			{{- if eq $ad.Kind.String "array" }}
-				{{ $name }} = direct.NewArraySerializer[{{ Serializer.RelName $ad.ArrType }}]({{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.ArrayOpts $ad) }})
+				{{ $name }} = values.NewArraySerializer[{{ Serializer.RelName $ad.ArrType }}]({{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.ArrayOpts $ad) }})
 			{{- end }}
 {{- /* byte slice type */}}
 			{{- if eq $ad.Kind.String "byteSlice" }}

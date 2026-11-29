@@ -14,7 +14,6 @@ import (
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	snative "github.com/malivvan/binco/wire/direct"
 	wpointer "github.com/malivvan/binco/wire/pointer"
 	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalues "github.com/malivvan/binco/wire/values"
@@ -279,7 +278,7 @@ func (w onlyFailingWriter) Write(p []byte) (int, error) { return 0, w.err }
 func TestWriterAdapterWrite(t *testing.T) {
 
 	var buf bytes.Buffer
-	n, err := snative.Uint64.Marshal(1, wire.NewWriter(onlyWriter{w: &buf}))
+	n, err := wscalar.Uint64.Marshal(1, wire.NewWriter(onlyWriter{w: &buf}))
 	if err != nil || n != 8 {
 		t.Fatalf("Marshal = (%d, %v)", n, err)
 	}

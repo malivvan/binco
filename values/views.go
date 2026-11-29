@@ -1,54 +1,61 @@
-package direct
+package values
 
 import (
 	unsafe_mod "unsafe"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
 
-// String serializes a string. Decoding returns a string that shares memory with the input buffer.
-var String = NewStringSerializer()
+// The codecs in this file produce the same bytes as String and ByteSlice, but
+// they hand out strings and byte slices that point into the input buffer
+// instead of copying it. That makes them the fastest option in this module, at
+// one cost: a decoded string or slice is only valid while its buffer is, and
+// must not be modified. Reusing the buffer (for example through a sync.Pool of
+// read buffers) silently mutates values that were already decoded, and any
+// small string keeps the whole buffer alive.
 
-// NewStringSerializer returns a string serializer whose length codec can be replaced through opts.
+// StringView serializes a string. Decoding returns a string that shares memory with the input buffer.
+var StringView = NewStringViewSerializer()
+
+// NewStringViewSerializer returns a string serializer whose length codec can be replaced through opts.
 //
-// A WithLenValidator option is honoured. The decoded string aliases the input
-// buffer: it is only valid while that buffer is, and the buffer must not be
-// reused or modified. Use values.String when the value outlives the buffer.
-func NewStringSerializer(opts ...values.StringSetOption) binco.Serializer[string] {
-	o := values.StringOptions{}
-	values.ApplyStringOptions(opts, &o)
+// A WithStringLenValidator option is honoured. The decoded string aliases the
+// input buffer: it is only valid while that buffer is, and the buffer must not
+// be reused or modified. Use String when the value outlives the buffer.
+func NewStringViewSerializer(opts ...StringSetOption) binco.Serializer[string] {
+	o := StringOptions{}
+	ApplyStringOptions(opts, &o)
 
-	s := newTextView(o)
+	s := newViewText(o)
 	if o.LenValidator != nil {
-		return checkedText{s, o.LenValidator}
+		return checkedViewText{s, o.LenValidator}
 	}
 	return s
 }
 
-func newTextView(o values.StringOptions) textView {
+func newViewText(o StringOptions) viewText {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
 	}
-	return textView{lenSerializer}
+	return viewText{lenSerializer}
 }
 
-type textView struct {
+type viewText struct {
 	len binco.Serializer[int]
 }
 
-func (s textView) Marshal(v string, bs []byte) (n int) {
-	return values.MarshalString(v, s.len, bs)
+func (s viewText) Marshal(v string, bs []byte) (n int) {
+	return MarshalString(v, s.len, bs)
 }
 
-func (s textView) Unmarshal(bs []byte) (v string, n int, err error) {
+func (s viewText) Unmarshal(bs []byte) (v string, n int, err error) {
 	length, n, err := s.len.Unmarshal(bs)
 	if err != nil {
 		return
 	}
-	body, end, err := fixedBody(bs, n, length)
+	body, end, err := viewBody(bs, n, length)
 	if err != nil {
 		return "", n, err
 	}
@@ -58,25 +65,25 @@ func (s textView) Unmarshal(bs []byte) (v string, n int, err error) {
 	return unsafe_mod.String(&body[0], len(body)), end, nil
 }
 
-func (s textView) Size(v string) (size int) {
-	return values.SizeString(v, s.len)
+func (s viewText) Size(v string) (size int) {
+	return SizeString(v, s.len)
 }
 
-func (s textView) Skip(bs []byte) (n int, err error) {
-	return values.SkipString(s.len, bs)
+func (s viewText) Skip(bs []byte) (n int, err error) {
+	return SkipString(s.len, bs)
 }
 
-type checkedText struct {
-	textView
+type checkedViewText struct {
+	viewText
 	lenVl binco.Validator[int]
 }
 
-func (s checkedText) Unmarshal(bs []byte) (v string, n int, err error) {
+func (s checkedViewText) Unmarshal(bs []byte) (v string, n int, err error) {
 	length, n, err := s.len.Unmarshal(bs)
 	if err != nil {
 		return
 	}
-	body, end, err := fixedBody(bs, n, length)
+	body, end, err := viewBody(bs, n, length)
 	if err != nil {
 		return "", n, err
 	}
@@ -91,36 +98,37 @@ func (s checkedText) Unmarshal(bs []byte) (v string, n int, err error) {
 	return unsafe_mod.String(&body[0], len(body)), end, nil
 }
 
-// fixedBody returns the length bytes that follow the decoded length and the
+// viewBody returns the length bytes that follow the decoded length and the
 // offset of the first byte after them. binco.CheckLength keeps the arithmetic
 // overflow-safe, so a hostile length cannot wrap into a slice panic.
-func fixedBody(bs []byte, n, length int) (body []byte, end int, err error) {
+func viewBody(bs []byte, n, length int) (body []byte, end int, err error) {
 	if err = binco.CheckLength(bs, n, length); err != nil {
 		return nil, n, err
 	}
 	return bs[n : n+length], n + length, nil
 }
 
-// ByteSlice serializes a byte slice. Decoding returns a slice that shares memory with the input buffer.
-var ByteSlice = NewByteSliceSerializer()
+// ByteSliceView serializes a byte slice. Decoding returns a slice that shares memory with the input buffer.
+var ByteSliceView = NewByteSliceViewSerializer()
 
-// NewByteSliceSerializer returns a byte slice serializer whose length codec can
-// be replaced. A WithLenValidator option is honoured.
+// NewByteSliceViewSerializer returns a byte slice serializer whose length codec
+// can be replaced. A WithBytesLenValidator option is honoured.
 //
 // The decoded slice aliases the input buffer; do not modify it and do not reuse
-// the buffer while the slice is alive.
-func NewByteSliceSerializer(opts ...values.BytesSetOption) binco.Serializer[[]byte] {
-	o := values.BytesOptions{}
-	values.ApplyBytesOptions(opts, &o)
+// the buffer while the slice is alive. Use ByteSlice when the value outlives
+// the buffer.
+func NewByteSliceViewSerializer(opts ...BytesSetOption) binco.Serializer[[]byte] {
+	o := BytesOptions{}
+	ApplyBytesOptions(opts, &o)
 
 	s := newBlobView(o)
 	if o.LenValidator != nil {
-		return checkedBlob{s, o.LenValidator}
+		return checkedViewBlob{s, o.LenValidator}
 	}
 	return s
 }
 
-func newBlobView(o values.BytesOptions) blobView {
+func newBlobView(o BytesOptions) blobView {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
@@ -133,7 +141,7 @@ type blobView struct {
 }
 
 func (s blobView) Marshal(v []byte, bs []byte) (n int) {
-	return values.MarshalByteSlice(v, s.lenSerializer, bs)
+	return MarshalByteSlice(v, s.lenSerializer, bs)
 }
 
 func (s blobView) Unmarshal(bs []byte) (v []byte, n int, err error) {
@@ -141,7 +149,7 @@ func (s blobView) Unmarshal(bs []byte) (v []byte, n int, err error) {
 	if err != nil {
 		return
 	}
-	body, end, err := fixedBody(bs, n, length)
+	body, end, err := viewBody(bs, n, length)
 	if err != nil {
 		return nil, n, err
 	}
@@ -152,24 +160,24 @@ func (s blobView) Unmarshal(bs []byte) (v []byte, n int, err error) {
 }
 
 func (s blobView) Size(v []byte) (size int) {
-	return values.SizeByteSlice(v, s.lenSerializer)
+	return SizeByteSlice(v, s.lenSerializer)
 }
 
 func (s blobView) Skip(bs []byte) (n int, err error) {
-	return values.SkipByteSlice(s.lenSerializer, bs)
+	return SkipByteSlice(s.lenSerializer, bs)
 }
 
-type checkedBlob struct {
+type checkedViewBlob struct {
 	blobView
 	lenVl binco.Validator[int]
 }
 
-func (s checkedBlob) Unmarshal(bs []byte) (v []byte, n int, err error) {
+func (s checkedViewBlob) Unmarshal(bs []byte) (v []byte, n int, err error) {
 	length, n, err := s.lenSerializer.Unmarshal(bs)
 	if err != nil {
 		return
 	}
-	body, end, err := fixedBody(bs, n, length)
+	body, end, err := viewBody(bs, n, length)
 	if err != nil {
 		return nil, n, err
 	}
@@ -185,7 +193,7 @@ func (s checkedBlob) Unmarshal(bs []byte) (v []byte, n int, err error) {
 }
 
 // UnmarshalBudget decodes a string view, charging its body against budget.
-func (s textView) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n int, err error) {
+func (s viewText) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n int, err error) {
 	length, n, err := s.len.Unmarshal(bs)
 	if err != nil {
 		return
@@ -201,7 +209,7 @@ func (s textView) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n 
 }
 
 // SkipBudget advances over a string view, charging its body.
-func (s textView) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error) {
+func (s viewText) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error) {
 	length, n, err := s.len.Unmarshal(bs)
 	if err != nil {
 		return
@@ -213,8 +221,8 @@ func (s textView) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error)
 }
 
 // UnmarshalBudget decodes a validated string view, charging its body.
-func (s checkedText) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n int, err error) {
-	v, n, err = s.textView.UnmarshalBudget(bs, budget)
+func (s checkedViewText) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n int, err error) {
+	v, n, err = s.viewText.UnmarshalBudget(bs, budget)
 	if err != nil {
 		return
 	}
@@ -252,7 +260,7 @@ func (s blobView) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error)
 }
 
 // UnmarshalBudget decodes a validated byte-slice view, charging its body.
-func (s checkedBlob) UnmarshalBudget(bs []byte, budget *binco.Budget) (v []byte, n int, err error) {
+func (s checkedViewBlob) UnmarshalBudget(bs []byte, budget *binco.Budget) (v []byte, n int, err error) {
 	v, n, err = s.blobView.UnmarshalBudget(bs, budget)
 	if err != nil {
 		return
