@@ -5,7 +5,7 @@ import (
 	"sort"
 
 	"github.com/malivvan/binco"
-	mapopts "github.com/malivvan/binco/config/map"
+	mapopts "github.com/malivvan/binco/conf/map"
 	"github.com/malivvan/binco/varnum"
 )
 

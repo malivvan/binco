@@ -1,12 +1,12 @@
-// Package arropts provides options for the array serializer.
+// Package arropts provides options for the streaming array serializer.
 package arropts_test
 
 import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	arropts "github.com/malivvan/binco/config/array"
-	"github.com/malivvan/binco/varnum"
+	arropts "github.com/malivvan/binco/stream/conf/array"
+	wvarnum "github.com/malivvan/binco/stream/varnum"
 )
 
 func TestApply(t *testing.T) {
@@ -19,22 +19,22 @@ func TestApply(t *testing.T) {
 	)
 	o := arropts.Options[int]{}
 	arropts.Apply([]arropts.SetOption[int]{
-		arropts.WithLenSerializer[int](varnum.PositiveInt),
+		arropts.WithLenSerializer[int](wvarnum.PositiveInt),
 		arropts.WithElemValidator[int](vl),
 		nil,
 	}, &o)
 
-	if o.LenSerializer != varnum.PositiveInt {
+	if o.LenSerializer != wvarnum.PositiveInt {
 		t.Fatal("WithLenSerializer was not applied")
 	}
 	if o.ElemVl == nil {
 		t.Fatal("WithElemValidator was not applied")
 	}
-	if err := o.ElemVl.Validate(5); err != nil {
+	if err := o.ElemVl.Validate(2); err != nil {
 		t.Fatalf("validator returned %v", err)
 	}
-	if validated != 5 {
-		t.Fatalf("validator received %d, want 5", validated)
+	if validated != 2 {
+		t.Fatalf("validator received %d, want 2", validated)
 	}
 }
 

@@ -8,8 +8,8 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	sarropts "github.com/malivvan/binco/stream/config/array"
-	sstropts "github.com/malivvan/binco/stream/config/string"
+	sarropts "github.com/malivvan/binco/stream/conf/array"
+	sstropts "github.com/malivvan/binco/stream/conf/string"
 	snative "github.com/malivvan/binco/stream/direct"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wvarnum "github.com/malivvan/binco/stream/varnum"

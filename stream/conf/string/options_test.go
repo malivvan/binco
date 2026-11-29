@@ -1,11 +1,11 @@
-// Package bslopts provides options for the streaming byte slice serializer.
-package bslopts_test
+// Package stropts provides options for the streaming string serializer.
+package stropts_test
 
 import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
+	stropts "github.com/malivvan/binco/stream/conf/string"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 )
 
@@ -17,10 +17,10 @@ func TestApply(t *testing.T) {
 			return nil
 		})
 	)
-	o := bslopts.Options{}
-	bslopts.Apply([]bslopts.SetOption{
-		bslopts.WithLenSerializer(wscalar.Int),
-		bslopts.WithLenValidator(vl),
+	o := stropts.Options{}
+	stropts.Apply([]stropts.SetOption{
+		stropts.WithLenSerializer(wscalar.Int),
+		stropts.WithLenValidator(vl),
 		nil,
 	}, &o)
 
@@ -30,17 +30,17 @@ func TestApply(t *testing.T) {
 	if o.LenVl == nil {
 		t.Fatal("WithLenValidator was not applied")
 	}
-	if err := o.LenVl.Validate(5); err != nil {
+	if err := o.LenVl.Validate(9); err != nil {
 		t.Fatalf("validator returned %v", err)
 	}
-	if validated != 5 {
-		t.Fatalf("validator received %d, want 5", validated)
+	if validated != 9 {
+		t.Fatalf("validator received %d, want 9", validated)
 	}
 }
 
 func TestApplyEmpty(t *testing.T) {
-	o := bslopts.Options{}
-	bslopts.Apply(nil, &o)
+	o := stropts.Options{}
+	stropts.Apply(nil, &o)
 	if o.LenSerializer != nil || o.LenVl != nil {
 		t.Fatalf("empty Apply changed the options: %+v", o)
 	}

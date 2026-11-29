@@ -8,7 +8,7 @@ import (
 	"github.com/malivvan/binco/internal/fixedwidth"
 	"github.com/malivvan/binco/internal/streamio"
 	"github.com/malivvan/binco/stream"
-	slopts "github.com/malivvan/binco/stream/config/slice"
+	slopts "github.com/malivvan/binco/stream/conf/slice"
 	"github.com/malivvan/binco/stream/varnum"
 )
 

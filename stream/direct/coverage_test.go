@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	arropts "github.com/malivvan/binco/stream/config/array"
-	stropts "github.com/malivvan/binco/stream/config/string"
+	arropts "github.com/malivvan/binco/stream/conf/array"
+	stropts "github.com/malivvan/binco/stream/conf/string"
 	"github.com/malivvan/binco/stream/direct"
 	"github.com/malivvan/binco/stream/varnum"
 )

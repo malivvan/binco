@@ -104,7 +104,7 @@ architecture, conventions and commands.
   * [direct](#85-direct)
   * [ptrmap](#86-ptrmap)
   * [typeid](#87-typeid)
-  * [config](#88-config)
+  * [conf](#88-conf)
   * [stream](#89-stream)
 * [Cheat sheet](#9-cheat-sheet)
 * [Error reference](#10-error-reference)
@@ -923,7 +923,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/value"
-	slopts "github.com/malivvan/binco/config/slice"
+	slopts "github.com/malivvan/binco/conf/slice"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/varnum"
 )
@@ -3069,7 +3069,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/value"
-	stropts "github.com/malivvan/binco/config/string"
+	stropts "github.com/malivvan/binco/conf/string"
 )
 
 const maxLen = 10
@@ -3140,7 +3140,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/value"
-	slopts "github.com/malivvan/binco/config/slice"
+	slopts "github.com/malivvan/binco/conf/slice"
 )
 
 var (
@@ -3225,7 +3225,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/value"
-	mapopts "github.com/malivvan/binco/config/map"
+	mapopts "github.com/malivvan/binco/conf/map"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -4674,7 +4674,7 @@ package pkg
 import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/value"
-	stropts "github.com/malivvan/binco/config/string"
+	stropts "github.com/malivvan/binco/conf/string"
 	"github.com/malivvan/binco/scalar"
 )
 
@@ -5423,19 +5423,19 @@ positive. `OptionalDTMSerializer` has the same encoding and accepts zero, which 
 the reserved marker for a nil interface value; the generated interface codecs use
 it, so a nil value round-trips. The two agree on every non-zero identifier.
 
-### 8.8 config
+### 8.8 conf
 
-Each container codec has a config package. Options are function values
+Each container codec has a package under `conf`. Options are function values
 applied to an `Options` struct; `Apply` is exported so generated code and your
 own helpers can build option slices.
 
 | Package | Import alias | Options |
 |---------|--------------|---------|
-| `binco/config/array` | `arropts` | `WithLenSerializer`, `WithElemValidator` |
-| `binco/config/byte_slice` | `bslopts` | `WithLenSerializer`, `WithLenValidator` |
-| `binco/config/map` | `mapopts` | `WithLenSerializer`, `WithLenValidator`, `WithKeyValidator`, `WithValueValidator` |
-| `binco/config/slice` | `slopts` | `WithLenSerializer`, `WithLenValidator`, `WithElemValidator` |
-| `binco/config/string` | `stropts` | `WithLenSerializer`, `WithLenValidator` |
+| `binco/conf/array` | `arropts` | `WithLenSerializer`, `WithElemValidator` |
+| `binco/conf/byte_slice` | `bslopts` | `WithLenSerializer`, `WithLenValidator` |
+| `binco/conf/map` | `mapopts` | `WithLenSerializer`, `WithLenValidator`, `WithKeyValidator`, `WithValueValidator` |
+| `binco/conf/slice` | `slopts` | `WithLenSerializer`, `WithLenValidator`, `WithElemValidator` |
+| `binco/conf/string` | `stropts` | `WithLenSerializer`, `WithLenValidator` |
 
 ```go
 bounded := value.NewStringSerializer(
@@ -5450,7 +5450,7 @@ bounded := value.NewStringSerializer(
 fixedLengths := value.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
 ```
 
-The streaming tree has the same options under `binco/stream/config/*`. In both
+The streaming tree has the same options under `binco/stream/conf/*`. In both
 trees the plain constructors honour the validators, so `WithLenValidator` is never
 silently ignored.
 
@@ -5517,7 +5517,7 @@ type MarshallerTyped interface {
 ```
 
 Subpackages: `stream/varnum`, `stream/scalar`, `stream/value`, `stream/direct`,
-`stream/ptrmap`, `stream/typeid`, `stream/config/*`. `stream/direct` has no byte slice
+`stream/ptrmap`, `stream/typeid`, `stream/conf/*`. `stream/direct` has no byte slice
 codec: a wire cannot hand out a view of bytes it has not read yet, so byte slices
 go through `stream/value`.
 

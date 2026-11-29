@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	bsopts "github.com/malivvan/binco/config/byte_slice"
-	stropts "github.com/malivvan/binco/config/string"
+	bsopts "github.com/malivvan/binco/conf/byte_slice"
+	stropts "github.com/malivvan/binco/conf/string"
 	"github.com/malivvan/binco/direct"
 )
 

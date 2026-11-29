@@ -5,10 +5,10 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	bsopts "github.com/malivvan/binco/config/byte_slice"
-	mapopts "github.com/malivvan/binco/config/map"
-	slopts "github.com/malivvan/binco/config/slice"
-	stropts "github.com/malivvan/binco/config/string"
+	bsopts "github.com/malivvan/binco/conf/byte_slice"
+	mapopts "github.com/malivvan/binco/conf/map"
+	slopts "github.com/malivvan/binco/conf/slice"
+	stropts "github.com/malivvan/binco/conf/string"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varnum"
 )

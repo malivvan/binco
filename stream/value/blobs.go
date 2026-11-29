@@ -4,8 +4,8 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/internal/streamio"
 	"github.com/malivvan/binco/stream"
-	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
-	stropts "github.com/malivvan/binco/stream/config/string"
+	bslopts "github.com/malivvan/binco/stream/conf/byte_slice"
+	stropts "github.com/malivvan/binco/stream/conf/string"
 	"github.com/malivvan/binco/stream/varnum"
 )
 

@@ -47,11 +47,11 @@ var aliases = map[string]string{
 	"fldopts":  "emitter/config/field",
 	"veropts":  "emitter/config/versioned",
 	"intropts": "emitter/config/interface",
-	"arropts":  "config/array",
-	"bslopts":  "config/byte_slice",
-	"mapopts":  "config/map",
-	"slopts":   "config/slice",
-	"stropts":  "config/string",
+	"arropts":  "conf/array",
+	"bslopts":  "conf/byte_slice",
+	"mapopts":  "conf/map",
+	"slopts":   "conf/slice",
+	"stropts":  "conf/string",
 	"emitter":  "emitter",
 }
 

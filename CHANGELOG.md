@@ -36,6 +36,11 @@ from it.
 
 ### Changed
 
+- The runtime option packages moved from `config/` to `conf/` (and
+  `stream/config/` to `stream/conf/`): import
+  `github.com/malivvan/binco/conf/{array,byte_slice,map,slice,string}`. The
+  package aliases (`arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`) are
+  unchanged. The generator's option packages stay under `emitter/config/`.
 - The internal stream helper package moved from `internal/wireio` to
   `internal/streamio`. It is not public API; the exported behaviour of the
   streaming codecs is unchanged.

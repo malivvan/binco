@@ -4,7 +4,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/internal/streamio"
 	"github.com/malivvan/binco/stream"
-	stropts "github.com/malivvan/binco/stream/config/string"
+	stropts "github.com/malivvan/binco/stream/conf/string"
 	"github.com/malivvan/binco/stream/value"
 	"github.com/malivvan/binco/stream/varnum"
 )
