@@ -25,16 +25,20 @@ from it.
 - CLI flags `-logfile` (a JSON log file) and `-loglevel` (trace to disabled);
   the console output is always zerolog's console format, with colors on a
   terminal, and long flags accept both `-flag` and `--flag`.
-- `cmd/binco`, a CLI that generates serializers from `//binco:` comments
-  attached to the package clause, type declarations and struct fields. It
-  renders the usual `codegen.Generator` program, runs it, and writes
-  `binco.gen.go` in each package; `--debug` keeps the temporary program for
-  inspection. The CLI is a nested module (`cmd/go.mod`) so the library keeps its
-  no-dependency rule, and CI now tests it and publishes static binaries with
-  every release.
+- The `binco` CLI, implemented by the `cmd` package, generates serializers
+  from `//binco:` comments attached to the package clause, type declarations
+  and struct fields. It renders the usual `codegen.Generator` program, runs it,
+  and writes `binco.gen.go` in each package; `--debug` keeps the temporary
+  program for inspection. The root `main.go` is the entry point, behind a
+  `//go:build ignore` tag; build it with `go build -o binco main.go` (or
+  `make cli-build`). CI tests the CLI and publishes static binaries with every
+  release.
 
 ### Changed
 
+- The CLI is no longer a nested module: `cmd` is a normal package of the root
+  module and the root `main.go` (build-ignore) is its entry point. cobra and
+  zerolog are now dependencies of the module, imported by `cmd` alone.
 - The generator fixtures moved from `testdata/` to `internal/testdata/`, so
   every package outside `internal/` belongs to the public API.
 - The README and `binco --help` note that "binco" is short for BINary COdec.

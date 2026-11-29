@@ -194,10 +194,12 @@ described in [The wire format](#13-the-wire-format) is frozen for the v1 series.
 Release notes live in [CHANGELOG.md](./CHANGELOG.md).
 
 * Go 1.27.3 or newer.
-* The module has **no third-party dependencies**: `go.mod` requires nothing, and
-  there is no `go.sum` or `vendor` directory. The generator's import fixing and
-  path validation live in `internal/` as small local implementations that replace
-  `golang.org/x/tools` and `golang.org/x/mod` (see [`AGENTS.md`](./AGENTS.md)).
+* The **library packages have no third-party dependencies**: they import only
+  the standard library. `go.mod` requires cobra and zerolog for the `cmd` package
+  (the code-generation command) and nothing else; there is no `vendor`
+  directory. The generator's import fixing and path validation live in
+  `internal/` as small local implementations that replace `golang.org/x/tools`
+  and `golang.org/x/mod` (see [`AGENTS.md`](./AGENTS.md)).
 
 Add the import you need:
 
@@ -4944,13 +4946,15 @@ package.
 
 ### 7.11 The binco CLI
 
-`cmd/binco` is a command line front end for the generator: it reads `//binco:`
+`binco` is a command line front end for the generator: it reads `//binco:`
 comments out of your types, renders the usual `codegen.Generator` program,
-runs it, and writes `binco.gen.go` next to the package. The CLI lives in its own
-module (`cmd/go.mod`) so the library keeps its no-dependency rule.
+runs it, and writes `binco.gen.go` next to the package. The implementation is
+the `cmd` package; the repository root's `main.go` is the entry point, kept
+behind a `//go:build ignore` tag so the root package stays the library.
 
 ```bash
-go install github.com/malivvan/binco/cmd@latest
+go build -o binco main.go       # from a checkout
+go run main.go ./...            # or run it directly
 binco ./...                     # every package in the module
 binco ./pkg/people              # one package
 binco .                         # the current directory (the default)

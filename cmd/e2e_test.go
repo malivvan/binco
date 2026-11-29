@@ -1,4 +1,4 @@
-package main
+package cmd
 
 import (
 	"context"
@@ -105,10 +105,30 @@ func snapshotDir(t *testing.T, dir string) map[string]string {
 	return snapshot
 }
 
-func TestEndToEnd(t *testing.T) {
+// hostArch returns the architecture the go tool itself runs on.
+func hostArch(t *testing.T) string {
+	t.Helper()
+	out, err := exec.Command("go", "env", "GOHOSTARCH").Output()
+	if err != nil {
+		t.Fatalf("go env GOHOSTARCH: %v", err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// skipIfCrossCompiled skips the test when the test binary was built for another
+// architecture: it could compile the generated program, but not execute it.
+func skipIfCrossCompiled(t *testing.T) {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("end-to-end generation runs the go tool")
 	}
+	if host := hostArch(t); runtime.GOARCH != host {
+		t.Skipf("test binary for %s cannot run a generated program on %s", runtime.GOARCH, host)
+	}
+}
+
+func TestEndToEnd(t *testing.T) {
+	skipIfCrossCompiled(t)
 	moduleDir := newTestModule(t)
 	pkgDir := writeTestPackage(t, moduleDir)
 
@@ -193,9 +213,7 @@ func TestEndToEnd(t *testing.T) {
 }
 
 func TestEndToEndEmptyPackage(t *testing.T) {
-	if testing.Short() {
-		t.Skip("end-to-end generation runs the go tool")
-	}
+	skipIfCrossCompiled(t)
 	moduleDir := newTestModule(t)
 	pkgDir := filepath.Join(moduleDir, "empty")
 	if err := os.MkdirAll(pkgDir, 0o755); err != nil {

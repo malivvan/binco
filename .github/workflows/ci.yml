@@ -28,7 +28,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-          cache-dependency-path: go.mod
+          cache-dependency-path: go.sum
 
       - name: Check formatting
         shell: bash
@@ -81,7 +81,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-          cache-dependency-path: go.mod
+          cache-dependency-path: go.sum
 
       - name: Test
         run: go test ./...
@@ -104,7 +104,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-          cache-dependency-path: go.mod
+          cache-dependency-path: go.sum
 
       - name: Build and test-compile every target
         run: make portable
@@ -121,7 +121,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-          cache-dependency-path: go.mod
+          cache-dependency-path: go.sum
 
       - name: Install golangci-lint
         uses: golangci/golangci-lint-action@v9
@@ -148,7 +148,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-          cache-dependency-path: go.mod
+          cache-dependency-path: go.sum
 
       - name: Check documentation
         run: make doc-check
@@ -225,7 +225,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-          cache-dependency-path: go.mod
+          cache-dependency-path: go.sum
 
       # A push gets a quick smoke run; the nightly schedule runs long enough to
       # explore new inputs.
@@ -243,9 +243,10 @@ jobs:
           path: ${{ matrix.package }}/testdata/fuzz
           if-no-files-found: ignore
 
-  # The CLI is a nested module, so the root `go test ./...` does not see it.
-  # This job builds, vets and tests it on its own; the end-to-end test compiles
-  # a throwaway module against the working tree.
+  # The CLI is a normal package in the module, but the main entry point lives
+  # behind a build-ignore tag, so this job builds it explicitly and runs its
+  # vet and test targets; the end-to-end test compiles a throwaway module
+  # against the working tree.
   test-cli:
     name: Test CLI (cmd)
     runs-on: ubuntu-latest
@@ -256,9 +257,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: cmd/go.mod
+          go-version-file: go.mod
           cache: true
-          cache-dependency-path: cmd/go.mod
+          cache-dependency-path: go.sum
 
       - name: Build
         run: make cli-build
@@ -306,9 +307,9 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: cmd/go.mod
+          go-version-file: go.mod
           cache: true
-          cache-dependency-path: cmd/go.mod
+          cache-dependency-path: go.sum
 
       - name: Build every supported target
         shell: bash
@@ -320,8 +321,8 @@ jobs:
             ext=""
             [ "$goos" = "windows" ] && ext=".exe"
             name="binco_${goos}_${goarch}${ext}"
-            (cd cmd && GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 \
-              go build -trimpath -ldflags='-s -w' -o "../dist/${name}" .)
+            GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 \
+              go build -trimpath -ldflags='-s -w' -o "dist/${name}" main.go
             if [ "$goos" = "windows" ]; then
               (cd dist && zip -q "${name%.exe}.zip" "$name" && rm -f "$name")
             else

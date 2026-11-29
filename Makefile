@@ -92,12 +92,13 @@ portable:
 portable-quick:
 	$(call run-portable,1)
 
-# The CLI is a nested module (cmd/go.mod), so the targets above do not see it.
+# The CLI entry point is main.go behind a build-ignore tag, so build it by name;
+# the implementation is the normal package ./cmd, which ./... already sees.
 cli-build:
-	cd cmd && $(GO) build -o ../binco .
+	$(GO) build -o binco main.go
 
 cli-test:
-	cd cmd && $(GO) test ./...
+	$(GO) test ./cmd/
 
 cli-vet:
-	cd cmd && $(GO) vet ./...
+	$(GO) vet ./cmd/
