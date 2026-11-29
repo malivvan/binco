@@ -1017,19 +1017,23 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 		if rh, ok := h.routes[method]; ok {
 			ctx := newRequest(c, msg, rh.handlers)
 			if !rh.async {
-				ctx.Next()
-				h.OnRequestDone(ctx)
+				func() {
+					defer h.OnRequestDone(ctx)
+					ctx.Next()
+				}()
 			} else {
 				h.AsyncExecute(func() {
+					defer h.OnRequestDone(ctx)
 					ctx.Next()
-					h.OnRequestDone(ctx)
 				})
 			}
 		} else {
 			if rh, ok = h.routes[""]; ok {
 				ctx := newRequest(c, msg, rh.handlers)
-				ctx.Next()
-				h.OnRequestDone(ctx)
+				func() {
+					defer h.OnRequestDone(ctx)
+					ctx.Next()
+				}()
 			} else {
 				// No handler and no not-found route: release the message
 				// instead of leaving it to the garbage collector.
@@ -1045,10 +1049,7 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 	case CmdResponse:
 		if !msg.IsAsync() {
 			seq := msg.Seq()
-			session, ok := c.getSession(seq)
-			if ok {
-				session.done <- msg
-			} else {
+			if !c.deliverResponse(seq, msg) {
 				h.OnSessionMiss(c, msg)
 				Warn("%v OnMessage: session not exist or expired", h.LogTag())
 			}
@@ -1059,9 +1060,15 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 					ah.timer.Stop()
 				}
 				ctx := newRequest(c, msg, nil)
-				ah.handler(ctx, msg.Error())
-				putAsyncHandler(ah)
-				h.OnRequestDone(ctx)
+				func() {
+					// Release the pending handler and the request even if the
+					// user callback panics.
+					defer func() {
+						putAsyncHandler(ah)
+						h.OnRequestDone(ctx)
+					}()
+					ah.handler(ctx, msg.Error())
+				}()
 			} else {
 				h.OnSessionMiss(c, msg)
 				Warn("%v OnMessage: async handler not exist or expired", h.LogTag())
@@ -1146,6 +1153,11 @@ func (h *handler) EnablePool(enable bool) {
 		h.HandleMessageDone(func(c *Client, m *Message) {
 			m.Release()
 		})
+		// Every message that cannot be delivered must go through
+		// OnMessageDone as well; the wrappers below add that release.
+		h.HandleOverstock(nil)
+		h.HandleMessageDropped(nil)
+		h.HandleSessionMiss(func(c *Client, m *Message) {})
 	} else {
 		h.HandleMalloc(func(size int) []byte {
 			return make([]byte, size)
@@ -1156,6 +1168,9 @@ func (h *handler) EnablePool(enable bool) {
 		h.HandleFree(func(buf []byte) {})
 		h.HandleRequestDone(func(ctx *Request) {})
 		h.HandleMessageDone(func(c *Client, m *Message) {})
+		h.onOverstock = nil
+		h.onMessageDropped = nil
+		h.onSessionMiss = nil
 	}
 }
 

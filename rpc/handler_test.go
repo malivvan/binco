@@ -536,6 +536,19 @@ func TestHandler_EnablePool(t *testing.T) {
 		t.Fatal("OnMessageDone should release the Message")
 	}
 
+	// Every undeliverable message goes through OnMessageDone too.
+	for name, deliver := range map[string]func(*Message){
+		"overstock": func(m *Message) { h.OnOverstock(nil, m) },
+		"dropped":   func(m *Message) { h.OnMessageDropped(nil, m) },
+		"session":   func(m *Message) { h.OnSessionMiss(nil, m) },
+	} {
+		msg = newMessage(CmdRequest, "m", "x", false, false, 1, h, nil)
+		deliver(msg)
+		if msg.Buffer != nil {
+			t.Fatalf("%s should release the Message", name)
+		}
+	}
+
 	h.EnablePool(false)
 	if b := h.Append(h.Malloc(1), 'x'); len(b) != 2 {
 		t.Fatalf("Append = %v", b)

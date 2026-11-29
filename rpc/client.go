@@ -1078,11 +1078,23 @@ func (c *Client) deleteSession(seq uint64) *rpcSession {
 	return session
 }
 
-func (c *Client) getSession(seq uint64) (*rpcSession, bool) {
+// deliverResponse hands msg to the pending blocking call for seq. It returns
+// false when the call is gone, or when its single response slot is already
+// full. Delivery holds the Client mutex, so clearSession cannot close the
+// channel underneath a sender.
+func (c *Client) deliverResponse(seq uint64, msg *Message) bool {
 	c.mux.Lock()
-	session, ok := c.sessionMap[seq]
-	c.mux.Unlock()
-	return session, ok
+	defer c.mux.Unlock()
+	sess, ok := c.sessionMap[seq]
+	if !ok {
+		return false
+	}
+	select {
+	case sess.done <- msg:
+		return true
+	default:
+		return false
+	}
 }
 
 // clearSession fails all pending calls by closing their done channels.
