@@ -8,7 +8,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/gen"
-	"github.com/malivvan/binco/internal/test"
+	"github.com/malivvan/binco/gen/test"
 )
 
 // registerAny declares the union the empty interface dispatches over.

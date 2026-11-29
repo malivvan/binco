@@ -87,8 +87,8 @@ exclude the nested `cmd/` module - use the `cli-*` targets.
 ├── budget.go, schema.go, pointer.go
 ├── varint/, fixed/, value/
 ├── wire/              wire counterparts and wire helpers
-├── gen/                 generator API, options, scanner, specs, builder, templates
-├── internal/            shared implementation and test fixtures
+├── gen/                 generator API, options, pipeline stages, templates, fixtures
+├── internal/            shared implementation (internal/ only)
 ├── cmd/                 CLI in a nested Go module
 ├── binco.go             build-ignored docs/example tooling
 ├── Makefile             build, test and release entry points
@@ -230,7 +230,10 @@ import it.
 | Package | Responsibility | Shared by |
 |---------|----------------|-----------|
 | `internal` | little-endian byte and wire coding, the bulk-copy decision, bounded wire reads, generated-import pruning and module-path validation | the codecs and `gen` |
-| `internal/test` | fixture types used by the generator and codec tests | `gen` tests |
+
+`gen/test` holds the fixture types the generator tests reflect over; it is a
+normal (importable) package, so the generated-code test can name its types from
+the temporary module it builds.
 
 ## 5. Errors and panics
 
@@ -306,28 +309,29 @@ The format is specified in README §13. Repository-side rules:
 ```
 Add*/Register*  ──► build.go ──► Specification ──► text/template ──► internal ──► Generate
       │                ▲
-      │                └── scan.go + typename_*.go + classify.go + convert.go
+      │                └── scan.go + type.go + classify.go + convert.go
       └── records queued work, foreign types, anonymous serializers, id groups
 ```
 
 | File / package | Responsibility |
 |----------------|----------------|
-| `generator.go` | public API, queue, identifier resolution, rendering, `Generate` |
+| `gen.go` | package doc, public API, queue, identifier resolution, rendering, `Generate` |
 | `names.go` | naming (`FooBinco`, `FooTypedBinco`, `FooType`, schema constant), type→codec mapping (`Of`), name-collision detection |
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
-| `templates/*.tmpl` | the emitted source |
-| `options*.go` | the six option groups and the types they set (`GeneratorOptions`, `TypeOptions`, ...) |
+| `res/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `type_ids`, `anon_serializers` for the parts of the file itself |
+| `options.go` | the six option groups and the types they set (`GeneratorOptions`, `TypeOptions`, ...) |
 | `spec.go` | the specifications the templates render |
-| `build*.go` | reflect type → specification, validation of the registration |
+| `build.go` | reflect type → specification, registration errors, validators, anonymous collections, keyword encoding |
 | `convert.go` | complete name ⇄ full name ⇄ relative name; records referenced packages |
-| `scan*.go` | decomposes type-name strings; does not use reflect |
-| `typename_*.go` | name types and their parsing |
+| `scan.go` | decomposes type-name strings; does not use reflect |
+| `type.go` | name types and their parsing |
 | `classify.go` | type predicates (is it defined, a struct, an interface, a primitive, ...) |
+| `test/` | fixture types the generator tests reflect over |
 
 ### Import handling
 
-The import block has two sources: the fixed superset in `templates/imports.tmpl`
+The import block has two sources: the fixed superset in `res/imports.tmpl`
 (the codec packages, `fmt`, `reflect`) and the packages the converter resolved
 while building types (`TypeNameConverter.Imports`). `internal.Process` then removes
 unused entries, deduplicates by path (keeping an explicit alias) and formats the
@@ -421,8 +425,10 @@ Every target asserts the same properties: arbitrary bytes never panic, the consu
 count stays inside the input, `Skip` matches `Unmarshal`, and a decoded value
 round-trips with an exact `Size`. The container targets and the zero-copy
 `value` targets run under a memory limit, so an allocation regression fails
-instead of killing the runner. Crashers land in `<package>/testdata/fuzz/<target>` - commit
-them as seeds (one is already committed under `varint/testdata/fuzz`).
+instead of killing the runner. The fuzzer writes a crasher to
+`<package>/testdata/fuzz/<target>`; commit it as a seed. The sample crasher kept in
+`varint/test/fuzz` predates that layout, so its bytes are also a seed in
+`FuzzUnmarshal` - Go only loads the corpus from `testdata/fuzz`.
 
 ### Portability
 

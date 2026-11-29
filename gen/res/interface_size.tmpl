@@ -1,0 +1,24 @@
+{{/* gen.InterfaceType */}}
+{{- $v := Serializer.Val . }}
+if err := s.depth.Enter(); err != nil {
+	panic(err)
+}
+defer s.depth.Leave()
+if {{ $v }} == nil {
+	return 1
+}
+{{- if .Iops.Marshaller }}
+	if m, ok := {{ $v }}.({{ Tmpl.ModImportName .Gops }}.MarshallerTyped); ok {
+		return m.SizeTypedBinco()
+	}
+	panic(fmt.Sprintf("%v doesn't implement the {{ Tmpl.ModImportName .Gops }}.MarshallerTyped interface", reflect.TypeOf({{ $v }})))
+{{- else }}
+	switch t := {{ $v }}.(type) {
+	{{- range $e := .Impls }}
+		case {{ Serializer.RelName $e }}:
+			return {{ Serializer.TypedVar $e }}.Size(t)
+	{{- end }}
+		default:
+			panic(fmt.Sprintf(binco.ErrorPrefix+"unexpected %v type", t))
+	}
+{{- end }}

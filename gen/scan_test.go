@@ -1,7 +1,9 @@
 package gen_test
 
 import (
+	"errors"
 	"github.com/malivvan/binco/gen"
+	"strings"
 	"testing"
 )
 
@@ -173,5 +175,180 @@ func TestParseContainerType(t *testing.T) {
 	}
 	if _, _, _, _, ok := gen.ParseContainerType(gen.FullName("int")); ok {
 		t.Fatal("a primitive was parsed as a container")
+	}
+}
+
+// failingOp fails when it meets a type whose name contains failOn, or on the
+// callAt-th call when callAt is not zero.
+type failingOp struct {
+	failOn string
+	callAt int
+	calls  int
+	err    error
+}
+
+func (o *failingOp) ProcessType(t gen.TypeInfo[gen.CompleteName], tops gen.TypeOptions) error {
+	o.calls++
+	if o.callAt > 0 && o.calls == o.callAt {
+		return o.err
+	}
+	if o.failOn != "" && strings.Contains(string(t.Name), o.failOn) {
+		return o.err
+	}
+	return nil
+}
+func (o *failingOp) ProcessLeftSquare()  {}
+func (o *failingOp) ProcessComma()       {}
+func (o *failingOp) ProcessRightSquare() {}
+
+// TestScanPropagatesOpErrors checks that an error from any level of a name stops
+// the scan and is returned unchanged.
+func TestScanPropagatesOpErrors(t *testing.T) {
+	boom := errors.New("boom")
+	cases := []struct {
+		name   string
+		cfg    gen.Config
+		scan   gen.CompleteName
+		failOn string
+		callAt int
+	}{
+		{"container", gen.Config{}, "[]example.com/p.Foo", "Foo", 0},
+		// A map reports its key and its element in one type name, so the key
+		// error is reached by failing on the second type the scan reports.
+		{"container key", gen.Config{}, "map[example.com/p.Key]example.com/p.Value", "", 2},
+		{"defined", gen.Config{}, "example.com/p.Foo", "Foo", 0},
+		{"type parameter", gen.Config{}, "example.com/p.Gen[example.com/p.Param]", "Param", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			op := &failingOp{failOn: tc.failOn, callAt: tc.callAt, err: boom}
+			if err := gen.Scan(tc.cfg, tc.scan, op, gen.TypeOptions{}); !errors.Is(err, boom) {
+				t.Fatalf("Scan(%q) = %v, want %v", tc.scan, err, boom)
+			}
+		})
+	}
+}
+
+// countingOp records how many types it saw.
+type countingOp struct{ types int }
+
+func (o *countingOp) ProcessType(t gen.TypeInfo[gen.CompleteName], tops gen.TypeOptions) error {
+	o.types++
+	return nil
+}
+func (o *countingOp) ProcessLeftSquare()  {}
+func (o *countingOp) ProcessComma()       {}
+func (o *countingOp) ProcessRightSquare() {}
+
+// TestWithoutParamsSkipsTypeParameters checks the config flag that ignores the
+// parameters of a generic name.
+func TestWithoutParamsSkipsTypeParameters(t *testing.T) {
+	with := &countingOp{}
+	if err := gen.Scan(gen.Config{}, "example.com/p.Gen[example.com/p.Param]", with, gen.TypeOptions{}); err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	without := &countingOp{}
+	if err := gen.Scan(gen.Config{WithoutParams: true}, "example.com/p.Gen[example.com/p.Param]", without, gen.TypeOptions{}); err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	if without.types >= with.types {
+		t.Fatalf("WithoutParams saw %d types, with parameters %d", without.types, with.types)
+	}
+}
+
+func TestParseMap(t *testing.T) {
+	tests := []struct {
+		name string
+		in   gen.FullName
+		ok   bool
+		key  gen.FullName
+		elem gen.FullName
+	}{
+		{"map", "map[string]int", true, "string", "int"},
+		{"pointer to map", "*map[string][]int", true, "string", "[]int"},
+		{"nested key", "map[[2]int]pkg.A", true, "[2]int", "pkg.A"},
+		{"not a map", "pkg.Type", false, "", ""},
+		{"unbalanced", "map[string", false, "", ""},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			info, key, elem, ok := gen.ContainerName[gen.FullName](tc.in).ParseMap()
+			if ok != tc.ok {
+				t.Fatalf("ParseMap(%q) ok = %v, want %v", tc.in, ok, tc.ok)
+			}
+			if !ok {
+				return
+			}
+			if key != tc.key || elem != tc.elem {
+				t.Fatalf("ParseMap(%q) = (%q, %q), want (%q, %q)",
+					tc.in, key, elem, tc.key, tc.elem)
+			}
+			if info.KeyType != tc.key || info.ElemType != tc.elem {
+				t.Fatalf("ParseMap(%q) info = %+v", tc.in, info)
+			}
+		})
+	}
+}
+
+func TestScanNestedParams(t *testing.T) {
+	r := &recorder[gen.FullName]{}
+	if err := gen.Scan(gen.Config{}, "pkg.Type[[]int, map[string]int]", r,
+		gen.TypeOptions{}); err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	if r.events[0] != "type:Type" {
+		t.Fatalf("first event = %q, want the outer type", r.events[0])
+	}
+	if len(r.infos) < 4 {
+		t.Fatalf("parameters were not scanned: %d types, events %q", len(r.infos), events(r.events))
+	}
+}
+
+func TestScanWithoutParamsSkipsNestedParams(t *testing.T) {
+	r := &recorder[gen.FullName]{}
+	if err := gen.Scan(gen.Config{WithoutParams: true},
+		"pkg.Type[[]int, map[string]int]", r, gen.TypeOptions{}); err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	if got, want := events(r.events), "type:Type"; got != want {
+		t.Fatalf("events = %q, want %q", got, want)
+	}
+	if len(r.infos) != 1 {
+		t.Fatalf("parameters were scanned: %d types", len(r.infos))
+	}
+}
+
+func TestParseAnyType(t *testing.T) {
+	tests := []struct {
+		name  gen.FullName
+		ok    bool
+		stars string
+	}{
+		{"any", true, ""},
+		{"*any", true, "*"},
+		{"interface{}", true, ""},
+		{"interface {}", true, ""},
+		{"*interface{}", true, "*"},
+		{"anything", false, ""},
+		{"pkg.any", false, ""},
+		{"", false, ""},
+	}
+	for _, tc := range tests {
+		t.Run(string(tc.name), func(t *testing.T) {
+			info, ok := gen.ParseAnyType(tc.name)
+			if ok != tc.ok {
+				t.Fatalf("ParseAnyType(%q) ok = %v, want %v", tc.name, ok, tc.ok)
+			}
+			if !ok {
+				return
+			}
+			if info.Name != gen.TypeName("any") || info.Kind != gen.KindAny {
+				t.Fatalf("ParseAnyType(%q) = %+v", tc.name, info)
+			}
+			if info.Stars != tc.stars {
+				t.Fatalf("ParseAnyType(%q) Stars = %q, want %q", tc.name, info.Stars, tc.stars)
+			}
+		})
 	}
 }

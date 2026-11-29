@@ -1,0 +1,30 @@
+{{/* gen.VersionedType */}}
+{{- $v := Serializer.Val . }}
+{{- $fulp := Tmpl.UnmarshalLastParam true .Gops }}
+{{- $ulp := Tmpl.UnmarshalLastParam false .Gops }}
+typ, n, err := value.TypeID.Unmarshal({{ $fulp }})
+if err != nil {
+	return
+}
+var n1 int
+switch typ {
+{{- range $i, $e := .Versions }}
+    {{- $vopt := index $.Vops.Versions $i }}
+	case {{ Serializer.TypeVar $e }}:
+		var tmp {{ Serializer.RelName $e }}
+		tmp, n1, err = {{ Serializer.TypedVar $e }}.UnmarshalData({{ $ulp }})
+		n += n1
+		if err != nil {
+			return
+		}
+        {{- if ne $vopt.Migration "" }}
+		{{ $v }} = {{ $vopt.Migration }}(tmp)
+        {{- else }}
+		{{ $v }} = {{ Serializer.RelName $.FullName }}(tmp)
+        {{- end }}
+{{- end }}
+	default:
+		err = binco.NewUnexpectedTypeError(typ)
+		return
+}
+return

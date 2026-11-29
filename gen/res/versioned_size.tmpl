@@ -1,0 +1,10 @@
+{{/* gen.VersionedType */}}
+{{- $val := Serializer.Val . }}
+{{- $curr := "" }}
+{{- range $i, $e := .Versions }}
+    {{- $vopt := index $.Vops.Versions $i }}
+    {{- if eq $vopt.Migration "" }}
+        {{- $curr = $e }}
+    {{- end }}
+{{- end }}
+return {{ Serializer.TypedVar $curr }}.Size({{ Serializer.RelName $curr }}({{ $val }}))

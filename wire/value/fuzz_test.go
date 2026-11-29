@@ -1,18 +1,15 @@
-//go:build fuzz
-
 package value_test
 
 import (
 	"bytes"
 	"fmt"
-	"reflect"
-	"testing"
-
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	"github.com/malivvan/binco/wire/fixed"
-	"github.com/malivvan/binco/wire/value"
-	"github.com/malivvan/binco/wire/varint"
+	wfixed "github.com/malivvan/binco/wire/fixed"
+	wvalue "github.com/malivvan/binco/wire/value"
+	wvarint "github.com/malivvan/binco/wire/varint"
+	"reflect"
+	"testing"
 )
 
 // maxFuzzLength bounds every decoded length. Without a bound, a fuzzed length
@@ -20,10 +17,10 @@ import (
 const maxFuzzLength = 1 << 12
 
 var (
-	fuzzString    wire.Serializer[string]      = value.NewStringSerializer(value.WithStringLenValidator(lengthLimit()))
-	fuzzByteSlice wire.Serializer[[]byte]      = value.NewByteSliceSerializer(value.WithBytesLenValidator(lengthLimit()))
-	fuzzSlice     wire.Serializer[[]int]       = value.NewSliceSerializer(varint.Int, value.WithSliceLenValidator[int](lengthLimit()))
-	fuzzMap       wire.Serializer[map[int]int] = value.NewMapSerializer(varint.Int, varint.Int, value.WithMapLenValidator[int, int](lengthLimit()))
+	fuzzString    wire.Serializer[string]      = wvalue.NewStringSerializer(wvalue.WithStringLenValidator(lengthLimit()))
+	fuzzByteSlice wire.Serializer[[]byte]      = wvalue.NewByteSliceSerializer(wvalue.WithBytesLenValidator(lengthLimit()))
+	fuzzSlice     wire.Serializer[[]int]       = wvalue.NewSliceSerializer(wvarint.Int, wvalue.WithSliceLenValidator[int](lengthLimit()))
+	fuzzMap       wire.Serializer[map[int]int] = wvalue.NewMapSerializer(wvarint.Int, wvarint.Int, wvalue.WithMapLenValidator[int, int](lengthLimit()))
 )
 
 func lengthLimit() binco.Validator[int] {
@@ -112,7 +109,7 @@ func FuzzArray(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	ser := value.NewArraySerializer[[2]int, int](fixed.Int)
+	ser := wvalue.NewArraySerializer[[2]int, int](wfixed.Int)
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		v, n, err := ser.Unmarshal(bytes.NewReader(bs))
 		if n < 0 || n > len(bs) {
@@ -145,7 +142,7 @@ func FuzzPointer(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
-		ser := value.WrapPointer(pm, rpm, value.PointerSerializer(pm, rpm, varint.Int))
+		ser := wvalue.WrapPointer(pm, rpm, wvalue.PointerSerializer(pm, rpm, wvarint.Int))
 		_, n, err := ser.Unmarshal(bytes.NewReader(bs))
 		if n < 0 || n > len(bs) {
 			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
@@ -168,8 +165,8 @@ func FuzzPointerSlice(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
-		el := value.PointerSerializer(pm, rpm, varint.Int)
-		ser := value.WrapPointer(pm, rpm, value.NewSliceSerializer(el))
+		el := wvalue.PointerSerializer(pm, rpm, wvarint.Int)
+		ser := wvalue.WrapPointer(pm, rpm, wvalue.NewSliceSerializer(el))
 		_, n, err := ser.Unmarshal(bytes.NewReader(bs))
 		if n < 0 || n > len(bs) {
 			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
@@ -218,4 +215,46 @@ func checkCodec[T any](t *testing.T, name string, ser wire.Serializer[T],
 	if !reflect.DeepEqual(v, v2) {
 		t.Fatalf("%s: round-trip value %v != %v", name, v, v2)
 	}
+}
+
+// FuzzType decodes arbitrary bytes as a type identifier: an overlong or zero
+// value must be rejected rather than wrapped.
+func FuzzType(f *testing.F) {
+	for _, seed := range [][]byte{{}, {0}, {1}, {3}, {0x80}, {0x80, 0x01}} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		typ, n, err := wvalue.TypeID.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		if err == nil && typ == 0 {
+			t.Fatalf("non-positive identifier %d", typ)
+		}
+		if err == nil {
+			if skipN, skipErr := wvalue.TypeID.Skip(wire.NewReader(bytes.NewReader(bs))); skipErr != nil || skipN != n {
+				t.Fatalf("Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
+			}
+		}
+	})
+}
+
+// FuzzTyped decodes arbitrary bytes as a typed payload and checks that a foreign
+// identifier is rejected instead of being decoded as data.
+func FuzzTyped(f *testing.F) {
+	for _, seed := range [][]byte{{}, {0}, {1}, {7, 2}, {7}, {8, 2}, {7, 0x80}} {
+		f.Add(seed)
+	}
+	ser := wvalue.NewTypedSerializer[binco.Type](7, wvalue.TypeID)
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		_, n, err := ser.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		if err == nil {
+			if skipN, skipErr := ser.Skip(wire.NewReader(bytes.NewReader(bs))); skipErr != nil || skipN != n {
+				t.Fatalf("Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
+			}
+		}
+	})
 }

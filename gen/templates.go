@@ -166,14 +166,18 @@ var (
 )
 
 // The names of the embedded templates.
+//
+// A template is named after the Go declaration it renders: <subject>_serializer
+// for a whole serializer, <subject>_<method> for one method of one, and
+// <file-part> for the pieces of the generated file itself.
 const (
-	definedTypeSerializerTmpl = "serializer_defined_type.tmpl"
-	structSerializerTmpl      = "serializer_struct.tmpl"
-	typedSerializerTmpl       = "serializer_typed.tmpl"
-	interfaceSerializerTmpl   = "serializer_interface.tmpl"
-	versionedSerializerTmpl   = "serializer_versioned.tmpl"
-	packageTmpl               = "package.tmpl"
-	importsTmpl               = "imports.tmpl"
-	anonDefinitionsTmpl       = "anon_definitions.tmpl"
-	typeDefinitionTmpl        = "type_definition.tmpl"
+	packageTmpl             = "package.tmpl"
+	importsTmpl             = "imports.tmpl"
+	typeIDsTmpl             = "type_ids.tmpl"
+	anonSerializersTmpl     = "anon_serializers.tmpl"
+	definedSerializerTmpl   = "defined_serializer.tmpl"
+	structSerializerTmpl    = "struct_serializer.tmpl"
+	typedSerializerTmpl     = "typed_serializer.tmpl"
+	interfaceSerializerTmpl = "interface_serializer.tmpl"
+	versionedSerializerTmpl = "versioned_serializer.tmpl"
 )
