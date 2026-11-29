@@ -9,6 +9,13 @@ from it.
 
 ### Changed
 
+- The documentation and README-example tooling moved from the
+  `internal/doccheck` and `internal/docexamples` packages into a single
+  build-ignored `main.go`; `make doc-check` and `make examples` run it with
+  `go run main.go ...`.
+
+### Changed
+
 - Test files with more than one underscore were merged into the matching
   `*_test.go` file (or renamed to a single-underscore name), reducing the number
   of test files without changing coverage. `TestBigEndianHost` now skips on

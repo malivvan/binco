@@ -3,6 +3,7 @@ package binco_test
 import (
 	"bytes"
 	"errors"
+	"os/exec"
 	"testing"
 
 	"github.com/malivvan/binco"
@@ -275,4 +276,16 @@ func TestDepthCounterType(t *testing.T) {
 		t.Fatalf("Enter over limit = %v", err)
 	}
 	d.Leave()
+}
+
+func TestToolingCommands(t *testing.T) {
+	if testing.Short() {
+		t.Skip("tooling commands run the go tool")
+	}
+	for _, command := range []string{"doc-check", "examples"} {
+		cmd := exec.Command("go", "run", "main.go", command)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v\n%s", command, err, out)
+		}
+	}
 }

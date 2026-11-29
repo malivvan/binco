@@ -141,6 +141,7 @@ it, and delete it if a stray copy is left behind.
 ├── emitter/            the generator: API, spec model, builder, templates, scanner
 ├── cmd/                the binco CLI: a nested module (cmd/go.mod)
 ├── internal/           shared implementation details (see §4.6)
+├── main.go             build-ignored documentation/example tooling
 ├── Makefile            build/test/cover/lint entry points
 └── .github/workflows/  CI
 ```
@@ -298,7 +299,6 @@ import it.
 | `streamio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
 | `importfix` | prunes unused imports, dedupes, groups, gofmts | `emitter` |
 | `modpath` | module and import path validation | `emitter/typename`, `emitter/config/gen` |
-| `doccheck` | the README/AGENTS consistency checks behind `make doc-check` | the docs test |
 | `testdata` | fixture types used by the generator and codec tests | `emitter` tests |
 
 ## 5. Errors and panics
@@ -536,9 +536,9 @@ row when you add a codec family.
 `make examples` compiles and runs every complete `package main` program in
 README §3/§6 (and any other section), compares the output when the README states
 it, and skips the blocks that are one file of a multi-file example or a snippet
-via an explicit allowlist in `internal/docexamples`.
+via an explicit allowlist in `main.go`.
 
-`internal/doccheck` (run by `make doc-check`; the `Docs` CI job and the normal
+`make doc-check` (the build-ignored `main.go`; the `Docs` CI job and the normal
 test suite) verifies that the two documents match the code:
 
 * every internal link in README.md resolves to a heading;

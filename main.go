@@ -1,21 +1,17 @@
-// Package doccheck verifies that README.md and AGENTS.md match the repository.
+//go:build ignore
+
+// Command tooling runs the repository's documentation checks and README
+// example programs.
 //
-// The checks are mechanical so that documentation drift fails CI instead of
-// surviving until a user hits it:
-//
-//   - every internal link (](#anchor)) resolves to a heading;
-//   - every package.Symbol mentioned in either file is exported by that package
-//     (looked up with go doc);
-//   - README section and subsection numbers are sequential, and the table of
-//     contents lists exactly those headings, in order;
-//   - every "README §N" reference in AGENTS.md names an existing section;
-//   - none of the retired names in retiredNames appears.
-//
-// The test in this package runs it through "make doc-check"; the Docs CI job
-// and the normal test suite run the same test.
-package doccheck
+// It is a build-ignored tool: run it with `go run main.go doc-check` or
+// `go run main.go examples`. Keeping the tooling in one file keeps the library
+// packages free of command code while `make doc-check` and `make examples` stay
+// the public entry points.
+package main
 
 import (
+	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -24,6 +20,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // aliases maps the import aliases the documentation uses to package directories.
@@ -409,4 +406,213 @@ func checkRetired(text, name string) []string {
 func atoi(s string) int {
 	n, _ := strconv.Atoi(s)
 	return n
+}
+
+// Block is one fenced code block in README.md.
+type Block struct {
+	Heading string
+	Lang    string
+	Code    string
+	Start   int // 1-based line of the first code line
+	End     int // 1-based line of the closing fence
+	Output  string
+	Key     string // heading#index-within-heading
+}
+
+// FullProgram reports whether the block is a complete package main.
+func (b Block) FullProgram() bool {
+	return b.Lang == "go" && strings.Contains(b.Code, "package main") &&
+		strings.Contains(b.Code, "func main()")
+}
+
+var blockHeadingRE = regexp.MustCompile(`^(#{2,3}) (.+)$`)
+
+// Parse extracts the fenced blocks and their headings from README.md.
+func Parse(readme []byte) []Block {
+	lines := strings.Split(string(readme), "\n")
+	var (
+		heading string
+		blocks  []Block
+		inFence bool
+		lang    string
+		start   int
+		code    []string
+	)
+	for i, line := range lines {
+		if !inFence {
+			if m := blockHeadingRE.FindStringSubmatch(line); m != nil {
+				heading = m[2]
+			}
+			if strings.HasPrefix(line, "```") {
+				inFence = true
+				lang = strings.TrimSpace(line[3:])
+				start = i + 2 // 1-based line after the fence
+				code = code[:0]
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "```") {
+			inFence = false
+			blocks = append(blocks, Block{
+				Heading: heading, Lang: lang, Code: strings.Join(code, "\n"),
+				Start: start, End: i + 1,
+			})
+			continue
+		}
+		code = append(code, line)
+	}
+	// Pair each Go block with the text block that follows an "Output:" line.
+	for i := 0; i+1 < len(blocks); i++ {
+		if blocks[i].Lang != "go" || blocks[i+1].Lang != "text" {
+			continue
+		}
+		between := strings.Join(lines[blocks[i].End:blocks[i+1].Start-1], "\n")
+		if strings.Contains(between, "Output:") {
+			blocks[i].Output = blocks[i+1].Code
+		}
+	}
+	counts := map[string]int{}
+	for i := range blocks {
+		key := fmt.Sprintf("%s#%d", blocks[i].Heading, counts[blocks[i].Heading])
+		counts[blocks[i].Heading]++
+		blocks[i].Key = key
+	}
+	return blocks
+}
+
+// NormalizeOutput trims trailing spaces on every line and the final newlines.
+func NormalizeOutput(s string) string {
+	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	for i := range lines {
+		lines[i] = strings.TrimRight(lines[i], " \t")
+	}
+	return strings.TrimRight(strings.Join(lines, "\n"), "\n")
+}
+
+var notStandalone = map[string]string{
+	"6.3 Structs by hand#2":                  "uses Foo/FooSerializer defined in preceding snippets",
+	"6.5 Collections#0":                      "the block is an expression fragment wrapped in main by the README",
+	"6.5 Collections#2":                      "the block is an expression fragment wrapped in main by the README",
+	"6.5 Collections#4":                      "the block is an expression fragment wrapped in main by the README",
+	"6.7 Shared pointers and identity#3":     "uses the Person type defined in a preceding snippet",
+	"6.8 Cycles linked lists trees graphs#3": "uses LinkedList defined in a preceding snippet",
+	"6.8 Cycles linked lists trees graphs#9": "uses NewGraph defined in a preceding snippet",
+	"6.9 Polymorphism with interfaces#3":     "uses Foo/Bar defined in preceding snippets",
+	"6.9 Polymorphism with interfaces#7":     "uses the interface dispatcher generated in a preceding snippet",
+	"6.10 Versioning and migration#4":        "uses versioned type declarations defined in preceding snippets",
+	"6.11 Streaming protocols#1":             "uses the message types defined in preceding snippets",
+	"6.14 Zero-copy hot paths#0":             "uses a preceding defined-type snippet",
+	"6.15 Custom codecs#7":                   "uses FooTypedSerializer defined in a preceding snippet",
+	"7.1 Getting started#2":                  "one file of a multi-file example",
+	"7.1 Getting started#4":                  "one file of a multi-file example",
+	"7.5 Serialization options#3":            "one file of a multi-file example",
+	"7.5 Serialization options#5":            "one file of a multi-file example",
+}
+
+// runDocCheck reports every README/AGENTS inconsistency.
+func runDocCheck(root string) error {
+	problems, packages, err := Check(root)
+	if err != nil {
+		return err
+	}
+	for _, problem := range problems {
+		fmt.Fprintln(os.Stderr, problem)
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf("%d documentation problem(s)", len(problems))
+	}
+	fmt.Printf("doccheck: %d packages, README.md and AGENTS.md are consistent\n", packages)
+	return nil
+}
+
+// runExamples compiles and runs every complete README program.
+func runExamples(root string) error {
+	readme, err := os.ReadFile(filepath.Join(root, "README.md"))
+	if err != nil {
+		return err
+	}
+	blocks := Parse(readme)
+	seen := map[string]bool{}
+	for _, b := range blocks {
+		if !b.FullProgram() {
+			continue
+		}
+		if reason, ok := notStandalone[b.Key]; ok {
+			seen[b.Key] = true
+			if reason == "" {
+				return fmt.Errorf("%s: allowlist reason is empty", b.Key)
+			}
+			continue
+		}
+		out, err := runProgram(root, b)
+		if err != nil {
+			return fmt.Errorf("%s: %w", b.Key, err)
+		}
+		if b.Output != "" {
+			if got, want := NormalizeOutput(out), NormalizeOutput(b.Output); got != want {
+				return fmt.Errorf("%s: output mismatch\n--- got ---\n%s\n--- want ---\n%s", b.Key, got, want)
+			}
+		}
+		fmt.Printf("example %s: ok\n", b.Key)
+	}
+	for key := range notStandalone {
+		if !seen[key] {
+			return fmt.Errorf("allowlist entry %q does not match a full program block", key)
+		}
+	}
+	return nil
+}
+
+// runProgram builds and runs one README program in a temporary module.
+func runProgram(root string, b Block) (string, error) {
+	dir, err := os.MkdirTemp("", "binco-readme-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+	gomod := "module example.com/readme\n\ngo 1.27.3\n\n" +
+		"require github.com/malivvan/binco v0.0.0\n\n" +
+		"replace github.com/malivvan/binco => " + root + "\n"
+	if err = os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		return "", err
+	}
+	if err = os.WriteFile(filepath.Join(dir, "main.go"), []byte(b.Code+"\n"), 0o644); err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", "run", ".")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOPROXY=off")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err = cmd.Run(); err != nil {
+		return "", fmt.Errorf("did not run: %w\n%s", err, stderr.String())
+	}
+	return stdout.String(), nil
+}
+
+func main() {
+	root, err := FindRoot()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tooling:", err)
+		os.Exit(1)
+	}
+	cmd := "doc-check"
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
+	}
+	switch cmd {
+	case "doc-check", "docs":
+		err = runDocCheck(root)
+	case "examples":
+		err = runExamples(root)
+	default:
+		err = fmt.Errorf("unknown command %q; use doc-check or examples", cmd)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tooling:", err)
+		os.Exit(1)
+	}
 }
