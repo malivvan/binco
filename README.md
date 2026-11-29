@@ -99,8 +99,7 @@ conventions and commands if you are changing the library itself.
   * [scalar](#83-scalar)
   * [values](#84-values)
   * [type identifiers](#85-type-identifiers)
-  * [config](#86-config)
-  * [wire](#87-wire)
+  * [wire](#86-wire)
 * [Cheat sheet](#9-cheat-sheet)
 * [Error reference](#10-error-reference)
 * [Correctness guarantees and security](#11-correctness-guarantees-and-security)
@@ -5460,43 +5459,12 @@ serializer.SkipData(bs []byte) (int, error)
 `values.TypedSerializer[T]` itself implements `binco.Serializer[T]`, so it drops into any position
 where a codec is expected, including inside slices and maps.
 
-`TypeSerializer` rejects a zero identifier because an identifier on the wire is
-positive. `OptionalTypeSerializer` has the same encoding and accepts zero, which is
+`values.TypeID` rejects a zero identifier because an identifier on the wire is
+positive. `values.OptionalTypeID` has the same encoding and accepts zero, which is
 the reserved marker for a nil interface value; the generated interface codecs use
 it, so a nil value round-trips. The two agree on every non-zero identifier.
 
-### 8.6 config
-
-Each container codec has a package under `config`. Options are function values
-applied to an `Options` struct; `Apply` is exported so generated code and your
-own helpers can build option slices.
-
-| Package | Import alias | Options |
-|---------|--------------|---------|
-| `binco/config/array` | `arropts` | `WithLenSerializer`, `WithElemValidator` |
-| `binco/config/bytes` | `bslopts` | `WithLenSerializer`, `WithLenValidator` |
-| `binco/config/map` | `mapopts` | `WithLenSerializer`, `WithLenValidator`, `WithKeyValidator`, `WithValueValidator` |
-| `binco/config/slice` | `slopts` | `WithLenSerializer`, `WithLenValidator`, `WithElemValidator` |
-| `binco/config/string` | `stropts` | `WithLenSerializer`, `WithLenValidator` |
-
-```go
-bounded := values.NewStringSerializer(
-	values.WithStringLenValidator(binco.ValidatorFn[int](func(n int) error {
-		if n > 64 {
-			return errors.New("string too long")
-		}
-		return nil
-	})),
-)
-
-fixedLengths := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](scalar.Int))
-```
-
-The wire tree has the same options under `binco/wire/config/*`. In both
-trees the plain constructors honour the validators, so `WithLenValidator` is never
-silently ignored.
-
-### 8.7 wire
+### 8.6 wire
 
 The wire API mirrors the buffer API:
 

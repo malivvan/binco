@@ -84,7 +84,7 @@ exclude the nested `cmd/` module - use the `cli-*` targets.
 
 ```
 .
-├── binco.go, codec.go, errors.go, length.go, numbers.go
+├── codec.go, errors.go, length.go, numbers.go
 ├── budget.go, schema.go, pointer.go
 ├── varint/, scalar/, values/
 ├── wire/              wire counterparts and wire helpers
@@ -263,6 +263,7 @@ the temporary module it builds.
 | `binco.ErrWrongArrayType` | `NewArraySerializer` got mismatched type parameters (panic) |
 | `binco.ErrDuplicateType` | the generator assigned one id twice |
 | `gen.ErrCodeGenFailed`, `gen.ErrNameCollision` | generator failures; `Generate` wraps the cause with `%w` |
+| `gen.ErrNoSerializer` | a field type has no codec; add it or name one with `gen.WithSerializer` |
 | `gen.ErrNoAnySerializer` | a struct or defined type holds `any` before `RegisterInterface(reflect.TypeFor[any](), ...)` registered its implementations |
 
 `NewSchemaSerializer` raises `binco.ErrSchemaMismatch` when the 64-byte fingerprint
@@ -281,7 +282,7 @@ Rules:
 
 The format is specified in README §13. Repository-side rules:
 
-* **The bytes are the contract.** `golden_test.go` (root) and
+* **The bytes are the contract.** `codec_test.go` (`TestGoldenVectors`) and
   `wire/golden_test.go` pin the primitive encodings and the cross-tree parity.
   Changing them is a deliberate format change: update the vectors and the README,
   and describe it in the GitHub release notes.
@@ -291,9 +292,11 @@ The format is specified in README §13. Repository-side rules:
   through `encoding/binary`'s explicit `LittleEndian` (or shifts); no codec
   reinterprets host memory. The only raw-memory path is the fixed-width slice
   copy, gated by `binco.FixedWidthOf` on `binco.HostLittleEndian`, which comes from
-  `binary.NativeEndian` - never from a pointer probe. `endianness_test.go` pins the
-  golden bytes on any host; `TestBigEndianHost` there skips on little-endian hosts
-  and asserts the fast path is disabled on ppc64, s390x, mips and mips64.
+  `binary.NativeEndian` - never from a pointer probe. `codec_test.go` pins the
+  golden bytes on any host (`TestWireBytesAreLittleEndianOnEveryHost`) and checks
+  the fast-path guard (`TestHostEndiannessMatchesStdlib`); `TestBigEndianHost`
+  skips on little-endian hosts and asserts the fast path is disabled on ppc64,
+  s390x, mips and mips64.
 * **Times decode to UTC.** Nothing may return `time.Local`.
 * **Lengths default to `varint.PositiveInt`.** Changing a length codec changes the
   format.
@@ -351,7 +354,7 @@ no type to derive it from and must be named with
 
 ### Adding a generator feature
 
-1. Add the option to its group in `options*.go`, with a doc comment and a test in
+1. Add the option to its group in `options.go`, with a doc comment and a test in
    the matching `_test.go` file.
 2. Carry it through the specification and the builder; validate expressions with
    `ValidateExpr`/`ValidateIdent` wherever user text is pasted into source.
@@ -441,7 +444,7 @@ instead of killing the runner. The fuzzer writes a crasher to
 
 ### Portability
 
-* `endianness_test.go` pins the byte order and the fast-path guard (see §6);
+* `codec_test.go` pins the byte order and the fast-path guard (see §6);
   `TestBigEndianHost` skips unless the host is big-endian, and
   `TestSliceBulkPathMatchesTheElementLoop` checks that the bulk copy and the
   per-element loop produce identical bytes on any host.
