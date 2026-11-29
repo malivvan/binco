@@ -9,6 +9,9 @@ from it.
 
 ### Added
 
+- The CLI help (`binco --help`) now documents the complete `//binco:` comment
+  format: lexical rules, the package/type/field scopes, every key and its
+  generated option, values and aliases, type references and examples.
 - CLI flag `-scan`, a read-only audit mode that finds imports of common
   encodings (JSON, gob, XML, YAML, MessagePack, CBOR, protobuf, ...) binco
   could replace and prints a detailed, grouped report with per-import use

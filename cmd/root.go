@@ -37,10 +37,166 @@ binco.gen.go in each package.
 The selector has the same meaning as the argument of "go test": ".", "./...",
 an import path, a wildcard or "all". It defaults to ".".
 
-With -scan the tool does not generate: it looks for imports of common
-encodings (JSON, gob, XML, YAML, MessagePack, CBOR, protobuf, ...) that binco
-could replace and prints a detailed report. With -dry-run the generation
-pipeline runs but no file is written.`,
+Flags accept both the Go-style single-dash spelling and the GNU double-dash
+one: -debug and --debug are the same, and -o is the shorthand of -output.
+-dry-run and -scan are read-only: they write no generated file, no
+binco.failed.gen.go and no kept generator, and they run the go tool with
+-mod=readonly.
+
+COMMENT FORMAT
+
+A directive is a line comment whose text begins with binco:, either
+"//binco:..." or "// binco:...". The payload after the prefix is a
+semicolon-separated list of parameters. A parameter is one of:
+
+  flag        a bare lowercase identifier: stream, unsafe, notunsafe,
+              interface, versioned, typed, register, marshaller, ignore,
+              underlyingtime
+  key=value   split on the first '=', the key a lowercase identifier; the
+              value is trimmed, may not contain whitespace, and uses commas
+              to separate list entries
+
+A trailing ';' and empty items are ignored. Consecutive //binco: lines in one
+comment group are joined with ';', so a long directive can wrap. The group
+must end on the line immediately above the declaration it configures: a blank
+line in between detaches the directive. Ordinary doc lines in the same group
+are ignored.
+
+  // Package people declares the people types.
+  //
+  //binco:stream
+  package people
+
+  //binco:dtm=1;typed;validator=validatePerson
+  type Person struct {
+      //binco:ignore
+      internalID uint64
+      //binco:time=secutc
+      Born time.Time
+      Name string
+  }
+
+SCOPES
+
+  package   attached to the package clause
+  type      attached to a type declaration
+  field     attached to a struct field
+
+PACKAGE SCOPE
+
+  stream                    genopts.WithStream()
+  unsafe                    genopts.WithUnsafe()
+  notunsafe                 genopts.WithNotUnsafe()
+  path=<import path>        genopts.WithPath(...); overrides go list
+  package=<name>            genopts.WithPackage(...); overrides go list
+  import=<path>             genopts.WithImport(...)
+  import=<path>:<alias>     genopts.WithImportAlias(...)
+  any=<ref,...>             RegisterInterface(reflect.TypeFor[any](), ...)
+  anydefined=<ref,...>      the same, with intropts.WithDefinedTypeImpl(...)
+  validator=<name>          default validator for every directed type
+  num=<enc>                 default tpopts.WithNumEncoding(...)
+  lenenc=<enc>              default tpopts.WithLenEncoding(...)
+  lenvalidator=<name>       default tpopts.WithLenValidator(...)
+  elemvalidator=<name>      default tpopts.WithElemValidator(...)
+  keyvalidator=<name>       default tpopts.WithKeyValidator(...)
+  time=<unit>               default tpopts.WithTimeUnit(...)
+
+import, any and anydefined may be repeated. stream, unsafe and notunsafe are
+mutually exclusive and generator-wide; the check covers flags hoisted from
+types. The type-option keys are defaults: a type or field setting overrides
+them. A package-scope validator becomes the validator of each struct or
+defined type, not of its fields.
+
+TYPE SCOPE
+
+  stream, unsafe, notunsafe   hoisted to the package (see above)
+  interface                   an interface dispatcher
+  versioned                   a versioned dispatcher
+  typed                       an additional g.AddTyped(...)
+  serializer=<name>           genopts.WithSerializer(...)
+  dtm=<positive int>          genopts.WithDTM(...)
+  validator=<name>            stopts.WithValidator / tpopts.WithValidator
+  num=<enc>                   tpopts.WithNumEncoding(...)
+  lenenc=<enc>                tpopts.WithLenEncoding(...)
+  lenvalidator=<name>         tpopts.WithLenValidator(...)
+  elemvalidator=<name>        tpopts.WithElemValidator(...)
+  keyvalidator=<name>         tpopts.WithKeyValidator(...)
+  time=<unit>                 tpopts.WithTimeUnit(...)
+  underlyingtime              stopts.WithUnderlyingTime()
+  underlyingtime=<unit>       stopts.WithUnderlyingTime(
+                                stopts.WithUnderlyingTimeUnit(...))
+  impls=<ref,...>             intropts.WithImpl / intropts.WithStructImpl
+  definedimpls=<ref,...>      intropts.WithDefinedTypeImpl (register form)
+  register                    use RegisterInterface instead of AddInterface
+  marshaller                  intropts.WithMarshaller /
+                              intropts.WithRegisterMarshaller
+  versions=<ref[:migration],...>
+                              veropts.WithVersion / WithCurrentVersion
+
+An interface declaration must carry interface or versioned. register,
+marshaller and impls require interface; definedimpls requires interface and
+register; versions requires versioned and exactly one entry without a
+:migration (the current version). typed does not apply to interface or
+versioned declarations. For a struct, the type-option keys are the defaults
+of its fields.
+
+FIELD SCOPE
+
+  ignore                    fldopts.WithIgnore()
+  validator=<name>          fldopts.WithType(tpopts.WithValidator(...))
+  num=<enc>, lenenc=<enc>, time=<unit>
+                            the matching tpopts option inside WithType
+  lenvalidator=<name>, elemvalidator=<name>, keyvalidator=<name>
+                            the matching tpopts option inside WithType
+
+stopts.WithField is positional: the tool emits exactly one call per struct
+field in declaration order, including ignored fields. A field that declares
+several names (A, B string) counts once per name. ignore cannot be combined
+with other field options.
+
+VALUES
+
+  num, lenenc   varint | varintpositive | raw | undefined
+  time          sec | milli | micro | nano | secutc | milliutc | microutc |
+                nanoutc
+
+The aliases numenc=num, len=lenenc, lenval=lenvalidator, elemval=elemvalidator
+and keyval=keyvalidator are accepted. Keys that are not valid for the scope,
+repeated single-value keys and values containing whitespace are errors.
+
+TYPE REFERENCES
+
+A value that names types (impls, definedimpls, any, anydefined, versions) is a
+comma-separated list of references:
+
+  Person                            a type in the target package
+  Foo[Int]                          a generic instantiation
+  example.com/app/impl.Envelope     a foreign type
+  example.com/app/pair.Pair[A,B]    a foreign generic type
+
+A reference is split on the last top-level '.', and the left side is an import
+path when it contains '/' or '.'. Generic arguments are references too.
+
+The any registration uses reflect.TypeFor[any]() and is emitted before every
+type call, because a struct that holds any needs it first. Register each
+implementation once: a type registered in two interfaces fails with
+binco.ErrDuplicateDTM.
+
+EXAMPLES
+
+  //binco:any=Login,Count;anydefined=Count
+  package events
+
+  //binco:interface;impls=Circle,Square;marshaller
+  type Shape interface { area() float64 }
+
+  //binco:versioned;versions=PersonV1:toV2,PersonV2
+  type Person = PersonV2
+
+Run "binco -scan <selector>" to audit a codebase for other encodings that
+binco could replace, and "binco -dry-run <selector>" to validate the comments
+without writing any file.
+`,
 		Args:    cobra.MaximumNArgs(1),
 		Version: version,
 		CompletionOptions: cobra.CompletionOptions{

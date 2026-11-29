@@ -4987,6 +4987,10 @@ first error, and `-debug` lets the run continue across packages for triage.
 
 **Directive syntax**
 
+The same reference is printed by `binco --help`: the syntax, scopes, every key
+per scope, the accepted values, type references and examples all live in the
+command's help text, so the comment format is available without this file.
+
 A directive is a line comment whose text begins with `binco:`; both
 `//binco:...` and `// binco:...` are accepted. The payload is a `;`-separated
 list of bare flags and `key=value` settings. Values may not contain whitespace,
