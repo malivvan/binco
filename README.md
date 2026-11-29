@@ -4976,17 +4976,16 @@ single-dash spelling and the GNU double-dash one (`-debug` or `--debug`).
 | `-version` | print the version and exit |
 | `-h`, `-help` | print the full usage and exit |
 
-Logs are plain console lines on stderr; `-verbose` adds debug events. Every run
-ends with an aligned table on stdout listing each package, whether it was
-written, skipped or failed, the size of the result and its path; a dry run shows
-`would write`.
+Logs are plain console lines on stderr; `-verbose` adds debug events. Every
+generation run ends with an aligned table on stdout listing each package,
+whether it was written, skipped or failed, the size of the result and its path;
+a dry run shows `would write`.
 
 **Read-only modes.** `-dry-run` and `-scan` never modify the selected
 packages: they write no generated file, no `binco.failed.gen.go` diagnostic and
 no kept generator (even when `-debug` is also set, which logs a warning), and
 they resolve packages with `-mod=readonly` so `go.mod` and `go.sum` stay
-untouched. `-verbose` adds debug events. A package without directives is
-skipped; a failing package stops the run at the first error, and `-debug` lets
+untouched. A package without directives is skipped; a failing package stops the run at the first error, and `-debug` lets
 the run continue across packages for triage.
 
 **Directive syntax**

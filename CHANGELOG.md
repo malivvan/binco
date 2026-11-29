@@ -32,6 +32,9 @@ from it.
 
 ### Changed
 
+- The README CLI reference now lists `-version` and `-h`/`-help`, and its
+  logging, read-only and summary wording matches the standard flag parser and
+  console logger.
 - `internal/doccheck` precompiles its retired-name matchers and uses `strconv`
   for number parsing, removing per-run regular-expression construction.
 - Ignore and clean the Windows build artifacts too (`binco.exe`,
