@@ -4985,8 +4985,9 @@ a dry run shows `would write`.
 packages: they write no generated file, no `binco.failed.gen.go` diagnostic and
 no kept generator (even when `-debug` is also set, which logs a warning), and
 they resolve packages with `-mod=readonly` so `go.mod` and `go.sum` stay
-untouched. A package without directives is skipped; a failing package stops the run at the first error, and `-debug` lets
-the run continue across packages for triage.
+untouched. A package without directives is skipped; a failing package stops
+the run at the first error, and `-debug` lets the run continue across packages
+for triage.
 
 **Directive syntax**
 

@@ -32,6 +32,8 @@ from it.
 
 ### Changed
 
+- `RELEASE.md` references the generic-type check and the `release-cli` target
+  list by symbol and job name instead of drifting line numbers.
 - The README CLI reference now lists `-version` and `-h`/`-help`, and its
   logging, read-only and summary wording matches the standard flag parser and
   console logger.

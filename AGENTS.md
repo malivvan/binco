@@ -132,6 +132,7 @@ it, and delete it if a stray copy is left behind.
 ├── emitter/            the generator: API, spec model, builder, templates, scanner
 ├── cmd/                the binco CLI: a nested module (cmd/go.mod)
 ├── internal/           shared implementation details (see §4.6)
+├── RELEASE.md          v1.0.0 release task candidates
 ├── Makefile            build/test/cover/lint entry points
 └── .github/workflows/  CI
 ```
