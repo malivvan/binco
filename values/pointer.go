@@ -21,7 +21,7 @@ import (
 // counts the active nesting and reports ErrTooDeep above
 // binco.MaxPointerDepth, so hostile input cannot exhaust the goroutine stack.
 // The counter is atomic, so the serializer stays safe for concurrent use.
-func NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) ptrCodec[T] {
+func NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) binco.Serializer[*T] {
 	return ptrCodec[T]{baseSerializer: baseSerializer, depth: new(atomic.Int64)}
 }
 
@@ -128,7 +128,7 @@ func (s ptrCodec[T]) Skip(bs []byte) (n int, err error) {
 // one with WrapPointer.
 func PointerSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	baseSerializer binco.Serializer[T],
-) mappedPtrCodec[T] {
+) binco.Serializer[*T] {
 	return mappedPtrCodec[T]{ptrMap, revPointerMap, baseSerializer, reflect.TypeFor[T]()}
 }
 
@@ -287,7 +287,7 @@ func idFor(ptr unsafe.Pointer, typ reflect.Type, ptrMap *binco.PointerMap) (id i
 // identifiers that the next call expects to start from zero.
 func WrapPointer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	serializer binco.Serializer[T],
-) pointerScope[T] {
+) binco.Serializer[T] {
 	return pointerScope[T]{ptrMap, revPointerMap, serializer}
 }
 

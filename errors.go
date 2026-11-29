@@ -59,8 +59,9 @@ var ErrSchemaMismatch = errors.New(ErrorPrefix + "schema mismatch")
 // identifier.
 var ErrDuplicateType = errors.New(ErrorPrefix + "duplicate type")
 
-// MaxDepth is the deepest nesting of pointers, references and arrays a codec
-// accepts before returning ErrTooDeep.
+// MaxDepth is the deepest nesting of a recursive value a codec accepts before
+// returning ErrTooDeep. values.PointerSerializer and the generated interface
+// dispatchers count against it.
 const MaxDepth = 1000
 
 // MaxPointerDepth bounds the recursion of the plain pointer codec.

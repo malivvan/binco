@@ -21,7 +21,7 @@ import (
 // Unmarshalling a recursive type recurses once per non-nil pointer. The codec
 // counts the active nesting and reports ErrTooDeep above
 // binco.MaxPointerDepth, so hostile input cannot exhaust the goroutine stack.
-func NewPtrSerializer[T any](baseSerializer wire.Serializer[T]) ptrCodec[T] {
+func NewPtrSerializer[T any](baseSerializer wire.Serializer[T]) wire.Serializer[*T] {
 	return ptrCodec[T]{baseSerializer: baseSerializer, depth: new(atomic.Int64)}
 }
 
@@ -136,7 +136,7 @@ func (s ptrCodec[T]) Skip(r wire.Reader) (n int, err error) {
 // of a value and wrap the outermost one with WrapPointer.
 func PointerSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	baseSerializer wire.Serializer[T],
-) mappedPtrCodec[T] {
+) wire.Serializer[*T] {
 	return mappedPtrCodec[T]{ptrMap, revPointerMap, baseSerializer, reflect.TypeFor[T]()}
 }
 
@@ -300,7 +300,7 @@ func idFor(ptr unsafe.Pointer, typ reflect.Type, mp *binco.PointerMap) (id int, 
 // identifiers that the next call expects to start from zero.
 func WrapPointer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	serializer wire.Serializer[T],
-) pointerScope[T] {
+) wire.Serializer[T] {
 	return pointerScope[T]{ptrMap, revPointerMap, serializer}
 }
 
