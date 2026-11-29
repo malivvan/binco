@@ -198,27 +198,24 @@ func TestSerializerFnsOpts(t *testing.T) {
 		got  string
 		want string
 	}{
-		{"string empty", must(f.StringOpts(AnonType{})), ""},
+		{"string empty", must(f.StringOpts(AnonType{})), "values.StringConfig{}"},
 		{"string len serializer", must(f.StringOpts(AnonType{LenSerializer: "scalar.Int"})),
-			"values.WithStringLenSerializer(scalar.Int)"},
+			"values.StringConfig{LenSerializer: scalar.Int}"},
 		{"string all", must(f.StringOpts(AnonType{LenSerializer: "scalar.Int", LenVl: "vl"})),
-			"values.WithStringLenSerializer(scalar.Int), values.WithStringLenValidator(vl)"},
-		{"string nil", must(f.StringOpts(AnonType{LenSerializer: "nil", LenVl: "nil"})), ""},
+			"values.StringConfig{LenSerializer: scalar.Int, LenValidator: vl}"},
+		{"string nil", must(f.StringOpts(AnonType{LenSerializer: "nil", LenVl: "nil"})), "values.StringConfig{}"},
 		{"byte slice all", must(f.ByteSliceOpts(AnonType{LenSerializer: "scalar.Int", LenVl: "vl"})),
-			"values.WithBytesLenSerializer(scalar.Int), values.WithBytesLenValidator(vl)"},
+			"values.BytesConfig{LenSerializer: scalar.Int, LenValidator: vl}"},
 		{"array all",
 			must(f.ArrayOpts(AnonType{ElemType: "int", LenSerializer: "scalar.Int", ElemVl: "ev"})),
-			"values.WithArrayLenSerializer[int](scalar.Int), values.WithArrayElemValidator[int](ev)"},
+			"values.ArrayConfig[int]{LenSerializer: scalar.Int, ElemValidator: ev}"},
 		{"slice all", must(f.SliceOpts(AnonType{ElemType: "int", LenSerializer: "scalar.Int",
 			LenVl: "lv", ElemVl: "ev"})),
-			"values.WithSliceLenSerializer[int](scalar.Int), values.WithSliceLenValidator[int](lv), " +
-				"values.WithSliceElemValidator[int](ev)"},
+			"values.SliceConfig[int]{LenSerializer: scalar.Int, LenValidator: lv, ElemValidator: ev}"},
 		{"map all", must(f.MapOpts(AnonType{KeyType: "int", ElemType: "string",
 			LenSerializer: "scalar.Int", LenVl: "lv", KeyVl: "kv", ElemVl: "ev"})),
-			"values.WithMapLenSerializer[int, string](scalar.Int), " +
-				"values.WithMapLenValidator[int, string](lv), " +
-				"values.WithMapKeyValidator[int, string](kv), " +
-				"values.WithMapValueValidator[int, string](ev)"},
+			"values.MapConfig[int, string]{LenSerializer: scalar.Int, LenValidator: lv, " +
+				"KeyValidator: kv, ValueValidator: ev}"},
 	}
 	for _, tc := range tests {
 		if tc.got != tc.want {
@@ -346,9 +343,6 @@ func TestTemplateFns(t *testing.T) {
 	}
 	if !f.ArrayType("[3]int") || f.ArrayType("int") || f.ArrayType("int32") || f.ArrayType("Foo1Bar") {
 		t.Fatal("ArrayType misclassified a name")
-	}
-	if f.WithComma("") != "" || f.WithComma("x") != ", x" {
-		t.Fatal("WithComma is wrong")
 	}
 	if f.Minus(5, 2) != 3 {
 		t.Fatal("Minus is wrong")

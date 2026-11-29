@@ -9,7 +9,7 @@
 			{{- end }}
 {{- /* array type */}}
 			{{- if eq $ad.Kind.String "array" }}
-				{{ $name }} = values.NewArraySerializer[{{ Serializer.RelativeName $ad.ArrType }}]({{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.ArrayOpts $ad) }})
+				{{ $name }} = values.NewArraySerializer[{{ Serializer.RelativeName $ad.ArrType }}]({{ Serializer.Elem $ad $gops }}, {{ Serializer.ArrayOpts $ad }})
 			{{- end }}
 {{- /* byte slice type */}}
 			{{- if eq $ad.Kind.String "byteSlice" }}
@@ -17,11 +17,11 @@
 			{{- end }}
 {{- /* slice type */}}
 			{{- if eq $ad.Kind.String "slice" }}
-				{{ $name }} = values.NewSliceSerializer[{{ Serializer.RelativeName $ad.ElemType }}]({{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.SliceOpts $ad) }})
+				{{ $name }} = values.NewSliceSerializer[{{ Serializer.RelativeName $ad.ElemType }}]({{ Serializer.Elem $ad $gops }}, {{ Serializer.SliceOpts $ad }})
 			{{- end }}
 {{- /* map type */}}
 			{{- if eq $ad.Kind.String "map" }}
-				{{ $name }} = values.NewMapSerializer[{{ Serializer.RelativeName $ad.KeyType }}, {{ Serializer.RelativeName $ad.ElemType }}]({{ Serializer.Key $ad $gops }}, {{ Serializer.Elem $ad $gops }}{{ Tmpl.WithComma (Serializer.MapOpts $ad) }})
+				{{ $name }} = values.NewMapSerializer[{{ Serializer.RelativeName $ad.KeyType }}, {{ Serializer.RelativeName $ad.ElemType }}]({{ Serializer.Key $ad $gops }}, {{ Serializer.Elem $ad $gops }}, {{ Serializer.MapOpts $ad }})
 			{{- end }}
 {{- /* ptr type */}}
 			{{- if eq $ad.Kind.String "ptr" }}

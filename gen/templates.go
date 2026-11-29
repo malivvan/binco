@@ -105,14 +105,6 @@ func (f TemplateFns) Minus(a int, b int) int {
 	return a - b
 }
 
-// WithComma prefixes a non-empty option list with a comma and a space.
-func (f TemplateFns) WithComma(str string) string {
-	if str == "" {
-		return str
-	}
-	return ", " + str
-}
-
 // ArrayType reports whether a type name is an array.
 func (f TemplateFns) ArrayType(name FullName) (ok bool) {
 	return arrayRe.MatchString(string(name))

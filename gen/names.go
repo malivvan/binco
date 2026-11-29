@@ -75,10 +75,10 @@ func (f SerializerFns) codecName(name FullName) (string, error) {
 	return rname, nil
 }
 
-// MapOpts renders the option list of a map serializer.
+// MapOpts renders the config of a map serializer.
 func (f SerializerFns) MapOpts(anonType AnonType) (string, error) {
 	var (
-		b        = strings.Builder{}
+		fields   []string
 		keyType  RelativeName
 		elemType RelativeName
 		err      error
@@ -90,36 +90,25 @@ func (f SerializerFns) MapOpts(anonType AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "values.WithMapLenSerializer[%v, %v](%v)", keyType, elemType,
-			anonType.LenSerializer)
+		fields = append(fields, "LenSerializer: "+anonType.LenSerializer)
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
-		if b.Len() > 0 {
-			b.WriteString(", ")
-		}
-		fmt.Fprintf(&b, "values.WithMapLenValidator[%v, %v](%v)", keyType, elemType,
-			anonType.LenVl)
+		fields = append(fields, "LenValidator: "+anonType.LenVl)
 	}
 	if anonType.KeyVl != "" && anonType.KeyVl != "nil" {
-		if b.Len() > 0 {
-			b.WriteString(", ")
-		}
-		fmt.Fprintf(&b, "values.WithMapKeyValidator[%v, %v](%v)", keyType, elemType,
-			anonType.KeyVl)
+		fields = append(fields, "KeyValidator: "+anonType.KeyVl)
 	}
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
-		if b.Len() > 0 {
-			b.WriteString(", ")
-		}
-		fmt.Fprintf(&b, "values.WithMapValueValidator[%v, %v](%v)", keyType, elemType, anonType.ElemVl)
+		fields = append(fields, "ValueValidator: "+anonType.ElemVl)
 	}
-	return b.String(), nil
+	return fmt.Sprintf("values.MapConfig[%v, %v]{%s}", keyType, elemType,
+		strings.Join(fields, ", ")), nil
 }
 
-// SliceOpts renders the option list of a slice serializer.
+// SliceOpts renders the config of a slice serializer.
 func (f SerializerFns) SliceOpts(anonType AnonType) (string, error) {
 	var (
-		b        = strings.Builder{}
+		fields   []string
 		elemType RelativeName
 		err      error
 	)
@@ -127,42 +116,33 @@ func (f SerializerFns) SliceOpts(anonType AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "values.WithSliceLenSerializer[%v](%v)", elemType, anonType.LenSerializer)
+		fields = append(fields, "LenSerializer: "+anonType.LenSerializer)
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
-		if b.Len() > 0 {
-			b.WriteString(", ")
-		}
-		fmt.Fprintf(&b, "values.WithSliceLenValidator[%v](%v)", elemType, anonType.LenVl)
+		fields = append(fields, "LenValidator: "+anonType.LenVl)
 	}
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
-		if b.Len() > 0 {
-			b.WriteString(", ")
-		}
-		fmt.Fprintf(&b, "values.WithSliceElemValidator[%v](%v)", elemType, anonType.ElemVl)
+		fields = append(fields, "ElemValidator: "+anonType.ElemVl)
 	}
-	return b.String(), nil
+	return fmt.Sprintf("values.SliceConfig[%v]{%s}", elemType, strings.Join(fields, ", ")), nil
 }
 
-// ByteSliceOpts renders the option list of a byte slice serializer.
+// ByteSliceOpts renders the config of a byte slice serializer.
 func (f SerializerFns) ByteSliceOpts(anonType AnonType) (string, error) {
-	b := strings.Builder{}
+	var fields []string
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "values.WithBytesLenSerializer(%v)", anonType.LenSerializer)
+		fields = append(fields, "LenSerializer: "+anonType.LenSerializer)
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
-		if b.Len() > 0 {
-			b.WriteString(", ")
-		}
-		fmt.Fprintf(&b, "values.WithBytesLenValidator(%v)", anonType.LenVl)
+		fields = append(fields, "LenValidator: "+anonType.LenVl)
 	}
-	return b.String(), nil
+	return fmt.Sprintf("values.BytesConfig{%s}", strings.Join(fields, ", ")), nil
 }
 
-// ArrayOpts renders the option list of an array serializer.
+// ArrayOpts renders the config of an array serializer.
 func (f SerializerFns) ArrayOpts(anonType AnonType) (string, error) {
 	var (
-		b        = strings.Builder{}
+		fields   []string
 		elemType RelativeName
 		err      error
 	)
@@ -170,30 +150,24 @@ func (f SerializerFns) ArrayOpts(anonType AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "values.WithArrayLenSerializer[%v](%v)", elemType, anonType.LenSerializer)
+		fields = append(fields, "LenSerializer: "+anonType.LenSerializer)
 	}
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
-		if b.Len() > 0 {
-			b.WriteString(", ")
-		}
-		fmt.Fprintf(&b, "values.WithArrayElemValidator[%v](%v)", elemType, anonType.ElemVl)
+		fields = append(fields, "ElemValidator: "+anonType.ElemVl)
 	}
-	return b.String(), nil
+	return fmt.Sprintf("values.ArrayConfig[%v]{%s}", elemType, strings.Join(fields, ", ")), nil
 }
 
-// StringOpts renders the option list of a string serializer.
+// StringOpts renders the config of a string serializer.
 func (f SerializerFns) StringOpts(anonData AnonType) (string, error) {
-	b := strings.Builder{}
+	var fields []string
 	if anonData.LenSerializer != "" && anonData.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "values.WithStringLenSerializer(%v)", anonData.LenSerializer)
+		fields = append(fields, "LenSerializer: "+anonData.LenSerializer)
 	}
 	if anonData.LenVl != "" && anonData.LenVl != "nil" {
-		if b.Len() > 0 {
-			b.WriteString(", ")
-		}
-		fmt.Fprintf(&b, "values.WithStringLenValidator(%v)", anonData.LenVl)
+		fields = append(fields, "LenValidator: "+anonData.LenVl)
 	}
-	return b.String(), nil
+	return fmt.Sprintf("values.StringConfig{%s}", strings.Join(fields, ", ")), nil
 }
 
 // FieldData builds the data one field template renders.

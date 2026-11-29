@@ -257,7 +257,7 @@ func TestReaderErrors(t *testing.T) {
 		t.Fatalf("Unmarshal of a truncated string returned %v", err)
 	}
 
-	if _, _, err := svalues.NewStringSerializer(svalues.WithStringLenSerializer(streamStringLenSerializer{})).Unmarshal(
+	if _, _, err := svalues.NewStringSerializer(svalues.StringConfig{LenSerializer: streamStringLenSerializer{}}).Unmarshal(
 		stream.NewReader(bytes.NewReader([]byte{0}))); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}

@@ -101,7 +101,7 @@ func TestString(t *testing.T) {
 
 func TestStringOptions(t *testing.T) {
 
-	serializer := values.NewStringSerializer(values.WithStringLenSerializer(scalar.Int))
+	serializer := values.NewStringSerializer(values.StringConfig{LenSerializer: scalar.Int})
 	bs := binco.Encode(serializer, "abc")
 	if want := append([]byte{3, 0, 0, 0, 0, 0, 0, 0}, 'a', 'b', 'c'); !reflect.DeepEqual(bs, want) {
 		t.Fatalf("Marshal = %v, want %v", bs, want)
@@ -111,13 +111,13 @@ func TestStringOptions(t *testing.T) {
 	}
 
 	wantErr := errors.New("too long")
-	valid := values.NewStringSerializer(values.WithStringLenValidator(binco.ValidatorFn[int](
+	valid := values.NewStringSerializer(values.StringConfig{LenValidator: binco.ValidatorFn[int](
 		func(n int) error {
 			if n > 2 {
 				return wantErr
 			}
 			return nil
-		})))
+		})})
 	if _, _, err := valid.Unmarshal(binco.Encode(valid, "abc")); !errors.Is(err, wantErr) {
 		t.Fatalf("validated Unmarshal returned %v, want %v", err, wantErr)
 	}
@@ -225,7 +225,7 @@ func TestSlice(t *testing.T) {
 		t.Fatalf("Skip returned %v, want %v", err, wantErr)
 	}
 
-	rawSerializer := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](scalar.Int))
+	rawSerializer := values.NewSliceSerializer(varint.Int, values.SliceConfig[int]{LenSerializer: scalar.Int})
 	bs := binco.Encode(rawSerializer, []int{7})
 	if len(bs) != 9 || bs[0] != 1 || bs[8] != 14 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -233,18 +233,18 @@ func TestSlice(t *testing.T) {
 
 	lenErr, elemErr := errors.New("len"), errors.New("elem")
 	valid := values.NewSliceSerializer(varint.Int,
-		values.WithSliceLenValidator[int](binco.ValidatorFn[int](func(n int) error {
+		values.SliceConfig[int]{LenValidator: binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
 			}
 			return nil
-		})),
-		values.WithSliceElemValidator[int](binco.ValidatorFn[int](func(v int) error {
+		})},
+		values.SliceConfig[int]{ElemValidator: binco.ValidatorFn[int](func(v int) error {
 			if v < 0 {
 				return elemErr
 			}
 			return nil
-		})))
+		})})
 	if _, _, err := valid.Unmarshal(binco.Encode(serializer, []int{1, 2})); !errors.Is(err, lenErr) {
 		t.Fatalf("length validator returned %v", err)
 	}
@@ -283,24 +283,24 @@ func TestMap(t *testing.T) {
 
 	lenErr, keyErr, valErr := errors.New("len"), errors.New("key"), errors.New("value")
 	valid := values.NewMapSerializer(values.String, varint.Int,
-		values.WithMapLenValidator[string, int](binco.ValidatorFn[int](func(n int) error {
+		values.MapConfig[string, int]{LenValidator: binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
 			}
 			return nil
-		})),
-		values.WithMapKeyValidator[string, int](binco.ValidatorFn[string](func(k string) error {
+		})},
+		values.MapConfig[string, int]{KeyValidator: binco.ValidatorFn[string](func(k string) error {
 			if k == "bad" {
 				return keyErr
 			}
 			return nil
-		})),
-		values.WithMapValueValidator[string, int](binco.ValidatorFn[int](func(v int) error {
+		})},
+		values.MapConfig[string, int]{ValueValidator: binco.ValidatorFn[int](func(v int) error {
 			if v < 0 {
 				return valErr
 			}
 			return nil
-		})))
+		})})
 
 	nonEmpty := binco.Encode(serializer, map[string]int{"a": 1, "b": 2})
 	if _, _, err := valid.Unmarshal(nonEmpty); !errors.Is(err, lenErr) {
@@ -321,7 +321,7 @@ func TestMap(t *testing.T) {
 		t.Fatalf("Skip returned %v, want %v", err, keyErr)
 	}
 
-	rawMap := values.NewMapSerializer(varint.Int, varint.Int, values.WithMapLenSerializer[int, int](scalar.Int))
+	rawMap := values.NewMapSerializer(varint.Int, varint.Int, values.MapConfig[int, int]{LenSerializer: scalar.Int})
 	bs := binco.Encode(rawMap, map[int]int{1: 2})
 	if len(bs) < 9 || bs[0] != 1 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -332,29 +332,28 @@ func TestMap(t *testing.T) {
 }
 
 func TestNegativeLength(t *testing.T) {
-	if _, _, err := values.NewStringSerializer(values.WithStringLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+	if _, _, err := values.NewStringSerializer(values.StringConfig{LenSerializer: negativeLenSerializer{}}).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("string returned %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := values.NewByteSliceSerializer(values.WithBytesLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+	if _, _, err := values.NewByteSliceSerializer(values.BytesConfig{LenSerializer: negativeLenSerializer{}}).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("byte slice returned %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+	if _, _, err := values.NewSliceSerializer(varint.Int, values.SliceConfig[int]{LenSerializer: negativeLenSerializer{}}).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("slice returned %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := values.NewMapSerializer(varint.Int, varint.Int, values.WithMapLenSerializer[int, int](negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+	if _, _, err := values.NewMapSerializer(varint.Int, varint.Int, values.MapConfig[int, int]{LenSerializer: negativeLenSerializer{}}).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("map returned %v, want ErrNegativeLength", err)
 	}
 }
 
 func TestValidByteSlice(t *testing.T) {
 	wantErr := errors.New("too long")
-	serializer := values.NewByteSliceSerializer(values.WithBytesLenValidator(
-		binco.ValidatorFn[int](func(n int) error {
-			if n > 2 {
-				return wantErr
-			}
-			return nil
-		})))
+	serializer := values.NewByteSliceSerializer(values.BytesConfig{LenValidator: binco.ValidatorFn[int](func(n int) error {
+		if n > 2 {
+			return wantErr
+		}
+		return nil
+	})})
 
 	if got, err := binco.Decode(serializer, binco.Encode(serializer, []byte{1, 2})); err != nil ||
 		!reflect.DeepEqual(got, []byte{1, 2}) {
@@ -373,7 +372,7 @@ func TestValidByteSlice(t *testing.T) {
 		t.Fatalf("Unmarshal of a truncated slice returned %v", err)
 	}
 
-	neg := values.NewByteSliceSerializer(values.WithBytesLenSerializer(negativeLenSerializer{}))
+	neg := values.NewByteSliceSerializer(values.BytesConfig{LenSerializer: negativeLenSerializer{}})
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
@@ -394,7 +393,7 @@ func TestValidStringErrorPaths(t *testing.T) {
 		t.Fatalf("Unmarshal of an empty string = (%q, %d, %v)", got, n, err)
 	}
 
-	neg := values.NewStringSerializer(values.WithStringLenSerializer(negativeLenSerializer{}))
+	neg := values.NewStringSerializer(values.StringConfig{LenSerializer: negativeLenSerializer{}})
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
@@ -417,14 +416,14 @@ func TestSliceErrorPaths(t *testing.T) {
 		t.Fatalf("valid Unmarshal(nil) returned %v", err)
 	}
 
-	neg := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](negativeLenSerializer{}))
+	neg := values.NewSliceSerializer(varint.Int, values.SliceConfig[int]{LenSerializer: negativeLenSerializer{}})
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v", err)
 	}
 	if _, err := neg.Skip([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Skip returned %v", err)
 	}
-	negValid := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](negativeLenSerializer{}))
+	negValid := values.NewSliceSerializer(varint.Int, values.SliceConfig[int]{LenSerializer: negativeLenSerializer{}})
 	if _, _, err := negValid.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("valid Unmarshal returned %v", err)
 	}
@@ -458,7 +457,7 @@ func TestMapErrorPaths(t *testing.T) {
 	}
 
 	neg := values.NewMapSerializer(values.String, varint.Int,
-		values.WithMapLenSerializer[string, int](negativeLenSerializer{}))
+		values.MapConfig[string, int]{LenSerializer: negativeLenSerializer{}})
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v", err)
 	}
@@ -466,7 +465,7 @@ func TestMapErrorPaths(t *testing.T) {
 		t.Fatalf("Skip returned %v", err)
 	}
 	negValid := values.NewMapSerializer(values.String, varint.Int,
-		values.WithMapLenSerializer[string, int](negativeLenSerializer{}))
+		values.MapConfig[string, int]{LenSerializer: negativeLenSerializer{}})
 	if _, _, err := negValid.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("valid Unmarshal returned %v", err)
 	}

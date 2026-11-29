@@ -16,31 +16,29 @@ import (
 // `NewArraySerializer[[4]int32, int64]` would read and write out of bounds
 // through unsafe.
 //
-// A WithElemValidator option is honoured; a WithLenSerializer option replaces
-// the length codec.
+// An ArrayConfig replaces the length codec and validates every decoded
+// element; a nil field keeps the default.
 func NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
-	opts ...ArrayOption[V],
+	cfgs ...ArrayConfig[V],
 ) binco.Serializer[T] {
-	o := ArrayOptions[V]{}
-	ApplyArrayOptions(opts, &o)
-
-	return newArrayView[T, V](elemSerializer, o)
+	cfg := applyArrayConfigs(cfgs)
+	return newArrayView[T, V](elemSerializer, cfg)
 }
 
 func newArrayView[T, V any](elemSerializer binco.Serializer[V],
-	o ArrayOptions[V],
+	cfg ArrayConfig[V],
 ) arrayCodec[T, V] {
 	length := validateArrayType[T, V]()
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
-	if o.LenSerializer != nil {
-		lenSerializer = o.LenSerializer
+	if cfg.LenSerializer != nil {
+		lenSerializer = cfg.LenSerializer
 	}
 	return arrayCodec[T, V]{
 		length:         length,
 		elemSerializer: elemSerializer,
 		lenSerializer:  lenSerializer,
 		lenVl:          lengthLimit(length),
-		elemVl:         o.ElemValidator,
+		elemVl:         cfg.ElemValidator,
 	}
 }
 

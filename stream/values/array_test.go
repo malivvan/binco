@@ -56,7 +56,7 @@ func TestArray(t *testing.T) {
 
 func TestArrayEdgeCases(t *testing.T) {
 	// A custom length codec replaces the default positive varint.
-	rawLen := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.WithArrayLenSerializer[int](sscalar.Int))
+	rawLen := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.ArrayConfig[int]{LenSerializer: sscalar.Int})
 	bs := directEncodeStream(t, rawLen, [2]int{1, 2})
 	if len(bs) != sscalar.Int.Size(0)+2 || bs[0] != 2 {
 		t.Fatalf("Marshal with a length codec = %v", bs)
@@ -100,12 +100,12 @@ func TestArrayEdgeCases(t *testing.T) {
 func TestValidArray(t *testing.T) {
 	wantErr := errors.New("elem")
 	serializer := svalues.NewArraySerializer[[2]int, int](svarint.Int,
-		svalues.WithArrayElemValidator[int](binco.ValidatorFn[int](func(v int) error {
+		svalues.ArrayConfig[int]{ElemValidator: binco.ValidatorFn[int](func(v int) error {
 			if v < 0 {
 				return wantErr
 			}
 			return nil
-		})))
+		})})
 	if _, _, err := serializer.Unmarshal(stream.NewReader(bytes.NewReader(
 		directEncodeStream(t, serializer, [2]int{-1, 1})))); !errors.Is(err, wantErr) {
 		t.Fatalf("element validator returned %v, want %v", err, wantErr)
@@ -116,7 +116,7 @@ func TestValidArray(t *testing.T) {
 	}
 
 	rawLen := svalues.NewArraySerializer[[2]int, int](svarint.Int,
-		svalues.WithArrayLenSerializer[int](sscalar.Int))
+		svalues.ArrayConfig[int]{LenSerializer: sscalar.Int})
 	bs := directEncodeStream(t, rawLen, [2]int{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -154,7 +154,7 @@ func TestArrayUnmarshalErrors(t *testing.T) {
 
 	// A signed length codec can produce a negative length.
 	signed := svalues.NewArraySerializer[[2]int, int](svarint.Int,
-		svalues.WithArrayLenSerializer[int](svarint.Int))
+		svalues.ArrayConfig[int]{LenSerializer: svarint.Int})
 	if _, _, err := signed.Unmarshal(bytes.NewReader([]byte{1})); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -220,7 +220,7 @@ func TestArrayBudget(t *testing.T) {
 }
 
 func TestArrayBudgetBranches(t *testing.T) {
-	negArray := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.WithArrayLenSerializer[int](directNegLen{}))
+	negArray := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.ArrayConfig[int]{LenSerializer: directNegLen{}})
 	if _, _, err := stream.UnmarshalBudget(negArray, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative array = %v", err)
 	}
@@ -238,7 +238,7 @@ func TestArrayBudgetBranches(t *testing.T) {
 	if _, err := stream.SkipBudget(array, stream.NewReader(bytes.NewReader(wrongLen.Bytes())), binco.NewBudget(0, 2)); !errors.Is(err, binco.ErrWrongLength) {
 		t.Fatalf("wrong length skip = %v", err)
 	}
-	badElems := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.WithArrayElemValidator[int](binco.ValidatorFn[int](func(int) error { return errors.New("elem") })))
+	badElems := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.ArrayConfig[int]{ElemValidator: binco.ValidatorFn[int](func(int) error { return errors.New("elem") })})
 	var arrBuf bytes.Buffer
 	if _, err := stream.Encode(array, &arrBuf, [2]int{1, 2}); err != nil {
 		t.Fatal(err)
@@ -261,7 +261,7 @@ func TestArrayBudgetBranches(t *testing.T) {
 }
 
 func TestArrayBudgetLengthErrors(t *testing.T) {
-	arr := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.WithArrayLenSerializer[int](directErrLen{}))
+	arr := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.ArrayConfig[int]{LenSerializer: directErrLen{}})
 	if _, _, err := stream.UnmarshalBudget(arr, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); err == nil {
 		t.Fatal("array length error not returned")
 	}
@@ -276,11 +276,11 @@ func TestArrayBudgetLengthErrors(t *testing.T) {
 	if _, err := normal.Skip(stream.NewReader(bytes.NewReader(buf.Bytes()[:1]))); err == nil {
 		t.Fatal("array Skip truncated accepted")
 	}
-	neg := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.WithArrayLenSerializer[int](directNegLen{}))
+	neg := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.ArrayConfig[int]{LenSerializer: directNegLen{}})
 	if _, err := neg.Skip(stream.NewReader(bytes.NewReader([]byte{0}))); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("array Skip negative = %v", err)
 	}
-	badElems := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.WithArrayElemValidator[int](binco.ValidatorFn[int](func(int) error { return errors.New("elem") })))
+	badElems := svalues.NewArraySerializer[[2]int, int](svarint.Int, svalues.ArrayConfig[int]{ElemValidator: binco.ValidatorFn[int](func(int) error { return errors.New("elem") })})
 	if _, _, err := stream.UnmarshalBudget(badElems, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 2)); err == nil {
 		t.Fatal("array element validator error not returned")
 	}

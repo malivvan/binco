@@ -62,11 +62,11 @@ func TestViewEmptyText(t *testing.T) {
 
 	// The validating codecs take the same path after the validator ran.
 	noop := binco.ValidatorFn[int](func(int) error { return nil })
-	validText := values.NewStringViewSerializer(values.WithStringLenValidator(noop))
+	validText := values.NewStringViewSerializer(values.StringConfig{LenValidator: noop})
 	if v, n, err := validText.Unmarshal([]byte{0}); err != nil || v != "" || n != 1 {
 		t.Fatalf("validated StringView.Unmarshal = (%q, %d, %v)", v, n, err)
 	}
-	validBlob := values.NewByteSliceViewSerializer(values.WithBytesLenValidator(noop))
+	validBlob := values.NewByteSliceViewSerializer(values.BytesConfig{LenValidator: noop})
 	if v, n, err := validBlob.Unmarshal([]byte{0}); err != nil || len(v) != 0 || n != 1 {
 		t.Fatalf("validated ByteSliceView.Unmarshal = (%v, %d, %v)", v, n, err)
 	}
@@ -82,12 +82,12 @@ func TestViewTruncatedText(t *testing.T) {
 		{"string data", func() error { _, _, err := values.StringView.Unmarshal([]byte{3, 'a'}); return err }},
 		{"byte slice data", func() error { _, _, err := values.ByteSliceView.Unmarshal([]byte{2, 1}); return err }},
 		{"validated string data", func() error {
-			_, _, err := values.NewStringViewSerializer(values.WithStringLenValidator(noop)).
+			_, _, err := values.NewStringViewSerializer(values.StringConfig{LenValidator: noop}).
 				Unmarshal([]byte{3, 'a'})
 			return err
 		}},
 		{"validated byte slice data", func() error {
-			_, _, err := values.NewByteSliceViewSerializer(values.WithBytesLenValidator(noop)).
+			_, _, err := values.NewByteSliceViewSerializer(values.BytesConfig{LenValidator: noop}).
 				Unmarshal([]byte{2, 1})
 			return err
 		}},
@@ -129,7 +129,7 @@ func TestStringViewSerializers(t *testing.T) {
 		}
 	}
 
-	rawLen := values.NewStringViewSerializer(values.WithStringLenSerializer(scalar.Int))
+	rawLen := values.NewStringViewSerializer(values.StringConfig{LenSerializer: scalar.Int})
 	bs := binco.Encode(rawLen, "abc")
 	if len(bs) != 11 || bs[0] != 3 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -139,13 +139,13 @@ func TestStringViewSerializers(t *testing.T) {
 	}
 
 	wantErr := errors.New("too long")
-	valid := values.NewStringViewSerializer(values.WithStringLenValidator(binco.ValidatorFn[int](
+	valid := values.NewStringViewSerializer(values.StringConfig{LenValidator: binco.ValidatorFn[int](
 		func(n int) error {
 			if n > 2 {
 				return wantErr
 			}
 			return nil
-		})))
+		})})
 	if _, _, err := valid.Unmarshal(binco.Encode(valid, "abc")); !errors.Is(err, wantErr) {
 		t.Fatalf("validated Unmarshal returned %v, want %v", err, wantErr)
 	}
@@ -159,7 +159,7 @@ func TestStringViewSerializers(t *testing.T) {
 	if _, err := values.StringView.Skip([]byte{5, 'a'}); err != binco.ErrTruncated {
 		t.Fatalf("Skip of a truncated string returned %v", err)
 	}
-	neg := values.NewStringViewSerializer(values.WithStringLenSerializer(negativeLenSerializer{}))
+	neg := values.NewStringViewSerializer(values.StringConfig{LenSerializer: negativeLenSerializer{}})
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
@@ -180,20 +180,20 @@ func TestByteSliceViewSerializers(t *testing.T) {
 		}
 	}
 
-	rawLen := values.NewByteSliceViewSerializer(values.WithBytesLenSerializer(scalar.Int))
+	rawLen := values.NewByteSliceViewSerializer(values.BytesConfig{LenSerializer: scalar.Int})
 	bs := binco.Encode(rawLen, []byte{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 
 	wantErr := errors.New("too long")
-	valid := values.NewByteSliceViewSerializer(values.WithBytesLenValidator(binco.ValidatorFn[int](
+	valid := values.NewByteSliceViewSerializer(values.BytesConfig{LenValidator: binco.ValidatorFn[int](
 		func(n int) error {
 			if n > 2 {
 				return wantErr
 			}
 			return nil
-		})))
+		})})
 	if _, _, err := valid.Unmarshal(binco.Encode(valid, []byte{1, 2, 3})); !errors.Is(err, wantErr) {
 		t.Fatalf("validated Unmarshal returned %v, want %v", err, wantErr)
 	}
@@ -210,7 +210,7 @@ func TestByteSliceViewSerializers(t *testing.T) {
 	if _, err := values.ByteSliceView.Skip([]byte{3, 1}); err != binco.ErrTruncated {
 		t.Fatalf("Skip of a truncated slice returned %v", err)
 	}
-	neg := values.NewByteSliceViewSerializer(values.WithBytesLenSerializer(negativeLenSerializer{}))
+	neg := values.NewByteSliceViewSerializer(values.BytesConfig{LenSerializer: negativeLenSerializer{}})
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
@@ -218,8 +218,8 @@ func TestByteSliceViewSerializers(t *testing.T) {
 
 func TestViewErrors(t *testing.T) {
 	noop := binco.ValidatorFn[int](func(int) error { return nil })
-	text := values.NewStringViewSerializer(values.WithStringLenValidator(noop))
-	blob := values.NewByteSliceViewSerializer(values.WithBytesLenValidator(noop))
+	text := values.NewStringViewSerializer(values.StringConfig{LenValidator: noop})
+	blob := values.NewByteSliceViewSerializer(values.BytesConfig{LenValidator: noop})
 	if _, _, err := text.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("checked string Unmarshal(nil) = %v, want ErrTruncated", err)
 	}
@@ -236,8 +236,7 @@ func TestViewBudget(t *testing.T) {
 	if _, err := binco.SkipBudget(values.StringView, bs, binco.NewBudget(5, 0)); err != nil {
 		t.Fatalf("string SkipBudget: %v", err)
 	}
-	checked := values.NewStringViewSerializer(values.WithStringLenValidator(
-		binco.ValidatorFn[int](func(int) error { return nil })))
+	checked := values.NewStringViewSerializer(values.StringConfig{LenValidator: binco.ValidatorFn[int](func(int) error { return nil })})
 	if _, err := binco.DecodeBudget(checked, bs, binco.NewBudget(5, 0)); err != nil {
 		t.Fatalf("checked string DecodeBudget: %v", err)
 	}
@@ -248,8 +247,7 @@ func TestViewBudget(t *testing.T) {
 	if _, err := binco.SkipBudget(values.ByteSliceView, bbs, binco.NewBudget(5, 0)); err != nil {
 		t.Fatalf("blob SkipBudget: %v", err)
 	}
-	checkedBlobCodec := values.NewByteSliceViewSerializer(values.WithBytesLenValidator(
-		binco.ValidatorFn[int](func(int) error { return nil })))
+	checkedBlobCodec := values.NewByteSliceViewSerializer(values.BytesConfig{LenValidator: binco.ValidatorFn[int](func(int) error { return nil })})
 	if _, err := binco.DecodeBudget(checkedBlobCodec, bbs, binco.NewBudget(5, 0)); err != nil {
 		t.Fatalf("checked blob DecodeBudget: %v", err)
 	}
@@ -267,14 +265,14 @@ func TestViewBudgetErrors(t *testing.T) {
 
 func TestViewBudgetBranches(t *testing.T) {
 	bad := binco.ValidatorFn[int](func(int) error { return errors.New("bad") })
-	negText := values.NewStringViewSerializer(values.WithStringLenSerializer(negativeLenSerializer{}))
+	negText := values.NewStringViewSerializer(values.StringConfig{LenSerializer: negativeLenSerializer{}})
 	if _, err := binco.DecodeBudget(negText, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative text = %v", err)
 	}
 	if _, err := binco.SkipBudget(negText, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative text skip = %v", err)
 	}
-	checkedTextCodec := values.NewStringViewSerializer(values.WithStringLenValidator(bad))
+	checkedTextCodec := values.NewStringViewSerializer(values.StringConfig{LenValidator: bad})
 	textBS := binco.Encode(values.StringView, "x")
 	if _, err := binco.DecodeBudget(checkedTextCodec, textBS, binco.NewBudget(0, 0)); err == nil {
 		t.Fatal("validator error not returned")
@@ -283,14 +281,14 @@ func TestViewBudgetBranches(t *testing.T) {
 	if _, err := binco.DecodeBudget(values.StringView, emptyText, binco.NewBudget(0, 0)); err != nil {
 		t.Fatalf("empty text: %v", err)
 	}
-	negBlob := values.NewByteSliceViewSerializer(values.WithBytesLenSerializer(negativeLenSerializer{}))
+	negBlob := values.NewByteSliceViewSerializer(values.BytesConfig{LenSerializer: negativeLenSerializer{}})
 	if _, err := binco.DecodeBudget(negBlob, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative blob = %v", err)
 	}
 	if _, err := binco.SkipBudget(negBlob, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative blob skip = %v", err)
 	}
-	checkedBlobCodec := values.NewByteSliceViewSerializer(values.WithBytesLenValidator(bad))
+	checkedBlobCodec := values.NewByteSliceViewSerializer(values.BytesConfig{LenValidator: bad})
 	if _, err := binco.DecodeBudget(checkedBlobCodec, binco.Encode(values.ByteSliceView, []byte("x")), binco.NewBudget(0, 0)); err == nil {
 		t.Fatal("blob validator error not returned")
 	}
@@ -300,14 +298,14 @@ func TestViewBudgetBranches(t *testing.T) {
 }
 
 func TestViewBudgetLengthErrors(t *testing.T) {
-	text := values.NewStringViewSerializer(values.WithStringLenSerializer(lengthErrorSerializer{}))
+	text := values.NewStringViewSerializer(values.StringConfig{LenSerializer: lengthErrorSerializer{}})
 	if _, err := binco.DecodeBudget(text, []byte{0}, binco.NewBudget(0, 0)); err == nil {
 		t.Fatal("text length error not returned")
 	}
 	if _, err := binco.SkipBudget(text, []byte{0}, binco.NewBudget(0, 0)); err == nil {
 		t.Fatal("text skip length error not returned")
 	}
-	blob := values.NewByteSliceViewSerializer(values.WithBytesLenSerializer(lengthErrorSerializer{}))
+	blob := values.NewByteSliceViewSerializer(values.BytesConfig{LenSerializer: lengthErrorSerializer{}})
 	if _, err := binco.DecodeBudget(blob, []byte{0}, binco.NewBudget(0, 0)); err == nil {
 		t.Fatal("blob length error not returned")
 	}

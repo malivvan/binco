@@ -41,8 +41,8 @@ func TestGenerateAnyInterface(t *testing.T) {
 		"case AnyNumberType:",
 		"var AnyRecordTypedBinco = values.NewTypedSerializer(AnyRecordType, AnyRecordBinco)",
 		"anyBinco.Marshal(v.Payload, bs[n:])",
-		"values.NewMapSerializer[string, any](values.String, anyBinco",
-		"values.NewSliceSerializer[any](anyBinco)",
+		"values.NewMapSerializer[string, any](values.String, anyBinco, values.MapConfig[string, any]{})",
+		"values.NewSliceSerializer[any](anyBinco, values.SliceConfig[any]{})",
 	)
 }
 
@@ -101,7 +101,7 @@ func TestAddDefinedTypeAnyNeedsRegistration(t *testing.T) {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
 	mustContain(t, generate(t, g),
-		"values.NewSliceSerializer[any](anyBinco)",
+		"values.NewSliceSerializer[any](anyBinco, values.SliceConfig[any]{})",
 		"[]any(v)",
 	)
 }

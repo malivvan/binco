@@ -18,26 +18,25 @@ import (
 // StringView serializes a string. Decoding returns a string that shares memory with the input buffer.
 var StringView = NewStringViewSerializer()
 
-// NewStringViewSerializer returns a string serializer whose length codec can be replaced through opts.
+// NewStringViewSerializer returns a string serializer configured by cfgs.
 //
-// A WithStringLenValidator option is honoured. The decoded string aliases the
-// input buffer: it is only valid while that buffer is, and the buffer must not
-// be reused or modified. Use String when the value outlives the buffer.
-func NewStringViewSerializer(opts ...StringOption) binco.Serializer[string] {
-	o := StringOptions{}
-	ApplyStringOptions(opts, &o)
-
-	s := newViewText(o)
-	if o.LenValidator != nil {
-		return checkedViewTextCodec{s, o.LenValidator}
+// A StringConfig replaces the length codec and can bound a length; a nil field
+// keeps the default. The decoded string aliases the input buffer: it is only
+// valid while that buffer is, and the buffer must not be reused or modified.
+// Use String when the value outlives the buffer.
+func NewStringViewSerializer(cfgs ...StringConfig) binco.Serializer[string] {
+	cfg := applyStringConfigs(cfgs)
+	s := newViewText(cfg)
+	if cfg.LenValidator != nil {
+		return checkedViewTextCodec{s, cfg.LenValidator}
 	}
 	return s
 }
 
-func newViewText(o StringOptions) viewTextCodec {
+func newViewText(cfg StringConfig) viewTextCodec {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
-	if o.LenSerializer != nil {
-		lenSerializer = o.LenSerializer
+	if cfg.LenSerializer != nil {
+		lenSerializer = cfg.LenSerializer
 	}
 	return viewTextCodec{lenSerializer}
 }
@@ -102,26 +101,24 @@ func (s checkedViewTextCodec) Unmarshal(bs []byte) (v string, n int, err error) 
 var ByteSliceView = NewByteSliceViewSerializer()
 
 // NewByteSliceViewSerializer returns a byte slice serializer whose length codec
-// can be replaced. A WithBytesLenValidator option is honoured.
+// can be replaced and a length can be bounded; a nil field keeps the default.
 //
 // The decoded slice aliases the input buffer; do not modify it and do not reuse
 // the buffer while the slice is alive. Use ByteSlice when the value outlives
 // the buffer.
-func NewByteSliceViewSerializer(opts ...BytesOption) binco.Serializer[[]byte] {
-	o := BytesOptions{}
-	ApplyBytesOptions(opts, &o)
-
-	s := newBlobView(o)
-	if o.LenValidator != nil {
-		return checkedViewBlobCodec{s, o.LenValidator}
+func NewByteSliceViewSerializer(cfgs ...BytesConfig) binco.Serializer[[]byte] {
+	cfg := applyBytesConfigs(cfgs)
+	s := newBlobView(cfg)
+	if cfg.LenValidator != nil {
+		return checkedViewBlobCodec{s, cfg.LenValidator}
 	}
 	return s
 }
 
-func newBlobView(o BytesOptions) viewBlobCodec {
+func newBlobView(cfg BytesConfig) viewBlobCodec {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
-	if o.LenSerializer != nil {
-		lenSerializer = o.LenSerializer
+	if cfg.LenSerializer != nil {
+		lenSerializer = cfg.LenSerializer
 	}
 	return viewBlobCodec{lenSerializer}
 }

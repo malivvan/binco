@@ -10,25 +10,23 @@ import (
 
 // NewSliceSerializer returns a slice serializer that encodes elements with elemSerializer.
 //
-// Length and element validators passed through opts are honoured; there is no
-// separate constructor to remember.
-func NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...SliceOption[T]) binco.Serializer[[]T] {
-	o := SliceOptions[T]{}
-	ApplySliceOptions(opts, &o)
-
-	s := newListCodec(elemSerializer, o)
-	if o.LenValidator != nil || o.ElemValidator != nil {
-		return checkedSliceCodec[T]{sliceCodec: s, lenVl: o.LenValidator, elemVl: o.ElemValidator}
+// A SliceConfig replaces the length codec and validates lengths and elements;
+// a nil field keeps the default.
+func NewSliceSerializer[T any](elemSerializer binco.Serializer[T], cfgs ...SliceConfig[T]) binco.Serializer[[]T] {
+	cfg := applySliceConfigs(cfgs)
+	s := newListCodec(elemSerializer, cfg)
+	if cfg.LenValidator != nil || cfg.ElemValidator != nil {
+		return checkedSliceCodec[T]{sliceCodec: s, lenVl: cfg.LenValidator, elemVl: cfg.ElemValidator}
 	}
 	return s
 }
 
-func newListCodec[T any](elemSerializer binco.Serializer[T], o SliceOptions[T]) (
+func newListCodec[T any](elemSerializer binco.Serializer[T], cfg SliceConfig[T]) (
 	s sliceCodec[T],
 ) {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
-	if o.LenSerializer != nil {
-		lenSerializer = o.LenSerializer
+	if cfg.LenSerializer != nil {
+		lenSerializer = cfg.LenSerializer
 	}
 	return sliceCodec[T]{
 		ElemSerializer: elemSerializer,

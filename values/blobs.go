@@ -8,26 +8,23 @@ import (
 // String serializes a string as a length-prefixed byte sequence.
 var String = NewStringSerializer()
 
-// NewStringSerializer returns a string serializer whose length codec can be
-// replaced through opts.
+// NewStringSerializer returns a string serializer configured by cfgs.
 //
-// A WithLenValidator option is honoured, so a length can be bounded before it
-// is used.
-func NewStringSerializer(opts ...StringOption) binco.Serializer[string] {
-	o := StringOptions{}
-	ApplyStringOptions(opts, &o)
-
-	s := newTextCodec(o)
-	if o.LenValidator != nil {
-		return checkedTextCodec{s, o.LenValidator}
+// A StringConfig replaces the length codec and can bound a length before it is
+// used; a nil field keeps the default.
+func NewStringSerializer(cfgs ...StringConfig) binco.Serializer[string] {
+	cfg := applyStringConfigs(cfgs)
+	s := newTextCodec(cfg)
+	if cfg.LenValidator != nil {
+		return checkedTextCodec{s, cfg.LenValidator}
 	}
 	return s
 }
 
-func newTextCodec(o StringOptions) textCodec {
+func newTextCodec(cfg StringConfig) textCodec {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
-	if o.LenSerializer != nil {
-		lenSerializer = o.LenSerializer
+	if cfg.LenSerializer != nil {
+		lenSerializer = cfg.LenSerializer
 	}
 	return textCodec{lenSerializer}
 }
@@ -126,23 +123,23 @@ func SkipString(lenSerializer binco.Serializer[int], bs []byte) (n int, err erro
 // ByteSlice serializes a byte slice as a length-prefixed byte sequence.
 var ByteSlice = NewByteSliceSerializer()
 
-// NewByteSliceSerializer returns a byte slice serializer whose length codec can
-// be replaced. A WithLenValidator option is honoured.
-func NewByteSliceSerializer(opts ...BytesOption) binco.Serializer[[]byte] {
-	o := BytesOptions{}
-	ApplyBytesOptions(opts, &o)
-
-	s := newBlobCodec(o)
-	if o.LenValidator != nil {
-		return checkedBlobCodec{s, o.LenValidator}
+// NewByteSliceSerializer returns a byte slice serializer configured by cfgs.
+//
+// A BytesConfig replaces the length codec and can bound a length before it is
+// used; a nil field keeps the default.
+func NewByteSliceSerializer(cfgs ...BytesConfig) binco.Serializer[[]byte] {
+	cfg := applyBytesConfigs(cfgs)
+	s := newBlobCodec(cfg)
+	if cfg.LenValidator != nil {
+		return checkedBlobCodec{s, cfg.LenValidator}
 	}
 	return s
 }
 
-func newBlobCodec(o BytesOptions) blobCodec {
+func newBlobCodec(cfg BytesConfig) blobCodec {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
-	if o.LenSerializer != nil {
-		lenSerializer = o.LenSerializer
+	if cfg.LenSerializer != nil {
+		lenSerializer = cfg.LenSerializer
 	}
 	return blobCodec{lenSerializer}
 }

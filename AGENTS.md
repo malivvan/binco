@@ -167,9 +167,9 @@ user code ──► values ──► varint, scalar ──► binco
 `gen` is one package: the stages the generator runs are files in it, not
 imports, because each stage reads the same option types the public API takes.
 
-The options of a container (`SliceOptions`, `MapOptions`, `BytesOptions`,
-`StringOptions`, `ArrayOptions`) live in `values` next to the codecs that read
-them.
+The config of a container (`SliceConfig`, `MapConfig`, `BytesConfig`,
+`StringConfig`, `ArrayConfig`) lives in `values` next to the codec that reads
+it.
 
 `binco` knows nothing about the codec packages: it defines the contract, the error
 values and the safety helpers, including `binco.FixedWidthOf`, which the slice
@@ -200,16 +200,16 @@ the union before it can render a type that holds `any`.
 
 ### 4.4 Options
 
-`values` holds the option structs of its container codecs - `SliceOptions`,
-`ArrayOptions`, `BytesOptions`, `MapOptions` and `StringOptions` - one `With…`
-function per field and one `Apply…Options` helper each. The plain `New*`
-constructors honour every validator, so there is no second constructor family:
-validators are options. Constructors return `binco.Serializer[T]` (stream:
-`stream.Serializer[T]`), which is all a caller needs.
+`values` holds the config structs of its container codecs - `SliceConfig`,
+`ArrayConfig`, `BytesConfig`, `MapConfig` and `StringConfig`. A constructor takes
+at most one config of its own kind; a nil field keeps the default, so the zero
+config selects every default and there is no second constructor family. The
+constructors return `binco.Serializer[T]` (stream: `stream.Serializer[T]`), which
+is all a caller needs.
 
-Generated code spells them `values.WithSliceLenValidator` and so on; it never
-names an option package of its own. Hand-written code aliases the stream libraries
-`svalues`, `sscalar`, ... Keep those spellings.
+Generated code spells them `values.SliceConfig{LenValidator: ...}` and so on; it
+never names an option package of its own. Hand-written code aliases the stream
+libraries `svalues`, `sscalar`, ... Keep those spellings.
 
 ### 4.5 Limits and safety
 
@@ -393,10 +393,10 @@ first (`gen.ErrNoAnySerializer`).
 
 Generator options live in `gen`, one group per thing they configure
 (`GeneratorOptions`, `TypeOptions`, `FieldOptions`, `StructOptions`,
-`InterfaceOptions`, `VersionOptions`); runtime options live in `values`. An option
-is a field on the group's option struct plus a `With…` function; the constructor
-reads it in one place and the stream twin does the same. Never silently ignore an
-option: honour it or reject it.
+`InterfaceOptions`, `VersionOptions`); the runtime configuration of a container
+codec lives in `values` as the matching `…Config` struct. A constructor reads its
+config in one place and the stream twin does the same. Never silently ignore a
+field: honour it or reject it.
 
 ### New shared helper
 

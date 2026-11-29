@@ -638,21 +638,21 @@ after a validator accepted it.
 
 ```go
 boundedText := values.NewStringSerializer(
-	values.WithStringLenValidator(binco.ValidatorFn[int](func(n int) error {
+	values.StringConfig{LenValidator: binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<16 {
 			return errors.New("string too long")
 		}
 		return nil
-	})),
+	})},
 )
 
 boundedBlob := values.NewByteSliceSerializer(
-	values.WithBytesLenValidator(binco.ValidatorFn[int](func(n int) error {
+	values.BytesConfig{LenValidator: binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<20 {
 			return errors.New("blob too large")
 		}
 		return nil
-	})),
+	})},
 )
 ```
 
@@ -929,7 +929,7 @@ func main() {
 
 		serializer = values.NewSliceSerializer(varint.Int)
 
-		rawLenSerializer = values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](scalar.Int))
+		rawLenSerializer = values.NewSliceSerializer(varint.Int, values.SliceConfig[int]{LenSerializer: scalar.Int})
 	)
 
 	bs := binco.Encode(serializer, items)
@@ -1051,7 +1051,7 @@ empty:    len=0, nil=false
 fixed-size record matters:
 
 ```go
-seekable := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](scalar.Int))
+seekable := values.NewSliceSerializer(varint.Int, values.SliceConfig[int]{LenSerializer: scalar.Int})
 ```
 
 **Canonical maps.** Use the sorted map codec when the bytes must be reproducible
@@ -3078,7 +3078,7 @@ func (l lengthLimit) Validate(n int) error {
 
 func main() {
 
-	serializer := values.NewStringSerializer(values.WithStringLenValidator(lengthLimit{max: maxLen}))
+	serializer := values.NewStringSerializer(values.StringConfig{LenValidator: lengthLimit{max: maxLen}})
 
 	for _, value := range []string{"hello", strings.Repeat("a", maxLen+1)} {
 		bs := binco.Encode(serializer, value)
@@ -3157,8 +3157,8 @@ func main() {
 
 	serializer := values.NewSliceSerializer(
 		values.String,
-		values.WithSliceLenValidator[string](lenVl),
-		values.WithSliceElemValidator[string](elemVl),
+		values.SliceConfig[string]{LenValidator: lenVl},
+		values.SliceConfig[string]{ElemValidator: elemVl},
 	)
 
 	values := [][]string{
@@ -3251,9 +3251,9 @@ func main() {
 	serializer := values.NewMapSerializer(
 		varint.Int,
 		values.String,
-		values.WithMapLenValidator[int, string](lenVl),
-		values.WithMapKeyValidator[int, string](keyVl),
-		values.WithMapValueValidator[int, string](valueVl),
+		values.MapConfig[int, string]{LenValidator: lenVl},
+		values.MapConfig[int, string]{KeyValidator: keyVl},
+		values.MapConfig[int, string]{ValueValidator: valueVl},
 	)
 
 	values := []map[int]string{
@@ -4671,7 +4671,7 @@ import (
 )
 
 var (
-	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(values.WithStringLenValidator(binco.ValidatorFn[int](ValidateLength)))
+	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(values.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
 )
 
 // CustomFooSchemaFingerprint identifies the stream layout of Foo: a hash
@@ -5341,29 +5341,30 @@ scalar.SkipInteger8, scalar.SkipInteger16, scalar.SkipInteger32, scalar.SkipInte
 
 `values` holds the codecs for values that are not fixed-width scalars: bools,
 strings, byte slices, pointers, the container codecs (slices and maps) and
-arrays. It also holds the option structs those constructors take.
+arrays. It also holds the config structs those constructors take.
 
 ```go
 values.Bool
 values.String, values.StringView
 values.ByteSlice, values.ByteSliceView
 
-values.NewStringSerializer(opts ...values.StringOption)         // string
-values.NewStringViewSerializer(opts ...values.StringOption)     // string, aliasing
-values.NewByteSliceSerializer(opts ...values.BytesOption)      // []byte
-values.NewByteSliceViewSerializer(opts ...values.BytesOption)  // []byte, aliasing
+values.NewStringSerializer(cfgs ...values.StringConfig)         // string
+values.NewStringViewSerializer(cfgs ...values.StringConfig)     // string, aliasing
+values.NewByteSliceSerializer(cfgs ...values.BytesConfig)       // []byte
+values.NewByteSliceViewSerializer(cfgs ...values.BytesConfig)   // []byte, aliasing
 values.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
 
-values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...values.SliceOption[T])
+values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], cfgs ...values.SliceConfig[T])
 values.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
-	valueSerializer binco.Serializer[V], opts ...values.MapOption[T, V])
+	valueSerializer binco.Serializer[V], cfgs ...values.MapConfig[T, V])
 values.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
-	opts ...values.ArrayOption[V])
+	cfgs ...values.ArrayConfig[V])
 ```
 
-Every constructor honours the validators it is given, so there is one way to
-build a codec: pass the validator as an option. The constructors return
-`binco.Serializer[T]`, which is all a caller needs.
+Every constructor honours the config it is given, so there is one way to build a
+codec: pass the validator in the matching config, where a nil field keeps the
+default. The constructors return `binco.Serializer[T]`, which is all a caller
+needs.
 
 A map key must be comparable at run time as well as in the type: an interface
 key whose decoded value is not comparable (a struct holding a slice, for example)
@@ -5561,9 +5562,9 @@ values.NewPtrSerializer(values.String)
 values.NewArraySerializer[[3]int, int](varint.Int)
 
 // Validation
-values.NewStringSerializer(values.WithStringLenValidator(vl))
-values.NewSliceSerializer(elem, values.WithSliceLenValidator[int](vl), values.WithSliceElemValidator[int](evl))
-values.NewMapSerializer(k, v, values.WithMapLenValidator[K, V](vl), values.WithMapKeyValidator[K, V](kvl))
+values.NewStringSerializer(values.StringConfig{LenValidator: vl})
+values.NewSliceSerializer(elem, values.SliceConfig[int]{LenValidator: vl}, values.SliceConfig[int]{ElemValidator: evl})
+values.NewMapSerializer(k, v, values.MapConfig[K, V]{LenValidator: vl}, values.MapConfig[K, V]{KeyValidator: kvl})
 
 // Type identifiers
 values.NewTypedSerializer(MyType, myCodec)

@@ -18,25 +18,24 @@ import (
 // assignment. The generator rejects map[any]T for that reason; a hand-written
 // union key codec has to make the same choice.
 func NewMapSerializer[T comparable, V any](keySerializer stream.Serializer[T],
-	valueSerializer stream.Serializer[V], opts ...MapOption[T, V],
+	valueSerializer stream.Serializer[V], cfgs ...MapConfig[T, V],
 ) stream.Serializer[map[T]V] {
-	o := MapOptions[T, V]{}
-	ApplyMapOptions(opts, &o)
-	return newMapSerializer(newDictCodec(keySerializer, valueSerializer, o), o)
+	cfg := applyMapConfigs(cfgs)
+	return newMapSerializer(newDictCodec(keySerializer, valueSerializer, cfg), cfg)
 }
 
 // newMapSerializer wraps the plain codec when any validator is set.
 func newMapSerializer[T comparable, V any](dict dictCodec[T, V],
-	o MapOptions[T, V],
+	cfg MapConfig[T, V],
 ) stream.Serializer[map[T]V] {
-	if o.LenValidator == nil && o.KeyValidator == nil && o.ValueValidator == nil {
+	if cfg.LenValidator == nil && cfg.KeyValidator == nil && cfg.ValueValidator == nil {
 		return dict
 	}
 	return checkedDict[T, V]{
 		dictCodec: dict,
-		lenVl:     o.LenValidator,
-		keyVl:     o.KeyValidator,
-		valueVl:   o.ValueValidator,
+		lenVl:     cfg.LenValidator,
+		keyVl:     cfg.KeyValidator,
+		valueVl:   cfg.ValueValidator,
 	}
 }
 
@@ -47,14 +46,12 @@ func newMapSerializer[T comparable, V any](dict dictCodec[T, V],
 // entries by their encoded key bytes before writing them; the stream format is
 // otherwise identical and decodes with any map codec.
 func NewSortedMapSerializer[T comparable, V any](keySerializer stream.Serializer[T],
-	valueSerializer stream.Serializer[V], opts ...MapOption[T, V],
+	valueSerializer stream.Serializer[V], cfgs ...MapConfig[T, V],
 ) stream.Serializer[map[T]V] {
-	o := MapOptions[T, V]{}
-	ApplyMapOptions(opts, &o)
-
-	dict := newDictCodec(keySerializer, valueSerializer, o)
+	cfg := applyMapConfigs(cfgs)
+	dict := newDictCodec(keySerializer, valueSerializer, cfg)
 	return sortedDictCodec[T, V]{
-		serializer: newMapSerializer(dict, o),
+		serializer: newMapSerializer(dict, cfg),
 		key:        keySerializer,
 		value:      valueSerializer,
 		lenSer:     dict.lenSerializer,
@@ -145,11 +142,11 @@ func (s sortedDictCodec[T, V]) Skip(r stream.Reader) (int, error) {
 }
 
 func newDictCodec[T comparable, V any](keySerializer stream.Serializer[T],
-	valueSerializer stream.Serializer[V], o MapOptions[T, V],
+	valueSerializer stream.Serializer[V], cfg MapConfig[T, V],
 ) dictCodec[T, V] {
 	var lenSerializer stream.Serializer[int] = varint.PositiveInt
-	if o.LenSerializer != nil {
-		lenSerializer = o.LenSerializer
+	if cfg.LenSerializer != nil {
+		lenSerializer = cfg.LenSerializer
 	}
 	return dictCodec[T, V]{lenSerializer, keySerializer, valueSerializer}
 }

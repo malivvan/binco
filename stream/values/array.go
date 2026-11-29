@@ -17,27 +17,25 @@ import (
 // read or write out of bounds through unsafe. A WithElemValidator option is
 // honoured.
 func NewArraySerializer[T, V any](elemSerializer stream.Serializer[V],
-	opts ...ArrayOption[V],
+	cfgs ...ArrayConfig[V],
 ) stream.Serializer[T] {
-	o := ArrayOptions[V]{}
-	ApplyArrayOptions(opts, &o)
-	return newArrayView[T, V](elemSerializer, o)
+	return newArrayView[T, V](elemSerializer, applyArrayConfigs(cfgs))
 }
 
 func newArrayView[T, V any](elemSerializer stream.Serializer[V],
-	o ArrayOptions[V],
+	cfg ArrayConfig[V],
 ) arrayCodec[T, V] {
 	length := validateArrayType[T, V]()
 	var lenSerializer stream.Serializer[int] = varint.PositiveInt
-	if o.LenSerializer != nil {
-		lenSerializer = o.LenSerializer
+	if cfg.LenSerializer != nil {
+		lenSerializer = cfg.LenSerializer
 	}
 	return arrayCodec[T, V]{
 		length:         length,
 		elemSerializer: elemSerializer,
 		lenSerializer:  lenSerializer,
 		lenVl:          lengthLimit(length),
-		elemVl:         o.ElemValidator,
+		elemVl:         cfg.ElemValidator,
 	}
 }
 

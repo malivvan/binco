@@ -17,10 +17,10 @@ import (
 const maxFuzzLength = 1 << 12
 
 var (
-	fuzzString    stream.Serializer[string]      = svalues.NewStringSerializer(svalues.WithStringLenValidator(lengthLimit()))
-	fuzzByteSlice stream.Serializer[[]byte]      = svalues.NewByteSliceSerializer(svalues.WithBytesLenValidator(lengthLimit()))
-	fuzzSlice     stream.Serializer[[]int]       = svalues.NewSliceSerializer(svarint.Int, svalues.WithSliceLenValidator[int](lengthLimit()))
-	fuzzMap       stream.Serializer[map[int]int] = svalues.NewMapSerializer(svarint.Int, svarint.Int, svalues.WithMapLenValidator[int, int](lengthLimit()))
+	fuzzString    stream.Serializer[string]      = svalues.NewStringSerializer(svalues.StringConfig{LenValidator: lengthLimit()})
+	fuzzByteSlice stream.Serializer[[]byte]      = svalues.NewByteSliceSerializer(svalues.BytesConfig{LenValidator: lengthLimit()})
+	fuzzSlice     stream.Serializer[[]int]       = svalues.NewSliceSerializer(svarint.Int, svalues.SliceConfig[int]{LenValidator: lengthLimit()})
+	fuzzMap       stream.Serializer[map[int]int] = svalues.NewMapSerializer(svarint.Int, svarint.Int, svalues.MapConfig[int, int]{LenValidator: lengthLimit()})
 )
 
 func lengthLimit() binco.Validator[int] {
