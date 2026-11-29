@@ -74,7 +74,7 @@ package people
 
 import "time"
 
-//binco:dtm=1;typed;validator=validatePerson
+//binco:type=1;typed;validator=validatePerson
 type Person struct {
 	internalID uint64    //binco:ignore
 	Born       time.Time //binco:time=secutc
@@ -85,7 +85,7 @@ func (Person) kind() string { return "person" }
 
 func validatePerson(p Person) error { return nil }
 
-//binco:dtm=2;num=raw
+//binco:type=2;num=raw
 type Count int
 
 //binco:interface;impls=Person;marshaller
@@ -169,7 +169,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("generated file: %v", err)
 	}
 	for _, want := range []string{
-		"PersonBinco", "PersonTypedBinco", "PersonDTM",
+		"PersonBinco", "PersonTypedBinco", "PersonType",
 		"CountBinco", "KindBinco",
 		"stream", // stream mode
 	} {

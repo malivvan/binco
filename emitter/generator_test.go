@@ -181,13 +181,13 @@ func TestGenerateInterface(t *testing.T) {
 	src := generate(t, g)
 
 	mustContain(t, src,
-		"StructImplDTM  binco.Type = 1",
-		"DefinedImplDTM binco.Type = 2",
+		"StructImplType  binco.Type = 1",
+		"DefinedImplType binco.Type = 2",
 		"var UniversalBinco = universalBinco{depth: new(binco.DepthCounter)}",
-		"var StructImplTypedBinco = typeid.NewSerializer(StructImplDTM, StructImplBinco)",
-		"var DefinedImplTypedBinco = typeid.NewSerializer(DefinedImplDTM, DefinedImplBinco)",
-		"case StructImplDTM:",
-		"binco.NewUnexpectedDTMError(dtm)",
+		"var StructImplTypedBinco = typeid.NewSerializer(StructImplType, StructImplBinco)",
+		"var DefinedImplTypedBinco = typeid.NewSerializer(DefinedImplType, DefinedImplBinco)",
+		"case StructImplType:",
+		"binco.NewUnexpectedTypeError(typ)",
 	)
 }
 
@@ -200,8 +200,8 @@ func TestGenerateVersioned(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"VerFooVer1DTM",
-		"VerFooVer2DTM",
+		"VerFooVer1Type",
+		"VerFooVer2Type",
 		"var VerFooBinco = verFooBinco{depth: new(binco.DepthCounter)}",
 		"v = MigrateVerFooVer1(tmp)",
 		"v = VerFoo(tmp)",
@@ -474,7 +474,7 @@ func main() {
 		fail("nil interface decode = %v %v", v, err)
 	}
 
-	// any: the DTM of the concrete type, then its payload.
+	// any: the Type of the concrete type, then its payload.
 	anyBS := binco.Encode[any](testdata.AnyBinco, testdata.AnyNumber(7))
 	if !bytes.Equal(anyBS, binco.Encode(testdata.AnyNumberTypedBinco, testdata.AnyNumber(7))) {
 		fail("any encoding differs from the typed serializer: %v", anyBS)
@@ -496,7 +496,7 @@ func main() {
 		fail("nil any decode = %v %v", v, err)
 	}
 	if _, err := binco.Decode(testdata.AnyBinco, []byte{99, 0}); err == nil {
-		fail("an unknown DTM decoded without an error")
+		fail("an unknown Type decoded without an error")
 	}
 	func() {
 		defer func() {
@@ -629,7 +629,7 @@ func TestGenerateStreamMarshallerInterface(t *testing.T) {
 	)
 }
 
-func TestGenerateDTMNumbering(t *testing.T) {
+func TestGenerateTypeNumbering(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
 		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
@@ -644,10 +644,10 @@ func TestGenerateDTMNumbering(t *testing.T) {
 	src := generate(t, g)
 
 	mustContain(t, src,
-		"StructImplDTM  binco.Type = 1",
-		"DefinedImplDTM binco.Type = 2",
-		"NamedADTM binco.Type = 3",
-		"NamedBDTM binco.Type = 4",
+		"StructImplType  binco.Type = 1",
+		"DefinedImplType binco.Type = 2",
+		"NamedAType binco.Type = 3",
+		"NamedBType binco.Type = 4",
 	)
 }
 
@@ -674,9 +674,9 @@ func TestGeneratedBudgetMethods(t *testing.T) {
 		"binco.UnmarshalBudget(")
 }
 
-// TestDuplicateDTMNamesAreRejected checks that two registered types with the
+// TestDuplicateTypeNamesAreRejected checks that two registered types with the
 // same bare name cannot both declare an identifier constant.
-func TestDuplicateDTMNamesAreRejected(t *testing.T) {
+func TestDuplicateTypeNamesAreRejected(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
 		intropts.WithStructImpl(reflect.TypeFor[testdata.SameName]()),
@@ -684,16 +684,16 @@ func TestDuplicateDTMNamesAreRejected(t *testing.T) {
 	); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
-	if _, err := g.Generate(); !errors.Is(err, binco.ErrDuplicateDTM) {
-		t.Fatalf("Generate = %v, want ErrDuplicateDTM", err)
+	if _, err := g.Generate(); !errors.Is(err, binco.ErrDuplicateType) {
+		t.Fatalf("Generate = %v, want ErrDuplicateType", err)
 	}
 }
 
-// TestDTMRegistryReportsDuplicateIDs checks the pinned-identifier validation.
-func TestDTMRegistryReportsDuplicateIDs(t *testing.T) {
+// TestTypeRegistryReportsDuplicateIDs checks the pinned-identifier validation.
+func TestTypeRegistryReportsDuplicateIDs(t *testing.T) {
 	g := newGenerator(t,
-		genopts.WithDTM(reflect.TypeFor[testdata.StructImpl](), 5),
-		genopts.WithDTM(reflect.TypeFor[testdata.DefinedImpl](), 5),
+		genopts.WithType(reflect.TypeFor[testdata.StructImpl](), 5),
+		genopts.WithType(reflect.TypeFor[testdata.DefinedImpl](), 5),
 	)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
 		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
@@ -701,8 +701,8 @@ func TestDTMRegistryReportsDuplicateIDs(t *testing.T) {
 	); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
-	if _, err := g.DTMRegistry(); !errors.Is(err, binco.ErrDuplicateDTM) {
-		t.Fatalf("DTMRegistry = %v, want ErrDuplicateDTM", err)
+	if _, err := g.TypeRegistry(); !errors.Is(err, binco.ErrDuplicateType) {
+		t.Fatalf("TypeRegistry = %v, want ErrDuplicateType", err)
 	}
 }
 
@@ -781,7 +781,7 @@ func TestRegisterInterfaceErrors(t *testing.T) {
 // explicit serializer name needs a type that has a name.
 func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
 	if _, err := emitter.NewGenerator(genopts.WithPath(modelPkgPath),
-		genopts.WithDTM(reflect.TypeFor[struct{ X int }](), 1)); err == nil {
+		genopts.WithType(reflect.TypeFor[struct{ X int }](), 1)); err == nil {
 		t.Fatal("NewGenerator accepted a pinned unnamed type")
 	}
 	if _, err := emitter.NewGenerator(genopts.WithPath(modelPkgPath),
@@ -789,7 +789,7 @@ func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
 		t.Fatal("NewGenerator accepted a serializer name for an unnamed type")
 	}
 	if _, err := emitter.NewGenerator(genopts.WithPath(modelPkgPath),
-		genopts.WithDTM(reflect.TypeFor[any](), 1)); err == nil {
+		genopts.WithType(reflect.TypeFor[any](), 1)); err == nil {
 		t.Fatal("NewGenerator accepted a pinned identifier for the empty interface")
 	}
 }
@@ -801,7 +801,7 @@ func TestNewGeneratorRejectsConflictingAliases(t *testing.T) {
 		genopts.WithPath(modelPkgPath),
 		genopts.WithPackage("testdata"),
 		genopts.WithImportAlias("github.com/malivvan/binco/internal/test/other", "testdata"),
-		genopts.WithDTM(reflect.TypeFor[other.SameName](), 1),
+		genopts.WithType(reflect.TypeFor[other.SameName](), 1),
 	)
 	if err == nil {
 		t.Fatal("NewGenerator accepted an alias that shadows the package name")

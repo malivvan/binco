@@ -130,33 +130,33 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 			},
 		},
 		{
-			name: "typeid optional dtm nil",
+			name: "typeid optional typ nil",
 			buffer: func() []byte {
-				return binco.Encode(typeid.OptionalDTMSerializer, binco.Type(0))
+				return binco.Encode(typeid.OptionalTypeSerializer, binco.Type(0))
 			},
 			stream: func() []byte {
-				return streamBytes(t, wtypeid.OptionalDTMSerializer, binco.Type(0))
+				return streamBytes(t, wtypeid.OptionalTypeSerializer, binco.Type(0))
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, wtypeid.OptionalDTMSerializer, bs, binco.Type(0))
+				return decodeStream(t, wtypeid.OptionalTypeSerializer, bs, binco.Type(0))
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, typeid.OptionalDTMSerializer, bs, binco.Type(0))
+				return decodeBuffer(t, typeid.OptionalTypeSerializer, bs, binco.Type(0))
 			},
 		},
 		{
-			name: "typeid optional dtm 300",
+			name: "typeid optional typ 300",
 			buffer: func() []byte {
-				return binco.Encode(typeid.OptionalDTMSerializer, binco.Type(300))
+				return binco.Encode(typeid.OptionalTypeSerializer, binco.Type(300))
 			},
 			stream: func() []byte {
-				return streamBytes(t, wtypeid.OptionalDTMSerializer, binco.Type(300))
+				return streamBytes(t, wtypeid.OptionalTypeSerializer, binco.Type(300))
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, wtypeid.OptionalDTMSerializer, bs, binco.Type(300))
+				return decodeStream(t, wtypeid.OptionalTypeSerializer, bs, binco.Type(300))
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, typeid.OptionalDTMSerializer, bs, binco.Type(300))
+				return decodeBuffer(t, typeid.OptionalTypeSerializer, bs, binco.Type(300))
 			},
 		},
 		{

@@ -42,7 +42,7 @@ func brokenTemplates(t *testing.T, failName string) *template.Template {
 		"fail": func() (string, error) { return "", errors.New("template failure") },
 	})
 	for _, name := range []string{
-		packageTmpl, importsTmpl, anonDefinitionsTmpl, dtmsDefinitionTmpl,
+		packageTmpl, importsTmpl, anonDefinitionsTmpl, typeDefinitionTmpl,
 		structSerializerTmpl, definedTypeSerializerTmpl, typedSerializerTmpl,
 		interfaceSerializerTmpl, versionedSerializerTmpl,
 	} {
@@ -61,7 +61,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 	cases := []struct{ name, want string }{
 		{packageTmpl, "package"},
 		{importsTmpl, "imports"},
-		{dtmsDefinitionTmpl, "type identifiers"},
+		{typeDefinitionTmpl, "type identifiers"},
 		{anonDefinitionsTmpl, "anonymous serializers"},
 		{structSerializerTmpl, "serializers"},
 	}
@@ -74,7 +74,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 			if err = g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
 				t.Fatalf("AddStruct: %v", err)
 			}
-			g.addDTM([]dtmEntry{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct"}})
+			g.addType([]typeEntry{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct"}})
 			g.rootTmpl = brokenTemplates(t, tc.name)
 
 			var buf bytes.Buffer
@@ -85,35 +85,35 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 	}
 }
 
-// TestResolveDTMsRejectsNonPositiveIDs checks the invariant that a wire
+// TestResolveTypesRejectsNonPositiveIDs checks the invariant that a wire
 // identifier must be positive, which the public options already enforce.
-func TestResolveDTMsRejectsNonPositiveIDs(t *testing.T) {
+func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
 	g, err := NewGenerator(genopts.WithPath("github.com/malivvan/binco/internal/test"))
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
-	g.dtmGroups = [][]dtmEntry{{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct"}}}
-	g.dtmIDs = map[string]binco.Type{"testdata.SimpleStruct": 0}
-	if _, err := g.resolveDTMs(); !errors.Is(err, binco.ErrDuplicateDTM) {
-		t.Fatalf("resolveDTMs with identifier 0 = %v, want ErrDuplicateDTM", err)
+	g.typeGroups = [][]typeEntry{{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct"}}}
+	g.typeIDs = map[string]binco.Type{"testdata.SimpleStruct": 0}
+	if _, err := g.resolveTypes(); !errors.Is(err, binco.ErrDuplicateType) {
+		t.Fatalf("resolveTypes with identifier 0 = %v, want ErrDuplicateType", err)
 	}
 }
 
-// TestTypeDTMEntryRejectsUnnamedTypes checks the name conversion of a registered
+// TestTypeTypeEntryRejectsUnnamedTypes checks the name conversion of a registered
 // type: a type without a name cannot receive an identifier.
-func TestTypeDTMEntryRejectsUnnamedTypes(t *testing.T) {
+func TestTypeTypeEntryRejectsUnnamedTypes(t *testing.T) {
 	g, err := NewGenerator(genopts.WithPath("github.com/malivvan/binco/internal/test"))
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
-	if _, err := g.typeDTMEntry(reflect.TypeFor[struct{ X int }]()); err == nil {
-		t.Fatal("typeDTMEntry accepted an unnamed type")
+	if _, err := g.typeTypeEntry(reflect.TypeFor[struct{ X int }]()); err == nil {
+		t.Fatal("typeTypeEntry accepted an unnamed type")
 	}
 }
 
-// TestTypeDTMEntryReportsConversionErrors checks the second conversion of an
+// TestTypeTypeEntryReportsConversionErrors checks the second conversion of an
 // identifier: a name the converter cannot rewrite is reported.
-func TestTypeDTMEntryReportsConversionErrors(t *testing.T) {
+func TestTypeTypeEntryReportsConversionErrors(t *testing.T) {
 	g, err := NewGenerator(genopts.WithPath("github.com/malivvan/binco/internal/test"))
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
@@ -121,22 +121,22 @@ func TestTypeDTMEntryReportsConversionErrors(t *testing.T) {
 	settings := conflictingAliasOptions(t)
 	g.converter = cnvtr.NewTypeNameConverter(settings)
 
-	if _, err := g.typeDTMEntry(reflect.TypeFor[testdata.SameName]()); err != nil {
-		t.Fatalf("first typeDTMEntry: %v", err)
+	if _, err := g.typeTypeEntry(reflect.TypeFor[testdata.SameName]()); err != nil {
+		t.Fatalf("first typeTypeEntry: %v", err)
 	}
-	if _, err := g.typeDTMEntry(reflect.TypeFor[other.SameName]()); err == nil {
-		t.Fatal("typeDTMEntry ignored a failing conversion")
+	if _, err := g.typeTypeEntry(reflect.TypeFor[other.SameName]()); err == nil {
+		t.Fatal("typeTypeEntry ignored a failing conversion")
 	}
 }
 
-// TestDTMIDsForReportsConversionErrors checks the pinned-identifier resolution.
-func TestDTMIDsForReportsConversionErrors(t *testing.T) {
+// TestTypeIDsForReportsConversionErrors checks the pinned-identifier resolution.
+func TestTypeIDsForReportsConversionErrors(t *testing.T) {
 	settings := conflictingAliasOptions(t)
-	settings.DTMs = map[reflect.Type]binco.Type{
+	settings.Types = map[reflect.Type]binco.Type{
 		reflect.TypeFor[testdata.SameName](): 1,
 		reflect.TypeFor[other.SameName]():    2,
 	}
-	if _, err := dtmIDsFor(settings, cnvtr.NewTypeNameConverter(settings)); err == nil {
-		t.Fatal("dtmIDsFor ignored a failing conversion")
+	if _, err := typeIDsFor(settings, cnvtr.NewTypeNameConverter(settings)); err == nil {
+		t.Fatal("typeIDsFor ignored a failing conversion")
 	}
 }

@@ -166,7 +166,7 @@ describe portable data.
 
 The format is documented below byte by byte. Buffer and streaming codecs emit
 identical bytes, the zero-copy codecs are byte-compatible with the portable
-ones, and the generator's output is stable. Two processes using different codec
+ones, and generation is reproducible for the same inputs and version. Two processes using different codec
 families still interoperate.
 
 ### What binco does not do
@@ -174,8 +174,9 @@ families still interoperate.
 * No schema evolution magic: the schema lives in your code, so changing it is a
   code change with the usual compatibility rules (see
   [Compatibility rules](#1312-compatibility-rules)).
-* No framing: a payload has no length prefix or delimiter. If you need framing,
-  add it yourself or use a type identifier, as shown in
+* No framing: a payload has no overall length prefix or delimiter. Add framing
+  at the protocol layer when needed. A type identifier can dispatch heterogeneous
+  values, but does not delimit an unknown payload; see
   [Streaming protocols](#611-streaming-protocols).
 * No reflection at run time: reflection exists only in the code generator.
 * No canonical map order by default: a Go map iterates in a random order, so
@@ -190,10 +191,11 @@ families still interoperate.
 go get github.com/malivvan/binco@latest
 ```
 
-v1.0.0 is the first stable release. The module follows
-[semantic versioning](https://semver.org/spec/v2.0.0.html), and the wire format
-described in [The wire format](#13-the-wire-format) is frozen for the v1 series.
-Release notes live in [CHANGELOG.md](./CHANGELOG.md).
+The project is preparing v1.0.0, its first stable release. Until that tag is
+published, the API is not frozen; the wire format described in
+[The wire format](#13-the-wire-format) will be frozen for the v1 series.
+Published release notes are available on
+[GitHub](https://github.com/malivvan/binco/releases).
 
 * Go 1.27.3 or newer.
 * The **library has no third-party dependencies**: `go.mod` requires nothing,
@@ -208,7 +210,7 @@ Add the import you need:
 
 ```go
 import (
-	"github.com/malivvan/binco"            // core: interfaces, helpers, errors, DTM
+	"github.com/malivvan/binco"            // core: interfaces, helpers, errors, Type
 	"github.com/malivvan/binco/varint"     // variable-length numbers
 	"github.com/malivvan/binco/scalar"     // fixed-width numbers and time
 	"github.com/malivvan/binco/values"  // bool, string, []byte, pointers, slices, maps
@@ -1974,7 +1976,7 @@ stack.
 ### 6.9 Polymorphism with interfaces
 
 An interface field can hold several concrete types, so the payload must say
-which one. Each implementation gets a DTM and the interface codec dispatches on
+which one. Each implementation gets a Type and the interface codec dispatches on
 it.
 
 **Marshalling without a type switch.** If every implementation satisfies
@@ -2016,8 +2018,8 @@ import (
 )
 
 const (
-	FooDTM binco.Type = iota + 1
-	BarDTM
+	FooType binco.Type = iota + 1
+	BarType
 )
 
 var (
@@ -2026,8 +2028,8 @@ var (
 )
 
 var (
-	FooTypedSerializer = typeid.NewSerializer[Foo](FooDTM, FooSerializer)
-	BarTypedSerializer = typeid.NewSerializer[Bar](BarDTM, BarSerializer)
+	FooTypedSerializer = typeid.NewSerializer[Foo](FooType, FooSerializer)
+	BarTypedSerializer = typeid.NewSerializer[Bar](BarType, BarSerializer)
 )
 
 type fooSerializer struct{}
@@ -2087,8 +2089,8 @@ func main() {
 
 	fooBS := binco.Encode(FooTypedSerializer, Foo{Num: 5})
 	barBS := binco.Encode(BarTypedSerializer, Bar{Str: "hello world"})
-	fmt.Printf("Foo: %v (DTM %d)\n", fooBS, FooDTM)
-	fmt.Printf("Bar: %v (DTM %d)\n\n", barBS, BarDTM)
+	fmt.Printf("Foo: %v (Type %d)\n", fooBS, FooType)
+	fmt.Printf("Bar: %v (Type %d)\n\n", barBS, BarType)
 
 	for _, bs := range [][]byte{fooBS, barBS} {
 		if err := receive(bs); err != nil {
@@ -2097,40 +2099,40 @@ func main() {
 	}
 
 	_, _, err := BarTypedSerializer.Unmarshal(fooBS)
-	if wrong, ok := errors.AsType[binco.WrongDTMError](err); ok {
+	if wrong, ok := errors.AsType[binco.WrongTypeError](err); ok {
 		fmt.Printf("Bar reader got a Foo payload: expected %d, actual %d\n",
 			wrong.Expected(), wrong.Actual())
 	}
 
-	dtm, n, err := typeid.DTMSerializer.Unmarshal(fooBS)
+	typ, n, err := typeid.TypeSerializer.Unmarshal(fooBS)
 	if err != nil {
 		panic(err)
 	}
-	fmt.Printf("DTM prefix: %d (%d byte), data: %v\n", dtm, n, fooBS[n:])
+	fmt.Printf("Type prefix: %d (%d byte), data: %v\n", typ, n, fooBS[n:])
 }
 
 func receive(bs []byte) (err error) {
 
-	dtm, n, err := typeid.DTMSerializer.Unmarshal(bs)
+	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
 	if err != nil {
 		return
 	}
 
-	switch dtm {
-	case FooDTM:
+	switch typ {
+	case FooType:
 		foo, _, err := FooTypedSerializer.UnmarshalData(bs[n:])
 		if err != nil {
 			return err
 		}
 		fmt.Printf("received Foo %+v\n", foo)
-	case BarDTM:
+	case BarType:
 		bar, _, err := BarTypedSerializer.UnmarshalData(bs[n:])
 		if err != nil {
 			return err
 		}
 		fmt.Printf("received Bar %+v\n", bar)
 	default:
-		return fmt.Errorf("unexpected message: %w", binco.NewUnexpectedDTMError(dtm))
+		return fmt.Errorf("unexpected message: %w", binco.NewUnexpectedTypeError(typ))
 	}
 	return nil
 }
@@ -2139,20 +2141,20 @@ func receive(bs []byte) (err error) {
 Output:
 
 ```text
-Foo: [1 10] (DTM 1)
-Bar: [2 11 104 101 108 108 111 32 119 111 114 108 100] (DTM 2)
+Foo: [1 10] (Type 1)
+Bar: [2 11 104 101 108 108 111 32 119 111 114 108 100] (Type 2)
 
 received Foo {Num:5}
 received Bar {Str:hello world}
 Bar reader got a Foo payload: expected 2, actual 1
-DTM prefix: 1 (1 byte), data: [10]
+Type prefix: 1 (1 byte), data: [10]
 ```
 
 **An interface with a dispatch table.** Unmarshalling needs the concrete type,
-which is unknown until the DTM is read, so the interface codec switches on it
+which is unknown until the Type is read, so the interface codec switches on it
 (or looks it up in a `map[binco.Type]`). The second program implements an
 `Instruction` interface with two concrete instructions and reports unknown ids
-with `binco.NewUnexpectedDTMError`.
+with `binco.NewUnexpectedTypeError`.
 
 **`typed/oneof/instruction.go`**
 
@@ -2216,16 +2218,16 @@ import (
 )
 
 const (
-	CopyDTM binco.Type = iota + 1
-	InsertDTM
+	CopyType binco.Type = iota + 1
+	InsertType
 )
 
 var (
 	CopySerializer   = copySerializer{}
 	InsertSerializer = insertSerializer{}
 
-	CopyTypedSerializer   = typeid.NewSerializer[Copy](CopyDTM, CopySerializer)
-	InsertTypedSerializer = typeid.NewSerializer[Insert](InsertDTM, InsertSerializer)
+	CopyTypedSerializer   = typeid.NewSerializer[Copy](CopyType, CopySerializer)
+	InsertTypedSerializer = typeid.NewSerializer[Insert](InsertType, InsertSerializer)
 
 	InstructionSerializer = instructionSerializer{}
 )
@@ -2300,36 +2302,36 @@ func (instructionSerializer) Size(v Instruction) (size int) {
 }
 
 func (instructionSerializer) Unmarshal(bs []byte) (v Instruction, n int, err error) {
-	dtm, n, err := typeid.DTMSerializer.Unmarshal(bs)
+	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
 	if err != nil {
 		return
 	}
 	var n1 int
-	switch dtm {
-	case CopyDTM:
+	switch typ {
+	case CopyType:
 		v, n1, err = CopyTypedSerializer.UnmarshalData(bs[n:])
-	case InsertDTM:
+	case InsertType:
 		v, n1, err = InsertTypedSerializer.UnmarshalData(bs[n:])
 	default:
-		err = fmt.Errorf("unexpected instruction: %w", binco.NewUnexpectedDTMError(dtm))
+		err = fmt.Errorf("unexpected instruction: %w", binco.NewUnexpectedTypeError(typ))
 	}
 	n += n1
 	return
 }
 
 func (instructionSerializer) Skip(bs []byte) (n int, err error) {
-	dtm, n, err := typeid.DTMSerializer.Unmarshal(bs)
+	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
 	if err != nil {
 		return
 	}
 	var n1 int
-	switch dtm {
-	case CopyDTM:
+	switch typ {
+	case CopyType:
 		n1, err = CopyTypedSerializer.SkipData(bs[n:])
-	case InsertDTM:
+	case InsertType:
 		n1, err = InsertTypedSerializer.SkipData(bs[n:])
 	default:
-		err = fmt.Errorf("unexpected instruction: %w", binco.NewUnexpectedDTMError(dtm))
+		err = fmt.Errorf("unexpected instruction: %w", binco.NewUnexpectedTypeError(typ))
 	}
 	n += n1
 	return
@@ -2390,13 +2392,13 @@ marshaled main.Insert {Str:hello world} → [2 11 104 101 108 108 111 32 119 111
   unmarshaled main.Insert (read 13 bytes): insert "hello world"
 
 skipped 3 of 3 bytes
-unknown instruction: unexpected instruction: binco: unexpected DTM 99
+unknown instruction: unexpected instruction: binco: unexpected type 99
 ```
 
 **Interface inside a struct.** Nothing special: the field's codec is the
-interface codec, and the DTM is written where the field sits.
+interface codec, and the Type is written where the field sits.
 
-**"Oneof" with a marker field.** If you prefer explicit tags over DTMs, encode
+**"Oneof" with a marker field.** If you prefer explicit tags over Types, encode
 a small enum before the value:
 
 ```go
@@ -2406,12 +2408,12 @@ type Shape struct {
 }
 ```
 
-DTMs cost the same byte and are less error-prone, so prefer them.
+Types cost the same byte and are less error-prone, so prefer them.
 
 ### 6.10 Versioning and migration
 
-Type versions are DTMs plus a dispatcher. The recommended strategy is one
-DTM per version: each version has its own codec, the current codec reads all of
+Type versions are Types plus a dispatcher. The recommended strategy is one
+Type per version: each version has its own codec, the current codec reads all of
 them, and old payloads are converted by a migration function. Old payloads stay
 readable forever, and new payloads only ever contain the current version.
 
@@ -2490,16 +2492,16 @@ import (
 )
 
 const (
-	FooV1DTM binco.Type = iota + 1
-	FooV2DTM
+	FooV1Type binco.Type = iota + 1
+	FooV2Type
 )
 
 var (
 	FooV1Serializer = fooV1Serializer{}
 	FooV2Serializer = fooV2Serializer{}
 
-	FooV1TypedSerializer = typeid.NewSerializer[FooV1](FooV1DTM, FooV1Serializer)
-	FooV2TypedSerializer = typeid.NewSerializer[FooV2](FooV2DTM, FooV2Serializer)
+	FooV1TypedSerializer = typeid.NewSerializer[FooV1](FooV1Type, FooV1Serializer)
+	FooV2TypedSerializer = typeid.NewSerializer[FooV2](FooV2Type, FooV2Serializer)
 
 	FooSerializer = fooSerializer{}
 )
@@ -2553,43 +2555,43 @@ func (fooSerializer) Size(v Foo) (size int) {
 }
 
 func (fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	dtm, n, err := typeid.DTMSerializer.Unmarshal(bs)
+	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
 	if err != nil {
 		return
 	}
 	var n1 int
-	switch dtm {
-	case FooV1DTM:
+	switch typ {
+	case FooV1Type:
 		var old FooV1
 		old, n1, err = FooV1TypedSerializer.UnmarshalData(bs[n:])
 		if err != nil {
 			return
 		}
 		v = migrateFooV1(old)
-	case FooV2DTM:
+	case FooV2Type:
 		var cur FooV2
 		cur, n1, err = FooV2TypedSerializer.UnmarshalData(bs[n:])
 		v = Foo(cur)
 	default:
-		err = fmt.Errorf("unexpected version: %w", binco.NewUnexpectedDTMError(dtm))
+		err = fmt.Errorf("unexpected version: %w", binco.NewUnexpectedTypeError(typ))
 	}
 	n += n1
 	return
 }
 
 func (fooSerializer) Skip(bs []byte) (n int, err error) {
-	dtm, n, err := typeid.DTMSerializer.Unmarshal(bs)
+	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
 	if err != nil {
 		return
 	}
 	var n1 int
-	switch dtm {
-	case FooV1DTM:
+	switch typ {
+	case FooV1Type:
 		n1, err = FooV1TypedSerializer.SkipData(bs[n:])
-	case FooV2DTM:
+	case FooV2Type:
 		n1, err = FooV2TypedSerializer.SkipData(bs[n:])
 	default:
-		err = fmt.Errorf("unexpected version: %w", binco.NewUnexpectedDTMError(dtm))
+		err = fmt.Errorf("unexpected version: %w", binco.NewUnexpectedTypeError(typ))
 	}
 	return n + n1, err
 }
@@ -2672,18 +2674,18 @@ binco.MarshalTyped: [1 20]
 skipped 2 of 2 bytes
 skipped 9 of 9 bytes
 
-unknown version: unexpected version: binco: unexpected DTM 99
+unknown version: unexpected version: binco: unexpected type 99
 ```
 
 **Other strategies.** A version field inside the payload (a `uint8` first field)
-is cheaper than a DTM when the type is already inside a typed envelope, but it
+is cheaper than a Type when the type is already inside a typed envelope, but it
 cannot express a change of the payload's overall shape. Side-by-side types with
-their own DTMs work when the versions are semantically different rather than
+their own Types work when the versions are semantically different rather than
 successive revisions.
 
 **Rules of thumb.**
 
-* Never change the meaning of an existing DTM.
+* Never change the meaning of an existing Type.
 * Keep the old version's codec, not just its data, for as long as payloads can
   exist (logs, queues, archives).
 * Migrations run while decoding; keep them allocation-free where possible.
@@ -2717,9 +2719,9 @@ import (
 )
 
 const (
-	LoginDTM binco.Type = iota + 1
-	ChatDTM
-	UploadDTM
+	LoginType binco.Type = iota + 1
+	ChatType
+	UploadType
 )
 
 type Login struct {
@@ -2754,9 +2756,9 @@ func (m Upload) writeTo(w stream.Writer) (n int, err error) {
 }
 
 var (
-	LoginTyped  = wtypeid.NewSerializer(LoginDTM, loginSerializer{})
-	ChatTyped   = wtypeid.NewSerializer(ChatDTM, chatSerializer{})
-	UploadTyped = wtypeid.NewSerializer(UploadDTM, uploadSerializer{})
+	LoginTyped  = wtypeid.NewSerializer(LoginType, loginSerializer{})
+	ChatTyped   = wtypeid.NewSerializer(ChatType, chatSerializer{})
+	UploadTyped = wtypeid.NewSerializer(UploadType, uploadSerializer{})
 )
 
 type loginSerializer struct{}
@@ -2899,8 +2901,8 @@ func main() {
 
 	fmt.Println("\n2. an unknown message type stops the reader")
 	stats, err = transfer([]typedMessage{unknownMessage{}})
-	if unexpected, ok := errors.AsType[binco.UnexpectedDTMError](err); ok {
-		fmt.Printf("   stopped with %v (DTM %d)\n", err, unexpected.DTM())
+	if unexpected, ok := errors.AsType[binco.UnexpectedTypeError](err); ok {
+		fmt.Printf("   stopped with %v (Type %d)\n", err, unexpected.Type())
 	} else {
 		fmt.Printf("   stopped with %v\n", err)
 	}
@@ -2946,7 +2948,7 @@ func receive(r stream.Reader) (stats, error) {
 	var st stats
 	for {
 
-		dtm, n, err := wtypeid.DTMSerializer.Unmarshal(r)
+		typ, n, err := wtypeid.TypeSerializer.Unmarshal(r)
 		if errors.Is(err, io.EOF) {
 			return st, nil
 		}
@@ -2955,8 +2957,8 @@ func receive(r stream.Reader) (stats, error) {
 		}
 		st.bytes += n
 
-		switch dtm {
-		case LoginDTM:
+		switch typ {
+		case LoginType:
 			login, n, err := LoginTyped.UnmarshalData(r)
 			if err != nil {
 				return st, err
@@ -2965,7 +2967,7 @@ func receive(r stream.Reader) (stats, error) {
 			st.bytes += n
 			fmt.Printf("   login:  %q joined\n", login.User)
 
-		case ChatDTM:
+		case ChatType:
 			chat, n, err := ChatTyped.UnmarshalData(r)
 			if err != nil {
 				return st, err
@@ -2975,7 +2977,7 @@ func receive(r stream.Reader) (stats, error) {
 			fmt.Printf("   chat:   %s says %q at %s\n", chat.From, chat.Text,
 				chat.At.Format(time.RFC3339))
 
-		case UploadDTM:
+		case UploadType:
 
 			n, err := UploadTyped.SkipData(r)
 			if err != nil {
@@ -2987,7 +2989,7 @@ func receive(r stream.Reader) (stats, error) {
 
 		default:
 
-			return st, fmt.Errorf("unknown message type: %w", binco.NewUnexpectedDTMError(dtm))
+			return st, fmt.Errorf("unknown message type: %w", binco.NewUnexpectedTypeError(typ))
 		}
 	}
 }
@@ -3006,7 +3008,7 @@ type unknownMessage struct{}
 
 func (unknownMessage) writeTo(w stream.Writer) (n int, err error) {
 
-	if n, err = wtypeid.DTMSerializer.Marshal(binco.Type(99), w); err != nil {
+	if n, err = wtypeid.TypeSerializer.Marshal(binco.Type(99), w); err != nil {
 		return
 	}
 	var n1 int
@@ -3026,7 +3028,7 @@ Output:
    received 3 messages, skipped 1, consumed 75 bytes
 
 2. an unknown message type stops the reader
-   stopped with unknown message type: binco: unexpected DTM 99 (DTM 99)
+   stopped with unknown message type: binco: unexpected type 99 (Type 99)
    0 messages were received before the unknown one
 ```
 
@@ -3035,8 +3037,8 @@ Three rules make a DTS robust:
 * Treat `io.EOF` **between** messages as a clean shutdown;
   `io.ErrUnexpectedEOF` **inside** a message is a truncated wire.
 * Flush after each message if the peer should react to it immediately.
-* Never ignore an unknown DTM: its length is unknowable, so skipping it would
-  desynchronise the wire. Report `binco.NewUnexpectedDTMError(dtm)` and stop.
+* Never ignore an unknown Type: its length is unknowable, so skipping it would
+  desynchronise the wire. Report `binco.NewUnexpectedTypeError(typ)` and stop.
 
 **Length-prefixed frames.** When you need to buffer a message before decoding
 it (for example to hand it to another goroutine), prefix it with its size:
@@ -3316,11 +3318,12 @@ decoded. A bad length never leads to a large allocation, and a bad key stops the
 decode before its value is read.
 
 **Aggregate budgets.** Validators bound one length; `binco.NewBudget(maxBytes,
-maxElems)` bounds the total work of one decode. Wrap the outermost call with
-`binco.DecodeBudget` (or `stream.DecodeBudget`) and the budget is shared by
-nested library containers; an over-budget value returns
-`binco.ErrBudgetExceeded`. The budget is caller-owned and not safe for concurrent
-use; call `Reset` before reusing it.
+maxElems)` bounds the total work of one decode. Use `binco.DecodeBudget` (or
+`stream.DecodeBudget`) and budget-aware built-in and generated codecs charge
+their nested values. A custom codec is accounted for only if it implements the
+budget-aware interfaces; otherwise it decodes without charging the budget.
+Exceeding a limit returns `binco.ErrBudgetExceeded`. The budget is caller-owned
+and not safe for concurrent use; call `Reset` before reusing it.
 Schema envelopes charge their 64-byte fingerprint against the byte limit too.
 
 **What validation cannot do.** It cannot reject a payload that is merely
@@ -3650,7 +3653,7 @@ A type can encode itself through `binco.Marshaller` (`MarshalBinco`,
 `SizeBinco`) or `binco.MarshallerTyped` (`MarshalTypedBinco`, `SizeTypedBinco`).
 `binco.Marshal` and `binco.MarshalTyped` then need no serializer argument.
 Decoding has no shorthand, because the payload does not carry its type: name the
-serializer, or read the DTM first and dispatch.
+serializer, or read the Type first and dispatch.
 
 The method names carry the package name so a type can also satisfy
 `encoding/json`, `encoding/binary` and friends without collisions. The complete
@@ -3714,13 +3717,13 @@ import (
 	"github.com/malivvan/binco/varint"
 )
 
-const FooDTM binco.Type = 1
+const FooType binco.Type = 1
 
 var (
 	FooSerializer = fooSerializer{}
 	BarSerializer = barSerializer{}
 
-	FooTypedSerializer = typeid.NewSerializer[Foo](FooDTM, FooSerializer)
+	FooTypedSerializer = typeid.NewSerializer[Foo](FooType, FooSerializer)
 )
 
 type fooSerializer struct{}
@@ -4100,21 +4103,21 @@ fields, length-prefixed values for `string`/`bytes`, a varint tag in
 front of each field if you want Protobuf's wire layout. The library does not
 implement Protobuf, but its codecs are a building block for such formats.
 
-**Files and object storage.** Prefix a file with a DTM if it can contain several
+**Files and object storage.** Prefix a file with a Type if it can contain several
 types, or write one type per file and keep the type in the file name or
 metadata. A common envelope is:
 
 ```
-[DTM][compressed payload][checksum]
+[Type][compressed payload][checksum]
 ```
 
-where the checksum covers the DTM and the payload.
+where the checksum covers the Type and the payload.
 
 **Caches.** Cache entries are values: encode the key's scope, the payload and
 an expiry timestamp, and decode defensively (validators, bounded lengths).
 
-**Database blobs.** The same applies: store a DTM plus the payload, and version
-the schema with the DTM strategy. Keep the codec of every version for as long as
+**Database blobs.** The same applies: store a Type plus the payload, and version
+the schema with the Type strategy. Keep the codec of every version for as long as
 rows can exist.
 
 **Across languages.** The format rules are in
@@ -4345,7 +4348,7 @@ through binco.Serializer[int]: size=2
 (`//go:generate go run ./gen`). `genopts.WithPath` is the only required option:
 it is the import path of the package the generated file belongs to.
 
-Naming: the serializer variable is `<Type>Binco`, a DTM constant is `<Type>DTM`,
+Naming: the serializer variable is `<Type>Binco`, a Type constant is `<Type>Type`,
 and a typed serializer is `<Type>TypedBinco`. Use `genopts.WithSerializer` to
 change it (see [Serialization options](#75-serialization-options)).
 
@@ -4358,7 +4361,7 @@ g, err := emitter.NewGenerator(
 	genopts.WithImport("time"),                      // extra import
 	genopts.WithImportAlias("github.com/x/y", "y"),  // extra import + alias
 	genopts.WithSerializer(reflect.TypeFor[other.Type](), "other.CustomSerializer"),
-	genopts.WithDTM(reflect.TypeFor[event.Login](), 7), // pin a wire id
+	genopts.WithType(reflect.TypeFor[event.Login](), 7), // pin a wire id
 	genopts.WithLogger(logger),                          // destination of warnings
 	genopts.WithStream(), // generate for io.Writer/io.Reader
 	genopts.WithUnsafe(), // use the zero-copy codecs
@@ -4373,7 +4376,7 @@ g, err := emitter.NewGenerator(
 | `WithImport` | add an import path |
 | `WithImportAlias` | add an import path with an alias; also used to resolve cross-package type names |
 | `WithSerializer` | custom serializer name for a type (may carry a package) |
-| `WithDTM` | pin the wire identifier of a versioned type or interface implementation |
+| `WithType` | pin the wire identifier of a versioned type or interface implementation |
 | `WithLogger` | receive the generator's warnings; the default discards them |
 | `WithStream` | generate streaming codecs |
 | `WithUnsafe` | generate with `binco/direct` everywhere |
@@ -4405,7 +4408,7 @@ g.RegisterInterface(t reflect.Type, opts ...intropts.SetRegisterOption) error
 g.AddVersioned(t reflect.Type, opts ...veropts.SetOption) error
 g.RegisterVersioned(t reflect.Type, opts ...veropts.SetOption) error
 g.Generate() ([]byte, error)
-g.DTMRegistry() (map[string]binco.Type, error)   // type name -> wire id, for a golden file
+g.TypeRegistry() (map[string]binco.Type, error)   // type name -> wire id, for a golden file
 ```
 
 **AddDefinedType** - a type whose underlying type is a number, string, array,
@@ -4456,7 +4459,7 @@ g.AddStruct(reflect.TypeFor[Timestamp](),
 
 ```go
 g.AddStruct(reflect.TypeFor[Order]())
-g.AddTyped(reflect.TypeFor[Order]()) // declares OrderDTM and OrderTypedBinco
+g.AddTyped(reflect.TypeFor[Order]()) // declares OrderType and OrderTypedBinco
 ```
 
 **AddInterface** - a codec for an interface, from a list of implementations that
@@ -4471,7 +4474,7 @@ g.AddInterface(reflect.TypeFor[Shape](),
 ```
 
 **RegisterInterface** - the convenience form: adds each implementation (struct
-or defined type), its typed serializer, the DTM constants and the interface
+or defined type), its typed serializer, the Type constants and the interface
 codec:
 
 ```go
@@ -4485,8 +4488,8 @@ g.RegisterInterface(reflect.TypeFor[Shape](),
 The same form registers the empty interface: `reflect.TypeFor[any]()` collects a
 closed set of implementations for `any`, and every `any`, `[]any` or
 `map[string]any` field of a type added afterwards uses it. Register the union
-before adding the types that hold it; its implementations receive the same DTM
-constants and typed serializers, so `Generator.DTMRegistry` includes them. See
+before adding the types that hold it; its implementations receive the same Type
+constants and typed serializers, so `Generator.TypeRegistry` includes them. See
 *The empty interface* below.
 
 **AddVersioned / RegisterVersioned** - a codec that reads several versions and
@@ -4527,7 +4530,7 @@ func (s orderBinco) Skip(bs []byte) (n int, err error)               { ... }
 | serializer variable | `<Type>Binco` |
 | serializer type | `<type>Binco` (unexported) |
 | typed serializer | `<Type>TypedBinco` |
-| type identifier | `<Type>DTM` |
+| type identifier | `<Type>Type` |
 | anonymous container codec | hashed name, one per distinct type + options |
 
 The file starts with
@@ -4797,7 +4800,7 @@ string of 100 characters: accepted, "aaaaaaaa"…
 
 ### 7.6 Interfaces
 
-The generated interface codec writes a DTM and dispatches on it:
+The generated interface codec writes a Type and dispatches on it:
 
 ```go
 var ShapeBinco = shapeBinco{}
@@ -4825,7 +4828,7 @@ if m, ok := v.(binco.MarshallerTyped); ok {
 panic(...)
 ```
 
-Either way the receiver switches on the DTM and reports `UnexpectedDTMError` for
+Either way the receiver switches on the Type and reports `UnexpectedTypeError` for
 unknown ids. A nil interface value is written as the reserved identifier `0` and
 decodes back to nil, so `Marshal(nil)` no longer panics.
 
@@ -4833,7 +4836,7 @@ decodes back to nil, so `Marshal(nil)` no longer panics.
 
 `reflect.TypeFor[any]()` registers a closed set of implementations for `any`.
 Every `any` field, `[]any` and `map[string]any` in a type the generator renders
-then writes the DTM of the value's concrete type followed by its payload; a nil
+then writes the Type of the value's concrete type followed by its payload; a nil
 value is the reserved identifier `0`, so the bytes are the same as a named
 interface ([Type identifiers](#1310-type-identifiers)).
 
@@ -4864,12 +4867,12 @@ g.AddStruct(reflect.TypeFor[Event]()) // every any field uses anyBinco
   cannot be stored in the union; wrap it in a defined type first. Encoding a
   value of an unregistered type panics, like a named-interface codec does.
 * The union is closed: an unknown identifier decodes to
-  `binco.UnexpectedDTMError`.
+  `binco.UnexpectedTypeError`.
 * An empty interface cannot be a map key: a decoded key may hold a dynamic type
   that is not comparable, which would panic inside the map. Use a concrete key
   type, as in `map[string]any` above.
-* Pin the identifiers with `genopts.WithDTM` before payloads outlive a build;
-  `WithDTM` refuses `any` itself, which has no identifier of its own.
+* Pin the identifiers with `genopts.WithType` before payloads outlive a build;
+  `WithType` refuses `any` itself, which has no identifier of its own.
 * The generated codec is the unexported `anyBinco` (`anyBincoImpl`).
   `genopts.WithSerializer(reflect.TypeFor[any](), "Any")` declares `AnyBinco`
   instead.
@@ -4881,12 +4884,12 @@ The generated versioned codec is exactly the hand-written one from
 current version, `Unmarshal` accepts every version and migrates, `Skip` advances
 over every version.
 
-Pin the identifiers with `genopts.WithDTM` in anything that is stored or sent.
+Pin the identifiers with `genopts.WithType` in anything that is stored or sent.
 Without it the generator numbers the types in registration order, which is stable
 within one run but renumbers the payloads as soon as a type is added or removed.
 Generated constants carry literal values, a duplicate id or a negative id fails
-generation with `binco.ErrDuplicateDTM`, and mixing pinned and automatic ids is
-rejected. `g.DTMRegistry()` returns the mapping so you can commit it as a golden
+generation with `binco.ErrDuplicateType`, and mixing pinned and automatic ids is
+rejected. `g.TypeRegistry()` returns the mapping so you can commit it as a golden
 file and compare it in CI.
 
 ### 7.8 Multi-package and cross-package generation
@@ -5048,7 +5051,7 @@ the defaults of every directed type.
 | `versioned` | a versioned dispatcher |
 | `typed` | an additional `g.AddTyped(...)` |
 | `serializer=<name>` | `genopts.WithSerializer(...)` |
-| `dtm=<n>` | `genopts.WithDTM(...)` |
+| `type=<n>` | `genopts.WithType(...)` |
 | `validator=<name>` | `stopts.WithValidator(...)` or `tpopts.WithValidator(...)` |
 | `num=<enc>` | `tpopts.WithNumEncoding(...)` |
 | `lenenc=<enc>` | `tpopts.WithLenEncoding(...)` |
@@ -5137,7 +5140,7 @@ package people
 
 import "time"
 
-//binco:dtm=1;typed;validator=validatePerson
+//binco:type=1;typed;validator=validatePerson
 type Person struct {
 	internalID uint64    //binco:ignore
 	Born       time.Time //binco:time=secutc
@@ -5168,11 +5171,11 @@ writes `pkg/people/binco.gen.go`, the file the generator program from
 package people
 
 const (
-	PersonDTM binco.Type = 1
+	PersonType binco.Type = 1
 )
 
 var PersonBinco = personBinco{}
-var PersonTypedBinco = typeid.NewSerializer(PersonDTM, PersonBinco)
+var PersonTypedBinco = typeid.NewSerializer(PersonType, PersonBinco)
 var CountBinco = countBinco{}
 var KindBinco = kindBinco{}
 ```
@@ -5250,7 +5253,7 @@ v, err := binco.Decode(varint.Int, bs)   // Unmarshal without the byte count
 type Type uint
 ```
 
-`Type` is the wire type identifier (DTM). Identifiers are positive; zero is
+`Type` is the wire type identifier (Type). Identifiers are positive; zero is
 reserved for a nil interface values. It is a `uint` so a decoded identifier cannot
 be negative, while the wire codec still rejects zero and values that do not fit
 the host word.
@@ -5296,13 +5299,14 @@ binco.Uint8MaxLastByte  ... binco.Uint64MaxLastByte
 codec := binco.NewSchemaSerializer(OrderSchemaFingerprint, OrderBinco)
 ```
 
-The envelope writes the 64-byte ASCII fingerprint generated next to a struct
-before the payload and returns `binco.ErrSchemaMismatch` when a decode sees a
-different one. It is opt-in and adds no bytes to an existing codec;
+The envelope writes the supplied 64-character hexadecimal fingerprint (often
+the generated constant next to a struct) before the payload and returns
+`binco.ErrSchemaMismatch` when a decode sees a different one. It is opt-in and
+adds no bytes to an existing codec;
 `stream.NewSchemaSerializer` is the streaming twin.
 
 **Errors**: see the [error reference](#10-error-reference), plus
-`UnexpectedDTMError` (`DTM()`) and `WrongDTMError` (`Expected()`, `Actual()`).
+`UnexpectedTypeError` (`Type()`) and `WrongTypeError` (`Expected()`, `Actual()`).
 
 ### 8.2 varint
 
@@ -5318,8 +5322,6 @@ varint.PositiveInt8, varint.PositiveInt16, varint.PositiveInt32,
 varint.PositiveInt64, varint.PositiveInt      // no ZigZag, non-negative
 
 varint.Float32, varint.Float64
-
-scalar.Complex64, scalar.Complex128, direct.Complex64, direct.Complex128
 
 varint.EncodeZigZag[T Signed](t T) T
 varint.DecodeZigZag[T Unsigned](t T) T
@@ -5339,6 +5341,7 @@ scalar.Byte
 scalar.Uint8, scalar.Uint16, scalar.Uint32, scalar.Uint64, scalar.Uint
 scalar.Int8,  scalar.Int16,  scalar.Int32,  scalar.Int64,  scalar.Int
 scalar.Float32, scalar.Float64
+scalar.Complex64, scalar.Complex128
 
 scalar.TimeUnix, scalar.TimeUnixMilli, scalar.TimeUnixMicro, scalar.TimeUnixNano
 scalar.TimeUnixUTC, scalar.TimeUnixMilliUTC, scalar.TimeUnixMicroUTC, scalar.TimeUnixNanoUTC
@@ -5394,6 +5397,7 @@ direct.Bool, direct.String, direct.ByteSlice
 direct.Byte, direct.Uint8 ... direct.Uint64, direct.Uint
 direct.Int8 ... direct.Int64, direct.Int
 direct.Float32, direct.Float64
+direct.Complex64, direct.Complex128
 direct.TimeUnix ... direct.TimeUnixNanoUTC
 
 direct.NewStringSerializer(opts ...stropts.SetOption)
@@ -5449,11 +5453,11 @@ being cast with `unsafe.Pointer`. Recursive references stop at
 Type identifiers in front of payloads.
 
 ```go
-typeid.DTMSerializer                                 // binco.Serializer[binco.Type]
-typeid.OptionalDTMSerializer                         // the same, with 0 reserved for a nil interface
-typeid.NewSerializer[T any](dtm binco.Type, serializer binco.Serializer[T]) typeid.Serializer[T]
+typeid.TypeSerializer                                 // binco.Serializer[binco.Type]
+typeid.OptionalTypeSerializer                         // the same, with 0 reserved for a nil interface
+typeid.NewSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) typeid.Serializer[T]
 
-serializer.DTM() binco.Type
+serializer.Type() binco.Type
 serializer.UnmarshalData(bs []byte) (T, int, error)  // data only
 serializer.SkipData(bs []byte) (int, error)
 ```
@@ -5461,8 +5465,8 @@ serializer.SkipData(bs []byte) (int, error)
 `typeid.Serializer[T]` itself implements `binco.Serializer[T]`, so it drops into any position
 where a codec is expected, including inside slices and maps.
 
-`DTMSerializer` rejects a zero identifier because an identifier on the wire is
-positive. `OptionalDTMSerializer` has the same encoding and accepts zero, which is
+`TypeSerializer` rejects a zero identifier because an identifier on the wire is
+positive. `OptionalTypeSerializer` has the same encoding and accepts zero, which is
 the reserved marker for a nil interface value; the generated interface codecs use
 it, so a nil value round-trips. The two agree on every non-zero identifier.
 
@@ -5594,8 +5598,8 @@ values.NewSliceSerializer(elem, slopts.WithLenValidator[int](vl), slopts.WithEle
 values.NewMapSerializer(k, v, mapopts.WithLenValidator[K, V](vl), mapopts.WithKeyValidator[K, V](kvl))
 
 // Type identifiers
-typeid.NewSerializer(MyDTM, myCodec)
-typeid.DTMSerializer.Unmarshal(bs)
+typeid.NewSerializer(MyType, myCodec)
+typeid.TypeSerializer.Unmarshal(bs)
 serializer.UnmarshalData(bs) / serializer.SkipData(bs)
 
 // Pointer mapping
@@ -5625,26 +5629,28 @@ bs, err := g.Generate()
 | Error | Returned when |
 |-------|---------------|
 | `binco.ErrOverflow` | a varint carries more bits than the type has, or a value does not fit the host word |
+| `binco.ErrBudgetExceeded` | a budget-aware decode exceeds its byte or element limit |
 | `binco.ErrNegativeLength` | a decoded length is negative |
 | `binco.ErrNonCanonical` | a varint is not in its shortest form |
 | `binco.ErrWrongFormat` | a flag byte or shape is invalid (bool > 1, unknown pointer flag) |
 | `binco.ErrTruncated` | the input ends inside a value |
 | `binco.ErrBufferTooSmall` | Marshal would write past the output buffer |
+| `binco.ErrWrongSize` | a codec writes a different number of bytes than `Size` reported |
 | `binco.ErrTooLargeLength` | a length exceeds a fixed maximum (zero-size elements, array overflow) |
 | `binco.ErrWrongLength` | a length does not match the type (array shorter or longer than its type) |
 | `binco.ErrTooDeep` | a value nests deeper than `binco.MaxDepth` / `binco.MaxPointerDepth` |
 | `binco.ErrWrongType` | a pointer identifier was defined by another type |
 | `binco.ErrTrailingBytes` | `binco.DecodeExact` read a complete value followed by more bytes |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` was built with mismatched type parameters |
-| `binco.ErrNilInterface` | reserved for custom codecs; generated codecs encode nil as DTM 0 |
-| `binco.ErrDuplicateDTM` | the generator assigned the same type identifier twice |
+| `binco.ErrNilInterface` | reserved for custom codecs; generated codecs encode nil as Type 0 |
+| `binco.ErrDuplicateType` | the generator assigned the same type identifier twice |
 | `emitter.ErrNameCollision` | two types would be generated under the same name |
 | `emitter.ErrNoAnySerializer` | a struct or defined type holds `any` before its implementations were registered |
 | `binco.ErrUnsupportedIntSize` | kept for compatibility; no code path raises it now that `int` has a fixed wire width |
 | `binco.ErrUnsupportedArch` | kept for compatibility; `direct` supports every byte order, only the bulk fast path is gated by `HostLittleEndian` |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
-| `binco.UnexpectedDTMError` | a dispatcher read an unknown type identifier |
-| `binco.WrongDTMError` | `typeid.Serializer` read a different identifier than its own |
+| `binco.UnexpectedTypeError` | a dispatcher read an unknown type identifier |
+| `binco.WrongTypeError` | `typeid.Serializer` read a different identifier than its own |
 | `io.EOF` (streams) | the stream ended cleanly between values |
 | `io.ErrUnexpectedEOF` (streams) | the stream ended inside a value |
 | `ErrCodeGenFailed` (`emitter`) | the generated source does not parse |
@@ -5653,7 +5659,7 @@ All library errors are prefixed with `binco: ` and support `errors.Is`;
 the error types expose their details:
 
 ```go
-var wrong binco.WrongDTMError
+var wrong binco.WrongTypeError
 if errors.As(err, &wrong) {
 	fmt.Println(wrong.Expected(), wrong.Actual())
 }
@@ -5677,16 +5683,15 @@ if errors.As(err, &wrong) {
 * A decoded length never drives an allocation larger than the input that could
   contain it; a streaming blob grows with the bytes that actually arrive.
 * Varints are canonical: every value has exactly one byte representation.
-* The generator's output compiles and behaves like hand-written code; the test
-  suite regenerates, compiles and runs it, and CI fails when the committed output
-  differs from a fresh run.
+* Generated serializers are compiled and run in tests alongside hand-written
+  codecs; CI checks their behavior without committing generated source files.
 
 **Security notes**
 
 * Treat every length as hostile: the codecs already cap what a length can make
   them allocate, and the validating codecs let you reject implausible ones before
   they are read.
-* Reject unknown DTMs in protocols; do not attempt to skip them.
+* Reject unknown Types in protocols; do not attempt to skip them.
 * A payload can legitimately be empty; distinguish "empty message" from
   "connection closed" by protocol design, not by guessing.
 * Pointer identifiers are typed: a payload cannot reinterpret one type as another
@@ -5956,44 +5961,45 @@ silently outside roughly 1678-2262 (`UnixMilli` has a far wider range).
 
 ### 13.10 Type identifiers
 
-A DTM (data type metadata) is a positive integer written in front of a payload
+A Type (data type metadata) is a positive integer written in front of a payload
 to name its type:
 
 ```
-DTM 7 + int 300    ->  [7 216 4]
+Type 7 + int 300    ->  [7 216 4]
 ```
 
 It is written with `varint.PositiveInt`, so ids below 128 cost one byte. The
 receiver reads the id first and dispatches to the matching codec:
 
 ```go
-dtm, n, err := typeid.DTMSerializer.Unmarshal(bs)
-switch dtm {
-case LoginDTM:
+typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
+switch typ {
+case LoginType:
 	// decode the rest with the Login codec
-case ChatDTM:
+case ChatType:
 	// decode the rest with the Chat codec
 default:
-	err = binco.NewUnexpectedDTMError(dtm)
+	err = binco.NewUnexpectedTypeError(typ)
 }
 ```
 
-DTMs are the only "framing" the format has, which makes them the tool of choice
-for streams and files of heterogeneous values.
+Types identify the codec for heterogeneous values; they do not carry a payload
+length, so the selected codec or an outer protocol must determine where that
+value ends.
 
-An empty-interface value has no identifier of its own: the writer stores the DTM
+An empty-interface value has no identifier of its own: the writer stores the Type
 of the concrete type followed by that type's payload, and the reserved identifier
 `0` means nil. The bytes are identical to a named interface, and a reader that
-does not know the concrete type reports `binco.UnexpectedDTMError`. Interface
-codecs read and write the identifier through `typeid.OptionalDTMSerializer`,
-which accepts the zero marker; `typeid.DTMSerializer` keeps rejecting it.
+does not know the concrete type reports `binco.UnexpectedTypeError`. Interface
+codecs read and write the identifier through `typeid.OptionalTypeSerializer`,
+which accepts the zero marker; `typeid.TypeSerializer` keeps rejecting it.
 
 Ids are positive: a zero or negative id would be written as a huge unsigned
-number, so `typeid.DTMSerializer` rejects it with `binco.ErrOverflow`. In the
-generator, pin the id of every registered type with `genopts.WithDTM`; without it
+number, so `typeid.TypeSerializer` rejects it with `binco.ErrOverflow`. In the
+generator, pin the id of every registered type with `genopts.WithType`; without it
 the generator numbers the types in registration order, and adding or removing one
 renumbers the others. Generated constants carry literal values, duplicate ids are
-rejected, and `Generator.DTMRegistry` returns the mapping for a golden file.
+rejected, and `Generator.TypeRegistry` returns the mapping for a golden file.
 
 ### 13.11 A payload dissected
 
@@ -6028,18 +6034,18 @@ sequence with the same codecs. In practice:
 
 * Adding a trailing field, if old readers may stop early and new readers get a
   payload that contains it. Old payloads lack the bytes, so new readers must
-  know the format version some other way (a DTM, an envelope, or a version field
+  know the format version some other way (a Type, an envelope, or a version field
   at the front).
 * Changing a codec's *implementation* (`values.String` to `direct.String`, a
   generator mode switch) - the bytes are identical.
-* Adding a new type with a new DTM.
+* Adding a new type with a new Type.
 
 **Breaking changes**
 
 * Reordering or removing fields.
 * Changing a field's codec or unit (`varint` to `scalar`, seconds to milliseconds).
 * Changing a length codec.
-* Reusing a DTM for different data.
+* Reusing a Type for different data.
 
 When a break is unavoidable, introduce a new version and keep the reader able to
 decode the old one; see [Versioning and migration](#610-versioning-and-migration).
@@ -6081,7 +6087,7 @@ prefixes and the pointer flags. You need to replicate the schema, not a runtime.
 bytes to every payload; the receiver already knows the order.
 
 **Can I skip a field I do not understand?** If you know its codec, yes:
-`Skip`. If you do not know its length (an unknown DTM, an unknown schema), no;
+`Skip`. If you do not know its length (an unknown Type, an unknown schema), no;
 stop and report it.
 
 **Do I need the generator?** No. The hand-written codec in

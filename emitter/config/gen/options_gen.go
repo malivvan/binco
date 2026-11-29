@@ -29,11 +29,11 @@ type Options struct {
 
 	Imports         []string
 	SerializerNames map[reflect.Type]string
-	// DTMs pins the wire identifier of a type that is registered as a versioned
+	// Types pins the wire identifier of a type that is registered as a versioned
 	// type or as an interface implementation. Without it the generator numbers
 	// the types in registration order, so adding or removing one renumbers the
 	// others and old payloads decode as the wrong type.
-	DTMs map[reflect.Type]binco.Type
+	Types map[reflect.Type]binco.Type
 
 	Mode   Mode
 	Stream bool
@@ -50,7 +50,7 @@ type Options struct {
 func New() Options {
 	return Options{
 		SerializerNames: make(map[reflect.Type]string),
-		DTMs:            make(map[reflect.Type]binco.Type),
+		Types:           make(map[reflect.Type]binco.Type),
 		Logger:          log.New(io.Discard, "", 0),
 		importAliases:   make(map[ImportPath]Alias),
 	}
@@ -135,21 +135,21 @@ func WithLogger(logger *log.Logger) SetOption {
 	}
 }
 
-// WithDTM pins the wire identifier of a type that is registered as a versioned
+// WithType pins the wire identifier of a type that is registered as a versioned
 // type or as an interface implementation.
 //
 // Identifiers are written to the payload and cannot change without breaking
 // stored data, so pin them instead of relying on registration order. If any
 // type is pinned, every type that receives an identifier must be pinned.
-func WithDTM(t reflect.Type, dtm binco.Type) SetOption {
+func WithType(t reflect.Type, typ binco.Type) SetOption {
 	return func(o *Options) (err error) {
 		if classifier.AnyType(t) {
-			return NewUnsupportedDTMTypeError(t)
+			return NewUnsupportedTypeTypeError(t)
 		}
-		if dtm == 0 {
+		if typ == 0 {
 			return binco.ErrOverflow
 		}
-		o.DTMs[t] = dtm
+		o.Types[t] = typ
 		return
 	}
 }
@@ -203,8 +203,8 @@ func Apply(ops []SetOption, o *Options) (err error) {
 			}
 		}
 	}
-	if o.DTMs == nil {
-		o.DTMs = make(map[reflect.Type]binco.Type)
+	if o.Types == nil {
+		o.Types = make(map[reflect.Type]binco.Type)
 	}
 	if o.Logger == nil {
 		o.Logger = log.New(io.Discard, "", 0)

@@ -4,35 +4,35 @@ import "github.com/malivvan/binco"
 
 // Serializer pairs a serializer with the type identifier written in front of its payloads.
 type Serializer[T any] struct {
-	dtm        binco.Type
+	typ        binco.Type
 	serializer binco.Serializer[T]
 }
 
-// NewSerializer returns a typed serializer for dtm that delegates the data to the wrapped serializer.
-func NewSerializer[T any](dtm binco.Type, serializer binco.Serializer[T]) Serializer[T] {
-	return Serializer[T]{dtm, serializer}
+// NewSerializer returns a typed serializer for typ that delegates the data to the wrapped serializer.
+func NewSerializer[T any](typ binco.Type, serializer binco.Serializer[T]) Serializer[T] {
+	return Serializer[T]{typ, serializer}
 }
 
-// DTM returns the identifier the serializer writes.
-func (d Serializer[T]) DTM() binco.Type {
-	return d.dtm
+// Type returns the identifier the serializer writes.
+func (d Serializer[T]) Type() binco.Type {
+	return d.typ
 }
 
 // Marshal writes the identifier followed by the values.
 func (d Serializer[T]) Marshal(t T, bs []byte) (n int) {
-	n = DTMSerializer.Marshal(d.dtm, bs)
+	n = TypeSerializer.Marshal(d.typ, bs)
 	n += d.serializer.Marshal(t, bs[n:])
 	return
 }
 
 // Unmarshal reads the identifier, checks it and decodes the values.
 func (d Serializer[T]) Unmarshal(bs []byte) (t T, n int, err error) {
-	dtm, n, err := DTMSerializer.Unmarshal(bs)
+	typ, n, err := TypeSerializer.Unmarshal(bs)
 	if err != nil {
 		return
 	}
-	if dtm != d.dtm {
-		err = binco.NewWrongDTMError(d.dtm, dtm)
+	if typ != d.typ {
+		err = binco.NewWrongTypeError(d.typ, typ)
 		return
 	}
 	var n1 int
@@ -43,18 +43,18 @@ func (d Serializer[T]) Unmarshal(bs []byte) (t T, n int, err error) {
 
 // Size reports the encoded size of the identifier plus the values.
 func (d Serializer[T]) Size(t T) (size int) {
-	size = DTMSerializer.Size(d.dtm)
+	size = TypeSerializer.Size(d.typ)
 	return size + d.serializer.Size(t)
 }
 
 // Skip advances over the identifier and the values.
 func (d Serializer[T]) Skip(bs []byte) (n int, err error) {
-	dtm, n, err := DTMSerializer.Unmarshal(bs)
+	typ, n, err := TypeSerializer.Unmarshal(bs)
 	if err != nil {
 		return
 	}
-	if dtm != d.dtm {
-		err = binco.NewWrongDTMError(d.dtm, dtm)
+	if typ != d.typ {
+		err = binco.NewWrongTypeError(d.typ, typ)
 		return
 	}
 	var n1 int

@@ -38,14 +38,14 @@ type Generator struct {
 	serializers  SerializerFns
 	anonTypes    map[spec.AnonSerializerName]spec.AnonType
 	queue        []queued
-	dtmGroups    [][]dtmEntry
-	// typedDTMs holds the identifier of every type AddTyped wrapped that no
+	typeGroups   [][]typeEntry
+	// typedTypes holds the identifier of every type AddTyped wrapped that no
 	// registration group has claimed yet.
-	typedDTMs    map[string]dtmEntry
-	typedOrder   []string
-	dtmIDs       map[string]binco.Type
-	resolvedDTMs map[string]binco.Type
-	opts         genopts.Options
+	typedTypes    map[string]typeEntry
+	typedOrder    []string
+	typeIDs       map[string]binco.Type
+	resolvedTypes map[string]binco.Type
+	opts          genopts.Options
 	// anyRegistered is set once the empty interface has a generated serializer.
 	// AddStruct and AddDefinedType refuse a type that holds any until then.
 	anyRegistered bool
@@ -68,78 +68,78 @@ func (g *Generator) markRegistered(fullName typename.FullName) {
 	}
 }
 
-// resolveDTMs assigns an identifier to every registered type.
+// resolveTypes assigns an identifier to every registered type.
 //
-// Pinned identifiers (genopts.WithDTM) are used as they are. When none is
+// Pinned identifiers (genopts.WithType) are used as they are. When none is
 // pinned the types are numbered in registration order, which keeps the previous
 // behaviour but renumbers payloads when a type is added or removed; pin the ids
 // in any format that has to outlive a build. Mixing pinned and automatic ids is
 // rejected, because it makes the numbering depend on both.
-func (g *Generator) resolveDTMs() ([][]dtmValue, error) {
-	explicit := len(g.dtmIDs) > 0
+func (g *Generator) resolveTypes() ([][]typeValue, error) {
+	explicit := len(g.typeIDs) > 0
 	next := 1
 	seenIDs := map[binco.Type]string{}
 	seenNames := map[string]string{}
-	allGroups := g.dtmGroups
-	if len(g.typedDTMs) > 0 {
+	allGroups := g.typeGroups
+	if len(g.typedTypes) > 0 {
 		// Types with a typed serializer but no interface or versioned
 		// registration still need their identifier declared.
-		allGroups = make([][]dtmEntry, 0, len(g.dtmGroups)+len(g.typedOrder))
-		allGroups = append(allGroups, g.dtmGroups...)
+		allGroups = make([][]typeEntry, 0, len(g.typeGroups)+len(g.typedOrder))
+		allGroups = append(allGroups, g.typeGroups...)
 		for _, name := range g.typedOrder {
-			if entry, ok := g.typedDTMs[name]; ok {
-				allGroups = append(allGroups, []dtmEntry{entry})
+			if entry, ok := g.typedTypes[name]; ok {
+				allGroups = append(allGroups, []typeEntry{entry})
 			}
 		}
 	}
-	groups := make([][]dtmValue, 0, len(allGroups))
-	resolved := make(map[string]binco.Type, len(g.dtmIDs))
+	groups := make([][]typeValue, 0, len(allGroups))
+	resolved := make(map[string]binco.Type, len(g.typeIDs))
 	for _, group := range allGroups {
-		values := make([]dtmValue, 0, len(group))
+		values := make([]typeValue, 0, len(group))
 		for _, e := range group {
 			if other, dup := seenNames[e.Name]; dup {
-				return nil, fmt.Errorf("%w: %s and %s would both declare %sDTM",
-					binco.ErrDuplicateDTM, other, e.FullName, e.Name)
+				return nil, fmt.Errorf("%w: %s and %s would both declare %sType",
+					binco.ErrDuplicateType, other, e.FullName, e.Name)
 			}
 			seenNames[e.Name] = string(e.FullName)
-			id, pinned := g.dtmIDs[string(e.FullName)]
+			id, pinned := g.typeIDs[string(e.FullName)]
 			if !pinned {
 				if explicit {
-					return nil, fmt.Errorf("%w: no identifier for %s; pin every registered type with genopts.WithDTM, or none",
-						binco.ErrDuplicateDTM, e.FullName)
+					return nil, fmt.Errorf("%w: no identifier for %s; pin every registered type with genopts.WithType, or none",
+						binco.ErrDuplicateType, e.FullName)
 				}
 				id = binco.Type(next)
 				next++
 			}
 			if id == 0 {
 				return nil, fmt.Errorf("%w: %s has a non-positive identifier %d",
-					binco.ErrDuplicateDTM, e.FullName, id)
+					binco.ErrDuplicateType, e.FullName, id)
 			}
 			if other, dup := seenIDs[id]; dup {
 				return nil, fmt.Errorf("%w: %s and %s share identifier %d",
-					binco.ErrDuplicateDTM, other, e.FullName, id)
+					binco.ErrDuplicateType, other, e.FullName, id)
 			}
 			seenIDs[id] = string(e.FullName)
 			resolved[string(e.FullName)] = id
-			values = append(values, dtmValue{Name: e.Name, ID: id})
+			values = append(values, typeValue{Name: e.Name, ID: id})
 		}
 		groups = append(groups, values)
 	}
-	g.resolvedDTMs = resolved
+	g.resolvedTypes = resolved
 	return groups, nil
 }
 
-// DTMRegistry returns the identifier assigned to every registered type, keyed by
+// TypeRegistry returns the identifier assigned to every registered type, keyed by
 // full type name.
 //
 // With pinned identifiers the result is stable across builds, so it can be
 // committed as a golden file and compared in CI.
-func (g *Generator) DTMRegistry() (map[string]binco.Type, error) {
-	if _, err := g.resolveDTMs(); err != nil {
+func (g *Generator) TypeRegistry() (map[string]binco.Type, error) {
+	if _, err := g.resolveTypes(); err != nil {
 		return nil, err
 	}
-	out := make(map[string]binco.Type, len(g.resolvedDTMs))
-	for name, id := range g.resolvedDTMs {
+	out := make(map[string]binco.Type, len(g.resolvedTypes))
+	for name, id := range g.resolvedTypes {
 		out[name] = id
 	}
 	return out, nil
@@ -160,12 +160,12 @@ func (g *Generator) renderAll(buf *bytes.Buffer) (err error) {
 	if err = g.rootTmpl.ExecuteTemplate(buf, importsTmpl, importOpts); err != nil {
 		return fmt.Errorf("imports: %w", err)
 	}
-	groups, err := g.resolveDTMs()
+	groups, err := g.resolveTypes()
 	if err != nil {
 		return fmt.Errorf("type identifiers: %w", err)
 	}
 	for _, values := range groups {
-		if err = g.rootTmpl.ExecuteTemplate(buf, dtmsDefinitionTmpl, values); err != nil {
+		if err = g.rootTmpl.ExecuteTemplate(buf, typeDefinitionTmpl, values); err != nil {
 			return fmt.Errorf("type identifiers: %w", err)
 		}
 	}
@@ -237,28 +237,28 @@ func (g *Generator) templateImports() []string {
 	return imports
 }
 
-// addDTM records the wire identifiers of one registration group.
+// addType records the wire identifiers of one registration group.
 //
 // A type that AddTyped already wrapped had its identifier recorded in
-// typedDTMs; the group now declares it, so the pending declaration is dropped.
-func (g *Generator) addDTM(entries []dtmEntry) {
+// typedTypes; the group now declares it, so the pending declaration is dropped.
+func (g *Generator) addType(entries []typeEntry) {
 	for _, e := range entries {
-		delete(g.typedDTMs, string(e.FullName))
+		delete(g.typedTypes, string(e.FullName))
 	}
-	g.dtmGroups = append(g.dtmGroups, entries)
+	g.typeGroups = append(g.typeGroups, entries)
 }
 
-// typeDTMEntry names one type that receives a wire identifier.
-func (g *Generator) typeDTMEntry(t reflect.Type) (entry dtmEntry, err error) {
+// typeTypeEntry names one type that receives a wire identifier.
+func (g *Generator) typeTypeEntry(t reflect.Type) (entry typeEntry, err error) {
 	cname, err := typename.TypeCompleteName(t)
 	if err != nil {
-		return dtmEntry{}, err
+		return typeEntry{}, err
 	}
 	fullName, err := g.converter.ConvertToFullName(cname)
 	if err != nil {
-		return dtmEntry{}, err
+		return typeEntry{}, err
 	}
-	return dtmEntry{
+	return typeEntry{
 		Name:     t.Name(),
 		FullName: fullName,
 	}, nil
@@ -269,7 +269,7 @@ func (g *Generator) typeDTMEntry(t reflect.Type) (entry dtmEntry, err error) {
 // identifier, adds the typed serializers and then builds the dispatcher.
 //
 // It is the convenient form of AddStruct/AddDefinedType, AddTyped and
-// AddVersioned together. Pin the identifiers with genopts.WithDTM when payloads
+// AddVersioned together. Pin the identifiers with genopts.WithType when payloads
 // have to outlive a build.
 func (g *Generator) RegisterVersioned(t reflect.Type,
 	opts ...veropts.SetOption,
@@ -279,7 +279,7 @@ func (g *Generator) RegisterVersioned(t reflect.Type,
 		return
 	}
 	var (
-		entries = make([]dtmEntry, 0, len(vops.Versions))
+		entries = make([]typeEntry, 0, len(vops.Versions))
 	)
 	for _, version := range vops.Versions {
 		if classifier.DefinedStruct(version.Type) {
@@ -294,13 +294,13 @@ func (g *Generator) RegisterVersioned(t reflect.Type,
 		if err != nil {
 			return
 		}
-		entry, err := g.typeDTMEntry(version.Type)
+		entry, err := g.typeTypeEntry(version.Type)
 		if err != nil {
 			return err
 		}
 		entries = append(entries, entry)
 	}
-	g.addDTM(entries)
+	g.addType(entries)
 	return g.AddVersioned(t, opts...)
 }
 
@@ -330,7 +330,7 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 	var (
 		l       = len(rops.StructImpls) + len(rops.DefinedTypeImpls)
 		iops    = make([]intropts.SetOption, 0, l)
-		entries = make([]dtmEntry, 0, l)
+		entries = make([]typeEntry, 0, l)
 	)
 	for _, impl := range rops.StructImpls {
 		err = g.AddStruct(impl.Type, impl.Opts...)
@@ -342,7 +342,7 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 			return
 		}
 		iops = append(iops, intropts.WithImpl(impl.Type))
-		entry, err := g.typeDTMEntry(impl.Type)
+		entry, err := g.typeTypeEntry(impl.Type)
 		if err != nil {
 			return err
 		}
@@ -358,7 +358,7 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 			return
 		}
 		iops = append(iops, intropts.WithImpl(impl.Type))
-		entry, err := g.typeDTMEntry(impl.Type)
+		entry, err := g.typeTypeEntry(impl.Type)
 		if err != nil {
 			return err
 		}
@@ -367,7 +367,7 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 	if rops.Marshaller {
 		iops = append(iops, intropts.WithMarshaller())
 	}
-	g.addDTM(entries)
+	g.addType(entries)
 	return g.AddInterface(t, iops...)
 }
 
@@ -429,7 +429,7 @@ func (g *Generator) AddTyped(t reflect.Type, opts ...tpopts.SetOption) (
 	if err != nil {
 		return
 	}
-	entry, err := g.typeDTMEntry(t)
+	entry, err := g.typeTypeEntry(t)
 	if err != nil {
 		return
 	}
@@ -437,8 +437,8 @@ func (g *Generator) AddTyped(t reflect.Type, opts ...tpopts.SetOption) (
 	// an interface or versioned registration that adds t declares it as part of
 	// its group, and whatever is left over becomes its own group when the file
 	// is resolved.
-	if _, ok := g.typedDTMs[string(entry.FullName)]; !ok {
-		g.typedDTMs[string(entry.FullName)] = entry
+	if _, ok := g.typedTypes[string(entry.FullName)]; !ok {
+		g.typedTypes[string(entry.FullName)] = entry
 		g.typedOrder = append(g.typedOrder, string(entry.FullName))
 	}
 	g.queue = append(g.queue, queued{typedSerializerTmpl, tp})
@@ -543,7 +543,7 @@ func NewGenerator(opts ...genopts.SetOption) (g *Generator, err error) {
 		converter    = cnvtr.NewTypeNameConverter(settings)
 		builder      = bldr.NewTypeBuilder(converter, settings)
 	)
-	dtmIDs, err := dtmIDsFor(settings, converter)
+	typeIDs, err := typeIDsFor(settings, converter)
 	if err != nil {
 		return nil, err
 	}
@@ -565,19 +565,19 @@ func NewGenerator(opts ...genopts.SetOption) (g *Generator, err error) {
 		serializers:  serializerFns,
 		anonTypes:    map[spec.AnonSerializerName]spec.AnonType{},
 		queue:        []queued{},
-		typedDTMs:    map[string]dtmEntry{},
-		dtmIDs:       dtmIDs,
+		typedTypes:   map[string]typeEntry{},
+		typeIDs:      typeIDs,
 		opts:         settings,
 	}
 	return
 }
 
-// dtmIDsFor resolves the pinned identifiers to the full names the templates use.
-func dtmIDsFor(settings genopts.Options, converter cnvtr.TypeNameConverter) (
-	dtmIDs map[string]binco.Type, err error,
+// typeIDsFor resolves the pinned identifiers to the full names the templates use.
+func typeIDsFor(settings genopts.Options, converter cnvtr.TypeNameConverter) (
+	typeIDs map[string]binco.Type, err error,
 ) {
-	dtmIDs = make(map[string]binco.Type, len(settings.DTMs))
-	for t, id := range settings.DTMs {
+	typeIDs = make(map[string]binco.Type, len(settings.Types))
+	for t, id := range settings.Types {
 		cname, cerr := typename.TypeCompleteName(t)
 		if cerr != nil {
 			return nil, cerr
@@ -586,9 +586,9 @@ func dtmIDsFor(settings genopts.Options, converter cnvtr.TypeNameConverter) (
 		if ferr != nil {
 			return nil, ferr
 		}
-		dtmIDs[string(fullName)] = id
+		typeIDs[string(fullName)] = id
 	}
-	return dtmIDs, nil
+	return typeIDs, nil
 }
 
 // queued is one planned template execution: a template name and its data.
@@ -597,14 +597,14 @@ type queued struct {
 	typeData any
 }
 
-// dtmEntry is one type that receives a wire identifier.
-type dtmEntry struct {
+// typeEntry is one type that receives a wire identifier.
+type typeEntry struct {
 	Name     string
 	FullName typename.FullName
 }
 
-// dtmValue is one rendered identifier: the constant name and its literal values.
-type dtmValue struct {
+// typeValue is one rendered identifier: the constant name and its literal values.
+type typeValue struct {
 	Name string
 	ID   binco.Type
 }

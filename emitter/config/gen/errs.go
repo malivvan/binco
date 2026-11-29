@@ -30,7 +30,7 @@ func NewDuplicateImportAlias(alias Alias) error {
 		alias)
 }
 
-// NewUnsupportedDTMTypeError reports a type that cannot carry a type identifier.
-func NewUnsupportedDTMTypeError(t reflect.Type) error {
+// NewUnsupportedTypeTypeError reports a type that cannot carry a type identifier.
+func NewUnsupportedTypeTypeError(t reflect.Type) error {
 	return fmt.Errorf("cannot pin a type identifier for %v: pin the identifiers of its implementations instead", t)
 }

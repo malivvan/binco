@@ -31,9 +31,10 @@ documentation, tests and generated files are updated with it.
    (`cmd/go.mod`) and has no third-party dependencies either. The few
    helpers the generator used to take from `golang.org/x/{mod,tools}` live in
    `internal/`. `GOPROXY=off go build ./...` and `go test ./...` must pass.
-2. **Two codec trees, one format.** Every codec exists for a `[]byte` and for an
-   `io.Reader`/`io.Writer`. Both must emit and accept the same bytes; a change to
-   one is a change to the other.
+2. **Matching buffer and stream codecs, one format.** When a codec family has
+   both implementations, they must emit and accept the same bytes; a change to
+   one requires checking the other. Zero-copy buffer codecs may have no stream
+   twin when a stream cannot preserve their semantics.
 3. **Every target Go supports must build.** The wire format is little-endian on
    every host and no codec may depend on the host's byte order or word size.
    `make portable` compiles every target in `go tool dist list` and compiles the
@@ -50,10 +51,9 @@ documentation, tests and generated files are updated with it.
    (`Marshal`, `Unmarshal`, `Size`, `Skip`) are covered by their type's comment
    instead of four separate ones. Documentation is part of the change, not a
    follow-up.
-6. **Errors instead of panics, except in `Marshal`.** Encoding has no error return,
-   so a short output buffer panics with `binco.ErrBufferTooSmall`. Nothing else
-   panics on data: malformed input returns an error. The only other panics are
-   programming errors in constructors (see §5).
+6. **Errors for malformed data.** A short output buffer makes `Marshal` panic
+   with `binco.ErrBufferTooSmall`; documented constructors may panic on invalid
+   programming-time configuration. Malformed input must return an error.
 7. **Tests must be deterministic.** No sleeps, no wall-clock assumptions, no
    network, no ordering that depends on Go's map iteration. The generated-code
    test runs the real `go` tool in a temporary module and is skipped by
@@ -66,97 +66,45 @@ documentation, tests and generated files are updated with it.
 ## 2. Commands
 
 ```bash
-# Build and test everything.
-go build ./...
-go test ./...
-
-# What CI runs.
-gofmt -l .                       # must print nothing
-go vet ./...
-go test -race ./...
-GOARCH=386 go test ./...          # the 32-bit wire-width and overflow paths
-make doc-check                   # README/AGENTS links, symbols, numbering
-make portable                    # builds every target Go supports (slow)
-make portable-quick              # the cross-section only, for iteration
-
-# Every Go command above has a Makefile entry:
-make build test race vet fmt lint cover doc-check examples portable portable-quick
-
-# Check the declared CLI release matrix.
-make cli-portable
-
-# The CLI is a nested module (cmd/go.mod), so the commands above do not see it.
-cd cmd && go vet ./... && go test ./...
-# (go build ./... inside cmd writes cmd/cmd; make cli-build uses -o instead.)
-make cli-build                    # build the binary as ./binco
-make cli-test cli-vet             # the same checks the test-cli CI job runs
-make cli-race cli-lint            # race detector and golangci-lint for the CLI
-
-# Benchmarks and the allocation guards for the documented fast paths.
+make build test vet race fmt lint cover doc-check examples portable-quick
+GOARCH=386 go test ./...
+make portable                 # full cross-target build; run before a release
+make cli-build cli-test cli-vet cli-race cli-lint cli-portable
+make deps-check offline       # dependency-free builds and tests
 make bench
 
-# Faster iteration.
-go test ./values/ -run TestSorted -v
-go test -short ./...             # skips the generated-code compilation test
-
-# Fuzz targets live behind the "fuzz" build tag.
-go test -tags=fuzz -run='^$' ./...                                  # compile them
+go test -short ./...           # skips the generated-code compilation test
+go test -tags=fuzz -run='^$' ./...  # compile fuzz targets
 go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./values
-go test -tags=fuzz -run='^$' -fuzz=FuzzUnmarshal -fuzztime=30s ./varint
-
-# Offline check: the library must need no network.
-GOPROXY=off go build ./... && GOPROXY=off go test ./...
-(cd cmd && GOPROXY=off go build ./... && GOPROXY=off go test ./...)
-
-# The same check and the structural no-dependency guard:
-make offline deps-check
 ```
 
-`golangci-lint run --build-tags=fuzz` is what the lint job uses (`make lint`).
-`-short` is the fast mode; it only skips the test that shells out to `go`.
-`make cover` writes `coverage.out`; it is generated and ignored - never commit
-it, and delete it if a stray copy is left behind.
+`make fmt` lists files that need formatting; it does not rewrite them.
+`make cover` writes the ignored `coverage.out`. Root `go test ./...` and other
+root-module commands do not include the nested `cmd/` module; use the `cli-*`
+targets for it. `make lint` runs `golangci-lint` with the `fuzz` build tag.
 
 ## 3. Repository map
 
 ```
 .
-├── binco.go            package doc: the guarantees every codec keeps
-├── codec.go            Serializer/Marshaller, Encode/Decode/DecodeExact, Append*
-├── errors.go           every sentinel error, MaxDepth, MaxPointerDepth
-├── length.go           overflow-safe length checks, CheckWrite, Depth
-├── numbers.go          numeric constraints, varint widths, FixedWidth and HostLittleEndian
-├── pointer.go          PointerMap/ReversePointerMap (typed pointer ids)
-├── validation.go       Validator/ValidatorFn
-├── datatype.go         Type (wire type identifier)
-├── varint/             LEB128 + ZigZag codecs
-├── scalar/             fixed-width little-endian codecs and time
-├── values/              bool, string, []byte, pointer, slice, array-adjacent, map
-├── direct/             zero-copy strings/blobs, array codec, fast scalars
-├── pointer/             shared pointers, cycles, Wrap
-├── typeid/             DTM meta-codec and typed serializers
-├── config/             option types: array, bytes, map, slice, string
-├── stream/             the streaming mirror of everything above, package by package
-├── emitter/            the generator: API, spec model, builder, templates, scanner
-├── cmd/                the binco CLI: a nested module (cmd/go.mod)
-├── internal/           shared implementation details (see §4.6)
-├── main.go             build-ignored documentation/example tooling
-├── Makefile            build/test/cover/lint entry points
-└── .github/workflows/  CI
+├── binco.go, codec.go, errors.go, length.go, numbers.go
+├── budget.go, schema.go, pointer.go
+├── varint/, scalar/, values/, direct/, pointer/, typeid/
+├── config/{array,bytes,map,slice,string}/
+├── stream/              streaming counterparts and stream helpers
+├── emitter/             generator API, specs, templates and scanner
+├── internal/            shared implementation and test fixtures
+├── cmd/                 CLI in a nested Go module
+├── main.go              build-ignored docs/example tooling
+├── Makefile              build, test and release entry points
+└── .github/workflows/    CI
 ```
 
-`cmd/` is a separate module: it has no third-party dependencies either, and
-the library must keep its no-dependency rule. The root `./...` patterns skip a nested module
-without an error, so `make test`, `go vet ./...` and `make portable` keep
-covering the library only; `make cli-test`/`cli-vet` and the `test-cli` CI job
-cover the CLI.
-
-The CLI is a nested module. It consumes the library through
-`replace github.com/malivvan/binco => ..`, so in-repo builds
-and tests use the working tree. Because a replace directive makes
-`go install pkg@version` reject the module, build the CLI from a checkout
-(`make cli-build`, `cd cmd && go build -o ../binco .`, or `cd cmd && go install .`)
-or download a release binary.
+`cmd/` is a dependency-free nested module and uses
+`replace github.com/malivvan/binco => ..` for in-repository builds. Root `./...`
+commands do not include it. Build or install the CLI from a checkout with
+`make cli-build` or `cd cmd && go install .`; the replace directive prevents
+`go install pkg@version`.
 
 ### The two trees
 
@@ -223,7 +171,7 @@ emitter ──► templates ──► internal
    │
    ├─► spec ◄── spec/builder ◄── scanner, classifier, typename
    └─► spec/converter
-user code ──► ptrmap, typeid ──► value, direct ──► varint, scalar ──► binco
+user code ──► pointer, typeid ──► values, direct ──► varint, scalar ──► binco
                                     │
                               config/* options
 ```
@@ -245,13 +193,13 @@ user code ──► ptrmap, typeid ──► value, direct ──► varint, sca
 | `values` | length-prefixed containers and pointers | per-element interface dispatch |
 | `direct` | aliasing strings/blobs, arrays | scalars converted with `encoding/binary`; arrays validated at construction |
 | `pointer` | pointer identity, cycles | typed ids, per-value depth limit, `Wrap` clears the maps |
-| `typeid` | DTM dispatch | positive ids only; typed serializer embeds the id |
+| `typeid` | Type dispatch | positive ids only; typed serializer embeds the id |
 
 A codec family must agree byte for byte with its siblings:
 `varint`/`scalar`/`direct` on numbers, `values`/`direct` on strings and
 blobs, buffer and stream everywhere.
 
-An `any` (empty interface) field has no runtime codec: the generator emits a DTM
+An `any` (empty interface) field has no runtime codec: the generator emits a Type
 dispatcher over the implementations registered with
 `RegisterInterface(reflect.TypeFor[any](), ...)`, reusing the named-interface
 templates, with the reserved identifier `0` for nil. That is why `AddStruct`
@@ -312,7 +260,7 @@ import it.
 | `binco.ErrBudgetExceeded` | a decode exceeded its byte/element budget |
 | `binco.ErrTrailingBytes` | `DecodeExact` found data after the value |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` got mismatched type parameters (panic) |
-| `binco.ErrDuplicateDTM` | the generator assigned one id twice |
+| `binco.ErrDuplicateType` | the generator assigned one id twice |
 | `emitter.ErrCodeGenFailed`, `emitter.ErrNameCollision` | generator failures; `Generate` wraps the cause, including a name collision, with `%w` |
 | `emitter.ErrNoAnySerializer` | a struct or defined type holds `any` before `RegisterInterface(reflect.TypeFor[any](), ...)` registered its implementations |
 
@@ -335,8 +283,8 @@ The format is specified in README §13 (The wire format). Repository-side rules:
 
 * **The bytes are the contract.** `golden_test.go` (root) and
   `stream/golden_test.go` pin the primitive encodings and the cross-tree parity.
-  Changing them is a deliberate format change: update the vectors, the README and
-  the CHANGELOG together.
+  Changing them is a deliberate format change: update the vectors and README,
+  and describe it in the GitHub release notes.
 * **`int`/`uint` are 64-bit on every host.** A 32-bit build reports
   `ErrOverflow` for values it cannot hold; tests must not assume the host width.
 * **The wire bytes are little-endian on every host.** Every multi-byte value goes
@@ -353,14 +301,14 @@ The format is specified in README §13 (The wire format). Repository-side rules:
 * **Maps are unordered** unless `NewSortedMapSerializer` is used; do not make a
   test depend on map order.
 * **Pointer ids start at zero per value** and are reset by `pointer.Wrap`.
-* **DTM ids must be pinned** (`genopts.WithDTM`) for anything that outlives a
-  build; `Generator.DTMRegistry` returns the mapping for a golden file.
+* **Type ids must be pinned** (`genopts.WithType`) for anything that outlives a
+  build; `Generator.TypeRegistry` returns the mapping for a golden file.
 * **Every generated struct carries a `SchemaFingerprint`** constant (SHA-256 of
   field names and types in declaration order). Changing field order changes it;
   that is the early warning the README promises.
-* **An interface payload writes the concrete type's DTM followed by its payload**,
+* **An interface payload writes the concrete type's Type followed by its payload**,
   and nil is the reserved identifier `0`. The identifier is read through
-  `typeid.OptionalDTMSerializer`, which accepts zero; `typeid.DTMSerializer` keeps
+  `typeid.OptionalTypeSerializer`, which accepts zero; `typeid.TypeSerializer` keeps
   rejecting it. `any` adds no bytes of its own, and no new wire type.
 
 ## 7. The code generator
@@ -371,13 +319,13 @@ The format is specified in README §13 (The wire format). Repository-side rules:
 Add*/Register*  ──► spec/builder ──► spec.* ──► text/template ──► internal ──► Generate
       │                  ▲
       │                  └── scanner + typename + classifier + spec/converter
-      └── records queued work, foreign types, anonymous serializers, DTM groups
+      └── records queued work, foreign types, anonymous serializers, Type groups
 ```
 
 | File / package | Responsibility |
 |----------------|----------------|
-| `generator.go` | public API, queue, DTM resolution, rendering, `Generate` |
-| `names.go` | naming (`FooBinco`, `FooTypedBinco`, `FooDTM`, schema constant), type→codec mapping (`Of`), name-collision detection |
+| `generator.go` | public API, queue, Type resolution, rendering, `Generate` |
+| `names.go` | naming (`FooBinco`, `FooTypedBinco`, `FooType`, schema constant), type→codec mapping (`Of`), name-collision detection |
 | `templates.go` | template helper functions: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
 | `templates/*.tmpl` | the emitted source |
@@ -457,10 +405,10 @@ The suite is table-driven and lives next to the code. What it covers:
   truncation and `Skip` agreement;
 * buffer/stream byte parity (`stream/golden_test.go`);
 * pointer identity, cycles and depth limits;
-* DTM dispatch, version migration and pinned-id stability;
+* Type dispatch, version migration and pinned-id stability;
 * validators, allocation caps and zero-size containers;
 * the generator: emitted fragments, ignored fields, field-option alignment,
-  name collisions, DTM duplicates, schema fingerprints, and a full
+  name collisions, Type duplicates, schema fingerprints, and a full
   generate → compile → run cycle in a temporary module;
 * the empty interface: registration order, missing registration, map keys, nil
   identifiers, and both trees.
@@ -616,76 +564,32 @@ A change is ready when all of these hold:
 5. `make portable-quick` passes; before a release, run `make portable`.
 6. `golangci-lint run --build-tags=fuzz` reports no issues.
 7. `make doc-check` passes, and README and this file describe the new behaviour.
-8. `CHANGELOG.md` has an entry for the change.
+8. User-visible behavior and wire-format changes are documented in the README
+   and, for a release, in the GitHub release notes.
 
 Release checklist:
 
-1. Update `CHANGELOG.md`: move `Unreleased` into the new version and date it.
-2. Bump the library `require` in `cmd/go.mod` to the new version.
-3. `gofmt -l .`, `go vet ./...`, `go test ./...`, `go test -race ./...`,
-   `GOARCH=386 go test ./...`, and `make cli-vet cli-test cli-race cli-lint`.
-4. Tag `vX.Y.Z` and push the tag. CI runs the benchmarks, adds the styled
-   results to the draft release body, builds every target in `cmd/targets.txt`,
-   writes and uploads `checksums.txt`, uploads the archives, and only then
-   publishes the draft.
-5. Verify the published release is no longer a draft, that it contains every
-   archive, and that `sha256sum -c checksums.txt` succeeds.
+1. Update the `require` version in `cmd/go.mod` and document user-visible
+   changes in the README and release notes.
+2. Run `make fmt vet test race doc-check lint cli-vet cli-test cli-race cli-lint`,
+   `GOARCH=386 go test ./...`, `make offline deps-check`, and `make portable`.
+3. Tag `vX.Y.Z` and push it. CI runs benchmarks, builds every target in
+   `cmd/targets.txt`, uploads archives and checksums, and publishes the draft.
+4. Verify the release contains every archive and that
+   `sha256sum -c checksums.txt` succeeds.
 
-## 13. Traps to know about
+## 13. Easy-to-miss details
 
-* **Import guessing does not exist.** A validator that references another package
-  needs `WithImport`; see §7.
-* **DTM renumbering.** Adding a version or implementation renumbers unpinned ids.
-  Pin them and compare `DTMRegistry` if payloads survive deployments.
-* **`any` registration order.** `RegisterInterface(reflect.TypeFor[any](), ...)`
-  must run before `AddStruct`/`AddDefinedType` for a type that holds `any`;
-  otherwise the generator cannot name the codec the field refers to and returns
-  `emitter.ErrNoAnySerializer`.
-* **`any` map keys.** `map[any]T` is rejected because a decoded key may hold a
-  dynamic type that is not comparable, which would panic inside the map
-  assignment; use a concrete key type (`map[string]any` and friends).
-* **One union per implementation.** A type registered in two interfaces declares
-  two constants with one name and is rejected with `binco.ErrDuplicateDTM`;
-  register each implementation once.
-* **Field options are positional.** `stopts.WithField` is called once per struct
-  field, including ignored ones; an ignored field does not shift the options.
-* **`direct` aliasing.** A decoded string or `[]byte` points into the input
-  buffer; never reuse or modify it while the value is alive.
-* **32-bit builds.** `int` is still 64-bit on the wire; tests must use explicit
-  `int64`/`uint64` values where the host cannot hold them.
-* **Host byte order.** Never reinterpret a `[]byte` as a multi-byte type: encode
-  with `encoding/binary` and leave raw-memory copies to the guarded bulk path.
-* **Import paths are slash-separated.** Join and split them with `path`, never
-  `path/filepath`: `filepath.Join` produces backslashes on Windows, which the
-  generator's scanner rejects, so the generator would stop working there.
-* **Stalled readers.** `io.ReadFull`/`io.CopyN` spin forever on a reader that
-  returns `(0, nil)`. The streaming tree uses `internal.CopyN`/`internal.ReadFull` for anything that
-  reads a known number of bytes.
-* **Fuzz seeds.** A failing input is written next to the package; commit it, do
-  not delete it.
-* **Generated artifacts.** `make cover` writes `coverage.out`; `go test
-  -c` writes `*.test`; `go tool cover -html` writes `coverage.html`. All three
-  are ignored and must not be committed. Nothing generated belongs in git.
-* **Documentation drift.** README and this file are part of the contract:
-  changing a command, an error, a default or a limit means updating both.
-* **Nested CLI module.** `go build ./...` and `go test ./...` from the root do
-  not include `cmd/`; that is the module boundary, not a missing package. Use
-  the `cli-*` Makefile entries or run the commands inside `cmd/`. Running
-  `go build ./...` inside `cmd/` writes the binary as `cmd/cmd`; build with
-  `make cli-build` or `go build -o ../binco .`, and `make clean` removes both
-  `binco` and `cmd/cmd`.
-* **`cmd/go.mod` replace.** The CLI requires `github.com/malivvan/binco
-  v1.0.0` and replaces it with `..`; bump the `require` line with every tag.
-  A replace directive makes `go install pkg@version` reject the module, so
-  install from a checkout (`cd cmd && go install .`) or use a release binary.
-* **Directive field options are positional.** The CLI emits one
-  `stopts.WithField` per struct field, in declaration order, including ignored
-  fields. Field directives are trailing comments on the field's line (a
-  directive above the field is still accepted); package and type directives
-  must sit immediately above their declaration, with no blank line in between.
-* **`-dry-run` and `-scan` are read-only.** They write no generated file, no
-  failure dump and no kept generator (even with `-debug`), and they pass
-  `-mod=readonly` to the go tool. Keep this guarantee when changing the
-  pipeline.
-* **`/tmp` size.** Some sandboxes have a small `/tmp`; if `go test -race` fails
-  with a disk-quota error, set `GOTMPDIR` to a directory on a larger disk.
+* Register the `any` union before adding a struct or defined type that contains
+  `any`; `map[any]T` is rejected because decoded interface keys may not be
+  comparable. Pin Type ids for data that must survive builds.
+* Struct field options are positional: `stopts.WithField` has one entry for
+  every field, including ignored fields. CLI field directives belong on the
+  field line; package and type directives must immediately precede declarations.
+* CLI `-dry-run` and `-scan` are read-only, including with `-debug`. Preserve
+  this when changing the generator pipeline.
+* Import paths use slash-separated `path` operations, not `filepath`; the latter
+  produces Windows separators. A package used only by an expression must be
+  declared with `genopts.WithImport` or `WithImportAlias`.
+* Commit fuzz crashers as seeds. Do not commit generated output or test/coverage
+  artifacts.

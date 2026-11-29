@@ -41,7 +41,7 @@ func TestHelpDocumentsCommentFormat(t *testing.T) {
 		"example.com/app/impl.Envelope",
 		"example.com/app/pair.Pair[A,B]",
 		"WithField is positional",
-		"binco.ErrDuplicateDTM",
+		"binco.ErrDuplicateType",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help output does not contain %q", want)

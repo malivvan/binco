@@ -58,21 +58,21 @@ func TestWithLogger(t *testing.T) {
 	}
 }
 
-// TestWithDTM checks the positive-identifier rule and the stored values.
-func TestWithDTM(t *testing.T) {
+// TestWithType checks the positive-identifier rule and the stored values.
+func TestWithType(t *testing.T) {
 	tp := reflect.TypeFor[int]()
 	o := genopts.New()
-	if err := genopts.WithDTM(tp, 0)(&o); !errors.Is(err, binco.ErrOverflow) {
-		t.Fatalf("WithDTM(0) = %v, want ErrOverflow", err)
+	if err := genopts.WithType(tp, 0)(&o); !errors.Is(err, binco.ErrOverflow) {
+		t.Fatalf("WithType(0) = %v, want ErrOverflow", err)
 	}
-	if err := genopts.WithDTM(tp, 0)(&o); !errors.Is(err, binco.ErrOverflow) {
-		t.Fatalf("WithDTM(0) = %v, want ErrOverflow", err)
+	if err := genopts.WithType(tp, 0)(&o); !errors.Is(err, binco.ErrOverflow) {
+		t.Fatalf("WithType(0) = %v, want ErrOverflow", err)
 	}
-	if err := genopts.WithDTM(tp, 7)(&o); err != nil {
-		t.Fatalf("WithDTM(7): %v", err)
+	if err := genopts.WithType(tp, 7)(&o); err != nil {
+		t.Fatalf("WithType(7): %v", err)
 	}
-	if got := o.DTMs[tp]; got != 7 {
-		t.Fatalf("DTMs[int] = %d, want 7", got)
+	if got := o.Types[tp]; got != 7 {
+		t.Fatalf("Types[int] = %d, want 7", got)
 	}
 }
 
@@ -80,7 +80,7 @@ func TestWithDTM(t *testing.T) {
 // logger, and that a failing option stops the run.
 func TestApplyInitializesDefaults(t *testing.T) {
 	o := genopts.New()
-	o.DTMs = nil
+	o.Types = nil
 	o.Logger = nil
 	if err := genopts.WithPath("example.com/x")(&o); err != nil {
 		t.Fatalf("WithPath: %v", err)
@@ -88,12 +88,12 @@ func TestApplyInitializesDefaults(t *testing.T) {
 	if err := genopts.Apply(nil, &o); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
-	if o.DTMs == nil || o.Logger == nil {
+	if o.Types == nil || o.Logger == nil {
 		t.Fatalf("Apply left the defaults nil: %+v", o)
 	}
 
 	o = genopts.New()
-	if err := genopts.Apply([]genopts.SetOption{genopts.WithDTM(reflect.TypeFor[int](), 0)}, &o); !errors.Is(err, binco.ErrOverflow) {
+	if err := genopts.Apply([]genopts.SetOption{genopts.WithType(reflect.TypeFor[int](), 0)}, &o); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("Apply with a failing option = %v, want ErrOverflow", err)
 	}
 }

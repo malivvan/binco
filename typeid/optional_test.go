@@ -9,33 +9,33 @@ import (
 	"github.com/malivvan/binco/typeid"
 )
 
-// TestOptionalDTMSerializerNilMarker checks the reserved identifier an interface
+// TestOptionalTypeSerializerNilMarker checks the reserved identifier an interface
 // payload writes for a nil value: one zero byte, on the way in and on the way
 // out.
-func TestOptionalDTMSerializerNilMarker(t *testing.T) {
-	bs := binco.Encode(typeid.OptionalDTMSerializer, binco.Type(0))
+func TestOptionalTypeSerializerNilMarker(t *testing.T) {
+	bs := binco.Encode(typeid.OptionalTypeSerializer, binco.Type(0))
 	if len(bs) != 1 || bs[0] != 0 {
 		t.Fatalf("Marshal(0) = %v, want [0]", bs)
 	}
-	if got := typeid.OptionalDTMSerializer.Size(0); got != 1 {
+	if got := typeid.OptionalTypeSerializer.Size(0); got != 1 {
 		t.Fatalf("Size(0) = %d, want 1", got)
 	}
 
-	dtm, n, err := typeid.OptionalDTMSerializer.Unmarshal(bs)
-	if err != nil || n != 1 || dtm != 0 {
-		t.Fatalf("Unmarshal([0]) = (%d, %d, %v)", dtm, n, err)
+	typ, n, err := typeid.OptionalTypeSerializer.Unmarshal(bs)
+	if err != nil || n != 1 || typ != 0 {
+		t.Fatalf("Unmarshal([0]) = (%d, %d, %v)", typ, n, err)
 	}
-	if n, err = typeid.OptionalDTMSerializer.Skip(bs); err != nil || n != 1 {
+	if n, err = typeid.OptionalTypeSerializer.Skip(bs); err != nil || n != 1 {
 		t.Fatalf("Skip([0]) = (%d, %v)", n, err)
 	}
 }
 
-// TestOptionalDTMSerializerMatchesDTMSerializer checks that every non-zero
-// identifier keeps the bytes, size and skip of the plain DTM codec.
-func TestOptionalDTMSerializerMatchesDTMSerializer(t *testing.T) {
+// TestOptionalTypeSerializerMatchesTypeSerializer checks that every non-zero
+// identifier keeps the bytes, size and skip of the plain Type codec.
+func TestOptionalTypeSerializerMatchesTypeSerializer(t *testing.T) {
 	for _, v := range []binco.Type{1, 7, 127, 128, 300, 1 << 20} {
-		want := binco.Encode(typeid.DTMSerializer, v)
-		got := binco.Encode(typeid.OptionalDTMSerializer, v)
+		want := binco.Encode(typeid.TypeSerializer, v)
+		got := binco.Encode(typeid.OptionalTypeSerializer, v)
 		if len(got) != len(want) {
 			t.Fatalf("identifier %d: %v, want %v", v, got, want)
 		}
@@ -44,45 +44,45 @@ func TestOptionalDTMSerializerMatchesDTMSerializer(t *testing.T) {
 				t.Fatalf("identifier %d: %v, want %v", v, got, want)
 			}
 		}
-		if typeid.OptionalDTMSerializer.Size(v) != typeid.DTMSerializer.Size(v) {
+		if typeid.OptionalTypeSerializer.Size(v) != typeid.TypeSerializer.Size(v) {
 			t.Fatalf("identifier %d: Size differs", v)
 		}
-		dtm, n, err := typeid.OptionalDTMSerializer.Unmarshal(got)
-		if err != nil || n != len(got) || dtm != v {
-			t.Fatalf("identifier %d: Unmarshal = (%d, %d, %v)", v, dtm, n, err)
+		typ, n, err := typeid.OptionalTypeSerializer.Unmarshal(got)
+		if err != nil || n != len(got) || typ != v {
+			t.Fatalf("identifier %d: Unmarshal = (%d, %d, %v)", v, typ, n, err)
 		}
-		if n, err = typeid.OptionalDTMSerializer.Skip(got); err != nil || n != len(want) {
+		if n, err = typeid.OptionalTypeSerializer.Skip(got); err != nil || n != len(want) {
 			t.Fatalf("identifier %d: Skip = (%d, %v)", v, n, err)
 		}
 	}
 }
 
-// TestOptionalDTMSerializerRejectsBadInput checks truncation, non-canonical
+// TestOptionalTypeSerializerRejectsBadInput checks truncation, non-canonical
 // encodings and the identifier width: an identifier above the host's int cannot
 // be held by binco.Type, and Skip must agree with Unmarshal about it.
-func TestOptionalDTMSerializerRejectsBadInput(t *testing.T) {
-	if _, _, err := typeid.OptionalDTMSerializer.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
+func TestOptionalTypeSerializerRejectsBadInput(t *testing.T) {
+	if _, _, err := typeid.OptionalTypeSerializer.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Unmarshal(nil) = %v, want ErrTruncated", err)
 	}
-	if _, _, err := typeid.OptionalDTMSerializer.Unmarshal([]byte{0x80, 0x00}); !errors.Is(err, binco.ErrNonCanonical) {
+	if _, _, err := typeid.OptionalTypeSerializer.Unmarshal([]byte{0x80, 0x00}); !errors.Is(err, binco.ErrNonCanonical) {
 		t.Fatalf("Unmarshal of a non-canonical identifier = %v, want ErrNonCanonical", err)
 	}
 	// MaxUint64 is not an identifier: the range stops at MaxInt64.
 	over := []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01}
-	if _, _, err := typeid.OptionalDTMSerializer.Unmarshal(over); !errors.Is(err, binco.ErrOverflow) {
+	if _, _, err := typeid.OptionalTypeSerializer.Unmarshal(over); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("Unmarshal of MaxUint64 = %v, want ErrOverflow", err)
 	}
-	if _, err := typeid.OptionalDTMSerializer.Skip(over); !errors.Is(err, binco.ErrOverflow) {
+	if _, err := typeid.OptionalTypeSerializer.Skip(over); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("Skip of MaxUint64 = %v, want ErrOverflow", err)
 	}
 
 	if strconv.IntSize == 32 {
 		// MaxInt64 fits PositiveInt64 but not binco.Type on a 32-bit host.
 		big := []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f}
-		if _, _, err := typeid.OptionalDTMSerializer.Unmarshal(big); !errors.Is(err, binco.ErrOverflow) {
+		if _, _, err := typeid.OptionalTypeSerializer.Unmarshal(big); !errors.Is(err, binco.ErrOverflow) {
 			t.Fatalf("Unmarshal of MaxInt64 = %v, want ErrOverflow", err)
 		}
-		if _, err := typeid.OptionalDTMSerializer.Skip(big); !errors.Is(err, binco.ErrOverflow) {
+		if _, err := typeid.OptionalTypeSerializer.Skip(big); !errors.Is(err, binco.ErrOverflow) {
 			t.Fatalf("Skip of MaxInt64 = %v, want ErrOverflow", err)
 		}
 	}

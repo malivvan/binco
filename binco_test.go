@@ -17,10 +17,10 @@ type marshaller struct{ v int }
 func (m marshaller) MarshalBinco(bs []byte) (n int) { return varint.Int.Marshal(m.v, bs) }
 func (m marshaller) SizeBinco() (size int)          { return varint.Int.Size(m.v) }
 
-type marshallerTyped struct{ dtm binco.Type }
+type marshallerTyped struct{ typ binco.Type }
 
 func (m marshallerTyped) MarshalTypedBinco(bs []byte) (n int) {
-	bs[0] = byte(m.dtm)
+	bs[0] = byte(m.typ)
 	return 1
 }
 func (m marshallerTyped) SizeTypedBinco() (size int) { return 1 }
@@ -49,7 +49,7 @@ func TestMarshal(t *testing.T) {
 	if string(bs) != string(want) {
 		t.Fatalf("Marshal returned %v, want %v", bs, want)
 	}
-	bs = binco.MarshalTyped(marshallerTyped{dtm: 3})
+	bs = binco.MarshalTyped(marshallerTyped{typ: 3})
 	if len(bs) != 1 || bs[0] != 3 {
 		t.Fatalf("MarshalTyped returned %v", bs)
 	}
@@ -123,18 +123,18 @@ func TestErrors(t *testing.T) {
 	if got, want := binco.ErrOverflow.Error(), "binco: overflow"; got != want {
 		t.Fatalf("unexpected error text %q, want %q", got, want)
 	}
-	unexpected := binco.NewUnexpectedDTMError(7)
-	if unexpected.DTM() != 7 {
-		t.Fatalf("unexpected DTM %d", unexpected.DTM())
+	unexpected := binco.NewUnexpectedTypeError(7)
+	if unexpected.Type() != 7 {
+		t.Fatalf("unexpected type %d", unexpected.Type())
 	}
-	if got, want := unexpected.Error(), "binco: unexpected DTM 7"; got != want {
+	if got, want := unexpected.Error(), "binco: unexpected type 7"; got != want {
 		t.Fatalf("unexpected error text %q, want %q", got, want)
 	}
-	wrong := binco.NewWrongDTMError(1, 2)
+	wrong := binco.NewWrongTypeError(1, 2)
 	if wrong.Expected() != 1 || wrong.Actual() != 2 {
-		t.Fatalf("wrong DTM expected/actual %d/%d", wrong.Expected(), wrong.Actual())
+		t.Fatalf("wrong type expected/actual %d/%d", wrong.Expected(), wrong.Actual())
 	}
-	if got, want := wrong.Error(), "binco: wrong DTM, expected 1, got 2"; got != want {
+	if got, want := wrong.Error(), "binco: wrong type, expected 1, got 2"; got != want {
 		t.Fatalf("unexpected error text %q, want %q", got, want)
 	}
 }

@@ -89,8 +89,8 @@ type Type struct {
 
 	// Serializer is the WithSerializer name ("" means none).
 	Serializer string
-	// DTM is the pinned wire identifier (0 means none).
-	DTM int
+	// Type is the pinned wire identifier (0 means none).
+	Type int
 	// Typed adds the typed serializer after the base one.
 	Typed bool
 
@@ -506,12 +506,12 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 		}
 		t.Serializer = v
 	}
-	if v, ok := ps.get("dtm"); ok {
+	if v, ok := ps.get("type"); ok {
 		id, convErr := strconv.Atoi(v)
 		if convErr != nil || id <= 0 {
-			return false, false, false, fmt.Errorf("dtm: %q is not a positive integer", v)
+			return false, false, false, fmt.Errorf("typ: %q is not a positive integer", v)
 		}
-		t.DTM = id
+		t.Type = id
 	}
 	if v, ok := ps.get("underlyingtime"); ok {
 		unit, unitErr := parseTimeUnit(v)

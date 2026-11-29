@@ -211,12 +211,12 @@ func TestTyped(t *testing.T) {
 
 	foreign := encode(t, wtypeid.NewSerializer(8, wvarint.Int), 1)
 	_, _, err = serializer.Unmarshal(stream.NewReader(bytes.NewReader(foreign)))
-	wrong, ok := errors.AsType[binco.WrongDTMError](err)
+	wrong, ok := errors.AsType[binco.WrongTypeError](err)
 	if !ok {
-		t.Fatalf("Unmarshal returned %v, want WrongDTMError", err)
+		t.Fatalf("Unmarshal returned %v, want WrongTypeError", err)
 	}
 	if wrong.Expected() != 7 || wrong.Actual() != 8 {
-		t.Fatalf("WrongDTMError carries (%d, %d)", wrong.Expected(), wrong.Actual())
+		t.Fatalf("WrongTypeError carries (%d, %d)", wrong.Expected(), wrong.Actual())
 	}
 }
 

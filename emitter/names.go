@@ -404,13 +404,13 @@ func (f SerializerFns) SchemaVar(fullName typename.FullName) (string, error) {
 	return name + "SchemaFingerprint", nil
 }
 
-// DTMVar returns the name of the generated identifier constant.
-func (f SerializerFns) DTMVar(fullName typename.FullName) (string, error) {
+// TypeVar returns the name of the generated identifier constant.
+func (f SerializerFns) TypeVar(fullName typename.FullName) (string, error) {
 	name, err := f.codecName(fullName)
 	if err != nil {
 		return "", err
 	}
-	return name + SuffixDTM, nil
+	return name + SuffixType, nil
 }
 
 // TypedVar returns the name of the generated typed serializer.
@@ -486,10 +486,10 @@ type TypeBuilder interface {
 		spec.AnonType, bool, error)
 }
 
-// The suffixes appended to a type name: SuffixBinco for a serializer, SuffixTypedBinco for a typed serializer, SuffixDTM for a type identifier and SuffixImpl for the unexported serializer type of a type whose own name is already unexported.
+// The suffixes appended to a type name: SuffixBinco for a serializer, SuffixTypedBinco for a typed serializer, SuffixType for a type identifier and SuffixImpl for the unexported serializer type of a type whose own name is already unexported.
 const (
 	SuffixBinco      = "Binco"
 	SuffixTypedBinco = "TypedBinco"
-	SuffixDTM        = "DTM"
+	SuffixType       = "Type"
 	SuffixImpl       = "Impl"
 )

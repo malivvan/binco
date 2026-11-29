@@ -90,7 +90,7 @@ first.
   //binco:stream
   package people
 
-  //binco:dtm=1;typed;validator=validatePerson
+  //binco:type=1;typed;validator=validatePerson
   type Person struct {
       internalID uint64    //binco:ignore
       Born       time.Time //binco:time=secutc
@@ -135,7 +135,7 @@ TYPE SCOPE
   versioned                   a versioned dispatcher
   typed                       an additional g.AddTyped(...)
   serializer=<name>           genopts.WithSerializer(...)
-  dtm=<positive int>          genopts.WithDTM(...)
+  type=<positive int>          genopts.WithType(...)
   validator=<name>            stopts.WithValidator / tpopts.WithValidator
   num=<enc>                   tpopts.WithNumEncoding(...)
   lenenc=<enc>                tpopts.WithLenEncoding(...)
@@ -204,7 +204,7 @@ path when it contains '/' or '.'. Generic arguments are references too.
 The any registration uses reflect.TypeFor[any]() and is emitted before every
 type call, because a struct that holds any needs it first. Register each
 implementation once: a type registered in two interfaces fails with
-binco.ErrDuplicateDTM.
+binco.ErrDuplicateType.
 
 EXAMPLES
 

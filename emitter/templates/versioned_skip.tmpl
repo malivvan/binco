@@ -1,18 +1,18 @@
 {{/* spec.VersionedType */}}
 {{- $fulp := Tmpl.UnmarshalLastParam true .Gops }}
 {{- $ulp := Tmpl.UnmarshalLastParam false .Gops }}
-dtm, n, err := typeid.DTMSerializer.Unmarshal({{ $fulp }})
+typ, n, err := typeid.TypeSerializer.Unmarshal({{ $fulp }})
 if err != nil {
 	return
 }
 var n1 int
-switch dtm {
+switch typ {
 {{- range $i, $e := .Versions }}
-	case {{ Serializer.DTMVar $e }}:
+	case {{ Serializer.TypeVar $e }}:
 		n1, err = {{ Serializer.TypedVar $e }}.SkipData({{ $ulp }})
 {{- end }}
 	default:
-		err = binco.NewUnexpectedDTMError(dtm)
+		err = binco.NewUnexpectedTypeError(typ)
 		return
 }
 n += n1

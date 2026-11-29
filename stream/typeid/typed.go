@@ -7,23 +7,23 @@ import (
 
 // Serializer pairs a streaming serializer with the type identifier written in front of its payloads.
 type Serializer[T any] struct {
-	dtm        binco.Type
+	typ        binco.Type
 	serializer stream.Serializer[T]
 }
 
-// NewSerializer returns a typed serializer for dtm that delegates the data to serializer.
-func NewSerializer[T any](dtm binco.Type, serializer stream.Serializer[T]) Serializer[T] {
-	return Serializer[T]{dtm, serializer}
+// NewSerializer returns a typed serializer for typ that delegates the data to serializer.
+func NewSerializer[T any](typ binco.Type, serializer stream.Serializer[T]) Serializer[T] {
+	return Serializer[T]{typ, serializer}
 }
 
-// DTM returns the identifier the serializer writes.
-func (s Serializer[T]) DTM() binco.Type {
-	return s.dtm
+// Type returns the identifier the serializer writes.
+func (s Serializer[T]) Type() binco.Type {
+	return s.typ
 }
 
 // Marshal writes the identifier followed by the values.
 func (s Serializer[T]) Marshal(v T, w stream.Writer) (n int, err error) {
-	n, err = DTMSerializer.Marshal(s.dtm, w)
+	n, err = TypeSerializer.Marshal(s.typ, w)
 	if err != nil {
 		return
 	}
@@ -35,12 +35,12 @@ func (s Serializer[T]) Marshal(v T, w stream.Writer) (n int, err error) {
 
 // Unmarshal reads the identifier, checks it and decodes the values.
 func (s Serializer[T]) Unmarshal(r stream.Reader) (v T, n int, err error) {
-	dtm, n, err := DTMSerializer.Unmarshal(r)
+	typ, n, err := TypeSerializer.Unmarshal(r)
 	if err != nil {
 		return
 	}
-	if dtm != s.dtm {
-		err = binco.NewWrongDTMError(s.dtm, dtm)
+	if typ != s.typ {
+		err = binco.NewWrongTypeError(s.typ, typ)
 		return
 	}
 	var n1 int
@@ -51,18 +51,18 @@ func (s Serializer[T]) Unmarshal(r stream.Reader) (v T, n int, err error) {
 
 // Size reports the encoded size of the identifier plus the values.
 func (s Serializer[T]) Size(v T) (size int) {
-	size = DTMSerializer.Size(s.dtm)
+	size = TypeSerializer.Size(s.typ)
 	return size + s.serializer.Size(v)
 }
 
 // Skip advances over the identifier and the values.
 func (s Serializer[T]) Skip(r stream.Reader) (n int, err error) {
-	dtm, n, err := DTMSerializer.Unmarshal(r)
+	typ, n, err := TypeSerializer.Unmarshal(r)
 	if err != nil {
 		return
 	}
-	if dtm != s.dtm {
-		err = binco.NewWrongDTMError(s.dtm, dtm)
+	if typ != s.typ {
+		err = binco.NewWrongTypeError(s.typ, typ)
 		return
 	}
 	n1, err := s.SkipData(r)

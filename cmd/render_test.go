@@ -263,7 +263,7 @@ func TestRenderGeneratorOptions(t *testing.T) {
 			Kind:       KindStruct,
 			Ref:        TypeRef{Name: "Person"},
 			Serializer: "PersonCodec",
-			DTM:        3,
+			Type:       3,
 		}},
 	})
 	wantFragments(t, src,
@@ -272,7 +272,7 @@ func TestRenderGeneratorOptions(t *testing.T) {
 		`genopts.WithImport("example.com/x")`,
 		`genopts.WithImportAlias("example.com/y", "y")`,
 		`genopts.WithSerializer(reflect.TypeFor[pkg.Person](), "PersonCodec")`,
-		`genopts.WithDTM(reflect.TypeFor[pkg.Person](), 3)`,
+		`genopts.WithType(reflect.TypeFor[pkg.Person](), 3)`,
 	)
 }
 

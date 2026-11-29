@@ -144,13 +144,13 @@ func TestErrors(t *testing.T) {
 	}
 }
 
-// TestWithDTMRejectsAny checks that the empty interface cannot be pinned: the
+// TestWithTypeRejectsAny checks that the empty interface cannot be pinned: the
 // union has no identifier of its own, only its implementations do.
-func TestWithDTMRejectsAny(t *testing.T) {
+func TestWithTypeRejectsAny(t *testing.T) {
 	o := genopts.New()
-	err := genopts.WithDTM(reflect.TypeFor[any](), 1)(&o)
+	err := genopts.WithType(reflect.TypeFor[any](), 1)(&o)
 	if err == nil {
-		t.Fatal("WithDTM accepted the empty interface")
+		t.Fatal("WithType accepted the empty interface")
 	}
 	if !strings.Contains(err.Error(), "implementations") {
 		t.Fatalf("error %q does not name the fix", err)

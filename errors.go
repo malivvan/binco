@@ -42,7 +42,7 @@ var ErrWrongType = errors.New(ErrorPrefix + "wrong type")
 
 // ErrNilInterface reports a nil interface value where a concrete
 // implementation was required. It is reserved for custom codecs; generated
-// codecs encode a nil interface as the reserved DTM 0.
+// codecs encode a nil interface as the reserved identifier 0.
 var ErrNilInterface = errors.New(ErrorPrefix + "nil interface")
 
 // ErrWrongArrayType reports that NewArraySerializer was built with type
@@ -53,9 +53,9 @@ var ErrWrongArrayType = errors.New(ErrorPrefix + "wrong array type")
 // the one the serializer was generated for. NewSchemaSerializer raises it.
 var ErrSchemaMismatch = errors.New(ErrorPrefix + "schema mismatch")
 
-// ErrDuplicateDTM reports two types that were assigned the same type
+// ErrDuplicateType reports two types that were assigned the same type
 // identifier.
-var ErrDuplicateDTM = errors.New(ErrorPrefix + "duplicate DTM")
+var ErrDuplicateType = errors.New(ErrorPrefix + "duplicate type")
 
 // MaxDepth is the deepest nesting of pointers, references and arrays a codec
 // accepts before returning ErrTooDeep.
@@ -101,48 +101,48 @@ var ErrWrongLength = errors.New(ErrorPrefix + "wrong length")
 var ErrUnsupportedArch = errors.New(ErrorPrefix + "unsupported architecture, " +
 	"little-endian byte order is required")
 
-// UnexpectedDTMError reports a type identifier that the reader does not know.
-type UnexpectedDTMError struct {
-	dtm Type
+// UnexpectedTypeError reports a type identifier that the reader does not know.
+type UnexpectedTypeError struct {
+	typ Type
 }
 
-// NewUnexpectedDTMError builds an UnexpectedDTMError for dtm.
-func NewUnexpectedDTMError(dtm Type) UnexpectedDTMError {
-	return UnexpectedDTMError{dtm: dtm}
+// NewUnexpectedTypeError builds an UnexpectedTypeError for typ.
+func NewUnexpectedTypeError(typ Type) UnexpectedTypeError {
+	return UnexpectedTypeError{typ: typ}
 }
 
-// DTM returns the identifier that was read.
-func (e UnexpectedDTMError) DTM() Type {
-	return e.dtm
+// Type returns the identifier that was read.
+func (e UnexpectedTypeError) Type() Type {
+	return e.typ
 }
 
 // Error implements error.
-func (e UnexpectedDTMError) Error() string {
-	return fmt.Sprintf(ErrorPrefix+"unexpected DTM %d", e.dtm)
+func (e UnexpectedTypeError) Error() string {
+	return fmt.Sprintf(ErrorPrefix+"unexpected type %d", e.typ)
 }
 
-// WrongDTMError reports a payload written as a different type than the one expected.
-type WrongDTMError struct {
+// WrongTypeError reports a payload written as a different type than the one expected.
+type WrongTypeError struct {
 	expected Type
 	actual   Type
 }
 
-// NewWrongDTMError builds a WrongDTMError.
-func NewWrongDTMError(expected, actual Type) WrongDTMError {
-	return WrongDTMError{expected: expected, actual: actual}
+// NewWrongTypeError builds a WrongTypeError.
+func NewWrongTypeError(expected, actual Type) WrongTypeError {
+	return WrongTypeError{expected: expected, actual: actual}
 }
 
 // Expected returns the identifier the reader was built for.
-func (e WrongDTMError) Expected() Type {
+func (e WrongTypeError) Expected() Type {
 	return e.expected
 }
 
 // Actual returns the identifier found in the payload.
-func (e WrongDTMError) Actual() Type {
+func (e WrongTypeError) Actual() Type {
 	return e.actual
 }
 
 // Error implements error.
-func (e WrongDTMError) Error() string {
-	return fmt.Sprintf(ErrorPrefix+"wrong DTM, expected %d, got %d", e.expected, e.actual)
+func (e WrongTypeError) Error() string {
+	return fmt.Sprintf(ErrorPrefix+"wrong type, expected %d, got %d", e.expected, e.actual)
 }

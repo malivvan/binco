@@ -12,7 +12,7 @@ import (
 	wvarint "github.com/malivvan/binco/stream/varint"
 )
 
-const dtm binco.Type = 7
+const typ binco.Type = 7
 
 func reader(bs ...byte) stream.Reader {
 	return stream.NewReader(bytes.NewReader(bs))
@@ -33,13 +33,13 @@ func encode[T any](t *testing.T, s stream.Serializer[T], v T) []byte {
 }
 
 func TestSerializer(t *testing.T) {
-	serializer := typeid.NewSerializer(dtm, wvarint.Int)
-	if serializer.DTM() != dtm {
-		t.Fatalf("DTM returned %d", serializer.DTM())
+	serializer := typeid.NewSerializer(typ, wvarint.Int)
+	if serializer.Type() != typ {
+		t.Fatalf("Type returned %d", serializer.Type())
 	}
 
 	bs := encode(t, serializer, 300)
-	if len(bs) != 3 || bs[0] != byte(dtm) {
+	if len(bs) != 3 || bs[0] != byte(typ) {
 		t.Fatalf("Marshal = %v", bs)
 	}
 
@@ -61,50 +61,50 @@ func TestSerializer(t *testing.T) {
 	}
 }
 
-func TestWrongDTM(t *testing.T) {
-	serializer := typeid.NewSerializer(dtm, wvarint.Int)
-	bs := encode(t, typeid.NewSerializer(dtm+1, wvarint.Int), 1)
+func TestWrongType(t *testing.T) {
+	serializer := typeid.NewSerializer(typ, wvarint.Int)
+	bs := encode(t, typeid.NewSerializer(typ+1, wvarint.Int), 1)
 
 	_, n, err := serializer.Unmarshal(reader(bs...))
 	if err == nil {
-		t.Fatal("Unmarshal of a foreign DTM returned no error")
+		t.Fatal("Unmarshal of a foreign Type returned no error")
 	}
-	wrong, ok := errors.AsType[binco.WrongDTMError](err)
+	wrong, ok := errors.AsType[binco.WrongTypeError](err)
 	if !ok {
-		t.Fatalf("Unmarshal returned %v, want WrongDTMError", err)
+		t.Fatalf("Unmarshal returned %v, want WrongTypeError", err)
 	}
-	if wrong.Expected() != dtm || wrong.Actual() != dtm+1 {
-		t.Fatalf("WrongDTMError carries (%d, %d)", wrong.Expected(), wrong.Actual())
+	if wrong.Expected() != typ || wrong.Actual() != typ+1 {
+		t.Fatalf("WrongTypeError carries (%d, %d)", wrong.Expected(), wrong.Actual())
 	}
 	if n != 1 {
 		t.Fatalf("Unmarshal read %d bytes, want 1", n)
 	}
 	if _, err = serializer.Skip(reader(bs...)); err == nil {
-		t.Fatal("Skip of a foreign DTM returned no error")
+		t.Fatal("Skip of a foreign Type returned no error")
 	}
 
 	if _, _, err = serializer.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream returned %v", err)
 	}
 	if _, _, err = serializer.Unmarshal(reader(0x80)); !errors.Is(err, io.ErrUnexpectedEOF) {
-		t.Fatalf("Unmarshal of a truncated DTM returned %v", err)
+		t.Fatalf("Unmarshal of a truncated Type returned %v", err)
 	}
 }
 
-func TestDTMSerializer(t *testing.T) {
+func TestTypeSerializer(t *testing.T) {
 	for _, v := range []binco.Type{1, 300, binco.Type(1 << 20)} {
-		bs := encode(t, typeid.DTMSerializer, v)
+		bs := encode(t, typeid.TypeSerializer, v)
 
-		got, n, err := typeid.DTMSerializer.Unmarshal(reader(bs...))
+		got, n, err := typeid.TypeSerializer.Unmarshal(reader(bs...))
 		if err != nil || n != len(bs) || got != v {
 			t.Fatalf("Unmarshal(%v) = (%d, %d, %v)", bs, got, n, err)
 		}
 
-		if n, err = typeid.DTMSerializer.Skip(reader(bs...)); err != nil || n != len(bs) {
+		if n, err = typeid.TypeSerializer.Skip(reader(bs...)); err != nil || n != len(bs) {
 			t.Fatalf("Skip = (%d, %v)", n, err)
 		}
 	}
-	if _, _, err := typeid.DTMSerializer.Unmarshal(reader()); !errors.Is(err, io.EOF) {
+	if _, _, err := typeid.TypeSerializer.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream returned %v", err)
 	}
 }
@@ -119,10 +119,10 @@ func TestWriterErrors(t *testing.T) {
 	want := errors.New("write failed")
 	w := failingWriter{err: want}
 
-	if _, err := typeid.DTMSerializer.Marshal(dtm, w); !errors.Is(err, want) {
-		t.Fatalf("DTMSerializer.Marshal returned %v, want %v", err, want)
+	if _, err := typeid.TypeSerializer.Marshal(typ, w); !errors.Is(err, want) {
+		t.Fatalf("TypeSerializer.Marshal returned %v, want %v", err, want)
 	}
-	if _, err := typeid.NewSerializer(dtm, wvarint.Int).Marshal(1, w); !errors.Is(err, want) {
+	if _, err := typeid.NewSerializer(typ, wvarint.Int).Marshal(1, w); !errors.Is(err, want) {
 		t.Fatalf("Serializer.Marshal returned %v, want %v", err, want)
 	}
 }

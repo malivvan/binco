@@ -248,11 +248,11 @@ func (r *renderer) genOptLines() []string {
 			r.typeExpr(ty.Ref), quote(ty.Serializer)))
 	}
 	for _, ty := range r.pkg.Types {
-		if len(ty.Instances) > 0 || ty.DTM <= 0 {
+		if len(ty.Instances) > 0 || ty.Type <= 0 {
 			continue
 		}
-		out = append(out, fmt.Sprintf("genopts.WithDTM(reflect.TypeFor[%s](), %d)",
-			r.typeExpr(ty.Ref), ty.DTM))
+		out = append(out, fmt.Sprintf("genopts.WithType(reflect.TypeFor[%s](), %d)",
+			r.typeExpr(ty.Ref), ty.Type))
 	}
 	return out
 }

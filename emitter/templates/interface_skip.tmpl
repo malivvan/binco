@@ -6,20 +6,20 @@ if err = s.depth.Enter(); err != nil {
 	return
 }
 defer s.depth.Leave()
-dtm, n, err := typeid.OptionalDTMSerializer.Unmarshal({{ $fulp }})
+typ, n, err := typeid.OptionalTypeSerializer.Unmarshal({{ $fulp }})
 if err != nil {
 	return
 }
 var n1 int
-switch dtm {
+switch typ {
 	case 0:
 		return n, nil
 {{- range $e := .Impls }}
-	case {{ Serializer.DTMVar $e }}:
+	case {{ Serializer.TypeVar $e }}:
 		n1, err = {{ Serializer.TypedVar $e }}.SkipData({{ $ulp }})
 {{- end }}
 	default:
-		err = binco.NewUnexpectedDTMError(dtm)
+		err = binco.NewUnexpectedTypeError(typ)
 		return
 }
 n += n1

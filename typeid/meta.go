@@ -1,14 +1,12 @@
 // Package typeid prefixes payloads with a type identifier.
 //
-// A payload alone carries no hint about what it holds. Adding a DTM (data type
-// metadata) in front of it names the type, which is what makes polymorphic
-// fields, versioned types and heterogeneous streams possible: the reader pulls
-// the identifier off the wire and then knows which serializer to use.
+// A payload alone carries no hint about what it holds. Writing a binco.Type in
+// front of it names the type, which is what makes polymorphic fields, versioned
+// types and heterogeneous streams possible: the reader pulls the identifier off
+// the wire and then knows which serializer to use.
 //
-// Identifiers are positive. DTMSerializer rejects zero with
-// binco.ErrOverflow, which would otherwise be written as a huge unsigned number.
-// The code generator emits the identifiers as literal constants; pin them with
-// genopts.WithDTM when payloads have to outlive a build.
+// Identifiers are positive. The code generator emits them as literal constants;
+// pin them with genopts.WithType when payloads have to outlive a build.
 
 package typeid
 
@@ -19,23 +17,23 @@ import (
 	"github.com/malivvan/binco/varint"
 )
 
-// DTMSerializer encodes and decodes type identifiers.
+// TypeSerializer encodes and decodes type identifiers.
 //
-// Identifiers are positive: Marshal panics with binco.ErrOverflow for a zero or
-// zero value, which would otherwise be written as a huge unsigned number
-// and never match on decode.
-var DTMSerializer = metaCodec{}
+// Identifiers are positive: Marshal panics with binco.ErrOverflow for zero,
+// which would otherwise be written as a huge unsigned number and never match on
+// decode.
+var TypeSerializer = metaCodec{}
 
 type metaCodec struct{}
 
-func (s metaCodec) Marshal(dtm binco.Type, bs []byte) (n int) {
-	if dtm == 0 {
+func (s metaCodec) Marshal(typ binco.Type, bs []byte) (n int) {
+	if typ == 0 {
 		panic(binco.ErrOverflow)
 	}
-	return varint.PositiveInt64.Marshal(int64(dtm), bs)
+	return varint.PositiveInt64.Marshal(int64(typ), bs)
 }
 
-func (s metaCodec) Unmarshal(bs []byte) (dtm binco.Type, n int, err error) {
+func (s metaCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
 	num, n, err := varint.PositiveInt64.Unmarshal(bs)
 	if err != nil {
 		return
@@ -43,15 +41,15 @@ func (s metaCodec) Unmarshal(bs []byte) (dtm binco.Type, n int, err error) {
 	if num <= 0 || int64(binco.Type(num)) != num {
 		return 0, n, binco.ErrOverflow
 	}
-	dtm = binco.Type(num)
+	typ = binco.Type(num)
 	return
 }
 
-func (s metaCodec) Size(dtm binco.Type) (size int) {
-	if dtm == 0 {
+func (s metaCodec) Size(typ binco.Type) (size int) {
+	if typ == 0 {
 		panic(binco.ErrOverflow)
 	}
-	return varint.PositiveInt64.Size(int64(dtm))
+	return varint.PositiveInt64.Size(int64(typ))
 }
 
 func (s metaCodec) Skip(bs []byte) (n int, err error) {
@@ -61,27 +59,27 @@ func (s metaCodec) Skip(bs []byte) (n int, err error) {
 	return
 }
 
-// OptionalDTMSerializer reads and writes the identifier an interface payload
+// OptionalTypeSerializer reads and writes the identifier an interface payload
 // carries.
 //
-// It is DTMSerializer with one difference: identifier zero is reserved for a nil
+// It is TypeSerializer with one difference: identifier zero is reserved for a nil
 // interface value, so it is written and decoded instead of being rejected. Every
-// non-zero identifier behaves exactly like DTMSerializer and produces the same
+// non-zero identifier behaves exactly like TypeSerializer and produces the same
 // bytes.
-var OptionalDTMSerializer = optionalMetaCodec{}
+var OptionalTypeSerializer = optionalMetaCodec{}
 
 type optionalMetaCodec struct{}
 
-func (s optionalMetaCodec) Marshal(dtm binco.Type, bs []byte) (n int) {
-	return varint.PositiveInt64.Marshal(int64(dtm), bs)
+func (s optionalMetaCodec) Marshal(typ binco.Type, bs []byte) (n int) {
+	return varint.PositiveInt64.Marshal(int64(typ), bs)
 }
 
-func (s optionalMetaCodec) Unmarshal(bs []byte) (dtm binco.Type, n int, err error) {
+func (s optionalMetaCodec) Unmarshal(bs []byte) (typ binco.Type, n int, err error) {
 	num, n, err := varint.Uint64.Unmarshal(bs)
 	if err != nil {
 		return
 	}
-	// The identifier has the range of the plain DTM codec, plus zero: above
+	// The identifier has the range of the plain Type codec, plus zero: above
 	// MaxInt64 is rejected, and on a 32-bit host a value that does not fit
 	// binco.Type is rejected instead of being truncated.
 	if num > math.MaxInt64 || int64(binco.Type(num)) != int64(num) {
@@ -90,8 +88,8 @@ func (s optionalMetaCodec) Unmarshal(bs []byte) (dtm binco.Type, n int, err erro
 	return binco.Type(num), n, nil
 }
 
-func (s optionalMetaCodec) Size(dtm binco.Type) (size int) {
-	return varint.PositiveInt64.Size(int64(dtm))
+func (s optionalMetaCodec) Size(typ binco.Type) (size int) {
+	return varint.PositiveInt64.Size(int64(typ))
 }
 
 // Skip validates exactly like Unmarshal, so the two agree on 32-bit hosts where

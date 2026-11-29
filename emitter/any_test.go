@@ -38,12 +38,12 @@ func TestGenerateAnyInterface(t *testing.T) {
 		"var anyBinco = anyBincoImpl{depth: new(binco.DepthCounter)}",
 		"func (s anyBincoImpl) Marshal(v any, bs []byte) (n int)",
 		"func (s anyBincoImpl) Unmarshal(bs []byte) (v any, n int, err error)",
-		"return typeid.OptionalDTMSerializer.Marshal(0, bs)",
-		"dtm, n, err := typeid.OptionalDTMSerializer.Unmarshal(bs)",
+		"return typeid.OptionalTypeSerializer.Marshal(0, bs)",
+		"typ, n, err := typeid.OptionalTypeSerializer.Unmarshal(bs)",
 		"case 0:\n\t\t// The writer stored a nil interface values.\n\t\treturn nil, n, nil",
-		"case AnyRecordDTM:",
-		"case AnyNumberDTM:",
-		"var AnyRecordTypedBinco = typeid.NewSerializer(AnyRecordDTM, AnyRecordBinco)",
+		"case AnyRecordType:",
+		"case AnyNumberType:",
+		"var AnyRecordTypedBinco = typeid.NewSerializer(AnyRecordType, AnyRecordBinco)",
 		"anyBinco.Marshal(v.Payload, bs[n:])",
 		"values.NewMapSerializer[string, any](values.String, anyBinco",
 		"values.NewSliceSerializer[any](anyBinco)",
@@ -159,7 +159,7 @@ func TestGenerateStreamAny(t *testing.T) {
 	mustContain(t, src,
 		"func (s anyBincoImpl) Marshal(v any, w stream.Writer) (n int, err error)",
 		"func (s anyBincoImpl) Unmarshal(r stream.Reader) (v any, n int, err error)",
-		"return typeid.OptionalDTMSerializer.Marshal(0, w)",
+		"return typeid.OptionalTypeSerializer.Marshal(0, w)",
 		"anyBinco.Marshal(v.Payload, w)",
 		"\"github.com/malivvan/binco/stream/typeid\"",
 	)
@@ -179,8 +179,8 @@ func TestAnyMapKeyIsRejectedByAddStruct(t *testing.T) {
 	}
 }
 
-// TestAnyDTMNumberingAndRegistry checks the identifiers of the implementations.
-func TestAnyDTMNumberingAndRegistry(t *testing.T) {
+// TestAnyTypeNumberingAndRegistry checks the identifiers of the implementations.
+func TestAnyTypeNumberingAndRegistry(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
 		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
@@ -189,14 +189,14 @@ func TestAnyDTMNumberingAndRegistry(t *testing.T) {
 	}
 	registerAny(t, g)
 	mustContain(t, generate(t, g),
-		"StructImplDTM  binco.Type = 1",
-		"DefinedImplDTM binco.Type = 2",
-		"AnyRecordDTM binco.Type = 3",
-		"AnyNumberDTM binco.Type = 4",
+		"StructImplType  binco.Type = 1",
+		"DefinedImplType binco.Type = 2",
+		"AnyRecordType binco.Type = 3",
+		"AnyNumberType binco.Type = 4",
 	)
-	registry, err := g.DTMRegistry()
+	registry, err := g.TypeRegistry()
 	if err != nil {
-		t.Fatalf("DTMRegistry: %v", err)
+		t.Fatalf("TypeRegistry: %v", err)
 	}
 	if _, ok := registry["any"]; ok {
 		t.Fatal("the empty interface has an identifier of its own")
@@ -221,8 +221,8 @@ func TestAnySharesAnImplementationIsRejected(t *testing.T) {
 		t.Fatalf("RegisterInterface(Universal): %v", err)
 	}
 	registerAny(t, g)
-	if _, err := g.Generate(); !errors.Is(err, binco.ErrDuplicateDTM) {
-		t.Fatalf("Generate = %v, want ErrDuplicateDTM", err)
+	if _, err := g.Generate(); !errors.Is(err, binco.ErrDuplicateType) {
+		t.Fatalf("Generate = %v, want ErrDuplicateType", err)
 	}
 }
 

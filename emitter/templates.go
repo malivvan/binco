@@ -131,11 +131,11 @@ func (f TmplFns) PtrType(name typename.FullName) (ok bool) {
 // NilInterfaceMarshal is the statement that writes the reserved zero type
 // identifier, which stands for a nil interface values.
 //
-// The write goes through OptionalDTMSerializer so that the writer and the
+// The write goes through OptionalTypeSerializer so that the writer and the
 // reader of the marker cannot drift, and so that a short buffer panics with
 // binco.ErrBufferTooSmall instead of a runtime index error.
 func (f TmplFns) NilInterfaceMarshal(opts genopts.Options) string {
-	return "return typeid.OptionalDTMSerializer.Marshal(0, " +
+	return "return typeid.OptionalTypeSerializer.Marshal(0, " +
 		f.MarshalLastParam(true, opts) + ")"
 }
 
@@ -180,5 +180,5 @@ const (
 	packageTmpl               = "package.tmpl"
 	importsTmpl               = "imports.tmpl"
 	anonDefinitionsTmpl       = "anon_definitions.tmpl"
-	dtmsDefinitionTmpl        = "dtm_definition.tmpl"
+	typeDefinitionTmpl        = "type_definition.tmpl"
 )

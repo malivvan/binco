@@ -14,7 +14,7 @@ func TestBincoPayload(t *testing.T) {
 	}{
 		{comment: "//binco:stream", payload: "stream", ok: true},
 		{comment: "// binco:stream", payload: "stream", ok: true},
-		{comment: "//   binco: dtm=3 ; typed ", payload: "dtm=3 ; typed", ok: true},
+		{comment: "//   binco: type=3 ; typed ", payload: "type=3 ; typed", ok: true},
 		{comment: "//binco:", payload: "", ok: true},
 		{comment: "// plain comment", ok: false},
 		{comment: "// binco stream", ok: false},
@@ -43,19 +43,19 @@ func TestParseDirective(t *testing.T) {
 		},
 		{
 			name: "flags and values",
-			text: "stream;dtm=3;typed;",
+			text: "stream;type=3;typed;",
 			want: []param{
 				{Flag: "stream"},
-				{Key: "dtm", Value: "3"},
+				{Key: "type", Value: "3"},
 				{Flag: "typed"},
 			},
 		},
 		{
 			name: "spaces around separators",
-			text: " stream ; dtm = 3 ",
+			text: " stream ; typ = 3 ",
 			want: []param{
 				{Flag: "stream"},
-				{Key: "dtm", Value: "3"},
+				{Key: "type", Value: "3"},
 			},
 		},
 		{
@@ -149,14 +149,14 @@ func TestValidateParams(t *testing.T) {
 		{
 			name:   "unknown key",
 			sc:     scopePackage,
-			params: []param{{Key: "dtm", Value: "1"}},
-			want:   `unknown package key "dtm"`,
+			params: []param{{Key: "type", Value: "1"}},
+			want:   `unknown package key "type"`,
 		},
 		{
 			name:   "duplicate key",
 			sc:     scopeType,
-			params: []param{{Key: "dtm", Value: "1"}, {Key: "dtm", Value: "2"}},
-			want:   `duplicate type key "dtm"`,
+			params: []param{{Key: "type", Value: "1"}, {Key: "type", Value: "2"}},
+			want:   `duplicate type key "type"`,
 		},
 		{
 			name:   "duplicate through an alias",

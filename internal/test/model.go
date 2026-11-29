@@ -114,8 +114,8 @@ type SelfSerialized struct {
 	V int
 }
 
-// SelfSerializedDTM is the pinned identifier of SelfSerialized.
-const SelfSerializedDTM binco.Type = 42
+// SelfSerializedType is the pinned identifier of SelfSerialized.
+const SelfSerializedType binco.Type = 42
 
 func (SelfSerialized) Describe() string { return "self" }
 
@@ -128,12 +128,12 @@ func (s SelfSerialized) SizeBinco() (size int) {
 }
 
 func (s SelfSerialized) MarshalTypedBinco(bs []byte) (n int) {
-	n = varint.PositiveInt.Marshal(int(SelfSerializedDTM), bs)
+	n = varint.PositiveInt.Marshal(int(SelfSerializedType), bs)
 	return n + s.MarshalBinco(bs[n:])
 }
 
 func (s SelfSerialized) SizeTypedBinco() (size int) {
-	return varint.PositiveInt.Size(int(SelfSerializedDTM)) + s.SizeBinco()
+	return varint.PositiveInt.Size(int(SelfSerializedType)) + s.SizeBinco()
 }
 
 // StreamSelfSerialized implements the streaming marshaller interfaces.
@@ -141,13 +141,13 @@ type StreamSelfSerialized struct {
 	V int
 }
 
-// StreamSelfSerializedDTM is its pinned identifier.
-const StreamSelfSerializedDTM binco.Type = 43
+// StreamSelfSerializedType is its pinned identifier.
+const StreamSelfSerializedType binco.Type = 43
 
 func (StreamSelfSerialized) Describe() string { return "stream-self" }
 
 func (s StreamSelfSerialized) MarshalTypedBinco(w stream.Writer) (n int, err error) {
-	n, err = wvarint.PositiveInt.Marshal(int(StreamSelfSerializedDTM), w)
+	n, err = wvarint.PositiveInt.Marshal(int(StreamSelfSerializedType), w)
 	if err != nil {
 		return
 	}
@@ -157,7 +157,7 @@ func (s StreamSelfSerialized) MarshalTypedBinco(w stream.Writer) (n int, err err
 }
 
 func (s StreamSelfSerialized) SizeTypedBinco() (size int) {
-	return wvarint.PositiveInt.Size(int(StreamSelfSerializedDTM)) +
+	return wvarint.PositiveInt.Size(int(StreamSelfSerializedType)) +
 		wvarint.PositiveInt.Size(s.V)
 }
 

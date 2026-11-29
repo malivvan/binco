@@ -161,7 +161,7 @@ func TestApplyTypeParams(t *testing.T) {
 func TestApplyTypeParamsVersioned(t *testing.T) {
 	t.Parallel()
 	ps, err := validateParams(scopeType, mustParse(t,
-		"versioned;versions=PersonV1:toV2,PersonV2;dtm=3;serializer=PersonCodec;num=raw"))
+		"versioned;versions=PersonV1:toV2,PersonV2;type=3;serializer=PersonCodec;num=raw"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,8 +175,8 @@ func TestApplyTypeParamsVersioned(t *testing.T) {
 	if ty.Versions[0].Migration != "toV2" || ty.Versions[1].Migration != "" {
 		t.Errorf("migrations = %q/%q", ty.Versions[0].Migration, ty.Versions[1].Migration)
 	}
-	if ty.DTM != 3 || ty.Serializer != "PersonCodec" {
-		t.Errorf("dtm/serializer = %d/%q", ty.DTM, ty.Serializer)
+	if ty.Type != 3 || ty.Serializer != "PersonCodec" {
+		t.Errorf("typ/serializer = %d/%q", ty.Type, ty.Serializer)
 	}
 	if ty.TypeOpts.NumEncoding == nil || *ty.TypeOpts.NumEncoding != tpopts.NumEncodingRaw {
 		t.Errorf("num encoding = %v", ty.TypeOpts.NumEncoding)
@@ -198,8 +198,8 @@ func TestApplyTypeParamsErrors(t *testing.T) {
 		{"versions=A,B", KindStruct, "versions requires versioned"},
 		{"versioned;versions=A,B", KindStruct, "exactly one current version"},
 		{"versioned;versions=A:a,B:b", KindStruct, "exactly one current version"},
-		{"dtm=0", KindStruct, "positive integer"},
-		{"dtm=x", KindStruct, "positive integer"},
+		{"type=0", KindStruct, "positive integer"},
+		{"type=x", KindStruct, "positive integer"},
 		{"num=binary", KindStruct, "number encoding"},
 		{"time=hour", KindStruct, "time unit"},
 		{"serializer=1x", KindStruct, "not an identifier"},

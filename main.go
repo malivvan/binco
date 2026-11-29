@@ -55,17 +55,26 @@ var aliases = map[string]string{
 
 // retiredNames must not come back: they describe removed API or old spellings.
 var retiredNames = map[string]string{
-	"codegen":              "the generator package is called emitter",
-	"wirefmt":              "the streaming packages live under stream",
-	"zerocopy":             "the package is called direct",
-	"composite":            "the package is called value",
-	"compose":              "the package is called value",
-	"wireio":               "the internal package is called streamio",
-	"zerocpy":              "the package is called direct",
-	"NewValid":             "every constructor honours validators; there is no NewValid* family",
-	"ErrTooSmallByteSlice": "split into ErrTruncated and ErrBufferTooSmall",
-	"UintMaxVarintLen":     "int and uint use the uint64 limits",
-	"UintMaxLastByte":      "int and uint use the uint64 limits",
+	"codegen":               "the generator package is called emitter",
+	"wirefmt":               "the streaming packages live under stream",
+	"zerocopy":              "the package is called direct",
+	"composite":             "the package is called value",
+	"compose":               "the package is called value",
+	"wireio":                "the internal package is called streamio",
+	"zerocpy":               "the package is called direct",
+	"NewValid":              "every constructor honours validators; there is no NewValid* family",
+	"ErrTooSmallByteSlice":  "split into ErrTruncated and ErrBufferTooSmall",
+	"UintMaxVarintLen":      "int and uint use the uint64 limits",
+	"UintMaxLastByte":       "int and uint use the uint64 limits",
+	"DTM":                   "a type identifier is a binco.Type, written Type",
+	"DTMs":                  "a type identifier is a binco.Type, written Type",
+	"WithDTM":               "the option is genopts.WithType",
+	"ErrDuplicateDTM":       "the error is binco.ErrDuplicateType",
+	"DTMSerializer":         "the codec is typeid.TypeSerializer",
+	"OptionalDTMSerializer": "the codec is typeid.OptionalTypeSerializer",
+	"UnexpectedDTMError":    "the error is binco.UnexpectedTypeError",
+	"WrongDTMError":         "the error is binco.WrongTypeError",
+	"DTMRegistry":           "the generator method is TypeRegistry",
 }
 
 var (

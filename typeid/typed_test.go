@@ -9,12 +9,12 @@ import (
 	"github.com/malivvan/binco/varint"
 )
 
-const dtm binco.Type = 7
+const typ binco.Type = 7
 
 func TestSerializer(t *testing.T) {
-	serializer := typeid.NewSerializer(dtm, varint.Int)
-	if serializer.DTM() != dtm {
-		t.Fatalf("DTM returned %d", serializer.DTM())
+	serializer := typeid.NewSerializer(typ, varint.Int)
+	if serializer.Type() != typ {
+		t.Fatalf("Type returned %d", serializer.Type())
 	}
 	bs := binco.Encode(serializer, 300)
 	if want := []byte{7, 216, 4}; len(bs) != len(want) || bs[0] != 7 {
@@ -40,26 +40,26 @@ func TestSerializer(t *testing.T) {
 	}
 }
 
-func TestWrongDTM(t *testing.T) {
-	serializer := typeid.NewSerializer(dtm, varint.Int)
-	bs := binco.Encode(typeid.NewSerializer(dtm+1, varint.Int), 1)
+func TestWrongType(t *testing.T) {
+	serializer := typeid.NewSerializer(typ, varint.Int)
+	bs := binco.Encode(typeid.NewSerializer(typ+1, varint.Int), 1)
 
 	_, n, err := serializer.Unmarshal(bs)
 	if err == nil {
-		t.Fatal("Unmarshal of a foreign DTM returned no error")
+		t.Fatal("Unmarshal of a foreign Type returned no error")
 	}
-	wrong, ok := errors.AsType[binco.WrongDTMError](err)
+	wrong, ok := errors.AsType[binco.WrongTypeError](err)
 	if !ok {
-		t.Fatalf("Unmarshal returned %v, want WrongDTMError", err)
+		t.Fatalf("Unmarshal returned %v, want WrongTypeError", err)
 	}
-	if wrong.Expected() != dtm || wrong.Actual() != dtm+1 {
-		t.Fatalf("WrongDTMError carries (%d, %d)", wrong.Expected(), wrong.Actual())
+	if wrong.Expected() != typ || wrong.Actual() != typ+1 {
+		t.Fatalf("WrongTypeError carries (%d, %d)", wrong.Expected(), wrong.Actual())
 	}
 	if n != 1 {
 		t.Fatalf("Unmarshal read %d bytes, want 1", n)
 	}
 	if _, err = serializer.Skip(bs); err == nil {
-		t.Fatal("Skip of a foreign DTM returned no error")
+		t.Fatal("Skip of a foreign Type returned no error")
 	}
 
 	if _, _, err = serializer.Unmarshal(nil); err != binco.ErrTruncated {
@@ -67,17 +67,17 @@ func TestWrongDTM(t *testing.T) {
 	}
 }
 
-func TestDTMSerializer(t *testing.T) {
+func TestTypeSerializer(t *testing.T) {
 	for _, v := range []binco.Type{1, 300, binco.Type(1 << 20)} {
-		bs := binco.Encode(typeid.DTMSerializer, v)
-		if len(bs) != typeid.DTMSerializer.Size(v) {
-			t.Fatalf("Size = %d, Marshal wrote %d", typeid.DTMSerializer.Size(v), len(bs))
+		bs := binco.Encode(typeid.TypeSerializer, v)
+		if len(bs) != typeid.TypeSerializer.Size(v) {
+			t.Fatalf("Size = %d, Marshal wrote %d", typeid.TypeSerializer.Size(v), len(bs))
 		}
-		got, n, err := typeid.DTMSerializer.Unmarshal(bs)
+		got, n, err := typeid.TypeSerializer.Unmarshal(bs)
 		if err != nil || n != len(bs) || got != v {
 			t.Fatalf("Unmarshal(%v) = (%d, %d, %v)", bs, got, n, err)
 		}
-		if n, err = typeid.DTMSerializer.Skip(bs); err != nil || n != len(bs) {
+		if n, err = typeid.TypeSerializer.Skip(bs); err != nil || n != len(bs) {
 			t.Fatalf("Skip = (%d, %v)", n, err)
 		}
 	}

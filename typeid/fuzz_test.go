@@ -29,27 +29,27 @@ func FuzzType(f *testing.F) {
 // an exact round trip.
 func checkType(t *testing.T, bs []byte) {
 	t.Helper()
-	dtm, n, err := typeid.DTMSerializer.Unmarshal(bs)
+	typ, n, err := typeid.TypeSerializer.Unmarshal(bs)
 	if n < 0 || n > len(bs) {
 		t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
 	}
-	if err == nil && dtm == 0 {
-		t.Fatalf("Unmarshal returned the non-positive identifier %d", dtm)
+	if err == nil && typ == 0 {
+		t.Fatalf("Unmarshal returned the non-positive identifier %d", typ)
 	}
 	if err != nil {
 		return
 	}
-	if skipN, skipErr := typeid.DTMSerializer.Skip(bs); skipErr != nil || skipN != n {
+	if skipN, skipErr := typeid.TypeSerializer.Skip(bs); skipErr != nil || skipN != n {
 		t.Fatalf("Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
 	}
-	size := typeid.DTMSerializer.Size(dtm)
+	size := typeid.TypeSerializer.Size(typ)
 	out := make([]byte, size)
-	if written := typeid.DTMSerializer.Marshal(dtm, out); written != size {
+	if written := typeid.TypeSerializer.Marshal(typ, out); written != size {
 		t.Fatalf("Marshal wrote %d, Size reported %d", written, size)
 	}
-	got, _, err := typeid.DTMSerializer.Unmarshal(out)
-	if err != nil || got != dtm {
-		t.Fatalf("round trip = (%d, %v), want %d", got, err, dtm)
+	got, _, err := typeid.TypeSerializer.Unmarshal(out)
+	if err != nil || got != typ {
+		t.Fatalf("round trip = (%d, %v), want %d", got, err, typ)
 	}
 }
 
@@ -57,24 +57,24 @@ func checkType(t *testing.T, bs []byte) {
 // marker, negative identifiers are rejected, and Skip agrees with Unmarshal.
 func checkOptionalType(t *testing.T, bs []byte) {
 	t.Helper()
-	dtm, n, err := typeid.OptionalDTMSerializer.Unmarshal(bs)
+	typ, n, err := typeid.OptionalTypeSerializer.Unmarshal(bs)
 	if n < 0 || n > len(bs) {
 		t.Fatalf("optional Unmarshal consumed %d of %d bytes", n, len(bs))
 	}
 	if err != nil {
 		return
 	}
-	if skipN, skipErr := typeid.OptionalDTMSerializer.Skip(bs); skipErr != nil || skipN != n {
+	if skipN, skipErr := typeid.OptionalTypeSerializer.Skip(bs); skipErr != nil || skipN != n {
 		t.Fatalf("optional Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
 	}
-	size := typeid.OptionalDTMSerializer.Size(dtm)
+	size := typeid.OptionalTypeSerializer.Size(typ)
 	out := make([]byte, size)
-	if written := typeid.OptionalDTMSerializer.Marshal(dtm, out); written != size {
+	if written := typeid.OptionalTypeSerializer.Marshal(typ, out); written != size {
 		t.Fatalf("optional Marshal wrote %d, Size reported %d", written, size)
 	}
-	got, _, err := typeid.OptionalDTMSerializer.Unmarshal(out)
-	if err != nil || got != dtm {
-		t.Fatalf("optional round trip = (%d, %v), want %d", got, err, dtm)
+	got, _, err := typeid.OptionalTypeSerializer.Unmarshal(out)
+	if err != nil || got != typ {
+		t.Fatalf("optional round trip = (%d, %v), want %d", got, err, typ)
 	}
 }
 
@@ -86,7 +86,7 @@ func FuzzTyped(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	serializer := typeid.NewSerializer[binco.Type](7, typeid.DTMSerializer)
+	serializer := typeid.NewSerializer[binco.Type](7, typeid.TypeSerializer)
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {

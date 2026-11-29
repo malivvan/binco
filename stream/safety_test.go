@@ -115,16 +115,16 @@ func streamCases() []streamCase {
 			skip: func(r stream.Reader) (int, error) { return typed.Skip(r) },
 		},
 		{
-			name: "typeid optional dtm",
+			name: "typeid optional typ",
 			encode: func(w stream.Writer) (int, error) {
-				return wtypeid.OptionalDTMSerializer.Marshal(binco.Type(0), w)
+				return wtypeid.OptionalTypeSerializer.Marshal(binco.Type(0), w)
 			},
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wtypeid.OptionalDTMSerializer.Unmarshal(r)
+				_, n, err := wtypeid.OptionalTypeSerializer.Unmarshal(r)
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) {
-				return wtypeid.OptionalDTMSerializer.Skip(r)
+				return wtypeid.OptionalTypeSerializer.Skip(r)
 			},
 		},
 		{
