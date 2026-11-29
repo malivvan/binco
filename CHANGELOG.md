@@ -104,6 +104,8 @@ from it.
 
 ### Fixed
 
+- `make cli-release` creates the output directory before building, so
+  `OUT=dist/binco` works from a clean checkout without a manual `mkdir`.
 - The CLI reports the module version from its build info when no `-ldflags`
   version is set; release binaries keep the explicit tag.
 - CI now runs the race detector and `golangci-lint` on the nested CLI module

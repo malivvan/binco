@@ -114,6 +114,7 @@ GOOS     ?= $(shell $(GO) env GOOS)
 GOARCH   ?= $(shell $(GO) env GOARCH)
 OUT      ?= dist/binco
 cli-release:
+	@mkdir -p "$(dir $(abspath $(OUT)))"
 	cd cmd && GOOS=$(GOOS) GOARCH=$(GOARCH) CGO_ENABLED=0 $(GO) build $(CLI_BUILD) -o "$(abspath $(OUT))" .
 
 cli-test:
