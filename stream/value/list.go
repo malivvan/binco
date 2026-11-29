@@ -280,3 +280,110 @@ func UnmarshalValidSlice[T any](elemSerializer stream.Serializer[T],
 	}
 	return
 }
+
+// UnmarshalBudget decodes a slice, charging elements and nested values.
+func (s listCodec[T]) UnmarshalBudget(r stream.Reader, budget *binco.Budget) (v []T, n int, err error) {
+	return unmarshalSliceBudget(r, s.elemSerializer, s.lenSerializer, budget, nil)
+}
+
+// SkipBudget advances over a slice, charging its elements.
+func (s listCodec[T]) SkipBudget(r stream.Reader, budget *binco.Budget) (n int, err error) {
+	return skipSliceBudget(r, s.elemSerializer, s.lenSerializer, budget)
+}
+
+// UnmarshalBudget decodes a validated slice, charging its elements.
+func (s checkedList[T]) UnmarshalBudget(r stream.Reader, budget *binco.Budget) (v []T, n int, err error) {
+	return unmarshalSliceBudget(r, s.elemSerializer, s.lenSerializer, budget, s.elemVl)
+}
+
+func unmarshalSliceBudget[T any](r stream.Reader, elemSerializer stream.Serializer[T],
+	lenSerializer stream.Serializer[int], budget *binco.Budget, elemVl binco.Validator[T],
+) (v []T, n int, err error) {
+	length, n, err := lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return nil, n, binco.ErrNegativeLength
+	}
+	if err = budget.AddElems(length); err != nil {
+		return nil, n, err
+	}
+	if width, ok := fixedwidth.Of[T](elemSerializer); ok && elemVl == nil {
+		if length > math.MaxInt/width {
+			return nil, n, binco.ErrTooLargeLength
+		}
+		if err = budget.AddBytes(length * width); err != nil {
+			return nil, n, err
+		}
+		return unmarshalFixedSlice[T](r, n, length, width)
+	}
+	v = make([]T, 0, hintLength(length))
+	var e T
+	var n1 int
+	for range length {
+		e, n1, err = stream.UnmarshalBudget(elemSerializer, r, budget)
+		n += n1
+		if err != nil {
+			return
+		}
+		if elemVl != nil {
+			if err = elemVl.Validate(e); err != nil {
+				return
+			}
+		}
+		v = append(v, e)
+		if n1 == 0 {
+			if length > binco.MaxZeroSizeElements {
+				return nil, n, binco.ErrTooLargeLength
+			}
+			for len(v) < length {
+				v = append(v, e)
+			}
+			return
+		}
+	}
+	return
+}
+
+func skipSliceBudget[T any](r stream.Reader, elemSerializer stream.Serializer[T],
+	lenSerializer stream.Serializer[int], budget *binco.Budget,
+) (n int, err error) {
+	length, n, err := lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return n, binco.ErrNegativeLength
+	}
+	if err = budget.AddElems(length); err != nil {
+		return n, err
+	}
+	if width, ok := fixedwidth.Of[T](elemSerializer); ok {
+		if length > math.MaxInt/width {
+			return n, binco.ErrTooLargeLength
+		}
+		if err = budget.AddBytes(length * width); err != nil {
+			return n, err
+		}
+		var n1 int
+		n1, err = streamio.DiscardFixed(r, length*width)
+		n += n1
+		return n, err
+	}
+	var n1 int
+	for range length {
+		n1, err = stream.SkipBudget(elemSerializer, r, budget)
+		n += n1
+		if err != nil {
+			return
+		}
+		if n1 == 0 {
+			if length > binco.MaxZeroSizeElements {
+				return n, binco.ErrTooLargeLength
+			}
+			return
+		}
+	}
+	return
+}

@@ -185,3 +185,82 @@ func (s checkedBlob) Unmarshal(bs []byte) (v []byte, n int, err error) {
 	}
 	return body, end, nil
 }
+
+// UnmarshalBudget decodes a string view, charging its body against budget.
+func (s textView) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n int, err error) {
+	length, n, err := s.len.Unmarshal(bs)
+	if err != nil {
+		return
+	}
+	if err = binco.CheckLengthBudget(bs, n, length, budget); err != nil {
+		return "", n, err
+	}
+	body := bs[n : n+length]
+	if len(body) == 0 {
+		return "", n + length, nil
+	}
+	return unsafe_mod.String(&body[0], len(body)), n + length, nil
+}
+
+// SkipBudget advances over a string view, charging its body.
+func (s textView) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error) {
+	length, n, err := s.len.Unmarshal(bs)
+	if err != nil {
+		return
+	}
+	if err = binco.CheckLengthBudget(bs, n, length, budget); err != nil {
+		return n, err
+	}
+	return n + length, nil
+}
+
+// UnmarshalBudget decodes a validated string view, charging its body.
+func (s checkedText) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n int, err error) {
+	v, n, err = s.textView.UnmarshalBudget(bs, budget)
+	if err != nil {
+		return
+	}
+	if s.lenVl != nil {
+		err = s.lenVl.Validate(len(v))
+	}
+	return
+}
+
+// UnmarshalBudget decodes a byte-slice view, charging its body.
+func (s blobView) UnmarshalBudget(bs []byte, budget *binco.Budget) (v []byte, n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(bs)
+	if err != nil {
+		return
+	}
+	if err = binco.CheckLengthBudget(bs, n, length, budget); err != nil {
+		return nil, n, err
+	}
+	if length == 0 {
+		return []byte{}, n, nil
+	}
+	return bs[n : n+length], n + length, nil
+}
+
+// SkipBudget advances over a byte-slice view, charging its body.
+func (s blobView) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(bs)
+	if err != nil {
+		return
+	}
+	if err = binco.CheckLengthBudget(bs, n, length, budget); err != nil {
+		return n, err
+	}
+	return n + length, nil
+}
+
+// UnmarshalBudget decodes a validated byte-slice view, charging its body.
+func (s checkedBlob) UnmarshalBudget(bs []byte, budget *binco.Budget) (v []byte, n int, err error) {
+	v, n, err = s.blobView.UnmarshalBudget(bs, budget)
+	if err != nil {
+		return
+	}
+	if s.lenVl != nil {
+		err = s.lenVl.Validate(len(v))
+	}
+	return
+}

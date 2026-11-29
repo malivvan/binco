@@ -72,6 +72,9 @@ const MaxPointerDepth = 10000
 // ErrUnsupportedIntSize reports a host whose int is neither 32 nor 64 bits wide.
 var ErrUnsupportedIntSize = errors.New(ErrorPrefix + "unsupported IntSize")
 
+// ErrBudgetExceeded reports a decode that exceeded its byte or element budget.
+var ErrBudgetExceeded = errors.New(ErrorPrefix + "budget exceeded")
+
 // ErrTooLargeLength reports a length above the maximum the type allows.
 var ErrTooLargeLength = errors.New(ErrorPrefix + "too large length")
 

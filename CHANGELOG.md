@@ -9,6 +9,13 @@ from it.
 
 ### Added
 
+- Opt-in per-decode budgets: `binco.NewBudget`, `binco.ErrBudgetExceeded`,
+  `binco.DecodeBudget`, `binco.UnmarshalBudget`/`SkipBudget` (and the `stream`
+  equivalents) cap the total decoded bytes and container elements across nested
+  codecs, including generated structs and defined types.
+
+### Added
+
 - Generator support for the standard-library defined types `time.Duration`,
   `time.Month`, `time.Weekday` and `os.FileMode`: a field of one of those types
   now gets a generated defined-type serializer automatically.

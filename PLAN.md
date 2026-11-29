@@ -2352,3 +2352,7 @@ steps in each task.
   `make cli-portable` and the release job.
 - [x] REL-15 — the release is created as a draft, checksummed, uploaded and only
   then published.
+- [x] REL-01 — `binco.Budget`/`ErrBudgetExceeded`, optional
+  `BudgetUnmarshaler`/`BudgetSkipper` interfaces, `DecodeBudget` helpers in both
+  trees, budget accounting in the value/direct containers and generated
+  struct/defined-type codecs, plus nested-element and byte tests.

@@ -95,3 +95,55 @@ func (s checkedText) Unmarshal(r stream.Reader) (v string, n int, err error) {
 	}
 	return string(body), n, nil
 }
+
+// UnmarshalBudget decodes a string, charging its body.
+func (s textView) UnmarshalBudget(r stream.Reader, budget *binco.Budget) (v string, n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return "", n, binco.ErrNegativeLength
+	}
+	if err = budget.AddBytes(length); err != nil {
+		return "", n, err
+	}
+	var n1 int
+	var body []byte
+	body, n1, err = streamio.ReadFixed(r, length)
+	n += n1
+	if err != nil {
+		return
+	}
+	return string(body), n, nil
+}
+
+// SkipBudget advances over a string, charging its body.
+func (s textView) SkipBudget(r stream.Reader, budget *binco.Budget) (n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return n, binco.ErrNegativeLength
+	}
+	if err = budget.AddBytes(length); err != nil {
+		return n, err
+	}
+	var n1 int
+	n1, err = streamio.DiscardFixed(r, length)
+	n += n1
+	return
+}
+
+// UnmarshalBudget decodes a validated string, charging its body.
+func (s checkedText) UnmarshalBudget(r stream.Reader, budget *binco.Budget) (v string, n int, err error) {
+	v, n, err = s.textView.UnmarshalBudget(r, budget)
+	if err != nil {
+		return
+	}
+	if s.lenVl != nil {
+		err = s.lenVl.Validate(len(v))
+	}
+	return
+}

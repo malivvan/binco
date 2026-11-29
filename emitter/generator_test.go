@@ -216,7 +216,8 @@ func TestGenerateStream(t *testing.T) {
 		"func (s simpleStructBinco) Skip(r stream.Reader) (n int, err error)",
 		`"github.com/malivvan/binco/stream/value"`,
 	)
-	if strings.Contains(src, `"github.com/malivvan/binco"`) {
+	if strings.Contains(src, `"github.com/malivvan/binco"`) &&
+		!strings.Contains(src, "UnmarshalBudget") {
 		t.Fatal("stream code must not import the buffer root package unless it needs it")
 	}
 }
@@ -650,4 +651,20 @@ func TestUnsupportedFieldType(t *testing.T) {
 	if err := g.AddStruct(reflect.TypeFor[testdata.UnsupportedFieldStruct]()); err == nil {
 		t.Fatal("AddStruct of a struct with an unsupported field type returned no error")
 	}
+}
+
+// TestGeneratedBudgetMethods checks that generated structs and defined types
+// expose the optional budget methods.
+func TestGeneratedBudgetMethods(t *testing.T) {
+	g := newGenerator(t)
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.Int]()); err != nil {
+		t.Fatalf("AddDefinedType: %v", err)
+	}
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	mustContain(t, generate(t, g),
+		"func (s intBinco) UnmarshalBudget",
+		"func (s simpleStructBinco) UnmarshalBudget",
+		"binco.UnmarshalBudget(")
 }

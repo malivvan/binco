@@ -238,3 +238,80 @@ func SkipByteSlice(lenSerializer binco.Serializer[int], bs []byte) (n int, err e
 	}
 	return n + length, nil
 }
+
+// UnmarshalBudget decodes a string, charging its body against budget.
+func (s textCodec) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(bs)
+	if err != nil {
+		return
+	}
+	if err = binco.CheckLengthBudget(bs, n, length, budget); err != nil {
+		return "", n, err
+	}
+	return string(bs[n : n+length]), n + length, nil
+}
+
+// SkipBudget advances over a string, charging its body against budget.
+func (s textCodec) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(bs)
+	if err != nil {
+		return
+	}
+	if err = binco.CheckLengthBudget(bs, n, length, budget); err != nil {
+		return n, err
+	}
+	return n + length, nil
+}
+
+// UnmarshalBudget decodes a validated string, charging its body.
+func (s checkedText) UnmarshalBudget(bs []byte, budget *binco.Budget) (v string, n int, err error) {
+	v, n, err = s.textCodec.UnmarshalBudget(bs, budget)
+	if err != nil {
+		return
+	}
+	if s.lenVl != nil {
+		err = s.lenVl.Validate(len(v))
+	}
+	return
+}
+
+// UnmarshalBudget decodes a byte slice, charging its body against budget.
+func (s blobCodec) UnmarshalBudget(bs []byte, budget *binco.Budget) (v []byte, n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(bs)
+	if err != nil {
+		return
+	}
+	if err = binco.CheckLengthBudget(bs, n, length, budget); err != nil {
+		return nil, n, err
+	}
+	if length == 0 {
+		return []byte{}, n, nil
+	}
+	v = make([]byte, length)
+	copy(v, bs[n:n+length])
+	return v, n + length, nil
+}
+
+// SkipBudget advances over a byte slice, charging its body against budget.
+func (s blobCodec) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(bs)
+	if err != nil {
+		return
+	}
+	if err = binco.CheckLengthBudget(bs, n, length, budget); err != nil {
+		return n, err
+	}
+	return n + length, nil
+}
+
+// UnmarshalBudget decodes a validated byte slice, charging its body.
+func (s checkedBlob) UnmarshalBudget(bs []byte, budget *binco.Budget) (v []byte, n int, err error) {
+	v, n, err = s.blobCodec.UnmarshalBudget(bs, budget)
+	if err != nil {
+		return
+	}
+	if s.lenVl != nil {
+		err = s.lenVl.Validate(len(v))
+	}
+	return
+}

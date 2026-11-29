@@ -1,0 +1,23 @@
+{{- /* spec.FieldTmplPipe */}}
+{{- $ulp := Tmpl.UnmarshalLastParam (eq .Index 0) .Gops }}
+{{- $fieldSerializer := Serializer.Of .Field.FullName .Tops .Gops }}
+{{- if eq .Index 1 }}
+	var n1 int
+{{- end }}
+{{- $nVar := "n" }}
+{{- if gt .Index 0 }}
+	{{- $nVar = "n1" }}
+{{- end }}
+{{- if .Gops.Stream }}
+{{ $nVar }}, err = stream.SkipBudget({{ $fieldSerializer }}, {{ $ulp }}, budget)
+{{- else }}
+{{ $nVar }}, err = binco.SkipBudget({{ $fieldSerializer }}, {{ $ulp }}, budget)
+{{- end }}
+{{- if ge .Index 1 }}
+	n += n1
+{{- end }}
+{{- if and (ne .FieldsCount 1) (ne .Index (Tmpl.Minus .FieldsCount 1))}}
+	if err != nil {
+		return
+	}
+{{- end }}

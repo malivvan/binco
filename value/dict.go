@@ -273,3 +273,107 @@ func (s checkedDict[T, V]) Unmarshal(bs []byte) (v map[T]V, n int, err error) {
 	}
 	return s.unmarshalPairs(bs, n, length, s.lenVl, s.keyVl, s.valueVl)
 }
+
+// UnmarshalBudget decodes a map, charging its entries and nested values.
+func (s dictCodec[T, V]) UnmarshalBudget(bs []byte, budget *binco.Budget) (v map[T]V, n int, err error) {
+	return s.unmarshalPairsBudget(bs, budget, nil, nil, nil)
+}
+
+// SkipBudget advances over a map, charging its entries.
+func (s dictCodec[T, V]) SkipBudget(bs []byte, budget *binco.Budget) (n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(bs)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return n, binco.ErrNegativeLength
+	}
+	if err = budget.AddElems(length); err != nil {
+		return n, err
+	}
+	var n1 int
+	for range length {
+		n1, err = binco.SkipBudget(s.keySerializer, bs[n:], budget)
+		n += n1
+		if err != nil {
+			return
+		}
+		keyLen := n1
+		n1, err = binco.SkipBudget(s.valueSerializer, bs[n:], budget)
+		n += n1
+		if err != nil {
+			return
+		}
+		if keyLen == 0 && n1 == 0 {
+			return n, nil
+		}
+	}
+	return
+}
+
+func (s dictCodec[T, V]) unmarshalPairsBudget(bs []byte, budget *binco.Budget,
+	lenVl binco.Validator[int], keyVl binco.Validator[T], valueVl binco.Validator[V],
+) (v map[T]V, n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(bs)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return nil, n, binco.ErrNegativeLength
+	}
+	if lenVl != nil {
+		if err = lenVl.Validate(length); err != nil {
+			return nil, n, err
+		}
+	}
+	if err = budget.AddElems(length); err != nil {
+		return nil, n, err
+	}
+	v = make(map[T]V, binco.AllocHint(length, binco.Remaining(bs, n)/2))
+	var k T
+	var val V
+	var n1 int
+	for range length {
+		k, n1, err = binco.UnmarshalBudget(s.keySerializer, bs[n:], budget)
+		n += n1
+		if err != nil {
+			return nil, n, err
+		}
+		if keyVl != nil {
+			if err = keyVl.Validate(k); err != nil {
+				return nil, n, err
+			}
+		}
+		keyLen := n1
+		val, n1, err = binco.UnmarshalBudget(s.valueSerializer, bs[n:], budget)
+		n += n1
+		if err != nil {
+			return nil, n, err
+		}
+		if valueVl != nil {
+			if err = valueVl.Validate(val); err != nil {
+				return nil, n, err
+			}
+		}
+		v[k] = val
+		if keyLen == 0 && n1 == 0 {
+			return v, n, nil
+		}
+	}
+	return v, n, nil
+}
+
+// UnmarshalBudget decodes a validated map, charging its entries.
+func (s checkedDict[T, V]) UnmarshalBudget(bs []byte, budget *binco.Budget) (v map[T]V, n int, err error) {
+	return s.unmarshalPairsBudget(bs, budget, s.lenVl, s.keyVl, s.valueVl)
+}
+
+// UnmarshalBudget delegates to the wrapped map serializer.
+func (s sortedDictCodec[T, V]) UnmarshalBudget(bs []byte, budget *binco.Budget) (map[T]V, int, error) {
+	return binco.UnmarshalBudget(s.serializer, bs, budget)
+}
+
+// SkipBudget delegates to the wrapped map serializer.
+func (s sortedDictCodec[T, V]) SkipBudget(bs []byte, budget *binco.Budget) (int, error) {
+	return binco.SkipBudget(s.serializer, bs, budget)
+}
