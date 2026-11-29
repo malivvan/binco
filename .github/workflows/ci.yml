@@ -132,6 +132,9 @@ jobs:
       - name: Run golangci-lint
         run: make lint
 
+      - name: Run golangci-lint on the CLI
+        run: make cli-lint
+
   # README.md and AGENTS.md are part of the contract. This job verifies every
   # internal link, every documented symbol (through `go doc`), the section
   # numbering, the table of contents and that no retired name survives; see
@@ -268,6 +271,9 @@ jobs:
 
       - name: Test
         run: make cli-test
+
+      - name: Race
+        run: make cli-race
 
   release:
     name: Publish release

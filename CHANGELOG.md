@@ -92,6 +92,9 @@ from it.
 
 ### Fixed
 
+- CI now runs the race detector and `golangci-lint` on the nested CLI module
+  too (`make cli-race`, `make cli-lint`); previously only its build, vet and
+  tests ran.
 - Release binaries report the release tag instead of `devel`: `CLI_VERSION`
   feeds `-X main.version` into the stripped `-trimpath` build, and the release
   job passes the tag. Local builds default to `git describe`.

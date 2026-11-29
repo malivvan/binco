@@ -4,7 +4,7 @@ GO        ?= go
 PKGS      := $(shell $(GO) list ./...)
 COVEROUT  ?= coverage.out
 
-.PHONY: build test race vet fmt lint cover doc-check portable portable-quick cli-build cli-release cli-test cli-vet
+.PHONY: build test race vet fmt lint cover doc-check portable portable-quick cli-build cli-release cli-test cli-vet cli-race cli-lint
 
 build:
 	$(GO) build ./...
@@ -117,3 +117,9 @@ cli-test:
 
 cli-vet:
 	cd cmd && $(GO) vet ./...
+
+cli-race:
+	cd cmd && $(GO) test -race ./...
+
+cli-lint:
+	cd cmd && golangci-lint run

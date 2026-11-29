@@ -86,6 +86,7 @@ make build test race vet fmt lint cover doc-check portable portable-quick
 cd cmd && go build ./... && go vet ./... && go test ./...
 make cli-build                    # build the binary as ./binco
 make cli-test cli-vet             # the same checks the test-cli CI job runs
+make cli-race cli-lint            # race detector and golangci-lint for the CLI
 
 # Faster iteration.
 go test ./value/ -run TestSorted -v
@@ -580,9 +581,9 @@ README does not exist, so it cannot drift.
 | `Test (GOARCH=386)` | `GOARCH=386 go test ./...` on 32-bit |
 | `Portability` | `make portable`: build every Go target, test-compile the cross-section |
 | `Docs` | `make doc-check`: links, documented symbols, numbering, retired names |
-| `Lint` | `make lint`: `golangci-lint run --timeout=5m --build-tags=fuzz` |
+| `Lint` | `make lint` and `make cli-lint`: `golangci-lint` over the library and the CLI |
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
-| `Test CLI (cmd)` | `make cli-build cli-vet cli-test` for the nested `cmd` module |
+| `Test CLI (cmd)` | `make cli-build cli-vet cli-test cli-race` for the nested `cmd` module |
 | `Publish release` | on a `v*` tag: creates the GitHub release |
 | `Publish binco CLI` | on a `v*` tag: `make cli-release` for every supported target (`-trimpath -ldflags='-s -w -X main.version=<tag>'`) and uploads the archives |
 
