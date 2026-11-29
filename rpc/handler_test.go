@@ -96,7 +96,7 @@ func TestHandler_Callbacks(t *testing.T) {
 	h.OnMessageDropped(c, m)
 	h.OnMessageDone(c, m)
 	h.OnSessionMiss(c, m)
-	h.OnContextDone(&Context{})
+	h.OnRequestDone(&Request{})
 
 	var calls []string
 	record := func(name string) { calls = append(calls, name) }
@@ -105,12 +105,12 @@ func TestHandler_Callbacks(t *testing.T) {
 	h.HandleReconnect(func(_ *Client, info *ReconnectInfo) { record("reconnect") })
 	h.HandleMessageDone(func(*Client, *Message) { record("done") })
 	h.HandleSessionMiss(func(*Client, *Message) { record("miss") })
-	h.HandleContextDone(func(*Context) { record("ctxdone") })
+	h.HandleRequestDone(func(*Request) { record("ctxdone") })
 
 	h.OnConnected(c)
 	h.OnDisconnected(c)
 	h.OnReconnect(c, &ReconnectInfo{})
-	h.OnContextDone(&Context{})
+	h.OnRequestDone(&Request{})
 	h.OnMessageDone(c, nil) // no-op for a nil message
 	// OnSessionMiss is followed by OnMessageDone.
 	h.OnSessionMiss(c, m)
@@ -135,9 +135,9 @@ func TestHandler_Callbacks(t *testing.T) {
 func TestHandler_Clone(t *testing.T) {
 	h := NewHandler()
 	h.SetLogTag("orig")
-	h.Use(func(*Context) {})
+	h.Use(func(*Request) {})
 	h.UseCoder(xorCoder{})
-	h.Handle("/a", func(*Context) {})
+	h.Handle("/a", func(*Request) {})
 	h.HandleStream("/s", func(*Stream) {})
 	h.Singleflight("/a")
 
@@ -152,9 +152,9 @@ func TestHandler_Clone(t *testing.T) {
 	}
 
 	// Changes to the clone do not affect the original.
-	cp.Use(func(*Context) {})
+	cp.Use(func(*Request) {})
 	cp.UseCoder(xorCoder{})
-	cp.Handle("/b", func(*Context) {})
+	cp.Handle("/b", func(*Request) {})
 	cp.HandleStream("/t", func(*Stream) {})
 	cp.Singleflight("/b")
 	o, c := h.(*handler), cp.(*handler)
@@ -170,10 +170,10 @@ func TestHandler_Clone(t *testing.T) {
 func TestHandler_HandlePanics(t *testing.T) {
 	h := NewHandler()
 	long := strings.Repeat("m", MaxMethodLen+1)
-	mustPanic(t, "empty method", func() { h.Handle("", func(*Context) {}) })
-	mustPanic(t, "long method", func() { h.Handle(long, func(*Context) {}) })
-	h.Handle("/a", func(*Context) {})
-	mustPanic(t, "duplicate method", func() { h.Handle("/a", func(*Context) {}) })
+	mustPanic(t, "empty method", func() { h.Handle("", func(*Request) {}) })
+	mustPanic(t, "long method", func() { h.Handle(long, func(*Request) {}) })
+	h.Handle("/a", func(*Request) {})
+	mustPanic(t, "duplicate method", func() { h.Handle("/a", func(*Request) {}) })
 
 	mustPanic(t, "long stream method", func() { h.HandleStream(long, func(*Stream) {}) })
 	h.HandleStream("/s", func(*Stream) {})
@@ -182,16 +182,16 @@ func TestHandler_HandlePanics(t *testing.T) {
 	mustPanic(t, "empty singleflight method", func() { h.Singleflight("") })
 
 	// Re-registering the not-found handler is allowed.
-	h.HandleNotFound(func(*Context) {})
-	h.HandleNotFound(func(*Context) {})
+	h.HandleNotFound(func(*Request) {})
+	h.HandleNotFound(func(*Request) {})
 }
 
 func TestHandler_HandleAsyncArg(t *testing.T) {
 	h := NewHandler().(*handler)
-	h.Handle("/default", func(*Context) {})
-	h.Handle("/sync", func(*Context) {}, false)
-	h.Handle("/async", func(*Context) {}, true)
-	h.Handle("/ignored", func(*Context) {}, "not a bool")
+	h.Handle("/default", func(*Request) {})
+	h.Handle("/sync", func(*Request) {}, false)
+	h.Handle("/async", func(*Request) {}, true)
+	h.Handle("/ignored", func(*Request) {}, "not a bool")
 	h.HandleStream("/s/default", func(*Stream) {})
 	h.HandleStream("/s/sync", func(*Stream) {}, false)
 	h.HandleStream("/s/ignored", func(*Stream) {}, 1)
@@ -202,7 +202,7 @@ func TestHandler_HandleAsyncArg(t *testing.T) {
 		t.Fatal("unexpected stream async settings")
 	}
 	h.SetAsyncResponse(false)
-	h.Handle("/after", func(*Context) {})
+	h.Handle("/after", func(*Request) {})
 	if h.routes["/after"].async {
 		t.Fatal("SetAsyncResponse should change the default")
 	}
@@ -212,25 +212,25 @@ func TestHandler_Middleware(t *testing.T) {
 	trace := make(chan string, 16)
 	_, addr := startServer(t, func(h Handler) {
 		h.Use(nil) // ignored
-		h.Use(func(ctx *Context) { trace <- "before" })
-		h.Use(func(ctx *Context) {
+		h.Use(func(ctx *Request) { trace <- "before" })
+		h.Use(func(ctx *Request) {
 			// Wrap the rest of the chain.
 			trace <- "wrap in"
 			ctx.Next()
 			trace <- "wrap out"
 		})
-		h.Handle("/a", func(ctx *Context) {
+		h.Handle("/a", func(ctx *Request) {
 			trace <- "handler"
 			ctx.Write("ok")
 		})
-		h.Handle("/abort", func(ctx *Context) {
+		h.Handle("/abort", func(ctx *Request) {
 			trace <- "abort"
 			ctx.Write("aborted")
 			ctx.Abort()
 		})
 		// Middlewares added later run after the handlers already registered.
-		h.Use(func(ctx *Context) { trace <- "after" })
-		h.HandleNotFound(func(ctx *Context) {
+		h.Use(func(ctx *Request) { trace <- "after" })
+		h.HandleNotFound(func(ctx *Request) {
 			trace <- "notfound"
 			ctx.Error("custom not found")
 		})
@@ -410,7 +410,7 @@ func TestHandler_OnMessage(t *testing.T) {
 
 	t.Run("SyncHandler", func(t *testing.T) {
 		_, p := newPeerClient(t, func(h Handler) {
-			h.Handle("/sync", func(ctx *Context) { ctx.Write("sync") }, false)
+			h.Handle("/sync", func(ctx *Request) { ctx.Write("sync") }, false)
 		})
 		p.write(request(CmdRequest, "/sync", 5))
 		if m := p.read(); m.Cmd() != CmdResponse || m.Seq() != 5 || string(m.Data()) != "sync" {
@@ -421,8 +421,8 @@ func TestHandler_OnMessage(t *testing.T) {
 	t.Run("HandlerPanic", func(t *testing.T) {
 		// A panic in a handler on the read goroutine is recovered.
 		_, p := newPeerClient(t, func(h Handler) {
-			h.Handle("/panic", func(ctx *Context) { panic("boom") }, false)
-			h.Handle("/ok", func(ctx *Context) { ctx.Write("ok") }, false)
+			h.Handle("/panic", func(ctx *Request) { panic("boom") }, false)
+			h.Handle("/ok", func(ctx *Request) { ctx.Write("ok") }, false)
 		})
 		p.write(request(CmdRequest, "/panic", 1))
 		p.write(request(CmdRequest, "/ok", 2))
@@ -433,7 +433,7 @@ func TestHandler_OnMessage(t *testing.T) {
 
 	t.Run("InvalidMethodLen", func(t *testing.T) {
 		_, p := newPeerClient(t, func(h Handler) {
-			h.Handle("/ok", func(ctx *Context) { ctx.Write("ok") }, false)
+			h.Handle("/ok", func(ctx *Request) { ctx.Write("ok") }, false)
 		})
 		// Method length 0, and longer than the body: both dropped.
 		bad := newMessage(CmdRequest, "", "req", false, false, 1, nil, nil, nil)
@@ -449,7 +449,7 @@ func TestHandler_OnMessage(t *testing.T) {
 
 	t.Run("NotFound", func(t *testing.T) {
 		// The default not-found route is added along with the first route.
-		_, p := newPeerClient(t, func(h Handler) { h.Handle("/a", func(*Context) {}) })
+		_, p := newPeerClient(t, func(h Handler) { h.Handle("/a", func(*Request) {}) })
 		// A notify to an unknown method gets no response; a request gets
 		// ErrMethodNotFound.
 		p.write(request(CmdNotify, "/missing", 1))
@@ -534,12 +534,12 @@ func TestHandler_EnablePool(t *testing.T) {
 	if b := h.Append(h.Malloc(1), 'x'); len(b) != 2 {
 		t.Fatalf("pooled Append = %v", b)
 	}
-	// Messages and Contexts are released when done.
+	// Messages and Requests are released when done.
 	msg := newMessage(CmdRequest, "m", "x", false, false, 1, h, nil, nil)
-	ctx := newContext(&Client{}, msg, nil)
-	h.OnContextDone(ctx)
+	ctx := newRequest(&Client{}, msg, nil)
+	h.OnRequestDone(ctx)
 	if ctx.Message != nil {
-		t.Fatal("OnContextDone should release the Context")
+		t.Fatal("OnRequestDone should release the Request")
 	}
 	msg = newMessage(CmdRequest, "m", "x", false, false, 1, h, nil, nil)
 	h.OnMessageDone(nil, msg)
@@ -553,15 +553,15 @@ func TestHandler_EnablePool(t *testing.T) {
 	}
 	h.Free(nil)
 	msg = newMessage(CmdRequest, "m", "x", false, false, 1, h, nil, nil)
-	ctx = newContext(&Client{}, msg, nil)
-	h.OnContextDone(ctx)
+	ctx = newRequest(&Client{}, msg, nil)
+	h.OnRequestDone(ctx)
 	h.OnMessageDone(nil, msg)
 	if ctx.Message == nil || msg.Buffer == nil {
 		t.Fatal("without the pool nothing is released")
 	}
 }
 
-func TestHandler_Context(t *testing.T) {
+func TestHandler_Request(t *testing.T) {
 	h := NewHandler()
 	ctx, _ := h.Context()
 	h.Cancel()
@@ -670,10 +670,10 @@ func TestDefaultHandlerFuncs(t *testing.T) {
 			t.Fatal("BeforeRecv/BeforeSend not applied")
 		}
 
-		Use(func(*Context) {})
+		Use(func(*Request) {})
 		UseCoder(xorCoder{})
-		Handle("/a", func(*Context) {})
-		HandleNotFound(func(*Context) {})
+		Handle("/a", func(*Request) {})
+		HandleNotFound(func(*Request) {})
 		Singleflight("/a")
 		if err := Register("Calc", &calcService{}); err != nil {
 			t.Fatalf("Register: %v", err)

@@ -12,16 +12,16 @@ import (
 	"github.com/malivvan/binco/rpc/codec"
 )
 
-func newTestContext(c *Client, cmd byte, data interface{}, handlers ...HandlerFunc) *Context {
+func newTestRequest(c *Client, cmd byte, data interface{}, handlers ...HandlerFunc) *Request {
 	if c == nil {
 		c = &Client{Codec: codec.DefaultCodec, Handler: NewHandler()}
 	}
 	msg := newMessage(cmd, "m", data, false, false, 7, c.Handler, c.Codec, nil)
-	return newContext(c, msg, handlers)
+	return newRequest(c, msg, handlers)
 }
 
-func TestContext_Values(t *testing.T) {
-	ctx := newTestContext(nil, CmdRequest, nil)
+func TestRequest_Values(t *testing.T) {
+	ctx := newTestRequest(nil, CmdRequest, nil)
 	if _, ok := ctx.Get("k"); ok {
 		t.Fatal("Get on empty values should fail")
 	}
@@ -40,13 +40,13 @@ func TestContext_Values(t *testing.T) {
 	if ctx.Value("k") != "v" || ctx.Values()["k"] != "v" {
 		t.Fatal("Value/Values mismatch")
 	}
-	if (&Context{}).Values() != nil {
+	if (&Request{}).Values() != nil {
 		t.Fatal("Values without a Message should be nil")
 	}
 }
 
-func TestContext_StdContext(t *testing.T) {
-	ctx := newTestContext(nil, CmdRequest, nil)
+func TestRequest_StdContext(t *testing.T) {
+	ctx := newTestRequest(nil, CmdRequest, nil)
 	if _, ok := ctx.Deadline(); ok {
 		t.Fatal("Deadline should not be set")
 	}
@@ -55,8 +55,8 @@ func TestContext_StdContext(t *testing.T) {
 	}
 }
 
-func TestContext_BodyBind(t *testing.T) {
-	ctx := newTestContext(nil, CmdRequest, &payload{A: 1, B: "b"})
+func TestRequest_BodyBind(t *testing.T) {
+	ctx := newTestRequest(nil, CmdRequest, &payload{A: 1, B: "b"})
 	if string(ctx.Body()) != `{"A":1,"B":"b"}` {
 		t.Fatalf("Body() = %s", ctx.Body())
 	}
@@ -87,17 +87,17 @@ func TestContext_BodyBind(t *testing.T) {
 	}
 }
 
-func TestContext_NextAbort(t *testing.T) {
+func TestRequest_NextAbort(t *testing.T) {
 	var trace []int
-	ctx := newTestContext(nil, CmdRequest, nil,
-		func(ctx *Context) {
+	ctx := newTestRequest(nil, CmdRequest, nil,
+		func(ctx *Request) {
 			trace = append(trace, 1)
 			ctx.Next()
 			trace = append(trace, 4)
 		},
-		func(ctx *Context) { trace = append(trace, 2) },
-		func(ctx *Context) { trace = append(trace, 3); ctx.Abort() },
-		func(ctx *Context) { trace = append(trace, 99) },
+		func(ctx *Request) { trace = append(trace, 2) },
+		func(ctx *Request) { trace = append(trace, 3); ctx.Abort() },
+		func(ctx *Request) { trace = append(trace, 99) },
 	)
 	// Each Next runs one handler, which may run the rest of the chain by
 	// calling Next itself; Abort skips the rest.
@@ -115,31 +115,31 @@ func TestContext_NextAbort(t *testing.T) {
 	}
 }
 
-func TestContext_WriteToNotify(t *testing.T) {
+func TestRequest_WriteToNotify(t *testing.T) {
 	for _, async := range []bool{true, false} {
 		h := NewHandler()
 		h.SetAsyncWrite(async)
 		c, _, _ := pipeClient(t, h)
-		ctx := newTestContext(c, CmdNotify, nil)
-		if err := ctx.Write("x"); err != ErrContextResponseToNotify {
+		ctx := newTestRequest(c, CmdNotify, nil)
+		if err := ctx.Write("x"); err != ErrResponseToNotify {
 			t.Fatalf("async=%v: Write = %v", async, err)
 		}
-		if err := ctx.Error("x"); err != ErrContextResponseToNotify {
+		if err := ctx.Error("x"); err != ErrResponseToNotify {
 			t.Fatalf("async=%v: Error = %v", async, err)
 		}
 	}
 }
 
-func TestContext_Write(t *testing.T) {
+func TestRequest_Write(t *testing.T) {
 	for _, async := range []bool{true, false} {
 		h := NewHandler()
 		h.SetAsyncWrite(async)
 		h.UseCoder(xorCoder{})
 		c, _, p := pipeClient(t, h)
 
-		check := func(name string, write func(ctx *Context) error, wantErr bool, wantData string) {
+		check := func(name string, write func(ctx *Request) error, wantErr bool, wantData string) {
 			t.Helper()
-			ctx := newTestContext(c, CmdRequest, nil)
+			ctx := newTestRequest(c, CmdRequest, nil)
 			ctx.Message.SetAsync(true)
 			done := make(chan error, 1)
 			go func() { done <- write(ctx) }()
@@ -162,15 +162,15 @@ func TestContext_Write(t *testing.T) {
 			}
 		}
 
-		check("Write", func(ctx *Context) error { return ctx.Write("ok") }, false, "ok")
-		check("WriteWithTimeout", func(ctx *Context) error { return ctx.WriteWithTimeout("ok", time.Second) }, false, "ok")
-		check("WriteError", func(ctx *Context) error { return ctx.Write(errors.New("bad")) }, true, "bad")
-		check("Error", func(ctx *Context) error { return ctx.Error("bad") }, true, "bad")
-		check("ErrorNil", func(ctx *Context) error { return ctx.Error(nil) }, false, "")
+		check("Write", func(ctx *Request) error { return ctx.Write("ok") }, false, "ok")
+		check("WriteWithTimeout", func(ctx *Request) error { return ctx.WriteWithTimeout("ok", time.Second) }, false, "ok")
+		check("WriteError", func(ctx *Request) error { return ctx.Write(errors.New("bad")) }, true, "bad")
+		check("Error", func(ctx *Request) error { return ctx.Error("bad") }, true, "bad")
+		check("ErrorNil", func(ctx *Request) error { return ctx.Error(nil) }, false, "")
 	}
 }
 
-func TestContext_WriteDirectlyFailures(t *testing.T) {
+func TestRequest_WriteDirectlyFailures(t *testing.T) {
 	h := NewHandler()
 	h.SetAsyncWrite(false)
 	var dropped int
@@ -179,25 +179,25 @@ func TestContext_WriteDirectlyFailures(t *testing.T) {
 
 	// Dropped while reconnecting.
 	c.reconnecting = true
-	if err := newTestContext(c, CmdRequest, nil).Write("x"); err != ErrClientReconnecting || dropped != 1 {
+	if err := newTestRequest(c, CmdRequest, nil).Write("x"); err != ErrClientReconnecting || dropped != 1 {
 		t.Fatalf("Write while reconnecting = %v, dropped %v", err, dropped)
 	}
 	c.reconnecting = false
 
 	// A write error closes the conn.
 	conn.setFailWrite(true)
-	if err := newTestContext(c, CmdRequest, nil).Write("x"); err != errTestWrite {
+	if err := newTestRequest(c, CmdRequest, nil).Write("x"); err != errTestWrite {
 		t.Fatalf("Write with a failing conn = %v", err)
 	}
 	waitFor(t, "client stopped", func() bool { return !clientRunning(c) })
 }
 
-func TestContext_Release(t *testing.T) {
+func TestRequest_Release(t *testing.T) {
 	h := NewHandler()
 	var freed int
 	h.HandleFree(func([]byte) { freed++ })
 	c := &Client{Codec: codec.DefaultCodec, Handler: h}
-	ctx := newTestContext(c, CmdRequest, "x")
+	ctx := newTestRequest(c, CmdRequest, "x")
 	ctx.Release()
 	if freed != 1 || ctx.Message != nil || ctx.Client != nil {
 		t.Fatalf("Release: freed %v, ctx %+v", freed, ctx)

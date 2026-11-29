@@ -61,7 +61,7 @@ func TestServer_Broadcast(t *testing.T) {
 	got := make(chan string, 16)
 	for i := 0; i < 3; i++ {
 		dialClient(t, addr, func(h Handler) {
-			h.Handle("/b", func(ctx *Context) {
+			h.Handle("/b", func(ctx *Request) {
 				var s string
 				ctx.Bind(&s)
 				got <- s
@@ -136,7 +136,7 @@ func TestServer_KickInHandler(t *testing.T) {
 	// it from the Server and call OnDisconnected.
 	disconnected := make(chan *Client, 1)
 	s, addr := startServer(t, func(h Handler) {
-		h.Handle("/kick", func(ctx *Context) { ctx.Client.Stop() }, false)
+		h.Handle("/kick", func(ctx *Request) { ctx.Client.Stop() }, false)
 		h.HandleDisconnected(func(c *Client) { disconnected <- c })
 	})
 	// A raw conn, so that nothing reconnects.
@@ -215,7 +215,7 @@ func TestServer_Run(t *testing.T) {
 	}
 
 	s = NewServer()
-	s.Handler.Handle(routeEcho, func(ctx *Context) { ctx.Write(ctx.Body()) })
+	s.Handler.Handle(routeEcho, func(ctx *Request) { ctx.Write(ctx.Body()) })
 	served := make(chan error, 1)
 	go func() { served <- s.Run("127.0.0.1:0") }()
 	waitFor(t, "server running", s.isRunning)

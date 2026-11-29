@@ -77,7 +77,7 @@ func startEchoServer(t *testing.T, setup func(h Handler)) *echoServer {
 		if setup != nil {
 			setup(h)
 		}
-		h.Handle(routeEcho, func(ctx *Context) {
+		h.Handle(routeEcho, func(ctx *Request) {
 			var s string
 			if err := ctx.Bind(&s); err != nil {
 				ctx.Error(err)
@@ -85,10 +85,10 @@ func startEchoServer(t *testing.T, setup func(h Handler)) *echoServer {
 			}
 			ctx.Write(s)
 		})
-		h.Handle(routeEchoBytes, func(ctx *Context) {
+		h.Handle(routeEchoBytes, func(ctx *Request) {
 			ctx.Write(ctx.Body())
 		})
-		h.Handle(routeEchoStruct, func(ctx *Context) {
+		h.Handle(routeEchoStruct, func(ctx *Request) {
 			var p payload
 			if err := ctx.Bind(&p); err != nil {
 				ctx.Error(err)
@@ -97,17 +97,17 @@ func startEchoServer(t *testing.T, setup func(h Handler)) *echoServer {
 			p.A++
 			ctx.Write(&p)
 		})
-		h.Handle(routeError, func(ctx *Context) {
+		h.Handle(routeError, func(ctx *Request) {
 			ctx.Error("remote error")
 		})
-		h.Handle(routeErrorValue, func(ctx *Context) {
+		h.Handle(routeErrorValue, func(ctx *Request) {
 			ctx.Write(errors.New("remote error value"))
 		})
-		h.Handle(routeSleep, func(ctx *Context) {
+		h.Handle(routeSleep, func(ctx *Request) {
 			time.Sleep(200 * time.Millisecond)
 			ctx.Write("late")
 		}, true)
-		h.Handle(routeNotify, func(ctx *Context) {
+		h.Handle(routeNotify, func(ctx *Request) {
 			var s string
 			ctx.Bind(&s)
 			es.notified <- s
@@ -206,7 +206,7 @@ func TestRPC(t *testing.T) {
 				err  error
 			}
 			done := make(chan result, 2)
-			handler := func(ctx *Context, err error) {
+			handler := func(ctx *Request, err error) {
 				var s string
 				if err == nil {
 					err = ctx.Bind(&s)
@@ -307,7 +307,7 @@ func TestRPC_ServerToClient(t *testing.T) {
 		})
 		dialClient(t, addr, func(h Handler) {
 			setup(h)
-			h.Handle(routeEcho, func(ctx *Context) {
+			h.Handle(routeEcho, func(ctx *Request) {
 				var s string
 				ctx.Bind(&s)
 				ctx.Write("client:" + s)
@@ -349,7 +349,7 @@ func TestRPC_Timeout(t *testing.T) {
 			}
 
 			done := make(chan error, 1)
-			if err := c.CallAsync(routeSleep, "x", func(ctx *Context, err error) {
+			if err := c.CallAsync(routeSleep, "x", func(ctx *Request, err error) {
 				if ctx != nil {
 					t.Errorf("ctx should be nil on timeout")
 				}

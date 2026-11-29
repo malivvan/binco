@@ -45,7 +45,7 @@ type sfResp struct {
 // returns the server address.
 func newSingleflightServer(t *testing.T, hits *int32) string {
 	_, addr := startServer(t, func(h Handler) {
-		echo := func(ctx *Context) {
+		echo := func(ctx *Request) {
 			atomic.AddInt32(hits, 1)
 			var req sfReq
 			ctx.Bind(&req)
@@ -55,7 +55,7 @@ func newSingleflightServer(t *testing.T, hits *int32) string {
 		for _, m := range []string{methodSingleflight, methodSingleflightKey, methodSingleflightCtx, methodSingleflightAsc} {
 			h.Handle(m, echo, true)
 		}
-		h.Handle(methodSingleflightStruct, func(ctx *Context) {
+		h.Handle(methodSingleflightStruct, func(ctx *Request) {
 			atomic.AddInt32(hits, 1)
 			var req sfReq
 			ctx.Bind(&req)
@@ -211,7 +211,7 @@ func TestClient_SingleflightCallAsync(t *testing.T) {
 	wg.Add(n)
 	for i := 0; i < n; i++ {
 		req := &sfReq{ID: 1}
-		err := c.CallAsync(methodSingleflightAsc, req, func(ctx *Context, err error) {
+		err := c.CallAsync(methodSingleflightAsc, req, func(ctx *Request, err error) {
 			defer wg.Done()
 			if err != nil {
 				atomic.AddInt32(&errCnt, 1)
@@ -247,10 +247,10 @@ func TestClient_SingleflightCallAsync(t *testing.T) {
 }
 
 // TestClient_SingleflightCallAsyncPooled exercises the async fan-out with
-// message pooling enabled on the client, so the leader's response Context is
+// message pooling enabled on the client, so the leader's response Request is
 // recycled right after its handler returns. Followers are dispatched via
 // AsyncExecute and must still Bind the response correctly from the standalone
-// clone(not the recycled Context).
+// clone(not the recycled Request).
 func TestClient_SingleflightCallAsyncPooled(t *testing.T) {
 	var hits int32
 	addr := newSingleflightServer(t, &hits)
@@ -270,7 +270,7 @@ func TestClient_SingleflightCallAsyncPooled(t *testing.T) {
 	wg.Add(n)
 	for i := 0; i < n; i++ {
 		req := &sfReq{ID: 1}
-		err := c.CallAsync(methodSingleflightStruct, req, func(ctx *Context, err error) {
+		err := c.CallAsync(methodSingleflightStruct, req, func(ctx *Request, err error) {
 			defer wg.Done()
 			if err != nil {
 				atomic.AddInt32(&errCnt, 1)

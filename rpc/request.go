@@ -11,22 +11,22 @@ import (
 )
 
 var (
-	contextPool = sync.Pool{
+	requestPool = sync.Pool{
 		New: func() interface{} {
-			return &Context{}
+			return &Request{}
 		},
 	}
 
-	emptyContext = Context{}
+	emptyRequest = Request{}
 )
 
-// Context carries an incoming Message and the Client it came from through the
+// Request carries an incoming Message and the Client it came from through the
 // middleware and handler chain. It also implements context.Context, though it
 // never expires or gets canceled.
 //
-// Contexts are taken from a pool, but only go back to it via Release, which
-// is usually called from the Handler.HandleContextDone callback.
-type Context struct {
+// Requests are taken from a pool, but only go back to it via Release, which
+// is usually called from the Handler.HandleRequestDone callback.
+type Request struct {
 	// Client is the connection the Message was received from.
 	Client *Client
 	// Message is the incoming Message.
@@ -37,23 +37,23 @@ type Context struct {
 	responseErr interface{}
 }
 
-// Release releases the Message and puts the Context back to the pool. The
-// Context must not be used after that.
-func (ctx *Context) Release() {
+// Release releases the Message and puts the Request back to the pool. The
+// Request must not be used after that.
+func (ctx *Request) Release() {
 	ctx.Message.Release()
-	*ctx = emptyContext
-	contextPool.Put(ctx)
+	*ctx = emptyRequest
+	requestPool.Put(ctx)
 }
 
 // ResponseError returns the error value written by Error, or by Write with an
 // error value. It is only recorded when the Handler uses AsyncWrite, and is
 // nil otherwise.
-func (ctx *Context) ResponseError() interface{} {
+func (ctx *Request) ResponseError() interface{} {
 	return ctx.responseErr
 }
 
 // Get returns the value stored in the Message's values for key.
-func (ctx *Context) Get(key interface{}) (interface{}, bool) {
+func (ctx *Request) Get(key interface{}) (interface{}, bool) {
 	if len(ctx.Message.values) == 0 {
 		return nil, false
 	}
@@ -63,7 +63,7 @@ func (ctx *Context) Get(key interface{}) (interface{}, bool) {
 
 // Set stores a key-value pair in the Message's values. It does nothing if key
 // or value is nil.
-func (ctx *Context) Set(key interface{}, value interface{}) {
+func (ctx *Request) Set(key interface{}, value interface{}) {
 	if key == nil || value == nil {
 		return
 	}
@@ -74,7 +74,7 @@ func (ctx *Context) Set(key interface{}, value interface{}) {
 }
 
 // Values returns the Message's values, or nil if there is no Message.
-func (ctx *Context) Values() map[interface{}]interface{} {
+func (ctx *Request) Values() map[interface{}]interface{} {
 	if ctx.Message == nil {
 		return nil
 	}
@@ -82,7 +82,7 @@ func (ctx *Context) Values() map[interface{}]interface{} {
 }
 
 // Body returns the Message body.
-func (ctx *Context) Body() []byte {
+func (ctx *Request) Body() []byte {
 	return ctx.Message.Data()
 }
 
@@ -92,7 +92,7 @@ func (ctx *Context) Body() []byte {
 // *[]byte is set to the body without copying, so it is only valid until the
 // Message is released; *string gets a copy; other types are decoded by the
 // Client's Codec.
-func (ctx *Context) Bind(v interface{}) error {
+func (ctx *Request) Bind(v interface{}) error {
 	msg := ctx.Message
 	if msg.IsError() {
 		return msg.Error()
@@ -114,29 +114,29 @@ func (ctx *Context) Bind(v interface{}) error {
 }
 
 // Write sends v as the response to the request. If v is an error, the
-// response is an error response. It returns ErrContextResponseToNotify if the
+// response is an error response. It returns ErrResponseToNotify if the
 // incoming Message is not a request.
-func (ctx *Context) Write(v interface{}) error {
+func (ctx *Request) Write(v interface{}) error {
 	return ctx.write(v, false, TimeForever)
 }
 
 // WriteWithTimeout is like Write, with a timeout for pushing the response
 // into the send queue. The timeout only applies when the Handler uses
 // AsyncWrite.
-func (ctx *Context) WriteWithTimeout(v interface{}, timeout time.Duration) error {
+func (ctx *Request) WriteWithTimeout(v interface{}, timeout time.Duration) error {
 	return ctx.write(v, false, timeout)
 }
 
 // Error sends v as an error response to the request. If v is nil, a normal
 // response with an empty body is sent.
-func (ctx *Context) Error(v interface{}) error {
+func (ctx *Request) Error(v interface{}) error {
 	return ctx.write(v, v != nil, TimeForever)
 }
 
 // Next runs the rest of the handler chain. The chain continues on its own
 // after each middleware returns, so a middleware only needs to call Next to
 // run code after the rest of the chain, e.g. to measure the handling time.
-func (ctx *Context) Next() {
+func (ctx *Request) Next() {
 	index := int(ctx.index)
 	if index < len(ctx.handlers) {
 		ctx.index++
@@ -145,27 +145,27 @@ func (ctx *Context) Next() {
 }
 
 // Abort stops the rest of the handler chain from being called.
-func (ctx *Context) Abort() {
+func (ctx *Request) Abort() {
 	ctx.index = math.MaxInt
 }
 
 // Deadline implements context.Context. It never has a deadline.
-func (ctx *Context) Deadline() (deadline time.Time, ok bool) {
+func (ctx *Request) Deadline() (deadline time.Time, ok bool) {
 	return
 }
 
 // Done implements context.Context. It returns nil: the Context is never canceled.
-func (ctx *Context) Done() <-chan struct{} {
+func (ctx *Request) Done() <-chan struct{} {
 	return nil
 }
 
 // Err implements context.Context. It always returns nil.
-func (ctx *Context) Err() error {
+func (ctx *Request) Err() error {
 	return nil
 }
 
 // Value implements context.Context by returning Get(key).
-func (ctx *Context) Value(key interface{}) interface{} {
+func (ctx *Request) Value(key interface{}) interface{} {
 	value, _ := ctx.Get(key)
 	return value
 }
@@ -173,14 +173,14 @@ func (ctx *Context) Value(key interface{}) interface{} {
 // write builds the response to the request and pushes it into the send queue,
 // or sends it directly if the Handler does not use AsyncWrite. An error value
 // always makes an error response.
-func (ctx *Context) write(v interface{}, isError bool, timeout time.Duration) error {
+func (ctx *Request) write(v interface{}, isError bool, timeout time.Duration) error {
 	cli := ctx.Client
 	if !cli.Handler.AsyncWrite() {
 		return ctx.writeDirectly(v, isError)
 	}
 	req := ctx.Message
 	if req.Cmd() != CmdRequest {
-		return ErrContextResponseToNotify
+		return ErrResponseToNotify
 	}
 	if _, ok := v.(error); ok {
 		isError = true
@@ -196,11 +196,11 @@ func (ctx *Context) write(v interface{}, isError bool, timeout time.Duration) er
 // writeDirectly encodes and writes the response on the calling goroutine. The
 // connection is closed on a write error, and the response is dropped while the
 // Client is reconnecting.
-func (ctx *Context) writeDirectly(v interface{}, isError bool) error {
+func (ctx *Request) writeDirectly(v interface{}, isError bool) error {
 	cli := ctx.Client
 	req := ctx.Message
 	if req.Cmd() != CmdRequest {
-		return ErrContextResponseToNotify
+		return ErrResponseToNotify
 	}
 	if _, ok := v.(error); ok {
 		isError = true
@@ -221,9 +221,9 @@ func (ctx *Context) writeDirectly(v interface{}, isError bool) error {
 	return ErrClientReconnecting
 }
 
-// newContext gets a Context from the pool for msg and its handler chain.
-func newContext(cli *Client, msg *Message, handlers []HandlerFunc) *Context {
-	ctx := contextPool.Get().(*Context)
+// newRequest gets a Request from the pool for msg and its handler chain.
+func newRequest(cli *Client, msg *Message, handlers []HandlerFunc) *Request {
+	ctx := requestPool.Get().(*Request)
 	ctx.Client = cli
 	ctx.Message = msg
 	ctx.Message.values = msg.values

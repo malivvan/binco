@@ -75,7 +75,7 @@ type sfAsyncSub struct {
 }
 
 // fire calls the handler if it has not been called yet, and stops the timer.
-func (sub *sfAsyncSub) fire(ctx *Context, err error) {
+func (sub *sfAsyncSub) fire(ctx *Request, err error) {
 	if atomic.CompareAndSwapInt32(&sub.fired, 0, 1) {
 		if sub.timer != nil {
 			sub.timer.Stop()

@@ -175,7 +175,7 @@ func (c *testConn) Write(b []byte) (int, error) {
 	return c.Conn.Write(b)
 }
 
-// peer is the raw far end of a net.Pipe, speaking the arpc wire format.
+// peer is the raw far end of a net.Pipe, speaking the rpc wire format.
 type peer struct {
 	t    *testing.T
 	conn net.Conn

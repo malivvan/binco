@@ -79,7 +79,7 @@ func TestClient_NewMessage(t *testing.T) {
 
 func TestClient_ArgChecks(t *testing.T) {
 	c, _, _ := pipeClient(t, NewHandler())
-	handler := func(*Context, error) {}
+	handler := func(*Request, error) {}
 	long := strings.Repeat("m", MaxMethodLen+1)
 	ctx := context.Background()
 
@@ -134,7 +134,7 @@ func TestClient_Stopped(t *testing.T) {
 	assertNoRecv(t, disconnected, 20*time.Millisecond, "second OnDisconnected")
 
 	ctx := context.Background()
-	handler := func(*Context, error) {}
+	handler := func(*Request, error) {}
 	for name, err := range map[string]error{
 		"Call":          c.Call("m", nil, nil, time.Second),
 		"CallContext":   c.CallContext(ctx, "m", nil, nil),
@@ -241,7 +241,7 @@ func TestClient_Overstock(t *testing.T) {
 		"Call":          c.Call("m", "x", nil, 10*time.Millisecond),
 		"CallContext":   c.CallContext(ctx, "m", "x", nil),
 		"NotifyContext": c.NotifyContext(ctx, "m", "x"),
-		"CallAsync":     c.CallAsync("m", "x", func(*Context, error) {}, 10*time.Millisecond),
+		"CallAsync":     c.CallAsync("m", "x", func(*Request, error) {}, 10*time.Millisecond),
 	} {
 		if err != ErrClientTimeout {
 			t.Fatalf("%s = %v, want ErrClientTimeout", name, err)
@@ -259,7 +259,7 @@ func TestClient_StopWhileQueued(t *testing.T) {
 		"PushMsg(<0)":          func() error { return c.PushMsg(c.NewMessage(CmdNotify, "m", "x"), -1) },
 		"Notify":               func() error { return c.Notify("m", "x", time.Minute) },
 		"NotifyContext":        func() error { return c.NotifyContext(context.Background(), "m", "x") },
-		"CallAsync":            func() error { return c.CallAsync("m", "x", func(*Context, error) {}, time.Minute) },
+		"CallAsync":            func() error { return c.CallAsync("m", "x", func(*Request, error) {}, time.Minute) },
 	}
 	// Calls also wait for the response, so they always fail.
 	calls := map[string]func() error{
@@ -481,7 +481,7 @@ func TestClient_ResponseParsing(t *testing.T) {
 
 func TestClient_Restart(t *testing.T) {
 	_, addr := startServer(t, func(h Handler) {
-		h.Handle(routeEcho, func(ctx *Context) { ctx.Write(ctx.Body()) })
+		h.Handle(routeEcho, func(ctx *Request) { ctx.Write(ctx.Body()) })
 	})
 	for _, mode := range writeModes {
 		mode := mode
@@ -555,7 +555,7 @@ func TestClient_Reconnect(t *testing.T) {
 	go func() { callErr <- c.Call("m", "x", nil, time.Minute) }()
 	p1.read()
 	asyncErr := make(chan error, 1)
-	if err := c.CallAsync("m", "x", func(ctx *Context, err error) { asyncErr <- err }, time.Minute); err != nil {
+	if err := c.CallAsync("m", "x", func(ctx *Request, err error) { asyncErr <- err }, time.Minute); err != nil {
 		t.Fatalf("CallAsync: %v", err)
 	}
 	p1.read()
@@ -701,7 +701,7 @@ func TestNewClient(t *testing.T) {
 
 func TestPool(t *testing.T) {
 	_, addr := startServer(t, func(h Handler) {
-		h.Handle(routeEcho, func(ctx *Context) { ctx.Write(ctx.Body()) })
+		h.Handle(routeEcho, func(ctx *Request) { ctx.Write(ctx.Body()) })
 	})
 	h := NewHandler()
 	pool, err := NewPool(tcpDialer(addr), 3, h)

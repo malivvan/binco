@@ -16,7 +16,7 @@ import (
 	"github.com/malivvan/binco/rpc/util"
 )
 
-// Server is an arpc server. Each accepted conn is served by a Client in the
+// Server is an rpc server. Each accepted conn is served by a Client in the
 // server role, sharing the Server's Codec and Handler.
 type Server struct {
 	// Accepted counts the accepted conns (not counting those rejected by

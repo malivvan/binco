@@ -25,7 +25,7 @@ import (
 var DefaultHandler Handler = NewHandler()
 
 // HandlerFunc handles a request or notify, as a method handler or middleware.
-type HandlerFunc func(*Context)
+type HandlerFunc func(*Request)
 
 // StreamHandlerFunc handles a Stream opened by the peer.
 type StreamHandlerFunc func(*Stream)
@@ -33,7 +33,7 @@ type StreamHandlerFunc func(*Stream)
 // AsyncHandlerFunc is the callback of Client.CallAsync. On success, ctx holds
 // the response and err is the remote error, if any; on timeout or disconnect,
 // ctx is nil and err is ErrTimeout or ErrClientReconnecting.
-type AsyncHandlerFunc func(*Context, error)
+type AsyncHandlerFunc func(*Request, error)
 
 // asyncHandler is a pending CallAsync: its callback and timeout timer.
 type asyncHandler struct {
@@ -128,7 +128,7 @@ type Handler interface {
 	// does nothing, not even OnMessageDone.
 	OnOverstock(c *Client, m *Message)
 
-	// HandleMessageDone registers the callback called when arpc is done with a
+	// HandleMessageDone registers the callback called when rpc is done with a
 	// message: sent, dropped, or received and consumed. EnablePool(true) sets
 	// it to release the message.
 	HandleMessageDone(onMessageDone func(c *Client, m *Message))
@@ -151,12 +151,12 @@ type Handler interface {
 	// it does nothing, not even OnMessageDone.
 	OnSessionMiss(c *Client, m *Message)
 
-	// HandleContextDone registers the callback called after the handler chain
+	// HandleRequestDone registers the callback called after the handler chain
 	// of a request or notify returns, or after a CallAsync handler returns.
-	// EnablePool(true) sets it to release the Context.
-	HandleContextDone(onContextDone func(ctx *Context))
-	// OnContextDone calls the context done callback.
-	OnContextDone(ctx *Context)
+	// EnablePool(true) sets it to release the Request.
+	HandleRequestDone(onRequestDone func(ctx *Request))
+	// OnRequestDone calls the context done callback.
+	OnRequestDone(ctx *Request)
 
 	// BeforeRecv registers a hook called on the conn before reading each
 	// message. A non-nil error fails the read and breaks the conn.
@@ -261,7 +261,7 @@ type Handler interface {
 	// Use appends a middleware to the handler chain of all methods, including
 	// those already registered; for them it runs after their handler. The
 	// chain continues after the middleware returns, unless it calls
-	// Context.Abort. Stream handlers are not affected.
+	// Request.Abort. Stream handlers are not affected.
 	Use(h HandlerFunc)
 
 	// UseCoder appends a MessageCoder. Encode is called in registration order
@@ -304,8 +304,8 @@ type Handler interface {
 	//     registered for the route, and is expected to create req/rsp and call
 	//     the first one. Otherwise an auto-generated handler is registered: it
 	//     creates req/rsp, binds the request into req, calls the method with
-	//     the Context, and writes rsp as the response.
-	//   - A method of HandlerFunc type (func(*arpc.Context)) that is not the
+	//     the Request, and writes rsp as the response.
+	//   - A method of HandlerFunc type (func(*rpc.Request)) that is not the
 	//     "Binding" method of the above.
 	//
 	// It panics if no method is eligible, or on any error of Handle; the
@@ -343,14 +343,14 @@ type Handler interface {
 	HandleFree(f func(buf []byte))
 
 	// EnablePool(true) allocates buffers from DefaultAllocator, and releases
-	// Contexts and Messages when done (via HandleContextDone and
+	// Requests and Messages when done (via HandleRequestDone and
 	// HandleMessageDone), so they must not be used after their handler
 	// returns; use Message.Retain to keep a Message longer. EnablePool(false)
 	// restores plain allocation and replaces those callbacks with no-ops.
 	EnablePool(enable bool)
 
 	// Context returns the Handler's context and its cancel func. It is not
-	// used by arpc itself; Clone creates a new one.
+	// used by rpc itself; Clone creates a new one.
 	Context() (context.Context, context.CancelFunc)
 	// SetContext replaces the Handler's context and cancel func.
 	SetContext(ctx context.Context, cancel context.CancelFunc)
@@ -398,7 +398,7 @@ type handler struct {
 	onMessageDone    func(c *Client, m *Message)
 	onMessageDropped func(c *Client, m *Message)
 	onSessionMiss    func(c *Client, m *Message)
-	onContextDone    func(ctx *Context)
+	onRequestDone    func(ctx *Request)
 
 	beforeRecv func(net.Conn) error
 	beforeSend func(net.Conn) error
@@ -562,13 +562,13 @@ func (h *handler) OnSessionMiss(c *Client, m *Message) {
 	}
 }
 
-func (h *handler) HandleContextDone(onContextDone func(ctx *Context)) {
-	h.onContextDone = onContextDone
+func (h *handler) HandleRequestDone(onRequestDone func(ctx *Request)) {
+	h.onRequestDone = onRequestDone
 }
 
-func (h *handler) OnContextDone(ctx *Context) {
-	if h.onContextDone != nil {
-		h.onContextDone(ctx)
+func (h *handler) OnRequestDone(ctx *Request) {
+	if h.onRequestDone != nil {
+		h.onRequestDone(ctx)
 	}
 }
 
@@ -691,7 +691,7 @@ func (h *handler) Use(cb HandlerFunc) {
 	if cb == nil {
 		return
 	}
-	cbWithNext := func(ctx *Context) {
+	cbWithNext := func(ctx *Request) {
 		cb(ctx)
 		ctx.Next()
 	}
@@ -796,7 +796,7 @@ func (h *handler) Register(m string, h2 interface{}) error {
 		registered++
 	}
 
-	// Second pass: register the remaining arpc.HandlerFunc methods standalone,
+	// Second pass: register the remaining rpc.HandlerFunc methods standalone,
 	// under their own name. A HandlerFunc method that was already consumed as
 	// the Binding of a pair in the first pass is skipped.
 	for i := 0; i < ht.NumMethod(); i++ {
@@ -806,7 +806,7 @@ func (h *handler) Register(m string, h2 interface{}) error {
 		}
 
 		// The bound method value must be convertible to HandlerFunc, i.e.
-		// func(*arpc.Context).
+		// func(*rpc.Request).
 		mv := hv.Method(i)
 		if !mv.Type().ConvertibleTo(typeHandlerFunc) {
 			continue
@@ -867,9 +867,9 @@ func isStructPtr(t reflect.Type) bool {
 // "Binding" method. fn is the bound method, of type
 // func(context.Context, reqType, rspType), where both types are struct
 // pointers. The handler creates req/rsp, binds the request into req (writing
-// an error response on failure), calls fn with the Context and writes rsp.
+// an error response on failure), calls fn with the Request and writes rsp.
 func newStructHandler(fn reflect.Value, reqType, rspType reflect.Type) HandlerFunc {
-	return func(ctx *Context) {
+	return func(ctx *Request) {
 		req := reflect.New(reqType.Elem())
 		if err := ctx.Bind(req.Interface()); err != nil {
 			ctx.Error(err)
@@ -901,7 +901,7 @@ func (h *handler) handle(method string, cb HandlerFunc, args ...interface{}) {
 			handlers: make([]HandlerFunc, len(h.middles)+1),
 		}
 		copy(rh.handlers, h.middles)
-		rh.handlers[len(h.middles)] = func(ctx *Context) {
+		rh.handlers[len(h.middles)] = func(ctx *Request) {
 			ctx.Error(ErrMethodNotFound)
 			ctx.Next()
 		}
@@ -923,7 +923,7 @@ func (h *handler) handle(method string, cb HandlerFunc, args ...interface{}) {
 		handlers: make([]HandlerFunc, len(h.middles)+1),
 	}
 	copy(rh.handlers, h.middles)
-	rh.handlers[len(h.middles)] = func(ctx *Context) {
+	rh.handlers[len(h.middles)] = func(ctx *Request) {
 		cb(ctx)
 		ctx.Next()
 	}
@@ -1041,21 +1041,21 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 	case CmdRequest, CmdNotify:
 		method := msg.method()
 		if rh, ok := h.routes[method]; ok {
-			ctx := newContext(c, msg, rh.handlers)
+			ctx := newRequest(c, msg, rh.handlers)
 			if !rh.async {
 				ctx.Next()
-				h.OnContextDone(ctx)
+				h.OnRequestDone(ctx)
 			} else {
 				h.AsyncExecute(func() {
 					ctx.Next()
-					h.OnContextDone(ctx)
+					h.OnRequestDone(ctx)
 				})
 			}
 		} else {
 			if rh, ok = h.routes[""]; ok {
-				ctx := newContext(c, msg, rh.handlers)
+				ctx := newRequest(c, msg, rh.handlers)
 				ctx.Next()
-				h.OnContextDone(ctx)
+				h.OnRequestDone(ctx)
 			}
 
 			if cmd == CmdRequest {
@@ -1080,10 +1080,10 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 				if ah.timer != nil {
 					ah.timer.Stop()
 				}
-				ctx := newContext(c, msg, nil)
+				ctx := newRequest(c, msg, nil)
 				ah.handler(ctx, msg.Error())
 				putAsyncHandler(ah)
-				h.OnContextDone(ctx)
+				h.OnRequestDone(ctx)
 			} else {
 				h.OnSessionMiss(c, msg)
 				log.Warn("%v OnMessage: async handler not exist or expired", h.LogTag())
@@ -1161,7 +1161,7 @@ func (h *handler) EnablePool(enable bool) {
 		h.HandleMalloc(DefaultAllocator.Malloc)
 		h.HandleAppend(DefaultAllocator.Append)
 		h.HandleFree(DefaultAllocator.Free)
-		h.HandleContextDone(func(ctx *Context) {
+		h.HandleRequestDone(func(ctx *Request) {
 			ctx.Release()
 		})
 		h.HandleMessageDone(func(c *Client, m *Message) {
@@ -1175,7 +1175,7 @@ func (h *handler) EnablePool(enable bool) {
 			return append(b, more...)
 		})
 		h.HandleFree(func(buf []byte) {})
-		h.HandleContextDone(func(ctx *Context) {})
+		h.HandleRequestDone(func(ctx *Request) {})
 		h.HandleMessageDone(func(c *Client, m *Message) {})
 	}
 }

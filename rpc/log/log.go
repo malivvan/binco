@@ -18,7 +18,7 @@ var (
 	// Output is where the default logger writes to.
 	Output io.Writer = os.Stdout
 
-	// DefaultLogger is the logger used by arpc, at LevelInfo by default.
+	// DefaultLogger is the logger used by rpc, at LevelInfo by default.
 	DefaultLogger Logger = &logger{level: LevelInfo}
 )
 
@@ -37,7 +37,7 @@ const (
 	LevelNone
 )
 
-// Logger is the logging interface used by arpc.
+// Logger is the logging interface used by rpc.
 type Logger interface {
 	SetLevel(lvl int)
 	Debug(format string, v ...interface{})

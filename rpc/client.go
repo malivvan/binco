@@ -59,7 +59,7 @@ func newSession(seq uint64) *rpcSession {
 	return &rpcSession{seq: seq, done: make(chan *Message, 1)}
 }
 
-// Client is one arpc connection, on either side: a client-role Client dials
+// Client is one rpc connection, on either side: a client-role Client dials
 // the server (see NewClient) and reconnects when the conn breaks, while a
 // server-role Client is created by a Server for each accepted conn. Both can
 // make calls to and serve calls from the peer.
@@ -476,7 +476,7 @@ func (c *Client) callAsyncSingleflight(method string, req interface{}, handler A
 		// The leader runs its own handler, then publishes the result to
 		// followers. finishAsync captures the followers and drops the in-flight
 		// entry in one critical section; fireAsyncSubs delivers to them.
-		internal := func(ctx *Context, err error) {
+		internal := func(ctx *Request, err error) {
 			handler(ctx, err)
 			c.fireAsyncSubs(ctx, err, c.sfGroup.finishAsync(k, call))
 			c.sfGroup.releaseCall(call)
@@ -510,17 +510,17 @@ func (c *Client) callAsyncSingleflight(method string, req interface{}, handler A
 // fireAsyncSubs delivers the async leader's result to its followers through the
 // handler's executor(AsyncExecute), so that slow follower handlers do not block
 // the leader's goroutine(the reader loop on success, or the timer goroutine on
-// timeout). On success(ctx != nil) the followers share one standalone Context
-// holding an independent copy of the payload(see cloneAsyncContext), so they
-// can Bind safely even after the leader's pooled Context is recycled. On
-// error/timeout they receive a nil Context and err, matching CallAsync.
-func (c *Client) fireAsyncSubs(ctx *Context, err error, subs []*sfAsyncSub) {
+// timeout). On success(ctx != nil) the followers share one standalone Request
+// holding an independent copy of the payload(see cloneAsyncRequest), so they
+// can Bind safely even after the leader's pooled Request is recycled. On
+// error/timeout they receive a nil Request and err, matching CallAsync.
+func (c *Client) fireAsyncSubs(ctx *Request, err error, subs []*sfAsyncSub) {
 	if len(subs) == 0 {
 		return
 	}
-	var fctx *Context
+	var fctx *Request
 	if ctx != nil {
-		fctx = c.cloneAsyncContext(ctx)
+		fctx = c.cloneAsyncRequest(ctx)
 	}
 	for _, sub := range subs {
 		sub := sub
@@ -530,14 +530,14 @@ func (c *Client) fireAsyncSubs(ctx *Context, err error, subs []*sfAsyncSub) {
 	}
 }
 
-// cloneAsyncContext builds a standalone Context holding an independent copy of
+// cloneAsyncRequest builds a standalone Request holding an independent copy of
 // the response payload. The clone is not pooled and shares no state with the
-// leader's Context/Message, so followers dispatched via AsyncExecute can Bind
-// the response from their own goroutines even after the leader's Context is
+// leader's Request/Message, so followers dispatched via AsyncExecute can Bind
+// the response from their own goroutines even after the leader's Request is
 // recycled. The clone is read-only for followers, so a single instance is
 // shared across all of them.
-func (c *Client) cloneAsyncContext(ctx *Context) *Context {
-	fctx := &Context{Client: c}
+func (c *Client) cloneAsyncRequest(ctx *Request) *Request {
+	fctx := &Request{Client: c}
 	if ctx != nil && ctx.Message != nil {
 		src := ctx.Message
 		buf := make([]byte, len(src.Buffer))

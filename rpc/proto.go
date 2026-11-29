@@ -143,7 +143,7 @@ var (
 	emptyMessage = Message{}
 )
 
-// Message is an arpc message: the header, the method name and the payload
+// Message is an rpc message: the header, the method name and the payload
 // data, laid out contiguously in Buffer.
 //
 // Messages are pooled and reference counted: the count starts at 0, Retain

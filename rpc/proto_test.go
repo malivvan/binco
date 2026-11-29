@@ -289,7 +289,7 @@ func TestErrors(t *testing.T) {
 		ErrClientInvalidTimeoutZeroWithNonNilCallback, ErrClientOverstock, ErrClientReconnecting,
 		ErrClientStopped, ErrInvalidPoolDialers, ErrClientInvalidAsyncHandler,
 		ErrInvalidRspMessage, ErrMethodNotFound, ErrInvalidFlagBitIndex,
-		ErrContextResponseToNotify, ErrStreamClosedSend, ErrTimeout,
+		ErrResponseToNotify, ErrStreamClosedSend, ErrTimeout,
 	}
 	for i, a := range errs {
 		if a.Error() == "" {

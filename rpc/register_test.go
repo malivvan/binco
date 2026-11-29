@@ -30,7 +30,7 @@ func (s *calcService) Add(ctx context.Context, req *calcReq, rsp *calcRsp) {
 	rsp.Sum = req.A + req.B
 }
 
-func (s *calcService) AddBinding(ctx *Context) {
+func (s *calcService) AddBinding(ctx *Request) {
 	s.bindings++
 	req, rsp := &calcReq{}, &calcRsp{}
 	if err := ctx.Bind(req); err != nil {
@@ -42,9 +42,9 @@ func (s *calcService) AddBinding(ctx *Context) {
 }
 
 func (s *calcService) Sub(ctx context.Context, req *calcReq, rsp *calcRsp) {
-	// The auto-generated handler passes the arpc Context.
-	if _, ok := ctx.(*Context); !ok {
-		panic("ctx is not an arpc Context")
+	// The auto-generated handler passes the rpc Request.
+	if _, ok := ctx.(*Request); !ok {
+		panic("ctx is not an rpc Request")
 	}
 	rsp.Sum = req.A - req.B
 }
@@ -53,13 +53,13 @@ func (s *calcService) Mul(ctx context.Context, req *calcReq, rsp *calcRsp) {
 	rsp.Sum = req.A * req.B
 }
 
-func (s *calcService) MulBinding(ctx *Context) error { return nil }
+func (s *calcService) MulBinding(ctx *Request) error { return nil }
 
-func (s *calcService) Ping(ctx *Context) { ctx.Write("pong") }
+func (s *calcService) Ping(ctx *Request) { ctx.Write("pong") }
 
 func (s *calcService) Helper()                                              {}
 func (s *calcService) Other(ctx context.Context, req calcReq, rsp *calcRsp) {}
-func (s *calcService) unexported(ctx *Context)                              {}
+func (s *calcService) unexported(ctx *Request)                              {}
 
 func TestRegister(t *testing.T) {
 	svc := &calcService{}
