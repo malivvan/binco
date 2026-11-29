@@ -245,3 +245,57 @@ func TestDirectBudgetBranchCoverage(t *testing.T) {
 		t.Fatal("array skip error not returned")
 	}
 }
+
+type errorLenSerializer struct{}
+
+func (errorLenSerializer) Marshal(int, []byte) int { return 1 }
+func (errorLenSerializer) Unmarshal([]byte) (int, int, error) {
+	return 0, 0, errors.New("len")
+}
+func (errorLenSerializer) Size(int) int             { return 1 }
+func (errorLenSerializer) Skip([]byte) (int, error) { return 0, errors.New("len") }
+
+func TestDirectBudgetLengthErrors(t *testing.T) {
+	text := direct.NewStringSerializer(stropts.WithLenSerializer(errorLenSerializer{}))
+	if _, err := binco.DecodeBudget(text, []byte{0}, binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("text length error not returned")
+	}
+	if _, err := binco.SkipBudget(text, []byte{0}, binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("text skip length error not returned")
+	}
+	blob := direct.NewByteSliceSerializer(bslopts.WithLenSerializer(errorLenSerializer{}))
+	if _, err := binco.DecodeBudget(blob, []byte{0}, binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("blob length error not returned")
+	}
+	if _, err := binco.SkipBudget(blob, []byte{0}, binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("blob skip length error not returned")
+	}
+	arr := direct.NewArraySerializer[[2]int, int](varint.Int, arropts.WithLenSerializer[int](errorLenSerializer{}))
+	if _, err := binco.DecodeBudget(arr, []byte{0}, binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("array length error not returned")
+	}
+	if _, err := binco.SkipBudget(arr, []byte{0}, binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("array skip length error not returned")
+	}
+
+	normal := direct.NewArraySerializer[[2]int, int](varint.Int)
+	valid := binco.Encode(normal, [2]int{1, 2})
+	if _, err := normal.Skip(valid[:0]); !errors.Is(err, binco.ErrTruncated) {
+		t.Fatalf("array Skip truncated = %v", err)
+	}
+	neg := direct.NewArraySerializer[[2]int, int](varint.Int, arropts.WithLenSerializer[int](negativeLenSerializer{}))
+	if _, err := neg.Skip([]byte{0}); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("array Skip negative = %v", err)
+	}
+	if _, _, err := binco.UnmarshalBudget(neg, []byte{0}, binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("array UnmarshalBudget negative = %v", err)
+	}
+	badElems := direct.NewArraySerializer[[2]int, int](varint.Int, arropts.WithElemValidator[int](binco.ValidatorFn[int](func(int) error { return errors.New("elem") })))
+	if _, _, err := badElems.Unmarshal(valid); err == nil {
+		t.Fatal("array element validator error not returned")
+	}
+	skipErr := direct.NewArraySerializer[[2]int, int](skipErrorSerializer{})
+	if _, err := skipErr.Skip([]byte{2, 0, 0}); err == nil {
+		t.Fatal("array element skip error not returned")
+	}
+}

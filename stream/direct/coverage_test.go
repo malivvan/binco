@@ -235,3 +235,48 @@ func TestStreamDirectBudgetBranches(t *testing.T) {
 		t.Fatal("array skip error not returned")
 	}
 }
+
+type errLen struct{}
+
+func (errLen) Marshal(int, stream.Writer) (int, error) { return 1, nil }
+func (errLen) Unmarshal(stream.Reader) (int, int, error) {
+	return 0, 0, errors.New("len")
+}
+func (errLen) Size(int) int                    { return 1 }
+func (errLen) Skip(stream.Reader) (int, error) { return 0, errors.New("len") }
+
+func TestStreamDirectBudgetLengthErrors(t *testing.T) {
+	text := direct.NewStringSerializer(stropts.WithLenSerializer(errLen{}))
+	if _, _, err := stream.UnmarshalBudget(text, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("text length error not returned")
+	}
+	if _, err := stream.SkipBudget(text, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("text skip length error not returned")
+	}
+	arr := direct.NewArraySerializer[[2]int, int](varint.Int, arropts.WithLenSerializer[int](errLen{}))
+	if _, _, err := stream.UnmarshalBudget(arr, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("array length error not returned")
+	}
+	if _, err := stream.SkipBudget(arr, stream.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); err == nil {
+		t.Fatal("array skip length error not returned")
+	}
+	normal := direct.NewArraySerializer[[2]int, int](varint.Int)
+	var buf bytes.Buffer
+	if _, err := stream.Encode(normal, &buf, [2]int{1, 2}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := normal.Skip(stream.NewReader(bytes.NewReader(buf.Bytes()[:1]))); err == nil {
+		t.Fatal("array Skip truncated accepted")
+	}
+	neg := direct.NewArraySerializer[[2]int, int](varint.Int, arropts.WithLenSerializer[int](negLen{}))
+	if _, err := neg.Skip(stream.NewReader(bytes.NewReader([]byte{0}))); !errors.Is(err, binco.ErrNegativeLength) {
+		t.Fatalf("array Skip negative = %v", err)
+	}
+	badElems := direct.NewArraySerializer[[2]int, int](varint.Int, arropts.WithElemValidator[int](binco.ValidatorFn[int](func(int) error { return errors.New("elem") })))
+	if _, _, err := stream.UnmarshalBudget(badElems, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 2)); err == nil {
+		t.Fatal("array element validator error not returned")
+	}
+	if _, err := stream.SkipBudget(direct.NewArraySerializer[[2]int, int](skipErr{}), stream.NewReader(bytes.NewReader([]byte{2, 0, 0})), binco.NewBudget(0, 2)); err == nil {
+		t.Fatal("array element skip error not returned")
+	}
+}
