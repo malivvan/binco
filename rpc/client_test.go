@@ -169,6 +169,28 @@ func TestClient_PingPong(t *testing.T) {
 	}
 }
 
+func TestClient_PingPongRelease(t *testing.T) {
+	done := make(chan byte, 2)
+	h := NewHandler()
+	h.HandleMessageDone(func(c *Client, m *Message) { done <- m.Cmd() })
+	_, _, p := pipeClient(t, h)
+
+	// An incoming ping is answered and released; an incoming pong is released.
+	p.write(PingMessage.Buffer)
+	if m := p.read(); m.Cmd() != CmdPong {
+		t.Fatalf("got cmd %v, want pong", m.Cmd())
+	}
+	p.write(PongMessage.Buffer)
+
+	got := map[byte]bool{}
+	for i := 0; i < 2; i++ {
+		got[recvWithin(t, done, "control message done")] = true
+	}
+	if !got[CmdPing] || !got[CmdPong] {
+		t.Fatalf("released control messages = %v, want ping and pong", got)
+	}
+}
+
 func TestClient_Keepalive(t *testing.T) {
 	c, _, p := pipeClient(t, NewHandler())
 	c.Keepalive(5 * time.Millisecond)

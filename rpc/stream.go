@@ -27,23 +27,22 @@ func (s *Stream) Id() uint64 {
 }
 
 // onMessage queues an incoming message for Recv. Messages with an empty body
-// are ignored, and messages arriving after CloseRecv are released.
+// are released, and messages arriving after CloseRecv are released.
 func (s *Stream) onMessage(msg *Message) {
 	if len(msg.Data()) == 0 {
+		s.cli.Handler.OnMessageDone(s.cli, msg)
 		return
 	}
 	if atomic.LoadInt32(&s.stateRecv) == 1 {
 		s.cli.Handler.OnMessageDone(s.cli, msg)
 		return
 	}
-	if msg != nil {
-		select {
-		case s.chData <- msg:
-		case <-s.chRecvClosed:
-			s.cli.Handler.OnMessageDone(s.cli, msg)
-		case <-s.cli.chClose:
-			s.cli.Handler.OnMessageDone(s.cli, msg)
-		}
+	select {
+	case s.chData <- msg:
+	case <-s.chRecvClosed:
+		s.cli.Handler.OnMessageDone(s.cli, msg)
+	case <-s.cli.chClose:
+		s.cli.Handler.OnMessageDone(s.cli, msg)
 	}
 }
 
@@ -207,10 +206,10 @@ func (s *Stream) send(ctx context.Context, v interface{}, eof bool, args ...inte
 		select {
 		case c.chSend <- msg:
 		case <-c.chClose:
-			// c.Handler.OnOverstock(c, msg)
 			c.Handler.OnMessageDone(c, msg)
 			return ErrClientStopped
 		case <-ctx.Done():
+			c.Handler.OnMessageDone(c, msg)
 			return ErrTimeout
 		}
 	} else {

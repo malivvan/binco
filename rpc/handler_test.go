@@ -342,6 +342,9 @@ func TestHandler_Recv(t *testing.T) {
 
 	t.Run("ShortBody", func(t *testing.T) {
 		h := NewHandler()
+		var freed int32
+		h.HandleMalloc(func(n int) []byte { return make([]byte, n) })
+		h.HandleFree(func([]byte) { atomic.AddInt32(&freed, 1) })
 		c, p := rawClient(t, h)
 		go func() {
 			p.write(newMessage(CmdNotify, "m", "data", false, false, 1, nil, nil).Buffer[:10])
@@ -349,6 +352,9 @@ func TestHandler_Recv(t *testing.T) {
 		}()
 		if _, err := h.Recv(c); err == nil {
 			t.Fatal("Recv of a truncated message should fail")
+		}
+		if got := atomic.LoadInt32(&freed); got != 1 {
+			t.Fatalf("truncated message freed %v buffers, want 1", got)
 		}
 	})
 }

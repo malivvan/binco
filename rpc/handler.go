@@ -953,9 +953,13 @@ func (h *handler) Recv(c *Client) (*Message, error) {
 
 	if message.Len() >= HeadLen {
 		_, err = io.ReadFull(c.Reader, message.Buffer[HeaderIndexBodyLenEnd:])
+		if err != nil {
+			message.Release()
+			return nil, err
+		}
 	}
 
-	return message, err
+	return message, nil
 }
 
 func (h *handler) Send(conn net.Conn, buffer []byte) (int, error) {
@@ -992,13 +996,16 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 	switch msg.Cmd() {
 	case CmdPing:
 		c.Pong()
+		h.OnMessageDone(c, msg)
 		return
 	case CmdPong:
+		h.OnMessageDone(c, msg)
 		return
 	}
 
 	ml := msg.MethodLen()
 	if ml <= 0 || ml > MaxMethodLen || ml > (msg.Len()-HeadLen) {
+		h.OnMessageDone(c, msg)
 		Warn("%v OnMessage: invalid request method length %v, dropped", h.LogTag(), ml)
 		return
 	}
@@ -1023,6 +1030,10 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 				ctx := newRequest(c, msg, rh.handlers)
 				ctx.Next()
 				h.OnRequestDone(ctx)
+			} else {
+				// No handler and no not-found route: release the message
+				// instead of leaving it to the garbage collector.
+				h.OnMessageDone(c, msg)
 			}
 
 			if cmd == CmdRequest {
@@ -1076,7 +1087,7 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 					h.AsyncExecute(func() { sh.handler(stream) })
 				}
 			} else {
-				h.onMessageDone(c, msg)
+				h.OnMessageDone(c, msg)
 				Warn("%v OnMessage: invalid Stream with method: [%v], no handler", h.LogTag(), method)
 			}
 		} else {
@@ -1086,6 +1097,7 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 			}
 		}
 	default:
+		h.OnMessageDone(c, msg)
 		Warn("%v OnMessage: invalid cmd [%v]", h.LogTag(), msg.Cmd())
 		go c.Stop()
 	}
