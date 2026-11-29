@@ -140,6 +140,14 @@ func generatePackage(ctx context.Context, info pkgInfo, outName string,
 		result.Status = "failed"
 		return result, err
 	}
+	// An identical file is left alone: rewriting it would touch its mtime and
+	// make every build system that watches the tree rebuild for nothing.
+	if existing, readErr := os.ReadFile(filename); readErr == nil && bytes.Equal(existing, out) {
+		result.Status = "ok"
+		log.Info().Str("package", info.ImportPath).Str("path", display).
+			Msg("generated serializers are already up to date")
+		return result, nil
+	}
 	if err = os.WriteFile(filename, out, 0o644); err != nil {
 		result.Status = "failed"
 		return result, err
