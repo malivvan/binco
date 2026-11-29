@@ -231,7 +231,7 @@ func ParsePrimitiveType[T QualifiedName](name T) (t TypeInfo[T], ok bool) {
 
 // PrimitivePattern matches a built-in scalar name.
 const PrimitivePattern = `^(\**)(uint8|uint16|uint32|uint64|int8|int16|int32|` +
-	`int64|uint|int|byte|bool|string|float32|float64)`
+	`int64|uint|int|byte|bool|string|float32|float64|complex64|complex128)`
 
 // PrimitiveRe matches a built-in scalar name.
 var PrimitiveRe = regexp.MustCompile(PrimitivePattern)

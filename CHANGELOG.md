@@ -9,6 +9,13 @@ from it.
 
 ### Added
 
+- `complex64` and `complex128` codecs in `scalar`, `direct` and their streaming
+  twins, plus generator support. The wire format is real then imaginary, both
+  little-endian IEEE 754; `uintptr`, `chan`, `func` and `unsafe.Pointer` remain
+  intentionally unsupported.
+
+### Added
+
 - Streaming helper parity: `stream.Marshal`/`MarshalTyped`,
   `stream/value.MarshalByteSlice`/`SizeByteSlice`/`SkipByteSlice`, and
   `stream/scalar.SkipInteger8/16/32/64`.

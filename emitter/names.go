@@ -274,7 +274,7 @@ func (f SerializerFns) Of(fullName typename.FullName, tops tpopts.Options,
 		if tops.NumEncoding == tpopts.NumEncodingVarintPositive {
 			serializerName = "Positive" + serializerName
 		}
-	case "uint", "uint64", "uint32", "uint16", "uint8", "float64", "float32", "byte":
+	case "uint", "uint64", "uint32", "uint16", "uint8", "float64", "float32", "complex64", "complex128", "byte":
 		serializerName = f.upperFirst(string(fullName))
 	case "bool", "string":
 		serializerName = f.upperFirst(string(fullName))

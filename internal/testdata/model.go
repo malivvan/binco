@@ -252,3 +252,9 @@ type StdlibDefined struct {
 type NotTime struct {
 	N int
 }
+
+// ComplexFields exercises the complex64 and complex128 scalar codecs.
+type ComplexFields struct {
+	C64  complex64
+	C128 complex128
+}

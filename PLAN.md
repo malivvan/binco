@@ -2357,3 +2357,5 @@ steps in each task.
   trees, budget accounting in the value/direct containers and generated
   struct/defined-type codecs, plus nested-element and byte tests.
 - [x] REL-10 — streaming helper parity implemented and tested.
+- [x] REL-18 — complex64/complex128 codecs in scalar, direct and streaming
+  twins, classifier/scanner/generator support, tests and CHANGELOG entry.

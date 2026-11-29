@@ -54,6 +54,8 @@ func portableRules(tops tpopts.Options) map[string]string {
 	m["uint8"] = ScalarPkg
 	m["float64"] = ScalarPkg
 	m["float32"] = ScalarPkg
+	m["complex64"] = ScalarPkg
+	m["complex128"] = ScalarPkg
 	m["byte"] = ScalarPkg
 	m["time.Time"] = ScalarPkg
 
@@ -96,6 +98,8 @@ func nativeRules(tops tpopts.Options, opts genopts.Options) map[string]string {
 	m["uint8"] = DirectPkg
 	m["float64"] = DirectPkg
 	m["float32"] = DirectPkg
+	m["complex64"] = DirectPkg
+	m["complex128"] = DirectPkg
 	m["time.Time"] = DirectPkg
 	m["byte"] = DirectPkg
 	m["bool"] = DirectPkg
