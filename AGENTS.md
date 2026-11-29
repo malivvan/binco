@@ -141,7 +141,6 @@ it, and delete it if a stray copy is left behind.
 ├── emitter/            the generator: API, spec model, builder, templates, scanner
 ├── cmd/                the binco CLI: a nested module (cmd/go.mod)
 ├── internal/           shared implementation details (see §4.6)
-├── RELEASE.md          v1.0.0 release task candidates
 ├── Makefile            build/test/cover/lint entry points
 └── .github/workflows/  CI
 ```
@@ -352,8 +351,8 @@ The format is specified in README §13 (The wire format). Repository-side rules:
   copy, gated by `internal/fixedwidth.Of` on `binco.HostLittleEndian`, which
   comes from `binary.NativeEndian` — never from a pointer probe.
   `endianness_test.go` pins the golden bytes on any host;
-  `endianness_bigendian_test.go` (build tag `ppc64 || s390x || mips || mips64`)
-  asserts that the fast path is disabled there.
+  `TestBigEndianHost` in `endianness_test.go` skips on little-endian hosts and
+  asserts that the fast path is disabled on ppc64, s390x, mips and mips64.
 * **Times decode to UTC.** Nothing in the codebase may return `time.Local`.
 * **Lengths default to `varint.PositiveInt`.** Changing a length codec changes the
   format.
@@ -506,8 +505,8 @@ already committed under `varint/testdata/fuzz`).
   representative cross-section with `go test -exec=/bin/true`: both byte
   orders (ppc64, s390x, mips, mips64), 32-bit hosts, Windows, the BSDs and both
   wasm environments. The `Portability` CI job runs it on every push.
-* `endianness_test.go` and `endianness_bigendian_test.go` pin the byte order and
-  the fast-path guard (see §6). `TestSliceBulkPathMatchesTheElementLoop` checks
+* `endianness_test.go` pins the byte order and the fast-path guard (see §6);
+  `TestBigEndianHost` skips unless the host is big-endian. `TestSliceBulkPathMatchesTheElementLoop` checks
   that the bulk copy and the per-element loop produce identical bytes on any
   host.
 * A test that only works on one platform belongs behind a build tag and must

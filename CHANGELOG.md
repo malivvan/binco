@@ -9,6 +9,13 @@ from it.
 
 ### Changed
 
+- Test files with more than one underscore were merged into the matching
+  `*_test.go` file (or renamed to a single-underscore name), reducing the number
+  of test files without changing coverage. `TestBigEndianHost` now skips on
+  little-endian hosts instead of using a build-tagged file.
+
+### Changed
+
 - The byte-slice options package moved from `config/byte_slice` to
   `config/bytes` (and `stream/config/byte_slice` to `stream/config/bytes`);
   the import alias remains `bslopts`.
