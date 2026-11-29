@@ -171,6 +171,3 @@ type ValidatorFn[T any] func(t T) (err error)
 func (fn ValidatorFn[T]) Validate(t T) (err error) {
 	return fn(t)
 }
-
-// Type identifies the type of a payload. It is written as a positive integer in front of the data.
-type Type uint

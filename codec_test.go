@@ -560,10 +560,12 @@ func (m marshaller) SizeBinco() (size int)          { return varint.Int.Size(m.v
 type marshallerTyped struct{ typ binco.Type }
 
 func (m marshallerTyped) MarshalTypedBinco(bs []byte) (n int) {
-	bs[0] = byte(m.typ)
-	return 1
+	n = varint.PositiveInt.Marshal(len(m.typ), bs)
+	return n + copy(bs[n:], m.typ)
 }
-func (m marshallerTyped) SizeTypedBinco() (size int) { return 1 }
+func (m marshallerTyped) SizeTypedBinco() (size int) {
+	return varint.PositiveInt.Size(len(m.typ)) + len(m.typ)
+}
 
 func TestEncodeDecode(t *testing.T) {
 	v := 300
@@ -589,8 +591,8 @@ func TestMarshal(t *testing.T) {
 	if string(bs) != string(want) {
 		t.Fatalf("Marshal returned %v, want %v", bs, want)
 	}
-	bs = binco.MarshalTyped(marshallerTyped{typ: 3})
-	if len(bs) != 1 || bs[0] != 3 {
+	bs = binco.MarshalTyped(marshallerTyped{typ: binco.Type{0x03}})
+	if len(bs) != 2 || bs[0] != 1 || bs[1] != 3 {
 		t.Fatalf("MarshalTyped returned %v", bs)
 	}
 }
@@ -663,18 +665,18 @@ func TestErrors(t *testing.T) {
 	if got, want := binco.ErrOverflow.Error(), "binco: overflow"; got != want {
 		t.Fatalf("unexpected error text %q, want %q", got, want)
 	}
-	unexpected := binco.NewUnexpectedTypeError(7)
-	if unexpected.TypeID() != 7 {
-		t.Fatalf("unexpected type %d", unexpected.TypeID())
+	unexpected := binco.NewUnexpectedTypeError(binco.Type{0x07})
+	if !unexpected.TypeID().Equal(binco.Type{0x07}) {
+		t.Fatalf("unexpected type %v", unexpected.TypeID())
 	}
-	if got, want := unexpected.Error(), "binco: unexpected type 7"; got != want {
+	if got, want := unexpected.Error(), "binco: unexpected type 0x07"; got != want {
 		t.Fatalf("unexpected error text %q, want %q", got, want)
 	}
-	wrong := binco.NewWrongTypeError(1, 2)
-	if wrong.Expected() != 1 || wrong.Actual() != 2 {
-		t.Fatalf("wrong type expected/actual %d/%d", wrong.Expected(), wrong.Actual())
+	wrong := binco.NewWrongTypeError(binco.Type{0x01}, binco.Type{0x02})
+	if !wrong.Expected().Equal(binco.Type{0x01}) || !wrong.Actual().Equal(binco.Type{0x02}) {
+		t.Fatalf("wrong type expected/actual %v/%v", wrong.Expected(), wrong.Actual())
 	}
-	if got, want := wrong.Error(), "binco: wrong type, expected 1, got 2"; got != want {
+	if got, want := wrong.Error(), "binco: wrong type, expected 0x01, got 0x02"; got != want {
 		t.Fatalf("unexpected error text %q, want %q", got, want)
 	}
 }

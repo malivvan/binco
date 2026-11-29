@@ -249,13 +249,18 @@ func FuzzArray(f *testing.F) {
 	})
 }
 
-// FuzzType decodes arbitrary bytes as a type identifier. Identifiers are
-// positive, and an overlong or zero value must be rejected rather than wrapped.
-// It also checks the optional serializer, which accepts zero for nil.
+// FuzzType decodes arbitrary bytes as a type identifier. The empty identifier
+// is reserved, an oversized identifier is rejected, and a decoded identifier
+// round-trips exactly. It also checks the optional serializer, which accepts
+// the empty identifier as nil.
 func FuzzType(f *testing.F) {
+	seed32 := make([]byte, binco.MaxTypeIDSize)
+	seed32[0] = 0xaa
 	for _, seed := range [][]byte{
-		{}, {0}, {1}, {3}, {0x80}, {0x80, 0x01},
-		{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f},
+		{}, {0}, {1}, {1, 0}, {4, 1, 2, 3, 4},
+		{8, 1, 2, 3, 4, 5, 6, 7, 8},
+		append([]byte{byte(binco.MaxTypeIDSize)}, seed32...),
+		{binco.MaxTypeIDSize + 1}, {4, 1, 2}, {0x80, 0x00},
 	} {
 		f.Add(seed)
 	}
@@ -265,19 +270,22 @@ func FuzzType(f *testing.F) {
 	})
 }
 
-// typeidCheckType checks the plain identifier: positive, Skip/Unmarshal agreement and
-// an exact round trip.
+// typeidCheckType checks the plain identifier: non-empty, bounded, Skip agrees
+// with Unmarshal, and Marshal/Unmarshal round-trip exactly.
 func typeidCheckType(t *testing.T, bs []byte) {
 	t.Helper()
 	typ, n, err := values.TypeID.Unmarshal(bs)
 	if n < 0 || n > len(bs) {
 		t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
 	}
-	if err == nil && typ == 0 {
-		t.Fatalf("Unmarshal returned the non-positive identifier %d", typ)
+	if err == nil && typ.IsZero() {
+		t.Fatal("Unmarshal returned the reserved empty identifier")
 	}
 	if err != nil {
 		return
+	}
+	if len(typ) > binco.MaxTypeIDSize {
+		t.Fatalf("Unmarshal returned a %d-byte identifier", len(typ))
 	}
 	if skipN, skipErr := values.TypeID.Skip(bs); skipErr != nil || skipN != n {
 		t.Fatalf("Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
@@ -288,13 +296,14 @@ func typeidCheckType(t *testing.T, bs []byte) {
 		t.Fatalf("Marshal wrote %d, Size reported %d", written, size)
 	}
 	got, _, err := values.TypeID.Unmarshal(out)
-	if err != nil || got != typ {
-		t.Fatalf("round trip = (%d, %v), want %d", got, err, typ)
+	if err != nil || !got.Equal(typ) {
+		t.Fatalf("round trip = (%v, %v), want %v", got, err, typ)
 	}
 }
 
-// typeidCheckOptionalType checks the optional identifier: zero is the reserved nil
-// marker, negative identifiers are rejected, and Skip agrees with Unmarshal.
+// typeidCheckOptionalType checks the optional identifier: the empty identifier
+// is the reserved nil marker, Skip agrees with Unmarshal, and Marshal/Unmarshal
+// round-trip exactly.
 func typeidCheckOptionalType(t *testing.T, bs []byte) {
 	t.Helper()
 	typ, n, err := values.OptionalTypeID.Unmarshal(bs)
@@ -303,6 +312,9 @@ func typeidCheckOptionalType(t *testing.T, bs []byte) {
 	}
 	if err != nil {
 		return
+	}
+	if len(typ) > binco.MaxTypeIDSize {
+		t.Fatalf("optional Unmarshal returned a %d-byte identifier", len(typ))
 	}
 	if skipN, skipErr := values.OptionalTypeID.Skip(bs); skipErr != nil || skipN != n {
 		t.Fatalf("optional Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
@@ -313,8 +325,8 @@ func typeidCheckOptionalType(t *testing.T, bs []byte) {
 		t.Fatalf("optional Marshal wrote %d, Size reported %d", written, size)
 	}
 	got, _, err := values.OptionalTypeID.Unmarshal(out)
-	if err != nil || got != typ {
-		t.Fatalf("optional round trip = (%d, %v), want %d", got, err, typ)
+	if err != nil || !got.Equal(typ) {
+		t.Fatalf("optional round trip = (%v, %v), want %v", got, err, typ)
 	}
 }
 
@@ -326,7 +338,7 @@ func FuzzTyped(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	serializer := values.NewTypedSerializer[binco.Type](7, values.TypeID)
+	serializer := values.NewTypedSerializer[binco.Type](binco.Type{0x07}, values.TypeID)
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {

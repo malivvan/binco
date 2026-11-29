@@ -126,33 +126,48 @@ func TestGoldenVectorsCrossTheImplementations(t *testing.T) {
 			},
 		},
 		{
-			name: "typeid optional typ nil",
+			name: "typeid optional nil",
 			buffer: func() []byte {
-				return binco.Encode(values.OptionalTypeID, binco.Type(0))
+				return binco.Encode(values.OptionalTypeID, nil)
 			},
 			stream: func() []byte {
-				return streamBytes(t, svalues.OptionalTypeID, binco.Type(0))
+				return streamBytes(t, svalues.OptionalTypeID, nil)
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, svalues.OptionalTypeID, bs, binco.Type(0))
+				return decodeStream(t, svalues.OptionalTypeID, bs, nil)
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, values.OptionalTypeID, bs, binco.Type(0))
+				return decodeBuffer(t, values.OptionalTypeID, bs, nil)
 			},
 		},
 		{
-			name: "typeid optional typ 300",
+			name: "typeid optional 64-bit",
 			buffer: func() []byte {
-				return binco.Encode(values.OptionalTypeID, binco.Type(300))
+				return binco.Encode(values.OptionalTypeID, binco.MustTypeFromHex("e3759a5bb3baf793"))
 			},
 			stream: func() []byte {
-				return streamBytes(t, svalues.OptionalTypeID, binco.Type(300))
+				return streamBytes(t, svalues.OptionalTypeID, binco.MustTypeFromHex("e3759a5bb3baf793"))
 			},
 			decodeStream: func(bs []byte) error {
-				return decodeStream(t, svalues.OptionalTypeID, bs, binco.Type(300))
+				return decodeStream(t, svalues.OptionalTypeID, bs, binco.MustTypeFromHex("e3759a5bb3baf793"))
 			},
 			decodeBuffer: func(bs []byte) error {
-				return decodeBuffer(t, values.OptionalTypeID, bs, binco.Type(300))
+				return decodeBuffer(t, values.OptionalTypeID, bs, binco.MustTypeFromHex("e3759a5bb3baf793"))
+			},
+		},
+		{
+			name: "typeid plain 64-bit",
+			buffer: func() []byte {
+				return binco.Encode(values.TypeID, binco.MustTypeFromHex("e3759a5bb3baf793"))
+			},
+			stream: func() []byte {
+				return streamBytes(t, svalues.TypeID, binco.MustTypeFromHex("e3759a5bb3baf793"))
+			},
+			decodeStream: func(bs []byte) error {
+				return decodeStream(t, svalues.TypeID, bs, binco.MustTypeFromHex("e3759a5bb3baf793"))
+			},
+			decodeBuffer: func(bs []byte) error {
+				return decodeBuffer(t, values.TypeID, bs, binco.MustTypeFromHex("e3759a5bb3baf793"))
 			},
 		},
 		{

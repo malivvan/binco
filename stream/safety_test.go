@@ -36,7 +36,7 @@ type streamCase struct {
 func streamCases() []streamCase {
 	sl := svalues.NewSliceSerializer[int32](sscalar.Int32, nil)
 	mp := svalues.NewMapSerializer[int, int](svarint.Int, svarint.Int, nil)
-	typed := svalues.NewTypedSerializer(binco.Type(7), svarint.Int32)
+	typed := svalues.NewTypedSerializer(binco.Type{0x07}, svarint.Int32)
 	return []streamCase{
 		{
 			name:           "values.String",
@@ -115,7 +115,7 @@ func streamCases() []streamCase {
 		{
 			name: "typeid optional typ",
 			encode: func(w stream.Writer) (int, error) {
-				return svalues.OptionalTypeID.Marshal(binco.Type(0), w)
+				return svalues.OptionalTypeID.Marshal(nil, w)
 			},
 			decode: func(r stream.Reader) (int, error) {
 				_, n, err := svalues.OptionalTypeID.Unmarshal(r)

@@ -7,7 +7,9 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
+	svalues "github.com/malivvan/binco/stream/values"
 	svarint "github.com/malivvan/binco/stream/varint"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -115,7 +117,7 @@ type SelfSerialized struct {
 }
 
 // SelfSerializedType is the pinned identifier of SelfSerialized.
-const SelfSerializedType binco.Type = 42
+var SelfSerializedType = binco.Type{0x2a}
 
 func (SelfSerialized) Describe() string { return "self" }
 
@@ -128,12 +130,12 @@ func (s SelfSerialized) SizeBinco() (size int) {
 }
 
 func (s SelfSerialized) MarshalTypedBinco(bs []byte) (n int) {
-	n = varint.PositiveInt.Marshal(int(SelfSerializedType), bs)
+	n = values.TypeID.Marshal(SelfSerializedType, bs)
 	return n + s.MarshalBinco(bs[n:])
 }
 
 func (s SelfSerialized) SizeTypedBinco() (size int) {
-	return varint.PositiveInt.Size(int(SelfSerializedType)) + s.SizeBinco()
+	return values.TypeID.Size(SelfSerializedType) + s.SizeBinco()
 }
 
 // StreamSelfSerialized implements the stream marshaller interfaces.
@@ -142,12 +144,12 @@ type StreamSelfSerialized struct {
 }
 
 // StreamSelfSerializedType is its pinned identifier.
-const StreamSelfSerializedType binco.Type = 43
+var StreamSelfSerializedType = binco.Type{0x2b}
 
 func (StreamSelfSerialized) Describe() string { return "stream-self" }
 
 func (s StreamSelfSerialized) MarshalTypedBinco(w stream.Writer) (n int, err error) {
-	n, err = svarint.PositiveInt.Marshal(int(StreamSelfSerializedType), w)
+	n, err = svalues.TypeID.Marshal(StreamSelfSerializedType, w)
 	if err != nil {
 		return
 	}
@@ -157,7 +159,7 @@ func (s StreamSelfSerialized) MarshalTypedBinco(w stream.Writer) (n int, err err
 }
 
 func (s StreamSelfSerialized) SizeTypedBinco() (size int) {
-	return svarint.PositiveInt.Size(int(StreamSelfSerializedType)) +
+	return svalues.TypeID.Size(StreamSelfSerializedType) +
 		svarint.PositiveInt.Size(s.V)
 }
 

@@ -74,12 +74,13 @@ func TestPointerMapRoundTrip(t *testing.T) {
 	}
 }
 
-func TestTypeUnderlyingIsUint(t *testing.T) {
-	if got := reflect.TypeFor[binco.Type]().Kind(); got != reflect.Uint {
-		t.Fatalf("binco.Type kind = %v, want uint", got)
+func TestTypeUnderlyingIsByteSlice(t *testing.T) {
+	typ := reflect.TypeFor[binco.Type]()
+	if typ.Kind() != reflect.Slice || typ.Elem().Kind() != reflect.Uint8 {
+		t.Fatalf("binco.Type = %v, want []byte", typ)
 	}
 	var zero binco.Type
-	if zero != 0 {
-		t.Fatalf("zero Type = %d", zero)
+	if !zero.IsZero() || zero != nil {
+		t.Fatalf("zero Type = %v", zero)
 	}
 }

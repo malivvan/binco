@@ -87,8 +87,8 @@ func TestParityWithBuffer(t *testing.T) {
 	checkParity(t, "map", encode(t, svalues.NewMapSerializer(svalues.String, svarint.Int, nil), map[string]int{"a": 1}),
 		binco.Encode(values.NewMapSerializer(values.String, varint.Int, nil), map[string]int{"a": 1}))
 
-	checkParity(t, "typed", encode(t, svalues.NewTypedSerializer(7, svarint.Int), 300),
-		binco.Encode(values.NewTypedSerializer(7, varint.Int), 300))
+	checkParity(t, "typed", encode(t, svalues.NewTypedSerializer(binco.Type{0x07}, svarint.Int), 300),
+		binco.Encode(values.NewTypedSerializer(binco.Type{0x07}, varint.Int), 300))
 }
 
 func TestRoundTrip(t *testing.T) {
@@ -194,9 +194,9 @@ func TestPointerMapping(t *testing.T) {
 }
 
 func TestTyped(t *testing.T) {
-	serializer := svalues.NewTypedSerializer(7, svarint.Int)
+	serializer := svalues.NewTypedSerializer(binco.Type{0x07}, svarint.Int)
 	bs := encode(t, serializer, 300)
-	if len(bs) != 3 || bs[0] != 7 {
+	if len(bs) != 4 || !bytes.Equal(bs, []byte{1, 7, 216, 4}) {
 		t.Fatalf("Marshal = %v", bs)
 	}
 	got, _, err := serializer.Unmarshal(stream.NewReader(bytes.NewReader(bs)))
@@ -204,14 +204,14 @@ func TestTyped(t *testing.T) {
 		t.Fatalf("Unmarshal = (%d, %v)", got, err)
 	}
 
-	foreign := encode(t, svalues.NewTypedSerializer(8, svarint.Int), 1)
+	foreign := encode(t, svalues.NewTypedSerializer(binco.Type{0x08}, svarint.Int), 1)
 	_, _, err = serializer.Unmarshal(stream.NewReader(bytes.NewReader(foreign)))
 	wrong, ok := errors.AsType[binco.WrongTypeError](err)
 	if !ok {
 		t.Fatalf("Unmarshal returned %v, want WrongTypeError", err)
 	}
-	if wrong.Expected() != 7 || wrong.Actual() != 8 {
-		t.Fatalf("WrongTypeError carries (%d, %d)", wrong.Expected(), wrong.Actual())
+	if !wrong.Expected().Equal(binco.Type{0x07}) || !wrong.Actual().Equal(binco.Type{0x08}) {
+		t.Fatalf("WrongTypeError carries (%v, %v)", wrong.Expected(), wrong.Actual())
 	}
 }
 

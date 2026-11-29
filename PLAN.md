@@ -4,6 +4,16 @@
 **Baseline:** commit `b937430` (tag `v1.0.4`), Go 1.27.3, `github.com/malivvan/xxhash v1.2.1`.
 **Audience:** an implementation agent (Reasonix/deepseek-flash). Follow the phases in order and run the verification command after each phase. Do not skip the test migrations: the type change makes many existing tests fail to compile, and that is expected.
 
+## Implementation progress
+
+- [x] Phase 1 — core `binco.Type`
+- [x] Phase 2 — runtime codecs, fixtures, fuzz/golden tests
+- [ ] Phase 3 — generator deterministic IDs
+- [ ] Phase 4 — templates and generated code
+- [ ] Phase 5 — CLI and annotations
+- [ ] Phase 6 — documentation
+- [ ] Phase 7 — full verification
+
 ---
 
 ## 0. Goal in one paragraph

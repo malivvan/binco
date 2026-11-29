@@ -80,8 +80,8 @@ var ErrWrongArrayType = errors.New(ErrorPrefix + "wrong array type")
 // the one the serializer was generated for. NewSchemaSerializer raises it.
 var ErrSchemaMismatch = errors.New(ErrorPrefix + "schema mismatch")
 
-// ErrDuplicateType reports two types that were assigned the same type
-// identifier.
+// ErrDuplicateType reports two types that resolve to the same type identifier,
+// or two declarations that would receive the same generated name.
 var ErrDuplicateType = errors.New(ErrorPrefix + "duplicate type")
 
 // MaxDepth is the deepest nesting of a recursive value a codec accepts before
@@ -128,17 +128,17 @@ type UnexpectedTypeError struct {
 
 // NewUnexpectedTypeError builds an UnexpectedTypeError for typ.
 func NewUnexpectedTypeError(typ Type) UnexpectedTypeError {
-	return UnexpectedTypeError{typ: typ}
+	return UnexpectedTypeError{typ: typ.Clone()}
 }
 
 // TypeID returns the identifier that was read.
 func (e UnexpectedTypeError) TypeID() Type {
-	return e.typ
+	return e.typ.Clone()
 }
 
 // Error implements error.
 func (e UnexpectedTypeError) Error() string {
-	return fmt.Sprintf(ErrorPrefix+"unexpected type %d", e.typ)
+	return fmt.Sprintf(ErrorPrefix+"unexpected type %s", e.typ.String())
 }
 
 // WrongTypeError reports a payload written as a different type than the one expected.
@@ -149,22 +149,23 @@ type WrongTypeError struct {
 
 // NewWrongTypeError builds a WrongTypeError.
 func NewWrongTypeError(expected, actual Type) WrongTypeError {
-	return WrongTypeError{expected: expected, actual: actual}
+	return WrongTypeError{expected: expected.Clone(), actual: actual.Clone()}
 }
 
 // Expected returns the identifier the reader was built for.
 func (e WrongTypeError) Expected() Type {
-	return e.expected
+	return e.expected.Clone()
 }
 
 // Actual returns the identifier found in the payload.
 func (e WrongTypeError) Actual() Type {
-	return e.actual
+	return e.actual.Clone()
 }
 
 // Error implements error.
 func (e WrongTypeError) Error() string {
-	return fmt.Sprintf(ErrorPrefix+"wrong type, expected %d, got %d", e.expected, e.actual)
+	return fmt.Sprintf(ErrorPrefix+"wrong type, expected %s, got %s",
+		e.expected.String(), e.actual.String())
 }
 
 // Budget is a caller-owned limit on the total bytes and container elements one

@@ -1,10 +1,11 @@
 package values
 
 import (
+	"fmt"
+
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
 	"github.com/malivvan/binco/stream/varint"
-	"math"
 )
 
 // TypedSerializer pairs a stream serializer with the type identifier written in front of its payloads.
@@ -15,12 +16,12 @@ type TypedSerializer[T any] struct {
 
 // NewTypedSerializer returns a typed serializer for typ that delegates the data to serializer.
 func NewTypedSerializer[T any](typ binco.Type, serializer stream.Serializer[T]) TypedSerializer[T] {
-	return TypedSerializer[T]{typ, serializer}
+	return TypedSerializer[T]{typ: typ.Clone(), serializer: serializer}
 }
 
 // TypeID returns the identifier the serializer writes.
 func (s TypedSerializer[T]) TypeID() binco.Type {
-	return s.typ
+	return s.typ.Clone()
 }
 
 // Marshal writes the identifier followed by the value.
@@ -41,7 +42,7 @@ func (s TypedSerializer[T]) Unmarshal(r stream.Reader) (v T, n int, err error) {
 	if err != nil {
 		return
 	}
-	if typ != s.typ {
+	if !typ.Equal(s.typ) {
 		err = binco.NewWrongTypeError(s.typ, typ)
 		return
 	}
@@ -63,7 +64,7 @@ func (s TypedSerializer[T]) Skip(r stream.Reader) (n int, err error) {
 	if err != nil {
 		return
 	}
-	if typ != s.typ {
+	if !typ.Equal(s.typ) {
 		err = binco.NewWrongTypeError(s.typ, typ)
 		return
 	}
@@ -84,79 +85,135 @@ func (s TypedSerializer[T]) SkipData(r stream.Reader) (n int, err error) {
 
 // TypeID reads and writes type identifiers.
 //
-// Identifiers are positive: Marshal returns binco.ErrOverflow for a zero or
-// zero value, which would otherwise be written as a huge unsigned number.
+// Identifiers are byte strings: Marshal returns binco.ErrOverflow for the
+// reserved empty identifier, and binco.ErrTooLargeLength above
+// binco.MaxTypeIDSize.
 var TypeID = typeIDCodec{}
 
 type typeIDCodec struct{}
 
-func (s typeIDCodec) Marshal(typ binco.Type, w stream.Writer) (n int, err error) {
-	if typ == 0 {
-		return 0, binco.ErrOverflow
+func checkTypeIDLength(length int) error {
+	switch {
+	case length <= 0:
+		return binco.ErrOverflow
+	case length > binco.MaxTypeIDSize:
+		return fmt.Errorf("%w: type identifier is %d bytes, maximum is %d",
+			binco.ErrTooLargeLength, length, binco.MaxTypeIDSize)
 	}
-	return varint.PositiveInt64.Marshal(int64(typ), w)
+	return nil
+}
+
+func checkTypeID(typ binco.Type) error { return checkTypeIDLength(len(typ)) }
+
+func (s typeIDCodec) Marshal(typ binco.Type, w stream.Writer) (n int, err error) {
+	if err = checkTypeID(typ); err != nil {
+		return 0, err
+	}
+	n, err = varint.PositiveInt.Marshal(len(typ), w)
+	if err != nil {
+		return n, err
+	}
+	var n1 int
+	n1, err = w.Write(typ)
+	return n + n1, err
 }
 
 func (s typeIDCodec) Unmarshal(r stream.Reader) (typ binco.Type, n int, err error) {
-	num, n, err := varint.PositiveInt64.Unmarshal(r)
+	length, n, err := varint.PositiveInt.Unmarshal(r)
 	if err != nil {
-		return
+		return nil, n, err
 	}
-	if num <= 0 || int64(binco.Type(num)) != num {
-		return 0, n, binco.ErrOverflow
+	if err = checkTypeIDLength(length); err != nil {
+		return nil, n, err
 	}
-	typ = binco.Type(num)
-	return
+	var body []byte
+	var n1 int
+	body, n1, err = stream.ReadFixed(r, length)
+	n += n1
+	if err != nil {
+		return nil, n, err
+	}
+	return binco.Type(body), n, nil
 }
 
 func (s typeIDCodec) Size(typ binco.Type) (size int) {
-	if typ == 0 {
-		panic(binco.ErrOverflow)
+	if err := checkTypeID(typ); err != nil {
+		panic(err)
 	}
-	return varint.PositiveInt64.Size(int64(typ))
+	return varint.PositiveInt.Size(len(typ)) + len(typ)
 }
 
 func (s typeIDCodec) Skip(r stream.Reader) (n int, err error) {
-	// The identifier is read through Unmarshal so that Skip applies the same
-	// range checks: a value Unmarshal rejects is not silently skipped.
-	_, n, err = s.Unmarshal(r)
-	return
+	length, n, err := varint.PositiveInt.Unmarshal(r)
+	if err != nil {
+		return n, err
+	}
+	if err = checkTypeIDLength(length); err != nil {
+		return n, err
+	}
+	var n1 int
+	n1, err = stream.DiscardFixed(r, length)
+	return n + n1, err
 }
 
 // OptionalTypeID reads and writes the identifier an interface payload
 // carries.
 //
-// It is TypeID with one difference: identifier zero is reserved for a nil
+// It is TypeID with one difference: the empty identifier is reserved for a nil
 // interface value, so it is written and decoded instead of being rejected. Every
-// non-zero identifier behaves exactly like TypeID and produces the same
+// non-empty identifier behaves exactly like TypeID and produces the same
 // bytes.
 var OptionalTypeID = optionalTypeIDCodec{}
 
 type optionalTypeIDCodec struct{}
 
 func (optionalTypeIDCodec) Marshal(typ binco.Type, w stream.Writer) (n int, err error) {
-	return varint.PositiveInt64.Marshal(int64(typ), w)
+	if len(typ) == 0 {
+		return varint.PositiveInt.Marshal(0, w)
+	}
+	return TypeID.Marshal(typ, w)
 }
 
 func (optionalTypeIDCodec) Unmarshal(r stream.Reader) (typ binco.Type, n int, err error) {
-	num, n, err := varint.Uint64.Unmarshal(r)
+	length, n, err := varint.PositiveInt.Unmarshal(r)
 	if err != nil {
-		return
+		return nil, n, err
 	}
-	// The identifier has the range of the plain Type codec, plus zero: above
-	// MaxInt64 is rejected, and on a 32-bit host a value that does not fit
-	// binco.Type is rejected instead of being truncated.
-	if num > math.MaxInt64 || int64(binco.Type(num)) != int64(num) {
-		return 0, n, binco.ErrOverflow
+	if length == 0 {
+		return nil, n, nil
 	}
-	return binco.Type(num), n, nil
+	if err = checkTypeIDLength(length); err != nil {
+		return nil, n, err
+	}
+	var body []byte
+	var n1 int
+	body, n1, err = stream.ReadFixed(r, length)
+	n += n1
+	if err != nil {
+		return nil, n, err
+	}
+	return binco.Type(body), n, nil
 }
 
 func (optionalTypeIDCodec) Size(typ binco.Type) (size int) {
-	return varint.PositiveInt64.Size(int64(typ))
+	if len(typ) == 0 {
+		return varint.PositiveInt.Size(0)
+	}
+	return TypeID.Size(typ)
 }
 
 func (optionalTypeIDCodec) Skip(r stream.Reader) (n int, err error) {
-	_, n, err = (optionalTypeIDCodec{}).Unmarshal(r)
-	return
+	length, n, err := varint.PositiveInt.Unmarshal(r)
+	if err != nil {
+		return n, err
+	}
+	if length == 0 {
+		return n, nil
+	}
+	if err = checkTypeIDLength(length); err != nil {
+		return n, err
+	}
+	var n1 int
+	n1, err = stream.DiscardFixed(r, length)
+	return n + n1, err
 }
