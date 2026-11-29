@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT-style
 // license that can be found in the LICENSE file.
 
-package util
+package rpc
 
 import (
 	"bytes"
@@ -13,7 +13,6 @@ import (
 	"unsafe"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/rpc/log"
 	"github.com/malivvan/binco/stream"
 	sscalar "github.com/malivvan/binco/stream/scalar"
 	svalues "github.com/malivvan/binco/stream/values"
@@ -30,7 +29,7 @@ func Recover() {
 		const size = 64 << 10
 		buf := make([]byte, size)
 		buf = buf[:runtime.Stack(buf, false)]
-		log.Error("runtime error: %v\ntraceback:\n%v\n", err, *(*string)(unsafe.Pointer(&buf)))
+		Error("runtime error: %v\ntraceback:\n%v\n", err, *(*string)(unsafe.Pointer(&buf)))
 	}
 }
 
@@ -146,12 +145,12 @@ func ValueToBytesOwned(v interface{}) (data []byte, owned bool) {
 
 	m, ok := v.(stream.Marshaller)
 	if !ok {
-		log.Error("ValueToBytes: %T is not a binco stream value", v)
+		Error("ValueToBytes: %T is not a binco stream value", v)
 		return nil, true
 	}
 	buf := bytes.NewBuffer(make([]byte, 0, m.SizeBinco()))
 	if _, err := stream.Marshal(m, buf); err != nil {
-		log.Error("ValueToBytes: %v", err)
+		Error("ValueToBytes: %v", err)
 		return nil, true
 	}
 	return buf.Bytes(), true
@@ -241,7 +240,7 @@ func scalarToBytes(v interface{}) (data []byte, ok bool) {
 func marshalScalar[T any](s stream.Serializer[T], v T) []byte {
 	buf := bytes.NewBuffer(make([]byte, 0, s.Size(v)))
 	if _, err := s.Marshal(v, buf); err != nil {
-		log.Error("ValueToBytes: %v", err)
+		Error("ValueToBytes: %v", err)
 		return nil
 	}
 	return buf.Bytes()

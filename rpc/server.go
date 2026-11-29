@@ -10,9 +10,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/malivvan/binco/rpc/log"
-	"github.com/malivvan/binco/rpc/util"
 )
 
 // Server is an rpc server. Each accepted conn is served by a Client in the
@@ -42,7 +39,7 @@ type Server struct {
 	// Stop/Shutdown write it while runLoop reads it.
 	running int32
 	chStop  chan error
-	clients map[*Client]util.Empty
+	clients map[*Client]Empty
 }
 
 func (s *Server) setRunning(v bool) {
@@ -66,8 +63,8 @@ func (s *Server) Serve(ln net.Listener) error {
 	s.Listener = ln
 	s.chStop = make(chan error)
 	s.mux.Unlock()
-	log.Info("%v Running On: \"%v\"", s.Handler.LogTag(), ln.Addr())
-	defer log.Info("%v Stopped", s.Handler.LogTag())
+	Info("%v Running On: \"%v\"", s.Handler.LogTag(), ln.Addr())
+	defer Info("%v Stopped", s.Handler.LogTag())
 	return s.runLoop()
 }
 
@@ -75,15 +72,15 @@ func (s *Server) Serve(ln net.Listener) error {
 func (s *Server) Run(addr string) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		log.Info("%v Running failed: %v", s.Handler.LogTag(), err)
+		Info("%v Running failed: %v", s.Handler.LogTag(), err)
 		return err
 	}
 	s.mux.Lock()
 	s.Listener = ln
 	s.chStop = make(chan error)
 	s.mux.Unlock()
-	log.Info("%v Running On: \"%v\"", s.Handler.LogTag(), ln.Addr())
-	// defer log.Info("%v Stopped", s.Handler.LogTag())
+	Info("%v Running On: \"%v\"", s.Handler.LogTag(), ln.Addr())
+	// defer Info("%v Stopped", s.Handler.LogTag())
 	return s.runLoop()
 }
 
@@ -153,7 +150,7 @@ func (s *Server) Stop() error {
 	ln := s.Listener
 	chStop := s.chStop
 	s.mux.Unlock()
-	defer log.Info("%v \"%v\" Stop", s.Handler.LogTag(), ln.Addr())
+	defer Info("%v \"%v\" Stop", s.Handler.LogTag(), ln.Addr())
 	ln.Close()
 	select {
 	case <-chStop:
@@ -172,7 +169,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	ln := s.Listener
 	chStop := s.chStop
 	s.mux.Unlock()
-	defer log.Info("%v \"%v\" Shutdown", s.Handler.LogTag(), ln.Addr())
+	defer Info("%v \"%v\" Shutdown", s.Handler.LogTag(), ln.Addr())
 	ln.Close()
 	select {
 	case <-chStop:
@@ -202,7 +199,7 @@ func (s *Server) subLoad() int64 {
 
 func (s *Server) addClient(c *Client) {
 	s.mux.Lock()
-	s.clients[c] = util.Empty{}
+	s.clients[c] = Empty{}
 	s.mux.Unlock()
 }
 
@@ -218,7 +215,7 @@ func (s *Server) clearClients() {
 	for c := range s.clients {
 		go c.Stop()
 	}
-	s.clients = map[*Client]util.Empty{}
+	s.clients = map[*Client]Empty{}
 	s.mux.Unlock()
 }
 
@@ -256,10 +253,10 @@ func (s *Server) runLoop() error {
 			}
 		} else if s.isRunning() {
 			if ne, ok := err.(net.Error); ok && ne.Temporary() {
-				log.Error("%v Accept error: %v; retrying...", s.Handler.LogTag(), err)
+				Error("%v Accept error: %v; retrying...", s.Handler.LogTag(), err)
 				time.Sleep(time.Second / 20)
 			} else {
-				log.Error("%v Accept error: %v", s.Handler.LogTag(), err)
+				Error("%v Accept error: %v", s.Handler.LogTag(), err)
 				break
 			}
 		}
@@ -274,6 +271,6 @@ func NewServer() *Server {
 	h.SetLogTag("[ARPC SVR]")
 	return &Server{
 		Handler: h,
-		clients: map[*Client]util.Empty{},
+		clients: map[*Client]Empty{},
 	}
 }

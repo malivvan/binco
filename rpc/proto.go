@@ -10,8 +10,6 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
-
-	"github.com/malivvan/binco/rpc/util"
 )
 
 // Message commands, stored in the low 6 bits of the Cmd byte of the header.
@@ -360,7 +358,7 @@ func (m *Message) Method() string {
 // method returns the method name without copying; it is only valid until the
 // Message is released.
 func (m *Message) method() string {
-	return util.BytesToStr(m.Buffer[HeadLen : HeadLen+m.MethodLen()])
+	return BytesToStr(m.Buffer[HeadLen : HeadLen+m.MethodLen()])
 }
 
 // BodyLen returns the body length (method + data) in the header.
@@ -410,7 +408,7 @@ func (m *Message) Set(key interface{}, value interface{}) {
 }
 
 // NewMessage creates a Message from the pool, with v converted by
-// util.ValueToBytes. A nil h means DefaultHandler.
+// ValueToBytes. A nil h means DefaultHandler.
 //
 // Note: isError and isAsync are ignored, both flags are left unset; use
 // SetError and SetAsync instead.
@@ -427,7 +425,7 @@ func newMessage(cmd byte, method string, v interface{}, isError bool, isAsync bo
 		msg     *Message
 	)
 
-	data = util.ValueToBytes(v)
+	data = ValueToBytes(v)
 	bodyLen = len(method) + len(data)
 
 	if h == nil {
@@ -462,7 +460,7 @@ func newMessage(cmd byte, method string, v interface{}, isError bool, isAsync bo
 // Data from a []byte or *[]byte is copied into a Handler.Malloc buffer, since
 // the caller may modify it before the async write completes.
 func newWritevMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, h Handler, values map[interface{}]interface{}) *Message {
-	data, owned := util.ValueToBytesOwned(v)
+	data, owned := ValueToBytesOwned(v)
 	bodyLen := len(method) + len(data)
 
 	if h == nil {

@@ -2,29 +2,28 @@
 // Use of this source code is governed by an MIT-style
 // license that can be found in the LICENSE file.
 
-package util
+package rpc
 
 import (
 	"bytes"
 	"errors"
 	"testing"
 
-	"github.com/malivvan/binco/rpc/log"
 	"github.com/malivvan/binco/stream"
 	svalues "github.com/malivvan/binco/stream/values"
 	svarint "github.com/malivvan/binco/stream/varint"
 )
 
 func init() {
-	log.SetLevel(log.LevelNone)
+	SetLevel(LevelNone)
 }
 
-type payload struct {
+type bodyPayload struct {
 	A int
 	B string
 }
 
-func (p payload) MarshalBinco(w stream.Writer) (n int, err error) {
+func (p bodyPayload) MarshalBinco(w stream.Writer) (n int, err error) {
 	n1, err := svarint.Int.Marshal(p.A, w)
 	if err != nil {
 		return n1, err
@@ -33,11 +32,11 @@ func (p payload) MarshalBinco(w stream.Writer) (n int, err error) {
 	return n1 + n2, err
 }
 
-func (p payload) SizeBinco() int {
+func (p bodyPayload) SizeBinco() int {
 	return svarint.Int.Size(p.A) + svalues.String.Size(p.B)
 }
 
-func (p *payload) UnmarshalBinco(r stream.Reader) (n int, err error) {
+func (p *bodyPayload) UnmarshalBinco(r stream.Reader) (n int, err error) {
 	a, n1, err := svarint.Int.Unmarshal(r)
 	if err != nil {
 		return n1, err
@@ -100,7 +99,7 @@ func TestValueToBytes(t *testing.T) {
 		{"*error", &err, "error", true},
 		{"int", 1, "\x02", true},
 		{"bool", true, "\x01", true},
-		{"struct", &payload{A: 1, B: "b"}, "\x02\x01b", true},
+		{"struct", &bodyPayload{A: 1, B: "b"}, "\x02\x01b", true},
 	} {
 		if got := ValueToBytes(tc.v); string(got) != tc.want {
 			t.Fatalf("ValueToBytes(%s) = %q, want %q", tc.name, got, tc.want)
@@ -145,8 +144,8 @@ func TestBytesToValue(t *testing.T) {
 	if err := BytesToValue([]byte("oops"), &e); err != nil || e == nil || e.Error() != "oops" {
 		t.Fatalf("BytesToValue(*error) = %v, %v", err, e)
 	}
-	var p payload
-	if err := BytesToValue(data, &p); err != nil || p != (payload{A: 1, B: "b"}) {
+	var p bodyPayload
+	if err := BytesToValue(data, &p); err != nil || p != (bodyPayload{A: 1, B: "b"}) {
 		t.Fatalf("BytesToValue(struct) = %v, %+v", err, p)
 	}
 	var n int

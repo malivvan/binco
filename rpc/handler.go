@@ -14,9 +14,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/malivvan/binco/rpc/log"
-	"github.com/malivvan/binco/rpc/util"
 )
 
 // DefaultHandler is the Handler cloned by NewServer and NewClient when none
@@ -1015,7 +1012,7 @@ func (h *handler) SendN(conn net.Conn, buffers net.Buffers) (int, error) {
 }
 
 func (h *handler) OnMessage(c *Client, msg *Message) {
-	defer util.Recover()
+	defer Recover()
 
 	switch msg.Cmd() {
 	case CmdPing:
@@ -1031,7 +1028,7 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 
 	ml := msg.MethodLen()
 	if ml <= 0 || ml > MaxMethodLen || ml > (msg.Len()-HeadLen) {
-		log.Warn("%v OnMessage: invalid request method length %v, dropped", h.LogTag(), ml)
+		Warn("%v OnMessage: invalid request method length %v, dropped", h.LogTag(), ml)
 		return
 	}
 
@@ -1058,9 +1055,9 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 			}
 
 			if cmd == CmdRequest {
-				log.Warn("%v OnMessage: invalid Call with method: [%v], no handler", h.LogTag(), method)
+				Warn("%v OnMessage: invalid Call with method: [%v], no handler", h.LogTag(), method)
 			} else {
-				log.Warn("%v OnMessage: invalid Notify with method: [%v], no handler", h.LogTag(), method)
+				Warn("%v OnMessage: invalid Notify with method: [%v], no handler", h.LogTag(), method)
 			}
 		}
 	case CmdResponse:
@@ -1071,7 +1068,7 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 				session.done <- msg
 			} else {
 				h.OnSessionMiss(c, msg)
-				log.Warn("%v OnMessage: session not exist or expired", h.LogTag())
+				Warn("%v OnMessage: session not exist or expired", h.LogTag())
 			}
 		} else {
 			ah, ok := c.getAndDeleteAsyncHandler(msg.Seq())
@@ -1085,7 +1082,7 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 				h.OnRequestDone(ctx)
 			} else {
 				h.OnSessionMiss(c, msg)
-				log.Warn("%v OnMessage: async handler not exist or expired", h.LogTag())
+				Warn("%v OnMessage: async handler not exist or expired", h.LogTag())
 			}
 		}
 	case CmdStream:
@@ -1109,7 +1106,7 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 				}
 			} else {
 				h.onMessageDone(c, msg)
-				log.Warn("%v OnMessage: invalid Stream with method: [%v], no handler", h.LogTag(), method)
+				Warn("%v OnMessage: invalid Stream with method: [%v], no handler", h.LogTag(), method)
 			}
 		} else {
 			stream.onMessage(msg)
@@ -1118,7 +1115,7 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 			}
 		}
 	default:
-		log.Warn("%v OnMessage: invalid cmd [%v]", h.LogTag(), msg.Cmd())
+		Warn("%v OnMessage: invalid cmd [%v]", h.LogTag(), msg.Cmd())
 		go c.Stop()
 	}
 }
@@ -1215,7 +1212,7 @@ func (h *handler) AsyncExecute(f func()) {
 	if h.executor != nil {
 		h.executor(f)
 	} else {
-		go util.Safe(f)
+		go Safe(f)
 	}
 }
 

@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/malivvan/binco/rpc/log"
 	"github.com/malivvan/binco/stream"
 	svalues "github.com/malivvan/binco/stream/values"
 	svarint "github.com/malivvan/binco/stream/varint"
@@ -26,7 +25,7 @@ const waitTimeout = 3 * time.Second
 func TestMain(m *testing.M) {
 	// The library logs every connect, disconnect and dropped message; keep
 	// the test output readable.
-	log.SetLevel(log.LevelNone)
+	SetLevel(LevelNone)
 	os.Exit(m.Run())
 }
 

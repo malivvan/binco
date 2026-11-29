@@ -4,8 +4,6 @@ import (
 	"context"
 	"io"
 	"sync/atomic"
-
-	"github.com/malivvan/binco/rpc/util"
 )
 
 // Stream is a bidirectional message stream over a Client, identified by id
@@ -76,7 +74,7 @@ func (s *Stream) CloseSendContext(ctx context.Context) {
 }
 
 // Recv waits for the next message and decodes it into v, see
-// util.BytesToValue. It returns io.EOF after the receive half is closed and
+// BytesToValue. It returns io.EOF after the receive half is closed and
 // drained, or ErrClientStopped if the Client stops.
 func (s *Stream) Recv(v interface{}) error {
 	if atomic.LoadInt32(&s.stateRecv) == 1 && len(s.chData) == 0 {
@@ -88,7 +86,7 @@ func (s *Stream) Recv(v interface{}) error {
 			return io.EOF
 		}
 		data := msg.Data()
-		err := util.BytesToValue(data, v)
+		err := BytesToValue(data, v)
 		s.cli.Handler.OnMessageDone(s.cli, msg)
 		return err
 	case <-s.cli.chClose:
@@ -101,7 +99,7 @@ func (s *Stream) RecvContext(ctx context.Context, v interface{}) error {
 	select {
 	case msg := <-s.chData:
 		data := msg.Data()
-		err := util.BytesToValue(data, v)
+		err := BytesToValue(data, v)
 		s.cli.Handler.OnMessageDone(s.cli, msg)
 		return err
 	case <-ctx.Done():
@@ -178,7 +176,7 @@ func (s *Stream) send(ctx context.Context, v interface{}, eof bool, args ...inte
 		return err
 	}
 
-	data := util.ValueToBytes(v)
+	data := ValueToBytes(v)
 	msg := s.newMessage(data, args...)
 	msg.SetStreamLocal(s.local)
 	msg.SetStreamEOF(eof)

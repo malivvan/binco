@@ -13,9 +13,6 @@ import (
 	"sync/atomic"
 	"time"
 	"unsafe"
-
-	"github.com/malivvan/binco/rpc/log"
-	"github.com/malivvan/binco/rpc/util"
 )
 
 const (
@@ -90,7 +87,7 @@ type Client struct {
 	streamRemoteMap map[uint64]*Stream
 
 	chSend  chan *Message
-	chClose chan util.Empty
+	chClose chan Empty
 	// recvDone is closed when the current generation's recvLoop returns.
 	// Restart waits on it so that the old loop's teardown never overlaps with,
 	// and clobbers, the state of the new generation.
@@ -206,7 +203,7 @@ func (c *Client) NewMessage(cmd byte, method string, v interface{}, args ...inte
 // values.
 //
 // req and rsp may be []byte, string or pointers to them, a scalar, or a value
-// with a binco stream marshaller/unmarshaller; see util.ValueToBytes. It
+// with a binco stream marshaller/unmarshaller; see ValueToBytes. It
 // returns ErrClientTimeout on timeout, or the remote error for an error
 // response.
 func (c *Client) Call(method string, req interface{}, rsp interface{}, timeout time.Duration, args ...interface{}) error {
@@ -378,7 +375,7 @@ func (c *Client) parseData(data []byte, rsp interface{}) error {
 	case *[]byte:
 		*vt = append([]byte{}, data...)
 	default:
-		return util.BytesToValue(data, rsp)
+		return BytesToValue(data, rsp)
 	}
 	return nil
 }
@@ -728,7 +725,7 @@ func (c *Client) Restart() error {
 		preConn := c.Conn
 		c.Conn = conn
 
-		c.chClose = make(chan util.Empty)
+		c.chClose = make(chan Empty)
 		c.sessionMap = make(map[uint64]*rpcSession)
 		c.asyncHandlerMap = make(map[uint64]*asyncHandler)
 		c.streamLocalMap = make(map[uint64]*Stream)
@@ -751,9 +748,9 @@ func (c *Client) Restart() error {
 		recvDone := make(chan struct{})
 		c.recvDone = recvDone
 		if c.Handler.AsyncWrite() && !c.Handler.AsyncWritev() {
-			go util.Safe(func() { c.sendLoop(chSend, chClose) })
+			go Safe(func() { c.sendLoop(chSend, chClose) })
 		}
-		go util.Safe(func() {
+		go Safe(func() {
 			defer close(recvDone)
 			c.recvLoop(chClose)
 		})
@@ -761,7 +758,7 @@ func (c *Client) Restart() error {
 		c.running = true
 		c.reconnecting = false
 
-		log.Info("%v\t[%v] Restarted to [%v]", c.Handler.LogTag(), preConn.RemoteAddr(), conn.RemoteAddr())
+		Info("%v\t[%v] Restarted to [%v]", c.Handler.LogTag(), preConn.RemoteAddr(), conn.RemoteAddr())
 	}
 
 	return nil
@@ -769,7 +766,7 @@ func (c *Client) Restart() error {
 
 // chanClosed reports whether ch has been closed. ch is a close-only signal
 // channel (never sent to), so a ready receive means it is closed.
-func chanClosed(ch chan util.Empty) bool {
+func chanClosed(ch chan Empty) bool {
 	select {
 	case <-ch:
 		return true
@@ -781,7 +778,7 @@ func chanClosed(ch chan util.Empty) bool {
 // closeChan closes ch if it is not closed yet. The caller must hold c.mux so
 // that the check-and-close is atomic between Stop and closeAndClean of the
 // same generation.
-func closeChan(ch chan util.Empty) {
+func closeChan(ch chan Empty) {
 	select {
 	case <-ch:
 	default:
@@ -807,7 +804,7 @@ func (c *Client) Stop() {
 // closeAndClean stops the generation owning chClose: it closes chClose (see
 // closeChan) and the conn, drops the queued writev messages, and calls onStop
 // and OnDisconnected.
-func (c *Client) closeAndClean(chClose chan util.Empty) {
+func (c *Client) closeAndClean(chClose chan Empty) {
 	c.mux.Lock()
 	c.running = false
 	closeChan(chClose)
@@ -970,7 +967,7 @@ func (c *Client) pushWritev(msg *Message) error {
 	c.writevMux.Unlock()
 
 	if launch {
-		go util.Safe(c.writevLoop)
+		go Safe(c.writevLoop)
 	}
 	return nil
 }
@@ -1059,7 +1056,7 @@ func (c *Client) parseResponse(msg *Message, rsp interface{}) error {
 			// case *error:
 			// 	*vt = msg.Error()
 			default:
-				return util.BytesToValue(msg.Data(), rsp)
+				return BytesToValue(msg.Data(), rsp)
 			}
 		}
 	default:
@@ -1234,9 +1231,9 @@ func (c *Client) run() {
 		// AsyncWritev takes precedence: pushWritev starts a writer on demand,
 		// so there is no sendLoop.
 		if c.Handler.AsyncWrite() && !c.Handler.AsyncWritev() {
-			go util.Safe(func() { c.sendLoop(chSend, chClose) })
+			go Safe(func() { c.sendLoop(chSend, chClose) })
 		}
-		go util.Safe(func() {
+		go Safe(func() {
 			defer close(recvDone)
 			c.recvLoop(chClose)
 		})
@@ -1257,15 +1254,15 @@ func (c *Client) initReader() {
 // pending calls and Streams and reconnects, stopping once the attempts run
 // out. The loop exits once chClose is closed; checking its own chClose rather
 // than c.running keeps it from resuming after a Restart sets running again.
-func (c *Client) recvLoop(chClose chan util.Empty) {
+func (c *Client) recvLoop(chClose chan Empty) {
 	var (
 		err  error
 		msg  *Message
 		addr = c.Conn.RemoteAddr().String()
 	)
 
-	log.Debug("%v\t%v\trecvLoop start", c.Handler.LogTag(), addr)
-	defer log.Debug("%v\t%v\trecvLoop stop", c.Handler.LogTag(), addr)
+	Debug("%v\t%v\trecvLoop start", c.Handler.LogTag(), addr)
+	defer Debug("%v\t%v\trecvLoop stop", c.Handler.LogTag(), addr)
 
 	// Every exit stops this generation, including when chClose was closed
 	// before the loop started or while a message was being handled, so that
@@ -1276,7 +1273,7 @@ func (c *Client) recvLoop(chClose chan util.Empty) {
 		for !chanClosed(chClose) {
 			msg, err = c.Handler.Recv(c)
 			if err != nil {
-				log.Error("%v\t%v\tDisconnected: %v", c.Handler.LogTag(), addr, err)
+				Error("%v\t%v\tDisconnected: %v", c.Handler.LogTag(), addr, err)
 				return
 			}
 			c.Handler.OnMessage(c, msg)
@@ -1289,7 +1286,7 @@ func (c *Client) recvLoop(chClose chan util.Empty) {
 			for {
 				msg, err = c.Handler.Recv(c)
 				if err != nil {
-					log.Error("%v\t%v\tDisconnected: %v", c.Handler.LogTag(), addr, err)
+					Error("%v\t%v\tDisconnected: %v", c.Handler.LogTag(), addr, err)
 					break
 				}
 				c.Handler.OnMessage(c, msg)
@@ -1303,11 +1300,11 @@ func (c *Client) recvLoop(chClose chan util.Empty) {
 			c.clearStream()
 
 			// if c.running {
-			// 	log.Info("%v\t%v\tReconnect Start", c.Handler.LogTag(), addr)
+			// 	Info("%v\t%v\tReconnect Start", c.Handler.LogTag(), addr)
 			// }
 			maxReconnectTimes := c.Handler.MaxReconnectTimes()
 			for i := 0; !chanClosed(chClose) && ((maxReconnectTimes <= 0) || (i < maxReconnectTimes)); i++ {
-				log.Info("%v\t%v\tReconnect Trying %v", c.Handler.LogTag(), addr, i)
+				Info("%v\t%v\tReconnect Trying %v", c.Handler.LogTag(), addr, i)
 				conn, err := c.Dialer()
 				info := &ReconnectInfo{
 					Times:    i + 1,
@@ -1323,7 +1320,7 @@ func (c *Client) recvLoop(chClose chan util.Empty) {
 
 					c.reconnecting = false
 
-					log.Info("%v\t%v\tReconnected", c.Handler.LogTag(), addr)
+					Info("%v\t%v\tReconnected", c.Handler.LogTag(), addr)
 
 					// Called synchronously before OnConnected; c.Conn is
 					// already the new conn here.
@@ -1334,7 +1331,7 @@ func (c *Client) recvLoop(chClose chan util.Empty) {
 					goto RECV
 				}
 
-				log.Info("%v\t%v\tReconnect Failed %v: %v", c.Handler.LogTag(), addr, i, err)
+				Info("%v\t%v\tReconnect Failed %v: %v", c.Handler.LogTag(), addr, i, err)
 				c.Handler.OnReconnect(c, info)
 
 				time.Sleep(time.Second)
@@ -1348,10 +1345,10 @@ func (c *Client) recvLoop(chClose chan util.Empty) {
 // sendLoop sends messages from chSend for one generation until chClose is
 // closed, then drains the remaining ones. Working on its own channels keeps a
 // superseded loop from competing with the one a Restart starts.
-func (c *Client) sendLoop(chSend chan *Message, chClose chan util.Empty) {
+func (c *Client) sendLoop(chSend chan *Message, chClose chan Empty) {
 	addr := c.Conn.RemoteAddr().String()
-	log.Debug("%v\t%v\tsendLoop start", c.Handler.LogTag(), addr)
-	defer log.Debug("%v\t%v\tsendLoop stop", c.Handler.LogTag(), addr)
+	Debug("%v\t%v\tsendLoop start", c.Handler.LogTag(), addr)
+	defer Debug("%v\t%v\tsendLoop stop", c.Handler.LogTag(), addr)
 
 	if c.Handler.BatchSend() {
 		c.batchSendLoop(chSend, chClose)
@@ -1362,7 +1359,7 @@ func (c *Client) sendLoop(chSend chan *Message, chClose chan util.Empty) {
 
 // normalSendLoop writes queued messages one by one. While reconnecting, they
 // are dropped.
-func (c *Client) normalSendLoop(chSend chan *Message, chClose chan util.Empty) {
+func (c *Client) normalSendLoop(chSend chan *Message, chClose chan Empty) {
 	var msg *Message
 	var coders []MessageCoder
 	for {
@@ -1396,7 +1393,7 @@ func (c *Client) normalSendLoop(chSend chan *Message, chClose chan util.Empty) {
 
 // batchSendLoop is like normalSendLoop, but merges the messages already
 // queued into one write while the buffer is under SendBufferSize.
-func (c *Client) batchSendLoop(chSend chan *Message, chClose chan util.Empty) {
+func (c *Client) batchSendLoop(chSend chan *Message, chClose chan Empty) {
 	var msg *Message
 	var chLen int
 	var coders []MessageCoder
@@ -1462,14 +1459,14 @@ func (c *Client) batchSendLoop(chSend chan *Message, chClose chan util.Empty) {
 // newClientWithConn creates and starts a server-role Client for an accepted
 // conn. onStop is called when it stops.
 func newClientWithConn(conn net.Conn, handler Handler, onStop func(*Client)) *Client {
-	log.Info("%v\t%v\tConnected", handler.LogTag(), conn.RemoteAddr())
+	Info("%v\t%v\tConnected", handler.LogTag(), conn.RemoteAddr())
 
 	c := &Client{
 		seq:             1,
 		Conn:            conn,
 		Handler:         handler,
 		Head:            make([]byte, 4),
-		chClose:         make(chan util.Empty),
+		chClose:         make(chan Empty),
 		sessionMap:      make(map[uint64]*rpcSession),
 		asyncHandlerMap: make(map[uint64]*asyncHandler),
 		streamLocalMap:  make(map[uint64]*Stream),
@@ -1510,7 +1507,7 @@ func NewClient(dialer DialerFunc, args ...interface{}) (*Client, error) {
 		Handler:         handler,
 		Dialer:          dialer,
 		Head:            make([]byte, 4),
-		chClose:         make(chan util.Empty),
+		chClose:         make(chan Empty),
 		sessionMap:      make(map[uint64]*rpcSession),
 		asyncHandlerMap: make(map[uint64]*asyncHandler),
 		streamLocalMap:  make(map[uint64]*Stream),
@@ -1522,7 +1519,7 @@ func NewClient(dialer DialerFunc, args ...interface{}) (*Client, error) {
 
 	c.run()
 
-	log.Info("%v\t%v\tConnected", c.Handler.LogTag(), conn.RemoteAddr())
+	Info("%v\t%v\tConnected", c.Handler.LogTag(), conn.RemoteAddr())
 
 	return c, nil
 }
