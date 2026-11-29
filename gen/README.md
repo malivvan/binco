@@ -5,13 +5,7 @@ The generator turns a Go type into a `binco.Serializer[T]` and the
 generation time; the emitted code has no reflection and no run-time type
 lookups.
 
-## 7. Code generation
-
-`binco/gen` writes the serializer code you would otherwise write by hand. It
-inspects types through reflection **once**, at generation time; the generated
-code contains no reflection.
-
-### 7.1 Getting started
+## Getting started
 
 The generator inspects types through `reflect` and writes the serializers you
 would write by hand, for the buffer API or (with `GeneratorConfig.Stream`) for the
@@ -228,9 +222,9 @@ to.
 
 Naming: the serializer variable is `<Type>Binco` and its type is the
 lower-case `<type>Binco`. Use `GeneratorConfig.SerializerNames` to change it
-(see [Serialization options](../README.md#75-serialization-options)).
+(see [Serialization options](#serialization-options)).
 
-### 7.2 Generator configuration
+## Generator configuration
 
 ```go
 cfg := gen.GeneratorConfig{
@@ -278,7 +272,7 @@ expressions, an unexported field of a foreign struct and two types that would be
 generated under the same name are all reported when the type is added, not as a
 compile error inside the output.
 
-### 7.3 Generator methods
+## Generator methods
 
 ```go
 g.AddDefinedType(t reflect.Type, conf gen.TypeConfig) error
@@ -326,7 +320,7 @@ type Timestamp time.Time
 g.AddStruct(reflect.TypeFor[Timestamp](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{Unit: gen.TimeUnitMilli}})
 ```
 
-### 7.4 Generated code and naming
+## Generated code and naming
 
 For each added type the generator writes:
 
@@ -357,7 +351,7 @@ so tooling treats it as generated. Anonymous codecs (the serializer of a
 `[]Item` field, for example) are declared once in a single `var (...)` block at
 the top of the file.
 
-### 7.5 Serialization options
+## Serialization options
 
 Options are fields of a type config (`gen.TypeConfig`) and, per field, of
 `gen.FieldConfig`.
@@ -589,19 +583,19 @@ string of 100 characters: accepted, "aaaaaaaa"…
 ```
 
 
-### 7.6 Interfaces
+## Interfaces
 
 The generator does not emit codecs for interface declarations. An interface
 field has no single runtime encoding; add a concrete tag field and dispatch in
 application code instead.
 
-### 7.7 Versioned types
+## Versioned types
 
 The generator does not emit versioned dispatchers. Model a version as a field
 and generate one serializer per version, or keep separate message types and
 select the codec from the version field.
 
-### 7.8 Multi-package and cross-package generation
+## Multi-package and cross-package generation
 
 By default the generator assumes that `bar.Bar`'s serializer lives in package
 `bar` and is called `BarBinco`. If it lives elsewhere, say so:
@@ -620,7 +614,7 @@ block is built from the packages of every type the generator resolved, so a
 validator or migration expression, since no type refers to it. Unused imports are
 pruned and the result is gofmt-formatted.
 
-### 7.9 Stream mode
+## Stream mode
 
 `GeneratorConfig.Stream` changes the signatures:
 
@@ -637,7 +631,7 @@ else mirrors the buffer codecs. A stream codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per
 package.
 
-### 7.10 Workflow and troubleshooting
+## Workflow and troubleshooting
 
 **Recommended workflow**
 

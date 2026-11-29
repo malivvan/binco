@@ -524,17 +524,10 @@ func NormalizeOutput(s string) string {
 }
 
 var notStandalone = map[string]string{
-	"6.3 Structs by hand#2":                  "uses Foo/FooSerializer defined in preceding snippets",
-	"6.5 Collections#0":                      "the block is an expression fragment wrapped in main by the README",
-	"6.5 Collections#2":                      "the block is an expression fragment wrapped in main by the README",
-	"6.5 Collections#4":                      "the block is an expression fragment wrapped in main by the README",
-	"6.7 Shared pointers and identity#3":     "uses the Person type defined in a preceding snippet",
-	"6.8 Cycles linked lists trees graphs#3": "uses LinkedList defined in a preceding snippet",
-	"6.8 Cycles linked lists trees graphs#9": "uses NewGraph defined in a preceding snippet",
-	"7.1 Getting started#2":                  "one file of a multi-file example",
-	"7.1 Getting started#4":                  "one file of a multi-file example",
-	"7.5 Serialization options#3":            "one file of a multi-file example",
-	"7.5 Serialization options#5":            "one file of a multi-file example",
+	"Getting started#2":       "one file of a multi-file example",
+	"Getting started#4":       "one file of a multi-file example",
+	"Serialization options#3": "one file of a multi-file example",
+	"Serialization options#5": "one file of a multi-file example",
 }
 
 // runDocCheck reports every README/AGENTS inconsistency.

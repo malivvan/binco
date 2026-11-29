@@ -6,7 +6,8 @@ Working notes for anyone - human or coding agent - changing `binco`.
 use each package. This file is the other half: how the repository is built, what
 it promises, where a change belongs, and how to verify it.
 
-The stream format in README §13 is frozen per major series. Move documentation,
+The stream format in [pkg/stream/README.md](./pkg/stream/README.md) is frozen
+per major series. Move documentation,
 tests and generated files with any change.
 
 ## Start here
@@ -110,8 +111,11 @@ and the `CLI matrix` job fails when the two lists differ.
 
 Each large subpackage has its own guide next to the code: [gen/README.md](./gen/README.md)
 for code generation, [cmd/README.md](./cmd/README.md) for the CLI and
-[rpc/README.md](./rpc/README.md) for the RPC framework. The root README is the
-overview and links to them.
+[rpc/README.md](./rpc/README.md) for the RPC framework. The codec packages under
+`pkg/` carry their own guides too: [pkg/varint](./pkg/varint/README.md),
+[pkg/scalar](./pkg/scalar/README.md), [pkg/values](./pkg/values/README.md) and
+[pkg/stream](./pkg/stream/README.md). The root README is the overview and links
+to them.
 
 ### The two trees
 
@@ -310,7 +314,8 @@ Rules:
 
 ## 6. Stream format and compatibility
 
-The format is specified in README §13. Repository-side rules:
+The format is specified in [pkg/stream/README.md](./pkg/stream/README.md).
+Repository-side rules:
 
 * **The bytes are the contract.** `codec_test.go` (`TestGoldenVectors`) and
   `pkg/stream/golden_test.go` pin the primitive encodings and the cross-tree parity.
@@ -412,8 +417,8 @@ tag field and dispatch in application code.
 4. Tests: round trip, boundaries, truncation (`ErrTruncated`), short output
    (`ErrBufferTooSmall`), `Skip` agreement, and a golden vector. Add the value to
    `pkg/stream/golden_test.go` when it belongs to a family that crosses trees.
-5. Docs: a package guide entry in the README, and a sentence here if it introduces
-   a new mechanism.
+5. Docs: a package guide entry in the package README under `pkg/`, and a
+   sentence here if it introduces a new mechanism.
 
 ### A new validator or config
 
@@ -535,11 +540,10 @@ coverage exception.
 
 ## 10. Examples
 
-Every task guide in README §6 is a complete, copyable program - the full source,
-the bytes it prints and its expected output - and the generator guides in §7 add
-the generator program and the generated file. There is no examples directory to
-keep in sync: an example that is not in the README does not exist, so it cannot
-drift.
+The runnable examples live in README.md and `gen/README.md`; `make examples`
+compiles and runs them. Package-specific reference examples live in the README
+next to their package under `pkg/`. There is no examples directory to keep in
+sync: a program that is not in a README does not exist, so it cannot drift.
 
 ## 11. Style
 

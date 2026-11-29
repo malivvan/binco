@@ -1,13 +1,12 @@
 # binco [![Go Reference](https://pkg.go.dev/badge/github.com/malivvan/binco.svg)](https://pkg.go.dev/github.com/malivvan/binco) [![Release](https://img.shields.io/github/v/release/malivvan/binco.svg?sort=semver)](https://github.com/malivvan/binco/releases/latest) [![CI](https://github.com/malivvan/binco/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/malivvan/binco/actions/workflows/ci.yml) [![codecov](https://codecov.io/gh/malivvan/binco/branch/master/graph/badge.svg)](https://codecov.io/gh/malivvan/binco) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-`binco` - short for **bin**ary **co**dec - is a fast and efficient binary encoding for golang:
-codecs for every built-in type, a zero-copy fast path, pointer mapping for
-graphs, a stream API, and a code
+`binco` is a binary serialization toolkit for Go: codecs for every built-in
+type, a zero-copy fast path, pointer identity for graphs, a stream API, and a
 generator that writes serializers for your own types.
 
-The format is schema-driven. Sender and receiver share the same type definitions,
-so a payload carries values only - no field names, no type tags, no alignment
-padding. Everything the receiver needs is in the code, not in the bytes:
+The format is schema-driven. Sender and receiver share the same Go types, so a
+payload carries values only - no field names, no type tags, no alignment
+padding:
 
 ```go
 type Foo struct {
@@ -19,366 +18,199 @@ type Foo struct {
 Foo{A: 300, B: true, C: "hi"}    ->    [216 4 1 2 104 105]
 ```
 
-That is the whole idea. The [Getting started](#getting-started) table maps a task to the
-section that answers it; [`AGENTS.md`](./AGENTS.md) covers the architecture,
-conventions and commands if you are changing the library itself.
-
-## Install the CLI
-
-The `binco` CLI applies the code generator to your packages. It is the
-main package `./cmd` of this module:
-
-```bash
-go install github.com/malivvan/binco/cmd@latest
-```
-
-Releases publish the uncompressed binary for each target in the CLI matrix next
-to `checksums.txt`. See [cmd/README.md](cmd/README.md) for the flags, the
-release matrix and the read-only modes.
-## Getting started
-
-| Goal | Where to look |
-|------|---------------|
-| Encode and decode your first value | [Quick start](#3-quick-start) |
-| Choose an encoding for a field | [Choosing codecs](#5-choosing-codecs) |
-| Write or generate a codec for a struct | [Structs by hand](#63-structs-by-hand), [Code generation](#7-code-generation) |
-| Send values over a connection | [Stream protocols](#611-stream-protocols) |
-| Decode untrusted input safely | [Validating untrusted input](#612-validating-untrusted-input), [Correctness guarantees and security](#11-correctness-guarantees-and-security) |
-| Look up an error, a symbol or the bytes | [Error reference](#10-error-reference), [Package guide](#8-package-guide), [The stream format](#13-the-stream-format) |
-| Change the library itself | [AGENTS.md](./AGENTS.md) |
-
-Subpackage guides: [rpc](rpc/README.md) - bidirectional RPC on binco streams; [gen](gen/README.md) - the code generator; [cmd](cmd/README.md) - the CLI.
+Three usage paths are documented in this order: the [CLI](#2-cli), the
+[code generator](#3-code-generation), and the [packages](#4-packages). Each
+large package has its own guide next to its code; this README is the overview
+and the entry point.
 
 ## Contents
 
-**Getting started**
+* [Install](#1-install)
+* [CLI](#2-cli)
+  * [Install and run](#21-install-and-run)
+  * [Directives and flags](#22-directives-and-flags)
+  * [Read-only modes](#23-read-only-modes)
+* [Code generation](#3-code-generation)
+  * [Generator setup](#31-generator-setup)
+  * [Generated code](#32-generated-code)
+  * [Modes and options](#33-modes-and-options)
+* [Packages](#4-packages)
+  * [binco](#41-binco)
+  * [varint](#42-varint)
+  * [scalar](#43-scalar)
+  * [values](#44-values)
+  * [stream](#45-stream)
+  * [rpc](#46-rpc)
+* [Getting started](#5-getting-started)
+  * [A number](#51-a-number)
+  * [Where to go next](#52-where-to-go-next)
+* [Errors and limits](#6-errors-and-limits)
+* [FAQ](#7-faq)
+* [Working on binco](#8-working-on-binco)
 
-* [Why binco](#1-why-binco)
-* [Install and requirements](#2-install-and-requirements)
-* [Quick start](#3-quick-start)
-  * [A number](#31-a-number)
-  * [A string](#32-a-string)
-  * [A struct by hand](#33-a-struct-by-hand)
-  * [The same struct from the generator](#34-the-same-struct-from-the-generator)
-  * [Over a stream](#35-over-a-stream)
-* [Core concepts](#4-core-concepts)
-  * [Codecs](#41-codecs)
-  * [Buffers and streams](#42-buffers-and-streams)
-  * [The schema is the contract](#43-the-schema-is-the-contract)
-  * [Errors and panics](#44-errors-and-panics)
-  * [Sizes skipping and the exactly-N-bytes invariant](#45-sizes-skipping-and-the-exactly-n-bytes-invariant)
-* [Choosing codecs](#5-choosing-codecs)
-
-**Task guides**
-
-* [Use cases](#6-use-cases)
-  * [Numbers and enums](#61-numbers-and-enums)
-  * [Strings and byte blobs](#62-strings-and-byte-blobs)
-  * [Structs by hand](#63-structs-by-hand)
-  * [Structs from the generator](#64-structs-from-the-generator)
-  * [Collections](#65-collections)
-  * [Optional fields and nil](#66-optional-fields-and-nil)
-  * [Shared pointers and identity](#67-shared-pointers-and-identity)
-  * [Cycles linked lists trees graphs](#68-cycles-linked-lists-trees-graphs)
-  * [Runtime polymorphism](#69-runtime-polymorphism)
-  * [Version fields](#610-version-fields)
-  * [Stream protocols](#611-stream-protocols)
-  * [Validating untrusted input](#612-validating-untrusted-input)
-  * [Partial decoding and out-of-order reads](#613-partial-decoding-and-out-of-order-reads)
-  * [Zero-copy hot paths](#614-zero-copy-hot-paths)
-  * [Custom codecs](#615-custom-codecs)
-  * [Composition recursion and generics](#616-composition-recursion-and-generics)
-  * [Zero-allocation encoding](#617-zero-allocation-encoding)
-  * [Concurrency](#618-concurrency)
-  * [Testing your codecs](#619-testing-your-codecs)
-  * [Interoperability](#620-interoperability)
-* [Code generation](#7-code-generation)
-
-**Reference**
-
-* [Package guide](#8-package-guide)
-  * [binco](#81-binco)
-  * [varint](#82-varint)
-  * [scalar](#83-scalar)
-  * [values](#84-values)
-  * [stream](#85-stream)
-  * [rpc](#86-rpc)
-* [Cheat sheet](#9-cheat-sheet)
-* [Error reference](#10-error-reference)
-* [Correctness guarantees and security](#11-correctness-guarantees-and-security)
-* [Performance guide](#12-performance-guide)
-* [The stream format](#13-the-stream-format)
-  * [Anatomy of a payload](#131-anatomy-of-a-payload)
-  * [Booleans and bytes](#132-booleans-and-bytes)
-  * [Varint](#133-varint)
-  * [Fixed width](#134-fixed-width)
-  * [Strings and byte slices](#135-strings-and-byte-slices)
-  * [Slices and arrays](#136-slices-and-arrays)
-  * [Maps](#137-maps)
-  * [Pointers](#138-pointers)
-  * [Time](#139-time)
-  * [A payload dissected](#1310-a-payload-dissected)
-  * [Compatibility rules](#1311-compatibility-rules)
-
-**Operating it**
-
-* [FAQ](#14-faq)
-* [Working on binco](#15-working-on-binco)
-
-## 1. Why binco
-
-### Small payloads by construction
-
-There is no per-field metadata, so a payload costs exactly its values. You pick
-per field whether a number uses a variable-length encoding that saves space or a
-fixed-width one that is faster. The struct above occupies six bytes, and none of
-them is metadata.
-
-### Fast paths, chosen at compile time
-
-Every encoding decision is static: which codec, which width, which length
-prefix. The generator inlines the structure of a type, and the zero-copy codecs
-(`values.StringView`, `values.ByteSliceView`) avoid copies for strings and byte
-slices while keeping scalar work branch-free. Nothing on the hot path uses
-reflection, unasked-for interfaces or map lookups.
-
-### Zero allocations when you want them
-
-`Size` reports the exact number of bytes a value needs and `Marshal` writes into
-a buffer you own, so a steady-state encoder can reuse one buffer and allocate
-nothing. `binco.Encode` is the convenient version that allocates for you.
-
-### Complete coverage of Go's type system
-
-Numbers of every width, `bool`, `byte`, `complex64`/`complex128`, `string`,
-`[]byte`, arrays, slices, maps, pointers, `time.Time`, defined types, interfaces
-and several versions of one type - in memory and over streams, with validation,
-skipping, schema envelopes and optional zero-copy decoding. `uintptr`,
-`chan`, `func` and `unsafe.Pointer` are intentionally unsupported: they do not
-describe cross-platform data.
-
-### Predictable on the stream
-
-The format is documented below byte by byte. Buffer and stream codecs emit
-identical bytes, the zero-copy codecs are byte-compatible with the non-unsafe
-ones, and generation is reproducible for the same inputs and version, so two
-processes using different codec families still interoperate.
-
-### What binco does not do
-
-* **No schema evolution magic.** The schema lives in your code, so changing it
-  is a code change under the usual compatibility rules
-  ([Compatibility rules](#1311-compatibility-rules)).
-* **No framing.** A payload has no overall length prefix or delimiter; add
-  framing at the protocol layer. A tag field can dispatch heterogeneous
-  values but does not delimit an unknown payload
-  ([Stream protocols](#611-stream-protocols)).
-* **No reflection at run time.** Reflection exists only in the code generator.
-* **No canonical map order by default.** A Go map iterates in a random order, so
-  encoding one is not deterministic. `values.NewSortedMapSerializer` writes the
-  entries sorted by their encoded key bytes when the bytes must be reproducible
-  ([Collections](#65-collections)).
-
-
-## 2. Install and requirements
+## 1. Install
 
 ```bash
 go get github.com/malivvan/binco@latest
 ```
 
-The stream format in [The stream format](#13-the-stream-format) is frozen per
-major series. Release
-notes are on [GitHub](https://github.com/malivvan/binco/releases).
-
 * Go 1.27.3 or newer.
-* **No third-party dependencies.** `go.mod` requires nothing and there is no
-  `vendor/`. `make deps-check` verifies the module files and that the runtime
-  packages stay stdlib-only. The CLI (`./cmd`) is part of the same module, so one
-  build covers both. The generator's import fixing and path validation are local
-  implementations in `gen` that replace `golang.org/x/tools` and
-  `golang.org/x/mod` (see [`AGENTS.md`](./AGENTS.md)).
+* **No third-party dependencies.** `go.mod` requires nothing, there is no
+  `vendor/`, and the CLI is the main package `./cmd` of the same module.
+  `make deps-check` and `GOPROXY=off go build ./...` enforce it.
 
-Add the import you need:
+The library lives at the module root and under `pkg/`:
 
 ```go
 import (
-	"github.com/malivvan/binco"         // core: interfaces, helpers, errors
-	"github.com/malivvan/binco/pkg/varint" // variable-length numbers
-	"github.com/malivvan/binco/pkg/scalar" // fixed-width numbers and time
-	"github.com/malivvan/binco/pkg/values" // bool, string, []byte, pointers, containers, arrays
+	"github.com/malivvan/binco"              // contract, errors, helpers
+	"github.com/malivvan/binco/pkg/varint"   // variable-length numbers
+	"github.com/malivvan/binco/pkg/scalar"   // fixed-width numbers and time
+	"github.com/malivvan/binco/pkg/values"   // bool, text, containers, pointers
 	"github.com/malivvan/binco/pkg/stream"   // stream API
 )
+
+import "github.com/malivvan/binco/rpc"       // bidirectional RPC
 ```
 
+The stream format is frozen per major series. Release notes are on
+[GitHub](https://github.com/malivvan/binco/releases).
 
-## 3. Quick start
+## 2. CLI
 
-### 3.1 A number
+### 2.1 Install and run
 
-```go
-package main
+```bash
+go install github.com/malivvan/binco/cmd@latest
 
-import (
-	"fmt"
-
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-func main() {
-	num := 100
-
-	// 1. Ask for the exact size, then encode into a buffer you own.
-	bs := make([]byte, varint.Int.Size(num))
-	n := varint.Int.Marshal(num, bs)
-	fmt.Println(n, bs) // 2 [200 1]
-
-	// 2. Decode it back.
-	got, n, err := varint.Int.Unmarshal(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println(got, n) // 100 2
-
-	// 3. Advance over it without decoding.
-	n, err = varint.Int.Skip(bs)
-	fmt.Println(n, err) // 2 <nil>
-}
+binco .              # current directory (the default)
+binco ./...          # every package in the module
+binco ./pkg/people   # one package
 ```
 
-### 3.2 A string
+Every release publishes an uncompressed binary per CLI target next to
+`checksums.txt`. From a checkout, `make cli-build` builds `./binco` instead.
+The full command reference is in [cmd/README.md](cmd/README.md).
 
-```go
-import "github.com/malivvan/binco/pkg/values"
+The CLI reads `//binco:` comments, renders a small generator program, runs it,
+and writes `binco.gen.go` next to each package. It is the fastest path for a
+project that already uses directives; a manual generator program is covered in
+[Code generation](#3-code-generation).
 
-bs := binco.Encode(values.String, "hello world")   // [11 104 101 ... 100]
-text, err := binco.Decode(values.String, bs)        // "hello world"
-```
+### 2.2 Directives and flags
 
-`binco.Encode` allocates the exact buffer and returns it; `binco.Decode` returns
-the value and the error. Use them when convenience matters more than buffer
-reuse.
+A directive is a line comment starting with `binco:`; both `//binco:` and
+`// binco:` work. Its payload is a `;`-separated list of bare flags and
+`key=value` settings, and consecutive directive lines in one comment group are
+joined. A package or type directive applies to the declaration immediately
+below it; a field directive is a trailing comment on the field line.
 
-### 3.3 A struct by hand
+| Flag | Meaning |
+|------|---------|
+| `-o`, `-output` | output file name per package (default `binco.gen.go`) |
+| `-verbose` | show debug events |
+| `-debug` | keep the temporary generator program and continue after failures |
+| `-dry-run` | scan, render and validate, but write nothing |
+| `-check` | fail when a generated file is stale or missing |
+| `-scan` | audit packages for encodings binco could replace |
+| `-version`, `-h` | version and usage |
 
-A codec for a struct is the concatenation of its fields' codecs, in declaration
-order. For
+The flags also accept the GNU double-dash spelling. The accepted package,
+type and field keys, their values and the directive examples are documented in
+[cmd/README.md](cmd/README.md#command-reference).
 
-```go
-type Person struct {
-	Name string
-	Age  int
-	Tags []string
-}
-```
+### 2.3 Read-only modes
 
-the core of the codec is:
+`-dry-run`, `-check` and `-scan` never modify a package: they write no generated
+file, no failure diagnostic and no kept generator, even with `-debug`. They
+resolve packages with `-mod=readonly`, so `go.mod` stays untouched.
 
-```go
-var tagsSerializer = values.NewSliceSerializer(values.String, nil)
+`binco -scan ./...` reports imports and selector uses of JSON, gob, XML, CSV,
+ASN.1, YAML, MessagePack, CBOR, protobuf, Thrift, Avro and BSON. A finding is
+evidence to review, not an automatic rewrite: JSON and similar formats usually
+stay at external interfaces, while binco fits internal payloads.
 
-func (PersonCodec) Marshal(v Person, bs []byte) (n int) {
-	n = values.String.Marshal(v.Name, bs)
-	n += varint.Int.Marshal(v.Age, bs[n:])
-	return n + tagsSerializer.Marshal(v.Tags, bs[n:])
-}
+## 3. Code generation
 
-func (PersonCodec) Unmarshal(bs []byte) (v Person, n int, err error) {
-	v.Name, n, err = values.String.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Age, n1, err = varint.Int.Unmarshal(bs[n:])
-	n += n1
-	if err != nil {
-		return
-	}
-	v.Tags, n1, err = tagsSerializer.Unmarshal(bs[n:])
-	n += n1
-	return
-}
-```
+### 3.1 Generator setup
 
-`Size` sums the field sizes, and `Skip` advances exactly as `Unmarshal` reads.
-The pattern is always the same: encode field by field into `bs[n:]`, decode
-field by field from `bs[n:]`, and accumulate `n`. The complete program, with all
-four methods and a runnable `main`, is in
-[Structs by hand](#63-structs-by-hand).
-
-### 3.4 The same struct from the generator
-
-Writing that by hand does not scale. Add a directive to the file that declares
-the type:
+Add the directive to the file that declares the types:
 
 ```go
 //go:generate go run ./gen
 ```
 
-and a small generator program:
+and write a generator program that names the types explicitly:
 
 ```go
-// gen/main.go
-g, err := gen.NewGenerator(&genGeneratorConfig{PkgPath: "example.com/app"})
+g, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: "example.com/app/pkg"})
 if err != nil {
 	log.Fatal(err)
 }
-if err = g.AddStruct(reflect.TypeFor[app.Person](), gen.StructConfig{}); err != nil {
+if err := g.AddDefinedType(reflect.TypeFor[pkg.Int](), gen.TypeConfig{}); err != nil {
 	log.Fatal(err)
 }
-bs, err := g.Generate()
+if err := g.AddStruct(reflect.TypeFor[pkg.Foo[pkg.Int]](), gen.StructConfig{}); err != nil {
+	log.Fatal(err)
+}
+src, err := g.Generate()
 if err != nil {
 	log.Fatal(err)
 }
-if err = os.WriteFile("person_binco.gen.go", bs, 0o644); err != nil {
+if err := os.WriteFile("pkg/binco.gen.go", src, 0o644); err != nil {
 	log.Fatal(err)
 }
 ```
 
-`go generate` now produces `PersonBinco`, a `binco.Serializer[Person]` with the
-same behaviour as the hand-written codec. The complete program - types,
-generator, generated file and the code that uses it - is in
-[Getting started](gen/README.md#71-getting-started); the options are in
-[Generator configuration](gen/README.md#72-generator-configuration).
+`gen` supports structs, defined types, containers, pointers, generics,
+interfaces and versioned types. The complete setup, including the multi-file
+layout and the generated code, is in
+[gen/README.md](gen/README.md#getting-started).
 
-### 3.5 Over a stream
+### 3.2 Generated code
 
-```go
-import (
-	"github.com/malivvan/binco/pkg/stream"
-	svalues "github.com/malivvan/binco/pkg/stream/values"
-)
+For a type `Person`, the generator writes `PersonBinco`, a
+`binco.Serializer[Person]` with `Marshal`, `Unmarshal`, `Size` and `Skip`, plus
+the `MarshalBinco`/`SizeBinco` methods that make the value self-marshalling. A
+`SchemaFingerprint` constant captures the field names and types in declaration
+order.
 
-// Writing.
-if _, err := stream.Encode(svalues.String, conn, "hello"); err != nil {
-	return err
-}
+The generated file is ordinary Go source with no reflection and no run-time
+type lookups. `go generate` is the normal way to refresh it; `binco -check` is
+the CI-friendly way to detect a stale file.
 
-// Reading.
-msg, n, err := stream.Decode(svalues.String, conn)
-```
+### 3.3 Modes and options
 
-`stream.Encode` and `stream.Decode` accept any `io.Writer`/`io.Reader`.
-`Encode` buffers through a pooled `bufio.Writer`; `Decode` reads exactly the
-bytes it needs and never reads ahead, so it cannot swallow the next message of a
-shared stream. For a long-lived stream use `stream.NewEncoder` and
-`stream.NewDecoder`, which own one buffer each, or pass your own
-`*bufio.Writer`/`*bufio.Reader`.
+| Mode | Numbers | Strings / byte slices |
+|------|---------|-----------------------|
+| safe (default) | `varint` for `int`/`int16`+, `scalar` for `int8`/`uint8` | copying codecs |
+| `ModeUnsafe` | `scalar` | zero-copy views |
+| `ModeHybrid` | `scalar` | `[]byte` views, strings copy |
 
-**Where to go next**
+`GeneratorConfig.Stream` emits the stream twin instead of the buffer codecs.
+Per-type and per-field options select numeric encodings, length codecs, time
+units, validators and serializer names. The full option reference, interfaces,
+versioned types, multi-package generation and troubleshooting live in
+[gen/README.md](gen/README.md).
 
-* [Core concepts](#4-core-concepts) - the four invariants every codec keeps and
-  the error/panic contract.
-* [Choosing codecs](#5-choosing-codecs) - varint, fixed width or zero-copy.
-* [Use cases](#6-use-cases) - a recipe for each kind of data.
-* [Code generation](#7-code-generation) - let the generator write the codecs.
-* [Cheat sheet](#9-cheat-sheet) - the whole API on one screen.
+## 4. Packages
 
+The root package holds the contract and the shared helpers. The codec packages
+live under `pkg/`, and the RPC framework is the separate `rpc` package. Each one
+has its own guide:
 
-## 4. Core concepts
+| Package | Guide | Role |
+|---------|-------|------|
+| `binco` | this section | contract, errors, validators, pointer maps |
+| `pkg/varint` | [README](pkg/varint/README.md) | LEB128 / ZigZag numbers and lengths |
+| `pkg/scalar` | [README](pkg/scalar/README.md) | fixed-width numbers and timestamps |
+| `pkg/values` | [README](pkg/values/README.md) | bools, text, containers, pointers |
+| `pkg/stream` | [README](pkg/stream/README.md) | the stream form of every codec |
+| `rpc` | [README](rpc/README.md) | bidirectional RPC on binco streams |
 
-### 4.1 Codecs
+### 4.1 binco
 
-Everything in the module is a codec implementing one interface:
+The root package defines the contract every codec implements:
 
 ```go
 type Serializer[T any] interface {
@@ -389,2765 +221,111 @@ type Serializer[T any] interface {
 }
 ```
 
-* `Marshal` fills `bs` and returns the number of bytes written. It panics with
-  `binco.ErrBufferTooSmall` when `bs` is too small - a caller bug, not a data
-  error.
-* `Unmarshal` parses one value and never reads past it, so the rest of the
-  buffer can be decoded by the next codec.
-* `Size` returns exactly the number of bytes `Marshal` will write.
-* `Skip` advances over a value without building it.
+`Marshal` writes into a caller-owned buffer and panics with
+`binco.ErrBufferTooSmall` when it is short. `Unmarshal` consumes exactly the
+value's bytes; `Size` is exact; `Skip` applies the same checks as `Unmarshal`
+without building the value. `binco.Encode` and `binco.Decode` are the
+allocating convenience wrappers, and `binco.DecodeExact` rejects trailing
+bytes.
 
-Codecs are values, not functions with hidden state. The exported ones are
-package-level variables (`varint.Int`, `values.String`, `scalar.Uint64`,
-`scalar.Int32`, ...) and constructors (`values.NewSliceSerializer`, `values.NewPointerSerializer`,
-`values.NewPointerSerializer`, ...). Because the interface is generic, codecs combine: a
-slice codec takes an element codec, and a map codec takes a key and a value
-codec.
+The root package also provides:
+
+* `binco.Marshaller` (`MarshalBinco`/`SizeBinco`) for self-marshalling types;
+* `binco.Validator[T]` and `binco.ValidatorFn[T]` for length and element checks;
+* `binco.FixedWidthOf` for the bulk slice fast path;
+* `binco.PointerMap` and `binco.ReversePointerMap` for pointer identity;
+* `binco.NewSchemaSerializer` for an opt-in schema fingerprint envelope;
+* the error values listed in [Error reference](#6-errors-and-limits).
+
+### 4.2 varint
+
+Variable-length numbers: LEB128, ZigZag for signed values and the positive-only
+length family. Use it for ids, counters, lengths and most small numbers.
 
 ```go
-ints := values.NewSliceSerializer(varint.Int, nil)                               // []int
-rows := values.NewSliceSerializer(values.NewSliceSerializer(varint.Int, nil), nil) // [][]int
-byName := values.NewMapSerializer(values.String, varint.Int, nil)             // map[string]int
+bs := make([]byte, varint.Int.Size(100))
+n := varint.Int.Marshal(100, bs)
+v, n, err := varint.Int.Unmarshal(bs)
 ```
 
-### 4.2 Buffers and streams
+`Int`/`Uint` are 64-bit on every host; `PositiveInt` is the default container
+length codec. The full codec list, canonical-encoding rules and the choice
+between varint and fixed width are in
+[pkg/varint/README.md](pkg/varint/README.md).
 
-The module ships two parallel APIs with the same stream format:
+### 4.3 scalar
 
-| | Buffer API | Stream API |
-|---|---|---|
-| package | `binco` and its subpackages | `binco/pkg/stream` and its subpackages |
-| destination | `[]byte` you own | `io.Writer` |
-| source | `[]byte` | `io.Reader` |
-| interface | `Serializer[T]` | `stream.Serializer[T]` |
-| errors | only data errors | data errors **and** I/O errors |
-| use when | the payload is a value (message, file, cache entry) | the payload is a flow (connection, pipe, large file) |
-
-Bytes written by a buffer codec are read by the matching stream codec, and vice
-versa. Only the plumbing differs; the format does not.
-
-### 4.3 The schema is the contract
-
-A payload is the concatenation of the encoded fields of a type, in declaration
-order. Nothing marks where a field ends: the receiver's code knows. Three
-consequences:
-
-1. **Field order is part of the format.** Reordering struct fields changes the
-   stream format. Add new versions instead (see
-   [Versioning and migration](#610-version-fields)).
-2. **Both sides must agree on every field's codec.** A `varint.Int` field read
-   by a `scalar.Int` parser produces garbage, not an error.
-3. **You can drop data by not reading it.** Unknown trailing fields are not an
-   error; a reader that knows fewer fields simply stops early.
-
-The generator writes a `SchemaFingerprint` constant next to every struct: a
-SHA-256 of the field names and types in declaration order. Comparing it with the
-value that produced a payload turns a silent misread (two `int` fields swapped)
-into a clear failure. See
-[Compatibility rules](#1311-compatibility-rules).
-
-### 4.4 Errors and panics
-
-`Marshal` panics with `binco.ErrBufferTooSmall` when the output buffer is too
-small; that is the only panic in normal operation and it signals a bug in the
-caller (`binco.Encode` sizes the buffer for you and never triggers it). Every
-codec panics with that same sentinel rather than with a raw index error, so one
-`recover` can recognise the case. `Unmarshal` and `Skip` never panic on malformed
-input: they return one of the errors in the
-[error reference](#10-error-reference), all prefixed with `binco: ` and all
-comparable with `errors.Is`.
-A value that exceeds `binco.MaxDepth` levels of nesting reports
-`binco.ErrTooDeep` instead of exhausting the stack.
+Fixed-width little-endian numbers and timestamps. It is the faster choice when
+payload size is not the bottleneck, and it enables the bulk slice copy through
+`binco.FixedWidth`.
 
 ```go
-name, err := binco.Decode(values.String, bs)
-switch {
-case errors.Is(err, binco.ErrTruncated):
-	// the payload ended inside the value
-case errors.Is(err, binco.ErrNegativeLength):
-	// a length field decoded as a negative number
-}
+bs := make([]byte, scalar.Uint32.Size(7))
+scalar.Uint32.Marshal(7, bs)
 ```
 
-Stream codecs additionally return whatever the `Writer` or `Reader` returned,
-unchanged and unwrapped, with one rule: `io.EOF` before the first byte of a value
-is a clean end of stream, and `io.ErrUnexpectedEOF` after it is a truncated
-message. The two are distinguishable.
+Timestamps have second, millisecond, microsecond and nanosecond units; the
+`UTC` variants decode to `time.UTC`. See
+[pkg/scalar/README.md](pkg/scalar/README.md).
 
-`Skip` applies the same range checks as `Unmarshal`: a value that `Unmarshal`
-would reject as out of range is not silently skipped either.
+### 4.4 values
 
-### 4.5 Sizes skipping and the exactly-N-bytes invariant
-
-Three guarantees make zero-allocation encoding safe and let you index into a
-payload without decoding it:
-
-* `Size(v)` equals the number of bytes `Marshal(v, bs)` writes.
-* `Unmarshal` consumes exactly `Size` bytes of the value it returns.
-* `Skip` advances exactly as far as `Unmarshal` would.
-
-The test suite asserts these invariants for every codec, including the
-generated ones.
-
-
-## 5. Choosing codecs
-
-Two packages encode numbers, and they are interchangeable byte-wise only within
-a family:
-
-| Package | Encoding | Best for |
-|---------|----------|----------|
-| `varint` | LEB128, ZigZag for signed | small and medium numbers, ids, counters |
-| `scalar` | fixed width, little-endian | large numbers, random-access data, speed |
-
-`values` encodes everything that is not a number: bools, strings, byte slices,
-pointers, containers and arrays. It also holds the zero-copy pair
-(`values.StringView`, `values.ByteSliceView`), which emits the same bytes as
-`values.String` and `values.ByteSlice`, so switching between them never changes
-the format, only the code.
-
-**Points to weigh**
-
-* Space: varint wins below the thresholds in [Fixed width](#134-fixed-width).
-* Speed: `scalar` wins, because it avoids branches and bit assembly.
-* Variance: `scalar` has constant size, which simplifies fixed-size records and
-  random access into a stream of records.
-
-**Length codecs** default to `varint.PositiveInt`. Replacing them with a
-fixed-width codec (`scalar.Int`) makes every length cost eight bytes instead of one
-to five, but decoding is a single load. Use it only when you need that.
-
-**Time units** are chosen by the codec: `scalar.TimeUnix` (seconds) for coarse
-timestamps, `scalar.TimeUnixNano` for precision. The `UTC` variants cost nothing
-extra and remove the local-time surprise.
-
-**Generator modes** apply the same choice per type:
-
-| Go type | safe (default) | `ModeUnsafe` | `ModeHybrid` |
-|---------|----------------|--------------|-----------------|
-| `int`, `int64`, `int32`, `int16`, `uint`, ... | `varint` | `scalar` | `scalar` |
-| `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `scalar` | `scalar` |
-| `bool` | `values.Bool` | `values.Bool` | `values.Bool` |
-| `string` | `values.String` | `values.StringView` | `values.String` |
-| `[]byte` | `values.ByteSlice` | `values.ByteSliceView` | `values.ByteSliceView` |
-| `complex64`, `complex128` | `scalar` | `scalar` | `scalar` |
-| `time.Time` | `scalar.TimeUnixUTC` | `scalar.TimeUnixUTC` | `scalar.TimeUnixUTC` |
-
-## 6. Use cases
-
-Each recipe shows a working shape: the helper types and codecs it uses are
-declared in the same recipe or in a neighbouring one, and the snippets compile
-as written once those declarations exist.
-
-### 6.1 Numbers and enums
-
-**Plain numbers.** Pick a family once and use it everywhere for that field:
+`values` encodes bools, strings, byte slices, slices, maps, arrays and pointers,
+and holds the config structs for the containers:
 
 ```go
-type Metrics struct {
-	Requests uint64  // counters: fixed is constant-size and fast
-	Latency  int64   // milliseconds: varint keeps small values short
-	Load     float32 // ratio: fixed
+type Payload struct {
+	Name string
+	Tags []string
 }
 
-```
-
-**Defined numeric types.** A defined type is not assignable to its underlying
-type, so wrap the codec:
-
-```go
-type UserID uint64
-
-type userIDCodec struct{}
-
-func (userIDCodec) Marshal(v UserID, bs []byte) (n int) {
-	return varint.Uint64.Marshal(uint64(v), bs)
-}
-func (userIDCodec) Unmarshal(bs []byte) (v UserID, n int, err error) {
-	raw, n, err := varint.Uint64.Unmarshal(bs)
-	return UserID(raw), n, err
-}
-func (userIDCodec) Size(v UserID) (size int) { return varint.Uint64.Size(uint64(v)) }
-func (userIDCodec) Skip(bs []byte) (n int, err error) { return varint.Uint64.Skip(bs) }
-```
-
-**Enums.** Encode the smallest integer that covers the values and validate the
-range while decoding:
-
-```go
-type Level uint8
-
-var ErrUnknownLevel = errors.New("unknown level")
-
-type levelCodec struct{}
-
-func (levelCodec) Marshal(v Level, bs []byte) (n int) {
-	return scalar.Byte.Marshal(byte(v), bs)
-}
-
-func (levelCodec) Unmarshal(bs []byte) (v Level, n int, err error) {
-	b, n, err := scalar.Byte.Unmarshal(bs)
-	if err != nil {
-		return 0, n, err
-	}
-	if b > 3 {
-		return 0, n, fmt.Errorf("%w: %d", ErrUnknownLevel, b)
-	}
-	return Level(b), n, nil
-}
-
-func (levelCodec) Size(v Level) (size int) { return 1 }
-func (levelCodec) Skip(bs []byte) (n int, err error) { return scalar.Byte.Skip(bs) }
-```
-
-Unknown enum values are a fact of life in evolving systems; rejecting them is a
-policy decision. To keep reading, map unknown values to a sentinel instead.
-
-**Durations.** Store the unit you need, in the smallest type that holds it:
-
-```go
-type Millis time.Duration
-
-type millisCodec struct{}
-
-func (millisCodec) Marshal(v Millis, bs []byte) (n int) {
-	return varint.Int64.Marshal(int64(v), bs)
-}
-func (millisCodec) Unmarshal(bs []byte) (v Millis, n int, err error) {
-	m, n, err := varint.Int64.Unmarshal(bs)
-	return Millis(m), n, err
-}
-func (millisCodec) Size(v Millis) (size int) { return varint.Int64.Size(int64(v)) }
-func (millisCodec) Skip(bs []byte) (n int, err error) { return varint.Int64.Skip(bs) }
-```
-
-### 6.2 Strings and byte blobs
-
-```go
-name := "hello world"
-bs := binco.Encode(values.String, name)     // [11 104 101 ... 100]
-
-blob := []byte{1, 2, 3}
-bs = binco.Encode(values.ByteSlice, blob)   // [3 1 2 3]
-```
-
-Strings are UTF-8 by convention, byte slices are fixed. Both are length-prefixed,
-so `nil` and `""`/`[]byte{}` encode identically and decode to an empty value.
-
-**Bounding a length.** Never trust a length from the network: allocate only
-after a validator accepted it.
-
-```go
-boundedText := values.NewStringSerializer(&values.StringConfig{LenValidator: binco.ValidatorFn[int](func(n int) error {
-		if n > 1<<16 {
-			return errors.New("string too long")
+serializer := values.NewSliceSerializer(values.String, &values.SliceConfig[string]{
+	LenValidator: binco.ValidatorFn[int](func(n int) error {
+		if n > 100 {
+			return errors.New("too many tags")
 		}
 		return nil
-	})})
-
-boundedBlob := values.NewByteSliceSerializer(&values.BytesConfig{LenValidator: binco.ValidatorFn[int](func(n int) error {
-		if n > 1<<20 {
-			return errors.New("blob too large")
-		}
-		return nil
-	})})
-```
-
-**Zero-copy variants.** If the buffer outlives the value, `values.StringView` and
-`values.ByteSliceView` avoid the copy:
-
-```go
-s, n, err := values.StringView.Unmarshal(bs)   // s aliases bs
-```
-
-Read [Zero-copy hot paths](#614-zero-copy-hot-paths) before using it.
-
-### 6.3 Structs by hand
-
-A struct is the concatenation of its fields in declaration order, so a struct
-codec is the concatenation of its field codecs. `Size` is exact, `Skip` advances
-in step with `Unmarshal`, and the same four methods work in the buffer and the
-stream API.
-
-The complete program below defines a type, implements `binco.Serializer[Foo]`
-by hand, gives `Foo` the `MarshalBinco`/`SizeBinco` methods (so `binco.Marshal`
-works), and prints the bytes at every step.
-
-**`types/struct/foo.go`**
-
-```go
-package main
-
-type Foo struct {
-	Str string
-	Sl  []int
-}
-```
-
-**`types/struct/serializer.go`**
-
-```go
-// FooSerializer is a hand-written codec; the generated code has the same shape.
-package main
-
-import (
-	"github.com/malivvan/binco/pkg/values"
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-var (
-	FooSerializer  = fooSerializer{}
-	intsSerializer = values.NewSliceSerializer(varint.Int, nil)
-)
-
-type fooSerializer struct{}
-
-func (s fooSerializer) Marshal(v Foo, bs []byte) (n int) {
-
-	n = values.String.Marshal(v.Str, bs)
-
-	return n + intsSerializer.Marshal(v.Sl, bs[n:])
-}
-
-func (s fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
-
-	v.Str, n, err = values.String.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-
-	var n1 int
-	v.Sl, n1, err = intsSerializer.Unmarshal(bs[n:])
-
-	n += n1
-	return
-}
-
-func (s fooSerializer) Size(v Foo) (size int) {
-	return values.String.Size(v.Str) + intsSerializer.Size(v.Sl)
-}
-
-func (s fooSerializer) Skip(bs []byte) (n int, err error) {
-	n, err = values.String.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = intsSerializer.Skip(bs[n:])
-	return n + n1, err
-}
-
-func (f Foo) MarshalBinco(bs []byte) (n int) {
-	return FooSerializer.Marshal(f, bs)
-}
-
-func (f Foo) SizeBinco() (size int) {
-	return FooSerializer.Size(f)
-}
-```
-
-**`types/struct/main.go`**
-
-```go
-// Command struct uses the hand-written FooSerializer serializer to show the shape of an encoded struct.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco"
-)
-
-func main() {
-	v := Foo{
-		Str: "hello, binco",
-		Sl:  []int{1, 2, 3},
-	}
-
-	bs := make([]byte, FooSerializer.Size(v))
-	n := FooSerializer.Marshal(v, bs)
-	fmt.Printf("value:   %+v\n", v)
-	fmt.Printf("size:    %d bytes\n", len(bs))
-	fmt.Printf("encoded: %v (wrote %d)\n", bs, n)
-
-	back, n, err := FooSerializer.Unmarshal(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("decoded: %+v (read %d)\n", back, n)
-
-	n, err = FooSerializer.Skip(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("skipped: %d bytes\n", n)
-
-	bs = binco.Marshal(v)
-	fmt.Printf("binco.Marshal: %v\n", bs)
-
-	if _, _, err = FooSerializer.Unmarshal(bs[:len(bs)-1]); err != nil {
-		fmt.Printf("truncated payload: %v\n", err)
-	}
-}
-```
-
-Output:
-
-```text
-value:   {Str:hello, binco Sl:[1 2 3]}
-size:    17 bytes
-encoded: [12 104 101 108 108 111 44 32 98 105 110 99 111 3 2 4 6] (wrote 17)
-decoded: {Str:hello, binco Sl:[1 2 3]} (read 17)
-skipped: 17 bytes
-binco.Marshal: [12 104 101 108 108 111 44 32 98 105 110 99 111 3 2 4 6]
-truncated payload: binco: truncated input
-```
-
-**Trailing fields.** Appending a field changes the payload, and old payloads do
-not contain it. Either version the type (see
-[Versioning and migration](#610-version-fields)), or let the reader
-detect the short tail before reading the new field:
-
-```go
-if n == len(bs) {
-	return v, n, nil // a payload written before the field existed
-}
-v.Extra, n1, err = extraSerializer.Unmarshal(bs[n:])
-n += n1
-```
-
-**Propagate errors.** `Unmarshal` stops at the first error, and `Skip` must do
-the same, or the failure surfaces far from its cause.
-
-### 6.4 Structs from the generator
-
-The generator produces exactly the code above. For a type
-
-```go
-type Order struct {
-	ID    UserID
-	Items []Item
-	Note  string
-	Total int64
-}
-```
-
-call `g.AddStruct(reflect.TypeFor[Order](), gen.StructConfig{})` and you get `OrderBinco` with the
-four methods. Nested structs, slices, maps and pointers are resolved
-automatically. Read [Code generation](#7-code-generation) for the options and
-the workflow.
-
-### 6.5 Collections
-
-Slices and arrays are a length followed by the elements; maps are a length
-followed by key/value pairs. An array is encoded exactly like a slice, but its
-type fixes the length: a payload with a different element count is rejected with
-`binco.ErrWrongLength`. Map entry order is not deterministic on encode; decoding
-is.
-
-The three programs below are complete `main` packages.
-
-**`types/array/main.go`**
-
-```go
-// Command array encodes an array, decodes it, skips it and shows that a payload whose length differs from the array type is rejected.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/values"
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-func main() {
-	var (
-		value      = [3]int{1, 2, 3}
-		serializer = values.NewArraySerializer[[3]int, int](varint.Int, nil)
-	)
-
-	size := serializer.Size(value)
-	bs := make([]byte, size)
-	n := serializer.Marshal(value, bs)
-
-	fmt.Printf("value:   %v\n", value)
-	fmt.Printf("size:    %d bytes\n", size)
-	fmt.Printf("encoded: %v (wrote %d)\n", bs, n)
-
-	back, n, err := serializer.Unmarshal(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("decoded: %v (read %d)\n", back, n)
-
-	n, err = serializer.Skip(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("skipped: %d bytes\n", n)
-
-	shorter := binco.Encode(values.NewSliceSerializer(varint.Int, nil), []int{1, 2})
-	if _, _, err = serializer.Unmarshal(shorter); err != nil {
-		fmt.Printf("shorter payload: %v\n", err)
-	}
-}
-```
-
-Output:
-
-```text
-value:   [1 2 3]
-size:    4 bytes
-encoded: [3 2 4 6] (wrote 4)
-decoded: [1 2 3] (read 4)
-skipped: 4 bytes
-shorter payload: binco: wrong length
-```
-
-**`types/slice/main.go`**
-
-```go
-// Command slice encodes a slice with the default length codec and with a fixed-width one, and shows how nil and empty slices behave.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/scalar"
-	"github.com/malivvan/binco/pkg/values"
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-func main() {
-	var (
-		items = []int{1, 2, 3}
-
-		serializer = values.NewSliceSerializer(varint.Int, nil)
-
-		rawLenSerializer = values.NewSliceSerializer(varint.Int, &values.SliceConfig[int]{LenSerializer: scalar.Int})
-	)
-
-	bs := binco.Encode(serializer, items)
-	fmt.Printf("items:     %v\n", items)
-	fmt.Printf("encoded:   %v (%d bytes)\n", bs, len(bs))
-
-	back, n, err := serializer.Unmarshal(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("decoded:   %v (%d bytes)\n", back, n)
-
-	bs = binco.Encode(rawLenSerializer, items)
-	fmt.Printf("raw len:   %v (%d bytes)\n", bs, len(bs))
-
-	for _, v := range [][]int{nil, {}} {
-		back, err = binco.Decode(serializer, binco.Encode(serializer, v))
-		if err != nil {
-			panic(err)
-		}
-		fmt.Printf("nil=%v → len=%d, nil=%v\n", v == nil, len(back), back == nil)
-	}
-
-	n, err = serializer.Skip(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("skipped:   %d bytes\n", n)
-}
-```
-
-Output:
-
-```text
-items:     [1 2 3]
-encoded:   [3 2 4 6] (4 bytes)
-decoded:   [1 2 3] (4 bytes)
-raw len:   [3 0 0 0 0 0 0 0 2 4 6] (11 bytes)
-nil=true → len=0, nil=false
-nil=false → len=0, nil=false
-skipped:   4 bytes
-```
-
-**`types/map/main.go`**
-
-```go
-// Command map encodes a map and decodes it back. Entry order is Go's map order, so only decoding is deterministic.
-package main
-
-import (
-	"fmt"
-	"sort"
-	"strings"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/values"
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-func main() {
-	var (
-		counts = map[int]string{1: "one", 2: "two", 3: "three"}
-
-		serializer = values.NewMapSerializer(varint.Int, values.String, nil)
-	)
-
-	bs := make([]byte, serializer.Size(counts))
-	n := serializer.Marshal(counts, bs)
-	fmt.Printf("counts:   %v\n", sorted(counts))
-	fmt.Printf("size:     %d bytes\n", len(bs))
-	fmt.Printf("encoded:  %v (wrote %d)\n", bs, n)
-
-	back, n, err := serializer.Unmarshal(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("decoded:  %v (read %d)\n", sorted(back), n)
-
-	n, err = serializer.Skip(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("skipped:  %d bytes\n", n)
-
-	empty, err := binco.Decode(serializer, binco.Encode(serializer, map[int]string(nil)))
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("empty:    len=%d, nil=%v\n", len(empty), empty == nil)
-}
-
-func sorted(m map[int]string) string {
-	keys := make([]int, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Ints(keys)
-
-	out := make([]string, 0, len(keys))
-	for _, k := range keys {
-		out = append(out, fmt.Sprintf("%d:%q", k, m[k]))
-	}
-	return "{" + strings.Join(out, ", ") + "}"
-}
-```
-
-Output:
-
-```text
-counts:   {1:"one", 2:"two", 3:"three"}
-size:     18 bytes
-encoded:  [3 2 3 111 110 101 4 3 116 119 111 6 5 116 104 114 101 101] (wrote 18)
-decoded:  {1:"one", 2:"two", 3:"three"} (read 18)
-skipped:  18 bytes
-empty:    len=0, nil=false
-```
-
-**Length codecs.** The default length is `varint.PositiveInt`; replace it when a
-fixed-size record matters:
-
-```go
-seekable := values.NewSliceSerializer(varint.Int, &values.SliceConfig[int]{LenSerializer: scalar.Int})
-```
-
-**Canonical maps.** Use the sorted map codec when the bytes must be reproducible
-(signatures, content addressing, golden files):
-
-```go
-canonical := values.NewSortedMapSerializer(values.String, varint.Int, nil)
-```
-
-**Sets.** A set is a map with an empty value, or a sorted slice of keys.
-
-### 6.6 Optional fields and nil
-
-There is no "optional" marker in the format; presence is decided by the schema.
-Three common patterns:
-
-**Pointer (cheap, explicit)**
-
-```go
-type Profile struct {
-	Nickname *string   // nil -> flag byte 1
-	Bio      string    // always present
-}
-
-var profileSerializer = values.NewPtrSerializer(values.String) // use for Nickname
-```
-
-A nil pointer costs one byte, a non-nil pointer costs one byte plus the value.
-
-**Sentinel value.** When the domain has a spare value (empty string, zero id),
-use it and document it. No extra byte on the stream.
-
-**Presence flag plus value.** When you need "set to empty" distinct from
-"unset", encode a bool:
-
-```go
-type Maybe struct {
-	Set   bool
-	Value string
-}
-```
-
-Decode with a validator to keep the pair consistent.
-
-### 6.7 Shared pointers and identity
-
-A plain pointer codec writes every pointer by value: two fields pointing at
-the same value store it twice, and a cycle cannot be encoded at all. Pointer
-mapping (`values.NewPointerSerializer`) assigns an id to each pointer and writes the
-pointed-to data only the first time; later occurrences are the mapping flag plus
-the id.
-
-The complete program below stores one string in two fields and proves that the
-identity survives the round trip.
-
-**`pm/simple/two_ptrs.go`**
-
-```go
-package main
-
-type TwoPtrs struct {
-	Ptr1 *string
-	Ptr2 *string
-}
-```
-
-**`pm/simple/embedded_ptrs.go`**
-
-```go
-package main
-
-type EmbeddedPtrs struct {
-	TwoPtrs
-	Ptr3 *string
-}
-```
-
-**`pm/simple/serializers.go`**
-
-```go
-package main
-
-import (
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/values"
-)
-
-func MakeTwoPtrsSerializer() binco.Serializer[TwoPtrs] {
-	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return values.WrapPointer(ptrMap, revPointerMap, newTwoPtrsSerializer(ptrMap, revPointerMap))
-}
-
-func MakeEmbeddedPtrsSerializer() binco.Serializer[EmbeddedPtrs] {
-	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return values.WrapPointer(ptrMap, revPointerMap, newEmbeddedPtrsSerializer(ptrMap, revPointerMap))
-}
-
-func newTwoPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) twoPtrsSerializer {
-	return twoPtrsSerializer{strPtrSerializer: values.NewPointerSerializer(ptrMap, revPointerMap, values.String)}
-}
-
-func newEmbeddedPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) embeddedPtrsSerializer {
-	return embeddedPtrsSerializer{
-
-		twoSerializer:  newTwoPtrsSerializer(ptrMap, revPointerMap),
-		ptr3Serializer: values.NewPointerSerializer(ptrMap, revPointerMap, values.String),
-	}
-}
-
-type twoPtrsSerializer struct {
-	strPtrSerializer binco.Serializer[*string]
-}
-
-func (s twoPtrsSerializer) Marshal(v TwoPtrs, bs []byte) (n int) {
-	n = s.strPtrSerializer.Marshal(v.Ptr1, bs)
-	return n + s.strPtrSerializer.Marshal(v.Ptr2, bs[n:])
-}
-
-func (s twoPtrsSerializer) Unmarshal(bs []byte) (v TwoPtrs, n int, err error) {
-	v.Ptr1, n, err = s.strPtrSerializer.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Ptr2, n1, err = s.strPtrSerializer.Unmarshal(bs[n:])
-	n += n1
-	return
-}
-
-func (s twoPtrsSerializer) Size(v TwoPtrs) (size int) {
-	return s.strPtrSerializer.Size(v.Ptr1) + s.strPtrSerializer.Size(v.Ptr2)
-}
-
-func (s twoPtrsSerializer) Skip(bs []byte) (n int, err error) {
-	n, err = s.strPtrSerializer.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = s.strPtrSerializer.Skip(bs[n:])
-	return n + n1, err
-}
-
-type embeddedPtrsSerializer struct {
-	twoSerializer  twoPtrsSerializer
-	ptr3Serializer binco.Serializer[*string]
-}
-
-func (s embeddedPtrsSerializer) Marshal(v EmbeddedPtrs, bs []byte) (n int) {
-	n = s.twoSerializer.Marshal(v.TwoPtrs, bs)
-	return n + s.ptr3Serializer.Marshal(v.Ptr3, bs[n:])
-}
-
-func (s embeddedPtrsSerializer) Unmarshal(bs []byte) (v EmbeddedPtrs, n int, err error) {
-	v.TwoPtrs, n, err = s.twoSerializer.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Ptr3, n1, err = s.ptr3Serializer.Unmarshal(bs[n:])
-	n += n1
-	return
-}
-
-func (s embeddedPtrsSerializer) Size(v EmbeddedPtrs) (size int) {
-	return s.twoSerializer.Size(v.TwoPtrs) + s.ptr3Serializer.Size(v.Ptr3)
-}
-
-func (s embeddedPtrsSerializer) Skip(bs []byte) (n int, err error) {
-	n, err = s.twoSerializer.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = s.ptr3Serializer.Skip(bs[n:])
-	return n + n1, err
-}
-```
-
-**`pm/simple/main.go`**
-
-```go
-// Command simple shows how pointer mapping keeps one pointer shared by several fields.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco"
-)
-
-func main() {
-
-	two := NewTwoPtrs("the same pointer in two fields")
-	bs := binco.Encode(MakeTwoPtrsSerializer(), two)
-	fmt.Printf("TwoPtrs: %v\n", bs)
-	fmt.Printf("  [2 0 ...] flag 2 (mapping), ID 0, then the string\n")
-	fmt.Printf("  [2 0]     the same ID again, no string\n")
-
-	back := decodeTwoPtrs(bs)
-	fmt.Printf("  decoded: %q, %q\n", *back.Ptr1, *back.Ptr2)
-	fmt.Printf("  identity preserved: %v\n\n", back.Ptr1 == back.Ptr2)
-
-	embedded := NewEmbeddedPtrs("the same pointer in a value struct")
-	bs = binco.Encode(MakeEmbeddedPtrsSerializer(), embedded)
-	fmt.Printf("EmbeddedPtrs: %v (%d bytes)\n", bs, len(bs))
-
-	backE := decodeEmbeddedPtrs(bs)
-	fmt.Printf("  decoded: %q, %q, %q\n", *backE.Ptr1, *backE.Ptr2, *backE.Ptr3)
-	fmt.Printf("  identity preserved: %v (all three are the same pointer)\n",
-		backE.Ptr1 == backE.Ptr2 && backE.Ptr1 == backE.Ptr3)
-
-	var nilPtrs TwoPtrs
-	bs = binco.Encode(MakeTwoPtrsSerializer(), nilPtrs)
-	fmt.Printf("\nnil pointers: %v\n", bs)
-	back = decodeTwoPtrs(bs)
-	fmt.Printf("  decoded nil: %v, %v\n", back.Ptr1 == nil, back.Ptr2 == nil)
-}
-
-func NewTwoPtrs(s string) TwoPtrs {
-	ptr := &s
-	return TwoPtrs{Ptr1: ptr, Ptr2: ptr}
-}
-
-func NewEmbeddedPtrs(s string) EmbeddedPtrs {
-	ptr := &s
-	return EmbeddedPtrs{
-		Ptr1: ptr,
-		Ptr2: ptr,
-		Ptr3: ptr,
-	}
-}
-
-func decodeTwoPtrs(bs []byte) TwoPtrs {
-	v, err := binco.Decode(MakeTwoPtrsSerializer(), bs)
-	if err != nil {
-		panic(err)
-	}
-	return v
-}
-
-func decodeEmbeddedPtrs(bs []byte) EmbeddedPtrs {
-	v, err := binco.Decode(MakeEmbeddedPtrsSerializer(), bs)
-	if err != nil {
-		panic(err)
-	}
-	return v
-}
-```
-
-Output:
-
-```text
-TwoPtrs: [2 0 30 116 104 101 32 115 97 109 101 32 112 111 105 110 116 101 114 32 105 110 32 116 119 111 32 102 105 101 108 100 115 2 0]
-  [2 0 ...] flag 2 (mapping), ID 0, then the string
-  [2 0]     the same ID again, no string
-  decoded: "the same pointer in two fields", "the same pointer in two fields"
-  identity preserved: true
-
-EmbeddedPtrs: [2 0 38 116 104 101 32 115 97 109 101 32 112 111 105 110 116 101 114 32 105 110 32 97 32 99 111 109 112 111 115 105 116 101 32 115 116 114 117 99 116 2 0 2 0] (45 bytes)
-  decoded: "the same pointer in a value struct", "the same pointer in a value struct", "the same pointer in a value struct"
-  identity preserved: true (all three are the same pointer)
-
-nil pointers: [1 1]
-  decoded nil: true, true
-```
-
-The wiring rules:
-
-1. Every pointer codec of one value shares the same `PointerMap` and
-   `ReversePointerMap`, or the ids will not match.
-2. Wrap the outermost codec with `values.WrapPointer`, which clears both maps
-   around every operation (including `Size`, which assigns ids). A wrapped codec
-   is stateful: give each goroutine its own maps.
-3. Ids start at zero in encounter order and remember the type they were defined
-   as; a mismatched reference is `binco.ErrPointerTypeMismatch`, never a
-   reinterpreted
-   pointer.
-
-**When not to use it.** For a tree without shared references, the plain
-`values.NewPtrSerializer` is smaller and faster: no ids, no maps, no
-bookkeeping per pointer.
-
-### 6.8 Cycles linked lists trees graphs
-
-A cycle is a pointer graph where following pointers returns to a node. The
-plain pointer codec cannot represent it; `values.NewPointerSerializer` can, because
-the second visit is written as an id. Each element is written once, and the back references become
-ids.
-
-**A doubly linked list.** Only the head, the tail and the length are data; the
-elements are reached through pointers. The program also walks the list backwards
-after decoding, which only works if `next.Prev == current` everywhere.
-
-**`pm/linked_list/elem.go`**
-
-```go
-package main
-
-type Elem[T any] struct {
-	Val  T
-	Prev *Elem[T]
-	Next *Elem[T]
-}
-```
-
-**`pm/linked_list/linked_list.go`**
-
-```go
-package main
-
-import (
-	"strconv"
-	"strings"
-)
-
-type LinkedList[T any] struct {
-	Head *Elem[T]
-	Tail *Elem[T]
-	Len  int
-}
-
-func (l *LinkedList[T]) AddFront(v T) {
-	elem := &Elem[T]{Val: v}
-	if l.Head == nil {
-		l.Tail = elem
-	} else {
-		elem.Next = l.Head
-		l.Head.Prev = elem
-	}
-	l.Head = elem
-	l.Len++
-}
-
-func (l *LinkedList[T]) AddBack(v T) {
-	elem := &Elem[T]{Val: v}
-	if l.Tail == nil {
-		l.Head = elem
-	} else {
-		elem.Prev = l.Tail
-		l.Tail.Next = elem
-	}
-	l.Tail = elem
-	l.Len++
-}
-
-func (l *LinkedList[T]) Remove(e *Elem[T]) {
-	switch {
-	case e == l.Head && e == l.Tail:
-		l.Head, l.Tail = nil, nil
-	case e == l.Head:
-		l.Head = e.Next
-		l.Head.Prev = nil
-	case e == l.Tail:
-		l.Tail = e.Prev
-		l.Tail.Next = nil
-	default:
-		e.Prev.Next = e.Next
-		e.Next.Prev = e.Prev
-	}
-	l.Len--
-}
-
-func (l LinkedList[T]) Forward() (values []T) {
-	for e := l.Head; e != nil; e = e.Next {
-		values = append(values, e.Val)
-	}
-	return
-}
-
-func (l LinkedList[T]) Backward() (values []T) {
-	for e := l.Tail; e != nil; e = e.Prev {
-		values = append(values, e.Val)
-	}
-	return
-}
-
-func (l LinkedList[T]) String() string {
-	parts := make([]string, 0, l.Len)
-	for _, v := range l.Forward() {
-		parts = append(parts, strconv.FormatInt(int64(toInt(v)), 10))
-	}
-	return "[" + strings.Join(parts, ", ") + "]"
-}
-
-func toInt[T any](v T) int {
-	if n, ok := any(v).(int); ok {
-		return n
-	}
-	return 0
-}
-```
-
-**`pm/linked_list/serializers.go`**
-
-```go
-package main
-
-import (
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/values"
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-func MakeLinkedListSerializer[T any](valSerializer binco.Serializer[T]) binco.Serializer[LinkedList[T]] {
-	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return values.WrapPointer(ptrMap, revPointerMap, newLinkedListSerializer(ptrMap, revPointerMap, valSerializer))
-}
-
-func newLinkedListSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
-	valSerializer binco.Serializer[T],
-) linkedListSerializer[T] {
-	var (
-		elem              elemSerializer[T]
-		elemPtrSerializer binco.Serializer[*Elem[T]]
-	)
-
-	elem = elemSerializer[T]{valSerializer: valSerializer, elemPtrSerializer: &elemPtrSerializer}
-	elemPtrSerializer = values.NewPointerSerializer(ptrMap, revPointerMap, elem)
-
-	return linkedListSerializer[T]{elemPtrSerializer: elemPtrSerializer}
-}
-
-type elemSerializer[T any] struct {
-	valSerializer     binco.Serializer[T]
-	elemPtrSerializer *binco.Serializer[*Elem[T]]
-}
-
-func (s elemSerializer[T]) Marshal(v Elem[T], bs []byte) (n int) {
-	n = s.valSerializer.Marshal(v.Val, bs)
-	n += (*s.elemPtrSerializer).Marshal(v.Prev, bs[n:])
-	return n + (*s.elemPtrSerializer).Marshal(v.Next, bs[n:])
-}
-
-func (s elemSerializer[T]) Unmarshal(bs []byte) (v Elem[T], n int, err error) {
-	v.Val, n, err = s.valSerializer.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Prev, n1, err = (*s.elemPtrSerializer).Unmarshal(bs[n:])
-	n += n1
-	if err != nil {
-		return
-	}
-	v.Next, n1, err = (*s.elemPtrSerializer).Unmarshal(bs[n:])
-	n += n1
-	return
-}
-
-func (s elemSerializer[T]) Size(v Elem[T]) (size int) {
-	return s.valSerializer.Size(v.Val) +
-		(*s.elemPtrSerializer).Size(v.Prev) +
-		(*s.elemPtrSerializer).Size(v.Next)
-}
-
-func (s elemSerializer[T]) Skip(bs []byte) (n int, err error) {
-	n, err = s.valSerializer.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = (*s.elemPtrSerializer).Skip(bs[n:])
-	n += n1
-	if err != nil {
-		return
-	}
-	n1, err = (*s.elemPtrSerializer).Skip(bs[n:])
-	return n + n1, err
-}
-
-type linkedListSerializer[T any] struct {
-	elemPtrSerializer binco.Serializer[*Elem[T]]
-}
-
-func (s linkedListSerializer[T]) Marshal(v LinkedList[T], bs []byte) (n int) {
-	n = s.elemPtrSerializer.Marshal(v.Head, bs)
-	n += s.elemPtrSerializer.Marshal(v.Tail, bs[n:])
-	return n + varint.PositiveInt.Marshal(v.Len, bs[n:])
-}
-
-func (s linkedListSerializer[T]) Unmarshal(bs []byte) (v LinkedList[T], n int, err error) {
-	v.Head, n, err = s.elemPtrSerializer.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Tail, n1, err = s.elemPtrSerializer.Unmarshal(bs[n:])
-	n += n1
-	if err != nil {
-		return
-	}
-	v.Len, n1, err = varint.PositiveInt.Unmarshal(bs[n:])
-	n += n1
-	return
-}
-
-func (s linkedListSerializer[T]) Size(v LinkedList[T]) (size int) {
-	return s.elemPtrSerializer.Size(v.Head) +
-		s.elemPtrSerializer.Size(v.Tail) +
-		varint.PositiveInt.Size(v.Len)
-}
-
-func (s linkedListSerializer[T]) Skip(bs []byte) (n int, err error) {
-	n, err = s.elemPtrSerializer.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = s.elemPtrSerializer.Skip(bs[n:])
-	n += n1
-	if err != nil {
-		return
-	}
-	n1, err = varint.PositiveInt.Skip(bs[n:])
-	return n + n1, err
-}
-```
-
-**`pm/linked_list/main.go`**
-
-```go
-// Command linked_list encodes a doubly linked list; the pointers are restored, so the decoded list is fully functional.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-func main() {
-	list := ShortLinkedList()
-	serializer := MakeLinkedListSerializer[int](varint.Int)
-
-	bs := make([]byte, serializer.Size(list))
-	n := serializer.Marshal(list, bs)
-	fmt.Printf("list:     %v (%d elements)\n", list, list.Len)
-	fmt.Printf("size:     %d bytes\n", len(bs))
-	fmt.Printf("encoded:  %v (wrote %d)\n", bs, n)
-
-	back, n, err := serializer.Unmarshal(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("decoded:  %v (read %d bytes)\n", back, n)
-	fmt.Printf("forward:  %v\n", back.Forward())
-	fmt.Printf("backward: %v\n", back.Backward())
-
-	ok := true
-	for e := back.Head; e != nil && e.Next != nil; e = e.Next {
-		if e.Next.Prev != e {
-			ok = false
-		}
-	}
-	fmt.Printf("prev/next links consistent: %v\n", ok)
-	fmt.Printf("Head.Prev == nil: %v, Tail.Next == nil: %v\n",
-		back.Head.Prev == nil, back.Tail.Next == nil)
-
-	second := back.Head.Next
-	back.Remove(second)
-	fmt.Printf("\nafter removing %v: %v (len=%d)\n", second.Val, back, back.Len)
-	fmt.Printf("new head.Next.Prev == head: %v\n", back.Head.Next.Prev == back.Head)
-
-	n, err = serializer.Skip(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("skipped:  %d bytes\n", n)
-}
-
-func ShortLinkedList() LinkedList[int] {
-	var l LinkedList[int]
-	for _, v := range []int{8, 9, 10, 11} {
-		l.AddBack(v)
-	}
-	return l
-}
-```
-
-Output:
-
-```text
-list:     [8, 9, 10, 11] (4 elements)
-size:     23 bytes
-encoded:  [2 0 16 1 2 1 18 2 0 2 2 20 2 1 2 3 22 2 2 1 2 3 4] (wrote 23)
-decoded:  [8, 9, 10, 11] (read 23 bytes)
-forward:  [8 9 10 11]
-backward: [11 10 9 8]
-prev/next links consistent: true
-Head.Prev == nil: true, Tail.Next == nil: true
-
-after removing 9: [8, 10, 11] (len=3)
-new head.Next.Prev == head: true
-skipped:  23 bytes
-```
-
-**A graph.** A vertex points at its edges and every edge points back at a
-vertex, so the serializer graph itself is cyclic. The serializers are streamd
-through variables that are assigned at the end of the constructor.
-
-**`pm/graph/vertex.go`**
-
-```go
-package main
-
-type Vertex[T comparable, V any] struct {
-	Val   V
-	Edges map[T]*Edge[T, V]
-}
-```
-
-**`pm/graph/edge.go`**
-
-```go
-package main
-
-type Edge[T comparable, V any] struct {
-	Weight int
-	Vertex *Vertex[T, V]
-}
-```
-
-**`pm/graph/graph.go`**
-
-```go
-package main
-
-import (
-	"fmt"
-	"slices"
-	"strings"
-)
-
-func NewGraph[T comparable, V any]() Graph[T, V] {
-	return Graph[T, V]{Vertices: make(map[T]*Vertex[T, V])}
-}
-
-type Graph[T comparable, V any] struct {
-	Vertices map[T]*Vertex[T, V]
-}
-
-func (g Graph[T, V]) AddVertex(id T, val V) {
-	g.Vertices[id] = &Vertex[T, V]{Val: val}
-}
-
-func (g Graph[T, V]) AddEdge(from, to T, weight int) error {
-	fromVertex, ok := g.Vertices[from]
-	if !ok {
-		return fmt.Errorf("vertex %v not found", from)
-	}
-	toVertex, ok := g.Vertices[to]
-	if !ok {
-		return fmt.Errorf("vertex %v not found", to)
-	}
-	if fromVertex.Edges == nil {
-		fromVertex.Edges = make(map[T]*Edge[T, V])
-	}
-	fromVertex.Edges[to] = &Edge[T, V]{Vertex: toVertex, Weight: weight}
-	return nil
-}
-
-func (g Graph[T, V]) Render() string {
-	var b strings.Builder
-	for _, id := range sortedKeys(g.Vertices) {
-		vertex := g.Vertices[id]
-		fmt.Fprintf(&b, "  vertex %v: %v", id, vertex.Val)
-		if len(vertex.Edges) > 0 {
-			b.WriteString(" → ")
-			edges := make([]string, 0, len(vertex.Edges))
-			for _, to := range sortedKeys(vertex.Edges) {
-				edges = append(edges, fmt.Sprintf("%v (weight %d)", to, vertex.Edges[to].Weight))
-			}
-			b.WriteString(strings.Join(edges, ", "))
-		}
-		b.WriteString("\n")
-	}
-	return b.String()
-}
-
-func sortedKeys[K comparable, V any](m map[K]V) []K {
-	keys := make([]K, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.SortFunc(keys, func(a, b K) int {
-		return strings.Compare(fmt.Sprint(a), fmt.Sprint(b))
-	})
-	return keys
-}
-```
-
-**`pm/graph/serializers.go`**
-
-```go
-package main
-
-import (
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/values"
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-func MakeGraphSerializer[T comparable, V any](keySerializer binco.Serializer[T],
-	valSerializer binco.Serializer[V],
-) binco.Serializer[Graph[T, V]] {
-	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-	return values.WrapPointer(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap, keySerializer, valSerializer))
-}
-
-func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
-	revPointerMap *binco.ReversePointerMap, keySerializer binco.Serializer[T], valSerializer binco.Serializer[V],
-) graphSerializer[T, V] {
-	var (
-		edgesSerializer    binco.Serializer[map[T]*Edge[T, V]]
-		verticesSerializer binco.Serializer[map[T]*Vertex[T, V]]
-
-		edgePtrSerializer   binco.Serializer[*Edge[T, V]]
-		vertexPtrSerializer binco.Serializer[*Vertex[T, V]]
-
-		edge   = edgeSerializer[T, V]{vertexPtrSerializer: &vertexPtrSerializer}
-		vertex = vertexSerializer[T, V]{valSerializer: valSerializer, edgesSerializer: &edgesSerializer}
-	)
-	edgePtrSerializer = values.NewPointerSerializer(ptrMap, revPointerMap, edge)
-	vertexPtrSerializer = values.NewPointerSerializer(ptrMap, revPointerMap, vertex)
-
-	edgesSerializer = values.NewMapSerializer(keySerializer, edgePtrSerializer, nil)
-	verticesSerializer = values.NewMapSerializer(keySerializer, vertexPtrSerializer, nil)
-
-	return graphSerializer[T, V]{verticesSerializer: verticesSerializer}
-}
-
-type edgeSerializer[T comparable, V any] struct {
-	vertexPtrSerializer *binco.Serializer[*Vertex[T, V]]
-}
-
-func (s edgeSerializer[T, V]) Marshal(v Edge[T, V], bs []byte) (n int) {
-	n = varint.Int.Marshal(v.Weight, bs)
-	return n + (*s.vertexPtrSerializer).Marshal(v.Vertex, bs[n:])
-}
-
-func (s edgeSerializer[T, V]) Unmarshal(bs []byte) (v Edge[T, V], n int, err error) {
-	v.Weight, n, err = varint.Int.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Vertex, n1, err = (*s.vertexPtrSerializer).Unmarshal(bs[n:])
-	n += n1
-	return
-}
-
-func (s edgeSerializer[T, V]) Size(v Edge[T, V]) (size int) {
-	return varint.Int.Size(v.Weight) + (*s.vertexPtrSerializer).Size(v.Vertex)
-}
-
-func (s edgeSerializer[T, V]) Skip(bs []byte) (n int, err error) {
-	n, err = varint.Int.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = (*s.vertexPtrSerializer).Skip(bs[n:])
-	return n + n1, err
-}
-
-type vertexSerializer[T comparable, V any] struct {
-	valSerializer   binco.Serializer[V]
-	edgesSerializer *binco.Serializer[map[T]*Edge[T, V]]
-}
-
-func (s vertexSerializer[T, V]) Marshal(v Vertex[T, V], bs []byte) (n int) {
-	n = s.valSerializer.Marshal(v.Val, bs)
-	return n + (*s.edgesSerializer).Marshal(v.Edges, bs[n:])
-}
-
-func (s vertexSerializer[T, V]) Unmarshal(bs []byte) (v Vertex[T, V], n int, err error) {
-	v.Val, n, err = s.valSerializer.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Edges, n1, err = (*s.edgesSerializer).Unmarshal(bs[n:])
-	n += n1
-	return
-}
-
-func (s vertexSerializer[T, V]) Size(v Vertex[T, V]) (size int) {
-	return s.valSerializer.Size(v.Val) + (*s.edgesSerializer).Size(v.Edges)
-}
-
-func (s vertexSerializer[T, V]) Skip(bs []byte) (n int, err error) {
-	n, err = s.valSerializer.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = (*s.edgesSerializer).Skip(bs[n:])
-	return n + n1, err
-}
-
-type graphSerializer[T comparable, V any] struct {
-	verticesSerializer binco.Serializer[map[T]*Vertex[T, V]]
-}
-
-func (s graphSerializer[T, V]) Marshal(v Graph[T, V], bs []byte) (n int) {
-	return s.verticesSerializer.Marshal(v.Vertices, bs)
-}
-
-func (s graphSerializer[T, V]) Unmarshal(bs []byte) (v Graph[T, V], n int, err error) {
-	v = Graph[T, V]{}
-	v.Vertices, n, err = s.verticesSerializer.Unmarshal(bs)
-	return
-}
-
-func (s graphSerializer[T, V]) Size(v Graph[T, V]) (size int) {
-	return s.verticesSerializer.Size(v.Vertices)
-}
-
-func (s graphSerializer[T, V]) Skip(bs []byte) (n int, err error) {
-	return s.verticesSerializer.Skip(bs)
-}
-```
-
-**`pm/graph/main.go`**
-
-```go
-// Command graph encodes a cyclic graph. Edges point back at vertices, and the pointer identities survive the round trip.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco/pkg/values"
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-func main() {
-	graph := CyclicGraph()
-	serializer := MakeGraphSerializer[int, string](varint.Int, values.String)
-
-	bs := make([]byte, serializer.Size(graph))
-	n := serializer.Marshal(graph, bs)
-	fmt.Printf("graph:\n%s", graph.Render())
-	fmt.Printf("size:    %d bytes\n", len(bs))
-	fmt.Printf("encoded: %v (wrote %d)\n\n", bs, n)
-
-	back, n, err := serializer.Unmarshal(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("decoded %d bytes:\n%s\n", n, back.Render())
-
-	v1, v2, v3 := back.Vertices[1], back.Vertices[2], back.Vertices[3]
-	fmt.Printf("edge 1→2 → vertex 2: %v\n", v1.Edges[2].Vertex == v2)
-	fmt.Printf("edge 2→3 → vertex 3: %v\n", v2.Edges[3].Vertex == v3)
-	fmt.Printf("edge 3→1 → vertex 1: %v\n", v3.Edges[1].Vertex == v1)
-
-	n, err = serializer.Skip(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("skipped: %d bytes\n", n)
-}
-
-func CyclicGraph() Graph[int, string] {
-	g := NewGraph[int, string]()
-	g.AddVertex(1, "one")
-	g.AddVertex(2, "two")
-	g.AddVertex(3, "three")
-
-	edges := [][3]int{{1, 2, 10}, {2, 3, 20}, {3, 1, 30}}
-	for _, e := range edges {
-		if err := g.AddEdge(e[0], e[1], e[2]); err != nil {
-			panic(err)
-		}
-	}
-	return g
-}
-```
-
-Output:
-
-```text
-graph:
-  vertex 1: one → 2 (weight 10)
-  vertex 2: two → 3 (weight 20)
-  vertex 3: three → 1 (weight 30)
-size:    45 bytes
-encoded: [3 2 2 0 3 111 110 101 1 4 2 1 20 2 2 3 116 119 111 1 6 2 3 40 2 4 5 116 104 114 101 101 1 2 2 5 60 2 0 4 2 2 6 2 4] (wrote 45)
-
-decoded 45 bytes:
-  vertex 1: one → 2 (weight 10)
-  vertex 2: two → 3 (weight 20)
-  vertex 3: three → 1 (weight 30)
-
-edge 1→2 → vertex 2: true
-edge 2→3 → vertex 3: true
-edge 3→1 → vertex 1: true
-skipped: 45 bytes
-```
-
-**Trees.** A tree with parent pointers has the same shape: use
-`values.NewPointerSerializer` for the parent and child pointers, and leave the root's
-parent nil.
-
-**Depth.** `values.NewPointerSerializer` writes data the first time it meets a
-pointer, so a value is
-written and read once. Recursion is bounded by `binco.MaxDepth`; a
-pathologically deep graph reports `binco.ErrTooDeep` instead of exhausting the
-stack.
-
-### 6.9 Runtime polymorphism
-
-binco does not generate interface dispatchers. An interface-typed field has no
-runtime codec because the writer must choose a concrete encoding. Encode a tag
-field beside the payload and switch on it in application code, or encode each
-concrete type with its own struct serializer and choose the codec at the call
-site.
-
-### 6.10 Version fields
-
-binco does not generate versioned dispatchers. Version a payload with an explicit
-version field at the front and keep one struct serializer per version; the
-application reads the field and chooses the matching codec. Changing a field
-codec or order remains a breaking change unless the version field tells the
-reader which layout to expect.
-
-### 6.11 Stream protocols
-
-A stream protocol decides its own framing. The simplest frame is a
-length-prefixed payload:
-
-```go
-payload := binco.Encode(OrderBinco, order)
-stream.Encode(svarint.PositiveInt, conn, len(payload))
-conn.Write(payload)
-```
-
-The receiver reads the size, allocates once, and calls `io.ReadFull`. Treat
-`io.EOF` between frames as a clean shutdown and `io.ErrUnexpectedEOF` inside a
-frame as truncated input.
-
-### 6.12 Validating untrusted input
-
-A length read from the network is an allocation request. Validators check it
-**before** the allocation happens, and they run on the reader: `Marshal` never
-validates, and `Skip` performs only structural checks, so it never calls a
-validator.
-
-The three programs below validate a string length, slice length and elements,
-and map length, keys and value.
-
-**`validation/string/main.go`**
-
-```go
-// Command string validates a string length while decoding, before the characters are read.
-package main
-
-import (
-	"errors"
-	"fmt"
-	"strings"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/values"
-)
-
-const maxLen = 10
-
-var ErrTooLong = errors.New("string too long")
-
-type lengthLimit struct{ max int }
-
-func (l lengthLimit) Validate(n int) error {
-	if n > l.max {
-		return fmt.Errorf("%w: %d > %d", ErrTooLong, n, l.max)
-	}
-	return nil
-}
-
-func main() {
-
-	serializer := values.NewStringSerializer(&values.StringConfig{LenValidator: lengthLimit{max: maxLen}})
-
-	for _, value := range []string{"hello", strings.Repeat("a", maxLen+1)} {
-		bs := binco.Encode(serializer, value)
-		got, _, err := serializer.Unmarshal(bs)
-		switch {
-		case err != nil:
-			fmt.Printf("%-14q → rejected: %v (errors.Is: %v)\n", value, err,
-				errors.Is(err, ErrTooLong))
-		default:
-			fmt.Printf("%-14q → accepted: %q\n", value, got)
-		}
-	}
-
-	big := strings.Repeat("a", maxLen+1)
-	got, _, err := values.String.Unmarshal(binco.Encode(values.String, big))
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("plain reader accepts %d characters\n", len(got))
-
-	fn := binco.ValidatorFn[int](func(n int) error {
-		if n%2 != 0 {
-			return errors.New("odd length")
-		}
-		return nil
-	})
-	fmt.Printf("ValidatorFn(3) = %v\n", fn.Validate(3))
-}
-```
-
-Output:
-
-```text
-"hello"        → accepted: "hello"
-"aaaaaaaaaaa"  → rejected: string too long: 11 > 10 (errors.Is: true)
-plain reader accepts 11 characters
-ValidatorFn(3) = odd length
-```
-
-**`validation/slice/main.go`**
-
-```go
-// Command slice validates the length and the elements of a slice while decoding.
-package main
-
-import (
-	"errors"
-	"fmt"
-	"strings"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/values"
-)
-
-var (
-	ErrTooMany = errors.New("too many elements")
-
-	ErrEmptyElem = errors.New("empty element")
-)
-
-const maxElems = 2
-
-func main() {
-	lenVl := binco.ValidatorFn[int](func(length int) error {
-		if length > maxElems {
-			return fmt.Errorf("%w: %d > %d", ErrTooMany, length, maxElems)
-		}
-		return nil
-	})
-	elemVl := binco.ValidatorFn[string](func(elem string) error {
-		if elem == "" {
-			return ErrEmptyElem
-		}
-		return nil
-	})
-
-	serializer := values.NewSliceSerializer(
-		values.String, &values.SliceConfig[string]{LenValidator: lenVl, ElemValidator: elemVl})
-
-	values := [][]string{
-		{"hello", "world"},
-		{"hello", "world", "again"},
-		{"hello", ""},
-	}
-	for _, value := range values {
-		bs := binco.Encode(serializer, value)
-		got, _, err := serializer.Unmarshal(bs)
-		if err != nil {
-			fmt.Printf("%-28s → rejected: %v\n", render(value), err)
-			continue
-		}
-		fmt.Printf("%-28s → accepted: %s\n", render(value), render(got))
-	}
-
-	n, err := serializer.Skip(binco.Encode(serializer, values[1]))
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("Skip: %d bytes, no validators called\n", n)
-}
-
-func render(values []string) string {
-	quoted := make([]string, len(values))
-	for i, v := range values {
-		quoted[i] = fmt.Sprintf("%q", v)
-	}
-	return "[" + strings.Join(quoted, ", ") + "]"
-}
-```
-
-Output:
-
-```text
-["hello", "world"]           → accepted: ["hello", "world"]
-["hello", "world", "again"]  → rejected: too many elements: 3 > 2
-["hello", ""]                → rejected: empty element
-Skip: 19 bytes, no validators called
-```
-
-**`validation/map/main.go`**
-
-```go
-// Command map validates the length, the keys and the values of a map while decoding.
-package main
-
-import (
-	"errors"
-	"fmt"
-	"sort"
-	"strings"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/values"
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-var (
-	ErrTooMany = errors.New("too many entries")
-
-	ErrNegativeKey = errors.New("negative key")
-
-	ErrEmptyValue = errors.New("empty value")
-)
-
-const maxEntries = 1
-
-func main() {
-	lenVl := binco.ValidatorFn[int](func(length int) error {
-		if length > maxEntries {
-			return fmt.Errorf("%w: %d > %d", ErrTooMany, length, maxEntries)
-		}
-		return nil
-	})
-	keyVl := binco.ValidatorFn[int](func(key int) error {
-		if key < 0 {
-			return fmt.Errorf("%w: %d", ErrNegativeKey, key)
-		}
-		return nil
-	})
-	valueVl := binco.ValidatorFn[string](func(value string) error {
-		if value == "" {
-			return ErrEmptyValue
-		}
-		return nil
-	})
-
-	serializer := values.NewMapSerializer(
-		varint.Int,
-		values.String, &values.MapConfig[int, string]{LenValidator: lenVl, KeyValidator: keyVl, ValueValidator: valueVl})
-
-	values := []map[int]string{
-		{1: "one"},
-		{1: "one", 2: "two"},
-		{-1: "minus one"},
-		{1: ""},
-	}
-	for _, value := range values {
-		bs := binco.Encode(serializer, value)
-		got, _, err := serializer.Unmarshal(bs)
-		if err != nil {
-			fmt.Printf("%-22s → rejected: %v\n", render(value), err)
-			continue
-		}
-		fmt.Printf("%-22s → accepted: %s\n", render(value), render(got))
-	}
-}
-
-func render(m map[int]string) string {
-	keys := make([]int, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Ints(keys)
-
-	parts := make([]string, 0, len(keys))
-	for _, k := range keys {
-		parts = append(parts, fmt.Sprintf("%d:%q", k, m[k]))
-	}
-	return "{" + strings.Join(parts, ", ") + "}"
-}
-```
-
-Output:
-
-```text
-{1:"one"}              → accepted: {1:"one"}
-{1:"one", 2:"two"}     → rejected: too many entries: 2 > 1
-{-1:"minus one"}       → rejected: negative key: -1
-{1:""}                 → rejected: empty value
-```
-
-**Order of checks.** Length, then keys, then values, each as soon as the item is
-decoded. A bad length never leads to a large allocation, and a bad key stops the
-decode before its value is read.
-
-### 6.13 Partial decoding and out-of-order reads
-
-Because `Skip` is exact and `Unmarshal` never reads past a value, you can index
-into a payload without decoding it. The program below encodes a record as `ID`,
-`Name`, `Score`, computes the offsets with `Skip`, and then reads the fields in
-reverse order.
-
-**`out_of_order/main.go`**
-
-```go
-// Command out_of_order computes field offsets with Skip and then decodes the fields in reverse order.
-package main
-
-import (
-	"fmt"
-
-	"github.com/malivvan/binco/pkg/scalar"
-	"github.com/malivvan/binco/pkg/values"
-	"github.com/malivvan/binco/pkg/varint"
-)
-
-var (
-	idSerializer    = varint.Int
-	nameSerializer  = values.String
-	scoreSerializer = scalar.Int32
-)
-
-func main() {
-	const (
-		id    = 42
-		name  = "out of order"
-		score = int32(1234)
-	)
-	bs := encode(id, name, score)
-	fmt.Printf("payload: %v (%d bytes)\n\n", bs, len(bs))
-
-	idEnd, err := idSerializer.Skip(bs)
-	if err != nil {
-		panic(err)
-	}
-	nameEnd, err := nameSerializer.Skip(bs[idEnd:])
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("offsets: ID ends at %d, Name ends at %d\n\n", idEnd, idEnd+nameEnd)
-
-	gotScore, _, err := scoreSerializer.Unmarshal(bs[idEnd+nameEnd:])
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("score: %d\n", gotScore)
-
-	gotName, _, err := nameSerializer.Unmarshal(bs[idEnd:])
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("name:  %q\n", gotName)
-
-	gotID, _, err := idSerializer.Unmarshal(bs)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("id:    %d\n", gotID)
-
-	if _, err = idSerializer.Skip(bs); err != nil {
-		panic(err)
-	}
-	if _, err = nameSerializer.Skip(bs[idEnd:]); err != nil {
-		panic(err)
-	}
-	onlyScore, _, err := scoreSerializer.Unmarshal(bs[idEnd+nameEnd:])
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("\nonly the score: %d\n", onlyScore)
-
-	if _, err = nameSerializer.Skip(bs[idEnd : idEnd+5]); err != nil {
-		fmt.Printf("truncated payload: %v\n", err)
-	}
-}
-
-func encode(id int, name string, score int32) []byte {
-	bs := make([]byte, idSerializer.Size(id)+nameSerializer.Size(name)+scoreSerializer.Size(score))
-	n := idSerializer.Marshal(id, bs)
-	n += nameSerializer.Marshal(name, bs[n:])
-	scoreSerializer.Marshal(score, bs[n:])
-	return bs
-}
-```
-
-Output:
-
-```text
-payload: [84 12 111 117 116 32 111 102 32 111 114 100 101 114 210 4 0 0] (18 bytes)
-
-offsets: ID ends at 1, Name ends at 14
-
-score: 1234
-name:  "out of order"
-id:    42
-
-only the score: 1234
-truncated payload: binco: truncated input
-```
-
-The same works with the stream API, but only forwards: a stream cannot seek,
-so values are skipped to reach the next one. To read the fields of one stream
-value in reverse order, buffer that value first and use the buffer API.
-
-### 6.14 Zero-copy hot paths
-
-`values.StringView` and `values.ByteSliceView` decode strings and byte slices
-without copying: the returned value **aliases the input buffer**. That is the
-fastest option and the easiest to get wrong. The program below shows the payload
-equivalence with the copying codecs, the aliasing pitfall (a reused buffer changes
-strings that were already decoded), the fixes, and the array codec.
-
-**`view/main.go`**
-
-```go
-// Command view shows the zero-copy codecs: decoded strings and slices point into the input buffer, so they must be copied when they outlive it.
-package main
-
-import (
-	"fmt"
-	"strings"
-
-	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/scalar"
-	"github.com/malivvan/binco/pkg/values"
-)
-
-func main() {
-
-	text := "hello"
-	fmt.Printf("values.StringView: %v\n", binco.Encode(values.StringView, text))
-	fmt.Printf("values.String:     %v\n\n", binco.Encode(values.String, text))
-
-	messages := []string{"first", "second"}
-	buf := make([]byte, 64)
-
-	var (
-		aliased []string
-		copied  []string
-	)
-	for _, msg := range messages {
-
-		n := copy(buf, binco.Encode(values.StringView, msg))
-
-		str, _, err := values.StringView.Unmarshal(buf[:n])
-		if err != nil {
-			panic(err)
-		}
-
-		fmt.Printf("processing %q\n", str)
-
-		aliased = append(aliased, str)
-
-		copied = append(copied, strings.Clone(str))
-	}
-	fmt.Printf("\naliased strings after the loop: %q\n", aliased)
-	fmt.Printf("copied strings after the loop:  %q\n", copied)
-
-	payload := binco.Encode(values.ByteSliceView, []byte{1, 2, 3})
-	data, _, err := values.ByteSliceView.Unmarshal(payload)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("\ndecoded bytes: %v\n", data)
-	payload[1] = 9
-	fmt.Printf("after modifying the payload: %v (the decoded slice changed)\n", data)
-
-	safe, _, err := values.ByteSlice.Unmarshal(payload)
-	if err != nil {
-		panic(err)
-	}
-	payload[1] = 7
-	fmt.Printf("values.ByteSlice copied %v and is unaffected by the payload change to %v\n",
-		safe, payload)
-
-	parts := make([]string, 0, 4)
-	for _, v := range []uint64{0, 40, 1 << 40, ^uint64(0)} {
-		bs := binco.Encode(scalar.Uint64, v)
-		got, _, err := scalar.Uint64.Unmarshal(bs)
-		if err != nil {
-			panic(err)
-		}
-		parts = append(parts, fmt.Sprintf("%d (%d bytes)", got, len(bs)))
-	}
-	fmt.Printf("scalar.Uint64 round trips: %s\n", strings.Join(parts, ", "))
-
-	arr := [3]int32{7, 8, 9}
-	arrSerializer := values.NewArraySerializer[[3]int32, int32](scalar.Int32, nil)
-	arrBS := binco.Encode(arrSerializer, arr)
-	gotArr, _, err := arrSerializer.Unmarshal(arrBS)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("array: %v → %v (%d bytes)\n", arr, gotArr, len(arrBS))
-}
-```
-
-Output:
-
-```text
-values.StringView: [5 104 101 108 108 111]
-values.String:     [5 104 101 108 108 111]
-
-processing "first"
-processing "second"
-
-aliased strings after the loop: ["secon" "second"]
-copied strings after the loop:  ["first" "second"]
-
-decoded bytes: [1 2 3]
-after modifying the payload: [9 2 3] (the decoded slice changed)
-values.ByteSlice copied [9 2 3] and is unaffected by the payload change to [3 7 2 3]
-scalar.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
-array: [7 8 9] → [7 8 9] (13 bytes)
-```
-
-The rules:
-
-1. **The value lives only as long as the buffer.** If the buffer is reused, the
-   string changes under you.
-2. **Never write through the returned slice.** It is the payload.
-3. **Copy when it must outlive the buffer**: `strings.Clone(s)`,
-   `bytes.Clone(b)`, or use `values.String`/`values.ByteSlice`, which copy
-   while decoding.
-
-Scalars are converted through `encoding/binary` with an explicit little-endian
-order, so the codecs are correct on any host byte order and at an unaligned
-offset. Only the array codec reinterprets memory, and it validates its type
-parameters at construction (`binco.ErrWrongArrayType`).
-
-### 6.15 Custom codecs
-
-A codec is any type with four methods, so domain types are easy:
-
-```go
-type UUID [16]byte
-
-type uuidCodec struct{}
-
-func (uuidCodec) Marshal(v UUID, bs []byte) (n int) {
-	return copy(bs[:16], v[:])
-}
-
-func (uuidCodec) Unmarshal(bs []byte) (v UUID, n int, err error) {
-	if len(bs) < 16 {
-		return v, 0, binco.ErrTruncated
-	}
-	copy(v[:], bs[:16])
-	return v, 16, nil
-}
-
-func (uuidCodec) Size(v UUID) (size int) { return 16 }
-
-func (uuidCodec) Skip(bs []byte) (n int, err error) {
-	if len(bs) < 16 {
-		return 0, binco.ErrTruncated
-	}
-	return 16, nil
-}
-```
-
-`Size` must be exact, `Skip` must agree with `Unmarshal`, and decoding must not
-read past the value. A stream twin lives in the matching `pkg/stream/` package.
-
-### 6.16 Composition recursion and generics
-
-Codecs are values, and Go lets you build them with functions. That covers most
-"not invented here" needs without a DSL.
-
-**Recursive types** need a serializer that can refer to itself. Because a struct
-cannot hold its own codec by value, hold it behind a pointer and assign after
-construction:
-
-```go
-type Tree struct {
-	Value    int
-	Children []Tree
-}
-
-type treeCodec struct {
-	self *binco.Serializer[Tree] // set after construction
-}
-
-func (c treeCodec) childrenSerializer() binco.Serializer[[]Tree] {
-	return values.NewSliceSerializer(*c.self, nil)
-}
-
-func (c treeCodec) Marshal(v Tree, bs []byte) (n int) {
-	n = varint.Int.Marshal(v.Value, bs)
-	return n + c.childrenSerializer().Marshal(v.Children, bs[n:])
-}
-
-func (c treeCodec) Unmarshal(bs []byte) (v Tree, n int, err error) {
-	v.Value, n, err = varint.Int.Unmarshal(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	v.Children, n1, err = c.childrenSerializer().Unmarshal(bs[n:])
-	n += n1
-	return
-}
-
-func (c treeCodec) Size(v Tree) (size int) {
-	return varint.Int.Size(v.Value) + c.childrenSerializer().Size(v.Children)
-}
-
-func (c treeCodec) Skip(bs []byte) (n int, err error) {
-	n, err = varint.Int.Skip(bs)
-	if err != nil {
-		return
-	}
-	var n1 int
-	n1, err = c.childrenSerializer().Skip(bs[n:])
-	return n + n1, err
-}
-
-func NewTreeSerializer() binco.Serializer[Tree] {
-	c := &treeCodec{}
-	self := binco.Serializer[Tree](c)
-	c.self = &self
-	return c
-}
-```
-
-**Generics.** A codec for `Pair[A, B]` is a function of two codecs:
-
-```go
-type Pair[A, B any] struct {
-	First  A
-	Second B
-}
-
-func NewPairSerializer[A, B any](first binco.Serializer[A], second binco.Serializer[B]) binco.Serializer[Pair[A, B]] {
-	return pairCodec[A, B]{first, second}
-}
-```
-
-**Adapters.** Converting a value before encoding is sometimes cleaner than
-writing a codec: a defined type with an `int` underlying type is a two-line
-wrapper around `varint.Int` (see [Custom codecs](#615-custom-codecs)), and the
-generator writes exactly that code for `AddDefinedType` (see
-[Generator methods](gen/README.md#73-generator-methods)).
-
-### 6.17 Zero-allocation encoding
-
-The buffer API exists so a hot path can allocate nothing.
-
-**Reuse one buffer per goroutine.** `Size` is exact, so a buffer grown once is
-enough forever after:
-
-```go
-type Encoder struct {
-	buf []byte
-}
-
-func (e *Encoder) Encode(v Order) []byte {
-	size := OrderSerializer.Size(v)
-	if cap(e.buf) < size {
-		e.buf = make([]byte, size)
-	}
-	e.buf = e.buf[:size]
-	OrderSerializer.Marshal(v, e.buf)
-	return e.buf // valid until the next call
-}
-```
-
-The returned slice aliases the internal buffer: copy it (or write it out)
-before the next call.
-
-**Avoid `binco.Encode` in loops.** It allocates by design:
-
-```go
-for _, order := range orders {
-	bs := binco.Encode(OrderSerializer, order) // one allocation per iteration
-	conn.Write(bs)
-}
-```
-
-is convenient, while
-
-```go
-for _, order := range orders {
-	size := OrderSerializer.Size(order)
-	if cap(buf) < size {
-		buf = make([]byte, size)
-	}
-	buf = buf[:size]
-	OrderSerializer.Marshal(order, buf)
-	conn.Write(buf)
-}
-```
-
-does not allocate once the buffer has grown.
-
-**sync.Pool** helps when encoders live in short-lived handlers. Return the
-buffer to the pool only after it has been written out:
-
-```go
-var bufPool = sync.Pool{New: func() any { b := make([]byte, 0, 512); return &b }}
-
-func writeOrder(w io.Writer, v Order) error {
-	bp := bufPool.Get().(*[]byte)
-	defer bufPool.Put(bp)
-
-	buf := *bp
-	if size := OrderSerializer.Size(v); cap(buf) < size {
-		buf = make([]byte, size)
-	} else {
-		buf = buf[:size]
-	}
-	OrderSerializer.Marshal(v, buf)
-	*bp = buf
-	_, err := w.Write(buf)
-	return err
-}
-```
-
-**Decoding allocations.** Slices, maps and strings allocate by construction.
-`values.StringView`/`values.ByteSliceView` are the only zero-allocation decoders,
-and `Skip` is the only way to decode nothing. For a fixed-size message, decode into
-reused fields (a slice's backing array can be reused by decoding into
-`v.Items[:0]` and appending, which is what `values` cannot do for you - it
-allocates a new slice each time).
-
-### 6.18 Concurrency
-
-* **Buffer codecs are stateless** (except the pointer-mapping codec), so they are
-  safe to share across goroutines. A single `varint.Int` in a global is fine.
-* **The plain pointer codec counts nesting in an atomic.** `values.NewPtrSerializer`
-  keeps one atomic counter per serializer to bound recursion; it stays free of
-  data races, and only extremely deep *concurrent* nesting (tens of thousands of
-  levels at once) could reach the limit. `values.NewPointerSerializer` counts per
-  decoded value instead.
-* **`values.NewPointerSerializer` is stateful.** The maps are per-value state, so
-  each goroutine needs its own maps and its own wrapper:
-
-  ```go
-  func perRequest() binco.Serializer[Graph] {
-      ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-      return values.WrapPointer(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap))
-  }
-  ```
-
-* **Buffers are not shared.** One buffer per goroutine, or a `sync.Pool`.
-* **Writers are not safe for concurrent use.** Serialize writes (or give each
-  goroutine its own buffer and a channel to the writer).
-* **A `gen.Generator` is not safe for concurrent use.** It records the types
-  it renders, the packages it has seen and the names it has handed out; create one
-  per generation run.
-
-### 6.19 Testing your codecs
-
-**Round trip.** For every codec, test values that stress the encoding: zero,
-one, boundaries of the varint width, empty containers, nil pointers.
-
-```go
-func TestOrderCodec(t *testing.T) {
-	orders := []Order{
-		{},
-		{ID: 1, Items: []Item{{Name: "a"}}, Note: "", Total: -1},
-		{ID: 1 << 40, Items: make([]Item, 100), Note: "note", Total: 1 << 50},
-	}
-	for _, want := range orders {
-		bs := binco.Encode(orderCodec{}, want)
-		if len(bs) != orderCodec{}.Size(want) {
-			t.Fatalf("size mismatch")
-		}
-		got, err := binco.Decode(orderCodec{}, bs)
-		if err != nil {
-			t.Fatalf("decode: %v", err)
-		}
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("got %+v, want %+v", got, want)
-		}
-		n, err := orderCodec{}.Skip(bs)
-		if err != nil || n != len(bs) {
-			t.Fatalf("skip = %d, %v", n, err)
-		}
-	}
-}
-```
-
-**Truncation.** Every prefix of a valid payload must fail cleanly:
-
-```go
-for i := 0; i < len(bs); i++ {
-	if _, _, err := orderCodec{}.Unmarshal(bs[:i]); err == nil {
-		t.Fatalf("prefix %d decoded without error", i)
-	}
-}
-```
-
-**Fuzzing.** The library's own tests use `testing.F` round trips; the same shape
-works for your codecs:
-
-```go
-func FuzzOrder(f *testing.F) {
-	f.Add("", 0, int64(0))
-	f.Fuzz(func(t *testing.T, note string, id int, total int64) {
-		v := Order{Note: note, Total: total}
-		if id > 0 {
-			v.ID = UserID(id)
-		}
-		bs := binco.Encode(orderCodec{}, v)
-		got, err := binco.Decode(orderCodec{}, bs)
-		if err != nil {
-			t.Fatalf("%v", err)
-		}
-		if got.Note != v.Note || got.Total != v.Total {
-			t.Fatalf("mismatch: %+v vs %+v", got, v)
-		}
-	})
-}
-```
-
-**Deterministic maps.** When asserting bytes, encode a single-entry map or the
-sorted-slice form; multi-entry maps have random order.
-
-### 6.20 Interoperability
-
-**With JSON.** The two encodings solve different problems; a service can return
-JSON to people and binco to services. Keep a single source of truth for the
-struct and two marshallers:
-
-```go
-type User struct {
-	Name string `json:"name"`
-	Age  int    `json:"age"`
-}
-
-bs := binco.Encode(UserBinco, user)         // stream format
-js, _ := json.Marshal(user)               // human-facing
-```
-
-**Protobuf-style encoding.** The primitives map directly: varint for numeric
-fields, length-prefixed values for `string`/`bytes`, a varint tag in
-front of each field if you want Protobuf's stream layout. The library does not
-implement Protobuf, but its codecs are a building block for such formats.
-
-**Files and object storage.** Prefix a file with a version or schema tag if it can
-contain several types, or write one type per file and keep the type in the file
-name or metadata. A common envelope is:
-
-```
-[Type][compressed payload][checksum]
-```
-
-where the checksum covers the identifier and the payload.
-
-**Caches.** Cache entries are values: encode the key's scope, the payload and
-an expiry timestamp, and decode defensively (validators, bounded lengths).
-
-**Database blobs.** The same applies: store a version or schema tag plus the payload,
-and version the schema with the identifier strategy. Keep the codec of every
-version for as long as rows can exist.
-
-**Across languages.** The format rules are in
-[The stream format](#13-the-stream-format): LEB128 varint, ZigZag for signed values,
-little-endian raw numbers, positive varints for lengths, and the pointer flags.
-Any implementation that follows them interoperates.
-
-## 7. Code generation
-
-The generator writes a `binco.Serializer[T]` and the
-`MarshalBinco`/`SizeBinco` methods for a type. The complete guide -
-configuration, methods, modes, interfaces, versioned types, multi-package
-generation and troubleshooting - is in [gen/README.md](gen/README.md).
-
-The CLI that applies the generator to your packages is documented in
-[cmd/README.md](cmd/README.md).
-
-## 8. Package guide
-
-The public codec packages are `varint`, `scalar` and `values`.
-`values` owns the option structs of its containers;
-`stream` mirrors each of them for readers and writers, and `gen` is the code
-generator covered in [Code generation](#7-code-generation).
-
-### 8.1 binco
-
-The root package holds everything the packages share: the codec contract
-(defined in full in [Codecs](#41-codecs)), the error values, the safety helpers
-and the marshalling shorthand below.
-
-**Self-marshalling types**
-
-```go
-type Marshaller interface {
-	MarshalBinco(bs []byte) (n int)
-	SizeBinco() (size int)
-}
-```
-
-Types implementing them can be encoded without naming a codec:
-
-```go
-bs := binco.Marshal(v)        // allocates SizeBinco bytes, then MarshalBinco
-```
-
-The method names carry the package name so a type can also satisfy
-`encoding/json`, `encoding/binary` and friends without collisions.
-
-**Helpers**
-
-```go
-bs := binco.Encode(varint.Int, 42)       // allocate + Marshal
-v, err := binco.Decode(varint.Int, bs)   // Unmarshal without the byte count
-
-binco.FixedWidthOf[T](codec) (width int, ok bool) // can a []T be copied whole?
-```
-
-`FixedWidthOf` answers what the slice codecs ask before they take the bulk path:
-the codec writes a raw little-endian value, the host is little-endian, and the
-width equals `unsafe.Sizeof(*new(T))`.
-
-**Validators**
-
-```go
-type Validator[T any] interface{ Validate(t T) error }
-type ValidatorFn[T any] func(t T) error
-
-limited := binco.ValidatorFn[int](func(n int) error {
-	if n > 100 {
-		return errors.New("too many")
-	}
-	return nil
+	}),
 })
 ```
 
-**Pointer maps** (used by `values.NewPointerSerializer`)
+Every constructor takes one config by pointer; nil selects the defaults.
+`values.StringView` and `values.ByteSliceView` are the zero-copy variants:
+their decoded value aliases the input buffer. `values.NewPointerSerializer`
+with `values.WrapPointer` preserves shared pointers and cycles.
+
+The API list, config fields, view rules, pointer wiring and validation rules
+are in [pkg/values/README.md](pkg/values/README.md).
+
+### 4.5 stream
+
+The stream tree mirrors the buffer codecs for `io.Reader`/`io.Writer` with
+identical bytes:
 
 ```go
-ptrMap := binco.NewPointerMap()           // Put(unsafe.Pointer, reflect.Type) int,
-                                      // Get(unsafe.Pointer, reflect.Type), Len, Next, Clear
-revPointerMap := binco.NewReversePointerMap() // Put(int, unsafe.Pointer, reflect.Type),
-                                      // Get(int) (unsafe.Pointer, reflect.Type, bool),
-                                      // Len, Enter, Leave, Clear
-```
-
-**Limits and widths**
-
-```go
-binco.Num8Size, binco.Num16Size, binco.Num32Size, binco.Num64Size
-binco.Uint8MaxVarintLen ... binco.Uint64MaxVarintLen
-binco.Uint8MaxLastByte  ... binco.Uint64MaxLastByte
-```
-
-**Type constraints** for writing generic codecs: `Signed`, `Unsigned`,
-`Integer8`, `Integer16`, `Integer32`, `Integer64`, `Num32`, `Num64`.
-
-**Schema envelope**
-
-```go
-codec := binco.NewSchemaSerializer(OrderSchemaFingerprint, OrderBinco)
-```
-
-The envelope writes the supplied 64-character hexadecimal fingerprint (often
-the generated constant next to a struct) before the payload and returns
-`binco.ErrSchemaMismatch` when a decode sees a different one. It is opt-in and
-adds no bytes to an existing codec;
-`stream.NewSchemaSerializer` is the stream twin.
-
-**Errors**: see the [error reference](#10-error-reference).
-
-### 8.2 varint
-
-Variable-length numbers. The full list:
-
-```go
-varint.Byte
-
-varint.Uint8, varint.Uint16, varint.Uint32, varint.Uint64, varint.Uint
-varint.Int8,  varint.Int16,  varint.Int32,  varint.Int64,  varint.Int
-
-varint.PositiveInt8, varint.PositiveInt16, varint.PositiveInt32,
-varint.PositiveInt64, varint.PositiveInt      // no ZigZag, non-negative
-
-varint.Float32, varint.Float64
-
-varint.EncodeZigZag[T Signed](t T) T
-varint.DecodeZigZag[T Unsigned](t T) T
-```
-
-* Use `Uint*`/`Int*` for general numbers.
-* Use `PositiveInt*` for lengths, ids and counts.
-* `Uint`/`Int` use a 64-bit stream width on every host; a value the host cannot
-  hold is `binco.ErrOverflow`.
-
-### 8.3 scalar
-
-Fixed-width numbers and timestamps, little-endian.
-
-```go
-scalar.Byte
-scalar.Uint8, scalar.Uint16, scalar.Uint32, scalar.Uint64, scalar.Uint
-scalar.Int8,  scalar.Int16,  scalar.Int32,  scalar.Int64,  scalar.Int
-scalar.Float32, scalar.Float64
-scalar.Complex64, scalar.Complex128
-
-scalar.TimeUnix, scalar.TimeUnixMilli, scalar.TimeUnixMicro, scalar.TimeUnixNano
-scalar.TimeUnixUTC, scalar.TimeUnixMilliUTC, scalar.TimeUnixMicroUTC, scalar.TimeUnixNanoUTC
-
-scalar.SkipInteger8, scalar.SkipInteger16, scalar.SkipInteger32, scalar.SkipInteger64
-```
-
-### 8.4 values
-
-`values` holds the codecs for values that are not fixed-width scalars: bools,
-strings, byte slices, pointers, the container codecs (slices and maps) and
-arrays. It also holds the config structs those constructors take.
-
-```go
-values.Bool
-values.String, values.StringView
-values.ByteSlice, values.ByteSliceView
-
-values.NewStringSerializer(conf *values.StringConfig)         // string
-values.NewStringViewSerializer(conf *values.StringConfig)     // string, aliasing
-values.NewByteSliceSerializer(conf *values.BytesConfig)       // []byte
-values.NewByteSliceViewSerializer(conf *values.BytesConfig)   // []byte, aliasing
-values.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
-
-values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], conf *values.SliceConfig[T])
-values.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
-	valueSerializer binco.Serializer[V], conf *values.MapConfig[T, V])
-values.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V], conf *values.ArrayConfig[V])
-```
-
-Every constructor honours the config it is given, so there is one way to build a
-codec: pass the validator in the matching config, where a nil conf selects every
-default and a nil field keeps the default. The constructors return
-`binco.Serializer[T]`, which is all a caller needs.
-
-A map key must be comparable at run time as well as in the type: an interface
-key whose decoded value is not comparable (a struct holding a slice, for example)
-panics inside the map assignment. Hand-written key codecs should not produce such
-values; the generator rejects `map[any]T` for this reason.
-
-Building blocks for hand-written codecs:
-
-```go
-values.MarshalString, values.SizeString, values.SkipString
-values.MarshalByteSlice, values.SizeByteSlice, values.SkipByteSlice
-values.MarshalSlice, values.UnmarshalSlice, values.SizeSlice, values.SkipSlice
-values.UnmarshalSliceValidated
-values.SkipBool
-```
-
-**Zero-copy views.** `values.StringView` and `values.ByteSliceView` emit the
-same bytes as `values.String` and `values.ByteSlice`, but decoding returns a
-value that **aliases the input buffer** instead of a copy:
-
-```go
-s, n, err := values.StringView.Unmarshal(bs)   // s aliases bs
-b, n, err := values.ByteSliceView.Unmarshal(bs)
-```
-
-Rules:
-
-* A decoded `string` or `[]byte` is valid while the buffer is, and it must not be
-  modified. Reusing the buffer (for example from a `sync.Pool`) silently mutates
-  values that were already decoded, and any small string keeps the whole buffer
-  alive.
-* Copy it when it must outlive the buffer: `strings.Clone`, `bytes.Clone`, or the
-  copying codec.
-* The stream tree has no view codec: a stream cannot hand out bytes it has not read,
-  so `pkg/stream/values` always copies.
-
-**Arrays.** `values.NewArraySerializer` encodes an array as its length followed
-by its elements, exactly like a slice:
-
-```go
-files := values.NewArraySerializer[[3]int, int](varint.Int, nil) // [3]int from int elements
-```
-
-The length is checked before any element is read, so a payload of another length
-is `binco.ErrWrongLength` rather than a reinterpretation. The constructor checks
-with reflection that its two type parameters really describe an array of the
-element type and panics with `binco.ErrWrongArrayType` if they do not; decoding
-then fills the array memory in place instead of going through a temporary slice.
-
-**Pointer identity.** `values.NewPtrSerializer` writes a pointer by value;
-`values.NewPointerSerializer` writes the pointed-to data once and refers to it by
-identifier afterwards, so shared references and cycles survive the round trip:
-
-```go
-ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-
-ptrCodec := values.NewPointerSerializer(ptrMap, revPointerMap, baseCodec) // *Base
-wrapped := values.WrapPointer(ptrMap, revPointerMap, anyCodec) // resets the maps per call
-```
-
-Wiring rules:
-
-1. Every pointer codec of one value shares the same pair of maps.
-2. The outermost codec is wrapped with `values.WrapPointer`, which clears both
-   maps around every operation (including `Size`, which assigns ids). Calling
-   `Size` or `Marshal` on an inner codec directly leaves ids behind and breaks
-   the `Size`/`Marshal` invariant.
-3. A wrapped codec is not safe for concurrent use; give each goroutine its own
-   maps (see [Concurrency](#618-concurrency)).
-
-An identifier is stored together with the type it was decoded as, and the encoder
-keys its table by `(address, type)`. Two pointers that share an address (a struct
-and its first field, or any two zero-size values) therefore get different ids, and
-a reference read as a different type fails with `binco.ErrPointerTypeMismatch`
-instead of
-being cast with `unsafe.Pointer`. Recursive references stop at
-`binco.MaxDepth` with `binco.ErrTooDeep`.
-
-### 8.5 stream
-
-The stream API mirrors the buffer API:
-
-```go
-type Writer interface { io.ByteWriter; io.Writer; io.StringWriter }
-type Reader interface { io.ByteReader; io.Reader }
-
 type Serializer[T any] interface {
-	Marshal(t T, w Writer) (n int, err error)
-	Unmarshal(r Reader) (t T, n int, err error)
+	Marshal(t T, w stream.Writer) (n int, err error)
+	Unmarshal(r stream.Reader) (t T, n int, err error)
 	Size(t T) (size int)
-	Skip(r Reader) (n int, err error)
+	Skip(r stream.Reader) (n int, err error)
 }
 ```
 
-`*bufio.Writer`, `*bytes.Buffer` and `*strings.Builder` satisfy `Writer`;
-`*bufio.Reader` and `*bytes.Reader` satisfy `Reader`. For any other stream:
+`stream.Encode`/`Decode` are the convenience wrappers; `stream.NewEncoder` and
+`stream.NewDecoder` own one buffer each for long-lived streams. Truncation is
+`io.ErrUnexpectedEOF`, while a stream that ends before a value is `io.EOF`.
 
-```go
-w := stream.NewWriter(conn)   // writes one byte at a time through Write
-r := stream.NewReader(conn)   // never reads past the bytes it was asked for
-```
+`pkg/stream/varint`, `pkg/stream/scalar` and `pkg/stream/values` are the
+per-family twins. The stream values codecs copy strings and byte slices: a
+stream cannot hand out a view of bytes it has not read. See
+[pkg/stream/README.md](pkg/stream/README.md).
 
-The adapters are correct but slow; prefer `bufio` at the call site. The helpers
-do the buffering for you:
+### 4.6 rpc
 
-```go
-n, err := stream.Encode(svalues.String, w, "hello")
-v, n, err := stream.Decode(svalues.String, r)
-
-// Reuse one buffer for a whole stream.
-enc := stream.NewEncoder(w)
-dec := stream.NewDecoder(r)
-n, err = stream.EncodeTo(enc, svalues.String, "hello")
-v, n, err = stream.DecodeFrom(dec, svalues.String)
-```
-
-`Decode` never buffers a reader it cannot read one byte from, because it cannot
-know whether the caller still needs the bytes it would read ahead; buffering per
-call used to swallow the next message of a shared stream. `NewDecoder` owns one
-`bufio.Reader` for the lifetime of the stream, buffers once and is the fast
-option. `Encode` reuses a pooled `bufio.Writer`.
-
-Truncation is `io.ErrUnexpectedEOF`; only a stream that ends before the first
-byte of a value returns `io.EOF`. `stream.SliceWriter` adapts a `[]byte` to a
-`Writer`, which is useful for testing and for embedding a stream codec.
-
-Byte-slice building blocks and the scalar skip helpers mirror the buffer API:
-`svalues.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
-`stream.Marshal`, and `sscalar.SkipInteger8/16/32/64`.
-
-The bounded reads every stream codec uses are `stream.ReadFull` (exactly len(buf)
-bytes), `stream.CopyN` (exactly n bytes into a writer), `stream.ReadFixed` (a
-length-prefixed body) and `stream.DiscardFixed` (skip one). All four bound a
-reader that keeps returning `(0, nil)` with `io.ErrNoProgress`, and they keep the
-`io.EOF`/`io.ErrUnexpectedEOF` distinction above.
-
-Marshalling and helper packages:
-
-```go
-type Marshaller interface {
-	MarshalBinco(w Writer) (n int, err error)
-	SizeBinco() (size int)
-}
-```
-
-Subpackages: `pkg/stream/varint`, `pkg/stream/scalar` and `pkg/stream/values`.
-`pkg/stream/values` has no view codec: a stream cannot hand out a view of bytes it has not
-read, so every string and byte slice is copied while decoding.
-
-### 8.6 rpc
-
-`rpc` is a bidirectional RPC framework built on the stream tree. Both ends of a
-connection can call, notify and stream; calls can be synchronous, asynchronous
-or de-duplicated, and the writer can send one message at a time, batch, or use
-`writev`. The package is standard-library only, like the rest of binco.
-
-The body format is not configurable: there is no codec option and no JSON or
-gob fallback. A body is one binco stream value. `[]byte`, `string` and `error`
-are raw; scalars and `time.Time` use `pkg/stream/scalar` or `pkg/stream/varint`; any
-other type implements `MarshalBinco`/`SizeBinco` (`stream.Marshaller`) and
-`rpc.Unmarshaler`, or is adapted from a generated serializer with
-`rpc.NewMarshaler` and `rpc.NewUnmarshaler`.
+`rpc` is a bidirectional RPC framework whose request and response bodies are
+binco stream values. Both sides can call, notify and stream; calls can be
+synchronous, asynchronous or de-duplicated, and the writer can batch or use
+`writev`.
 
 ```go
 server := rpc.NewServer()
@@ -3161,514 +339,143 @@ server.Handler.Handle("Echo", func(ctx *rpc.Request) {
 })
 ```
 
-A fixed set of clients is an `rpc.ClientPool`, built by `rpc.NewClientPool` or
-`rpc.NewClientPoolFromDialers`. The logger lives in the same package:
-`rpc.SetLevel`, `rpc.SetLogger`, `rpc.Info` and friends. See
-[rpc/README.md](rpc/README.md) for the client, server, stream, client pool and
-handler reference.
+Bodies are raw `[]byte`/`string`/`error`, scalars and `time.Time`, or values
+that implement `stream.Marshaller` and `rpc.Unmarshaler`. Generated serializers
+are adapted with `rpc.NewMarshaler` and `rpc.NewUnmarshaler`. There is no
+pluggable codec and no JSON or gob fallback.
 
+Clients, servers, requests, streams, dedupe, client pools, logging, pooling and
+the error table are documented in [rpc/README.md](rpc/README.md).
 
-## 9. Cheat sheet
+## 5. Getting started
+
+### 5.1 A number
 
 ```go
-// Encoding and decoding
-bs := binco.Encode(varint.Int, 42)
-v, err := binco.Decode(varint.Int, bs)
-bs = binco.Marshal(v)        // v implements binco.Marshaller
-
-// Without allocation
-bs = make([]byte, serializer.Size(v))
-n := serializer.Marshal(v, bs)
-
-// Containers
-values.NewSliceSerializer(varint.Int, nil)
-values.NewMapSerializer(values.String, varint.Int, nil)
-values.NewPtrSerializer(values.String)
-values.NewArraySerializer[[3]int, int](varint.Int, nil)
-
-// Validation
-values.NewStringSerializer(&values.StringConfig{LenValidator: vl})
-values.NewSliceSerializer(elem, &values.SliceConfig[int]{LenValidator: vl, ElemValidator: evl})
-values.NewMapSerializer(k, v, &values.MapConfig[K, V]{LenValidator: vl, KeyValidator: kvl})
-
-
-// Pointer identity
-ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
-values.NewPointerSerializer(ptrMap, revPointerMap, base) // base by identity
-values.WrapPointer(ptrMap, revPointerMap, outer)      // clears the maps per call
-
-// Zero copy
-values.StringView.Unmarshal(bs)     // aliases bs
-values.ByteSliceView.Unmarshal(bs)  // aliases bs
-strings.Clone(s) / bytes.Clone(b)   // make it independent
-
-// Stream
-stream.Encode(svalues.String, w, "hi")
-stream.Decode(svalues.String, r)
-stream.NewWriter(w) / stream.NewReader(r)
-
-// Generator
-g, err := gen.NewGenerator(&genGeneratorConfig{PkgPath: path})
-g.AddStruct(reflect.TypeFor[T](), gen.StructConfig{})
-bs, err := g.Generate()
-```
-
-
-## 10. Error reference
-
-| Error | Returned when |
-|-------|---------------|
-| `binco.ErrOverflow` | a varint carries more bits than the type has, or a value does not fit the host word |
-| `binco.ErrNegativeLength` | a decoded length is negative |
-| `binco.ErrNonCanonical` | a varint is not in its shortest form |
-| `binco.ErrWrongFormat` | a flag byte or shape is invalid (bool > 1, unknown pointer flag) |
-| `binco.ErrTruncated` | the input ends inside a value |
-| `binco.ErrBufferTooSmall` | Marshal would write past the output buffer |
-| `binco.ErrWrongSize` | a codec writes a different number of bytes than `Size` reported |
-| `binco.ErrTooLargeLength` | a length exceeds a fixed maximum (zero-size elements, array overflow) |
-| `binco.ErrWrongLength` | a length does not match the type (array shorter or longer than its type) |
-| `binco.ErrTooDeep` | a value nests deeper than `binco.MaxDepth` / `binco.MaxPointerDepth` |
-| `binco.ErrPointerTypeMismatch` | a pointer identifier was defined by another type |
-| `binco.ErrTrailingBytes` | `binco.DecodeExact` read a complete value followed by more bytes |
-| `binco.ErrWrongArrayType` | `NewArraySerializer` was built with mismatched type parameters |
-| `gen.ErrNameCollision` | two types would be generated under the same name |
-| `gen.ErrNoSerializer` | a field type has no codec; add it with an `Add*` method or name one in `gen.GeneratorConfig.SerializerNames` |
-| `binco.ErrSchemaMismatch` | `NewSchemaSerializer` read a different schema fingerprint |
-| `io.EOF` (streams) | the stream ended cleanly between values |
-| `io.ErrUnexpectedEOF` (streams) | the stream ended inside a value |
-| `ErrCodeGenFailed` (`gen`) | the generated source does not parse |
-
-All library errors are prefixed with `binco: ` and support `errors.Is`;
-All library errors are prefixed with `binco: ` and support `errors.Is`.
-
-
-
-## 11. Correctness guarantees and security
-
-**Guarantees**
-
-* `Size(v)` equals the bytes `Marshal(v, bs)` writes; `Unmarshal` consumes
-  exactly that many; `Skip` advances exactly as far.
-* Encoding is deterministic except for maps (iteration order) and pointer ids
-  (assignment order). Everything else is a pure function of the value.
-* Buffer codecs and stream codecs emit identical bytes; `values.String` and
-  `values.StringView` agree on strings, `values.ByteSlice` and
-  `values.ByteSliceView` on byte slices.
-* Decoding never reads past the value it returns and never panics on malformed
-  input.
-* Lengths are checked without overflow: a decoded `MaxInt64` length returns
-  `ErrTruncated` instead of wrapping into a slice panic.
-* A decoded length never drives an allocation larger than the input that could
-  contain it; a stream blob grows with the bytes that actually arrive.
-* Varints are canonical: every value has exactly one byte representation.
-* Generated serializers are compiled and run in tests alongside hand-written
-  codecs; CI checks their behavior without committing generated source files.
-
-**Security notes**
-
-* Treat every length as hostile: the codecs already cap what a length can make
-  them allocate, and the validating codecs let you reject implausible ones before
-  they are read.
-* A payload can legitimately be empty; distinguish "empty message" from
-  "connection closed" by protocol design, not by guessing.
-* Pointer identifiers are typed: a payload cannot reinterpret one type as another
-  (`ErrPointerTypeMismatch`), and two values that share an address get different
-  ids.
-* Nested pointers stop at `binco.MaxDepth` / `binco.MaxPointerDepth` with
-  `ErrTooDeep` instead of exhausting the stack. Containers whose elements consume
-  no bytes are capped by `binco.MaxZeroSizeElements`.
-* `scalar` converts fixed-width values explicitly, so it is safe on any byte order
-  and at unaligned offsets. The `values` view codecs still alias the input buffer,
-  and the array codec reinterprets memory only after checking its type
-  parameters.
-* The generator validates validator and migration expressions before it emits
-  them, replaces panics with errors, and reports name collisions instead of
-  silently merging two types.
-
-
-## 12. Performance guide
-
-**Plan for the buffer.** `Size` is exact and cheap; use it to allocate once and
-reuse. The `Encoder` pattern in
-[Zero-allocation encoding](#617-zero-allocation-encoding) is the recommended
-shape for hot paths.
-
-**Encode fixed-width slices in bulk.** A slice whose element codec reports a
-fixed width (`scalar`) is copied in one operation instead of
-one interface call per element, provided the host is little-endian. The fast path
-is automatic; element validators keep the per-element path.
-
-**Pick the codec family per field.**
-
-* `varint` for small and medium integers, ids, counters, lengths.
-* `scalar` for values above the thresholds in
-  [Fixed width](#134-fixed-width), for constant-size records, and when CPU
-  matters more than bytes.
-* `values.StringView`/`values.ByteSliceView` for strings and blobs on paths where
-  the aliasing rules are acceptable. They are correct on every byte order.
-
-**Skip what you do not need.** `Skip` costs a few branches and no allocation.
-Decoding a field you immediately discard is pure overhead.
-
-**Prefer the stream API for large payloads.** It never materializes the whole
-message. Use a `bufio` reader/writer at the boundary: the adapters write one
-byte at a time.
-
-**Batch small writes.** A stream of tiny messages is dominated by `Write`
-syscalls; buffer (bufio) and flush on message boundaries or when the buffer
-fills.
-
-**Avoid reflection.** The generated code is allocation-free and inlinable. If
-you must use reflection, do it once at startup to build codecs, not per value.
-
-**Benchmark the real shape.** The cost of a payload is dominated by memory
-traffic; measure with your structs rather than synthetic scalars. `go test
--bench` with `-benchmem` is enough to see whether a change allocates. The
-repository ships benchmarks for the buffer, bulk-slice, zero-copy and stream
-paths (`make bench`), plus allocation tests for the steady-state claims.
-
-
-## 13. The stream format
-
-### 13.1 Anatomy of a payload
-
-A payload is a sequence of encoded values with no separators:
-
-```
-[ field 1 ][ field 2 ][ field 3 ] ...
-```
-
-There is no header, no version, no length, no checksum and no padding. The
-receiver reads values in the order the schema declares them. Every value is
-self-delimiting: a number by its width or its LEB128 continuation bits, a
-container by its length prefix, a pointer by its flag byte.
-
-### 13.2 Booleans and bytes
-
-`bool` and `byte` occupy exactly one byte.
-
-```
-true     ->  [1]
-false    ->  [0]
-byte 7   ->  [7]
-```
-
-A `bool` byte other than 0 or 1 is rejected with `binco.ErrWrongFormat`.
-
-### 13.3 Varint
-
-`package varint` encodes unsigned integers in LEB128 form: seven bits per byte,
-least significant group first, the high bit set on every byte but the last.
-
-```
-40          ->  [40]
-127         ->  [127]
-128         ->  [128 1]
-300         ->  [172 2]
-2^64-1      ->  [255 255 255 255 255 255 255 255 255 1]
-```
-
-Signed integers are ZigZag-mapped first, so that small negative numbers stay
-small:
-
-```
- 0          ->  [0]
--1          ->  [1]
- 1          ->  [2]
--2          ->  [3]
- 63         ->  [126]
--64         ->  [127]
- 64         ->  [128 1]
- 300        ->  [216 4]
--300        ->  [215 4]
-```
-
-`varint.PositiveInt` and its sized variants skip the ZigZag step. They are meant
-for values that cannot be negative: lengths and pointer ids.
-
-An encoding must be *canonical*: the shortest form of the values. A multi-byte
-encoding whose final byte is zero (`[128 128 128 0]`) is rejected with
-`binco.ErrNonCanonical`, so every value has exactly one byte representation and
-hashing, signing or de-duplicating payloads by their bytes is meaningful.
-
-An encoding may not exceed the width of its type. When it does, decoding fails
-with `binco.ErrOverflow`:
-
-| Type | Longest encoding | Largest final byte |
-|------|------------------|--------------------|
-| `uint8` | 2 bytes | 1 |
-| `uint16` | 3 bytes | 3 |
-| `uint32` | 5 bytes | 15 |
-| `uint64` | 10 bytes | 1 |
-
-Floats are stored as the unsigned varint of their IEEE 754 bit pattern (64 or 32
-bits), which keeps `0.0` and small denormals short and `1.5` at nine bytes.
-
-### 13.4 Fixed width
-
-`package scalar` writes numbers in little-endian byte order using the width of
-their Go type: eight bytes for 64-bit values, four for 32-bit, two for 16-bit,
-one for 8-bit. `int` and `uint` are always encoded as eight bytes, whatever the
-host word size is, so a payload written on amd64 reads back on a 32-bit build; a
-value the host cannot hold is reported as `binco.ErrOverflow`.
-
-```
-uint64 40     ->  [40 0 0 0 0 0 0 0]
-uint64 max    ->  [255 255 255 255 255 255 255 255]
-uint16 0x1234 ->  [52 18]
-int64 -1      ->  [255 255 255 255 255 255 255 255]
-float64 1.0   ->  [0 0 0 0 0 0 240 63]
-float32 1.5   ->  [0 0 192 63]
-byte 7        ->  [7]
-```
-
-Fixed width beats varint in size only for large values:
-
-| Type | Raw becomes smaller above |
-|------|---------------------------|
-| `uint64` | 2^56 |
-| `uint32` | 2^28 |
-| `uint16` | 2^14 |
-| `uint8` | never |
-
-Its advantage is speed: no shifts, no branches, and the compiler usually turns
-the `encoding/binary` calls into a single load or store.
-
-### 13.5 Strings and byte slices
-
-Both are a length followed by raw bytes. The length is a positive integer
-(`varint.PositiveInt` by default).
-
-```
-"hello world"   ->  [11 104 101 108 108 111 32 119 111 114 108 100]
-[]byte{1,2,3}   ->  [3 1 2 3]
-""              ->  [0]
-nil []byte      ->  [0]
-```
-
-A nil string/byte slice and an empty one produce the same bytes and both decode
-to an empty, non-nil value. Byte slices carry no UTF-8 meaning, so invalid UTF-8
-survives a round trip inside `[]byte` but not necessarily inside `string`
-(Go does not validate on conversion, so in practice it survives there too).
-
-### 13.6 Slices and arrays
-
-A slice is a length followed by its elements. An array is encoded the same way,
-but its type fixes the length.
-
-```
-[]int{1,2,3}        ->  [3 2 4 6]
-[3]int{1,2,3}       ->  [3 2 4 6]
-[]string{"hello", "world"}
-                    ->  [2 5 104 101 108 108 111 5 119 111 114 108 100]
-```
-
-Decoding into an array requires the length prefix to match the array type: a
-payload of a different length fails with `binco.ErrWrongLength`. That keeps the
-decode memory-safe.
-
-### 13.7 Maps
-
-A map is a length followed by key/value pairs:
-
-```
-map[int]string{1: "hello"}  ->  [1 2 5 104 101 108 108 111]
-```
-
-Entries appear in Go's map iteration order, which is random. Two marshals of the
-same map may produce different bytes, though both decode to equal maps. If you
-need canonical bytes, encode a sorted slice of pairs instead; see
-[Collections](#65-collections).
-
-### 13.8 Pointers
-
-A pointer starts with a one-byte flag:
-
-| Flag | Name | Meaning |
-|------|------|---------|
-| `0` | `binco.PointerNotNil` | the pointed-to value follows |
-| `1` | `binco.PointerNil` | nil, nothing follows |
-| `2` | `binco.PointerMapping` | an identifier follows; data only the first time |
-
-The plain pointer codec (`values.NewPtrSerializer`) writes flags 0 and 1 and rejects flag 2:
-
-```
-nil *string        ->  [1]
-&"hello world"     ->  [0 11 104 101 ... 100]
-```
-
-Pointer mapping (`values.NewPointerSerializer`) uses flag 2 to write a pointer graph once:
-
-```go
-ptr1, ptr2 := &10, &20
-list := []*int{ptr1, ptr1, ptr2}
-
-list               ->  [3 2 0 20 2 0 2 1 40]
-```
-
-```
-[3]      number of elements
-[2 0]    mapping flag, id 0, then the value 10 (ZigZag 20)
-[2 0]    the same pointer again: flag and id only
-[2 1]    mapping flag, id 1, then the value 20 (ZigZag 40)
-```
-
-Ids start at zero in encounter order and are shared by every pointer codec of one
-value. An id remembers the type it was decoded as, and a reference is only
-resolved when that type matches: a payload cannot make a `*string` out of an
-`*int`, and the mismatch is reported as `binco.ErrPointerTypeMismatch`.
-
-Both pointer codecs bound their recursion. `values.NewPointerSerializer` counts depth per decoded
-value and stops at `binco.MaxDepth` (1000); the plain pointer codec shares one
-atomic counter per serializer and stops at `binco.MaxPointerDepth` (10000). A
-payload of nested pointers therefore returns `binco.ErrTooDeep` instead of
-exhausting the goroutine stack. See
-[Shared pointers and identity](#67-shared-pointers-and-identity).
-
-### 13.9 Time
-
-`time.Time` is stored as a Unix timestamp, using a fixed eight bytes:
-
-```
-time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
-  with scalar.TimeUnixUTC  ->  [217 129 56 102 0 0 0 0]
-```
-
-Four units are available: seconds, milliseconds, microseconds and nanoseconds.
-Every variant decodes to UTC, so the same payload compares equal on machines in
-different zones; the `...UTC` names are kept for compatibility and mean the same
-thing. Precision the unit cannot represent is lost, and `UnixNano` overflows
-silently outside roughly 1678-2262 (`UnixMilli` has a far wider range).
-
-### 13.10 A payload dissected
-
-Consider a record encoded as its three fields, using a varint for the number, an
-8-byte raw integer for the source port and a string for the host:
-
-```go
-bs := []byte{
-	216, 4, // 300 as a ZigZag varint
-	0xD4, 0x3D, 0, 0, 0, 0, 0, 0, // 15828 as an 8-byte raw integer
-	9, 'l', 'o', 'c', 'a', 'l', 'h', 'o', 's', 't', // length + bytes
+package main
+
+import (
+	"fmt"
+
+	"github.com/malivvan/binco/pkg/varint"
+)
+
+func main() {
+	bs := make([]byte, varint.Int.Size(100))
+	n := varint.Int.Marshal(100, bs)
+	fmt.Println(n, bs) // 2 [200 1]
+
+	v, n, err := varint.Int.Unmarshal(bs)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(v, n) // 100 2
+
+	n, err = varint.Int.Skip(bs)
+	fmt.Println(n, err) // 2 <nil>
 }
 ```
 
-Reading it back is a matter of knowing the schema:
+Output:
 
-```go
-id, n1, err := varint.Int.Unmarshal(bs)
-port, n2, err := scalar.Uint64.Unmarshal(bs[n1:])
-host, n3, err := values.String.Unmarshal(bs[n1+n2:])
-// id = 300, port = 15828, host = "localhost", n1+n2+n3 == len(bs)
+```text
+2 [200 1]
+100 2
+2 <nil>
 ```
 
-Nothing in the bytes says which is which; the decode order does.
+### 5.2 Where to go next
 
-### 13.11 Compatibility rules
+| Task | Guide |
+|------|-------|
+| Encode strings, byte slices, slices, maps or pointers | [pkg/values](pkg/values/README.md) |
+| Choose a number encoding | [pkg/varint](pkg/varint/README.md), [pkg/scalar](pkg/scalar/README.md) |
+| Stream values over a connection | [pkg/stream](pkg/stream/README.md) |
+| Generate serializers for your types | [gen/README.md](gen/README.md) |
+| Apply the generator with directives | [cmd/README.md](cmd/README.md) |
+| Call a service over RPC | [rpc/README.md](rpc/README.md) |
+| Look up the byte layout | [pkg/stream](pkg/stream/README.md#anatomy-of-a-payload) |
+| Understand the limits of untrusted input | [Errors and limits](#6-errors-and-limits), [AGENTS.md](AGENTS.md) |
 
-A payload is compatible with a reader when the reader decodes the same field
-sequence with the same codecs. In practice:
+The package guides are the reference for their APIs; the RPC and CLI guides
+cover the two larger applications of the format.
 
-**Safe changes**
+## 6. Errors and limits
 
-* Adding a trailing field, if old readers may stop early and new readers get a
-  payload that contains it. Old payloads lack the bytes, so new readers must
-  know the format version some other way (an identifier, an envelope, or a
-  version field at the front).
-* Changing a codec's *implementation* (`values.String` to `values.StringView`, a
-  generator mode switch) - the bytes are identical.
+| Error | Meaning |
+|-------|---------|
+| `binco.ErrTruncated` | the input ends inside a value |
+| `binco.ErrBufferTooSmall` | `Marshal` would write past the buffer (panic) |
+| `binco.ErrWrongSize` | a codec wrote fewer or more bytes than `Size` reported |
+| `binco.ErrOverflow` | a varint exceeds its type or the host width |
+| `binco.ErrNonCanonical` | a varint is not in its shortest form |
+| `binco.ErrNegativeLength`, `binco.ErrTooLargeLength`, `binco.ErrWrongLength` | length rules |
+| `binco.ErrWrongFormat` | an invalid flag byte or shape |
+| `binco.ErrTooDeep` | nesting beyond `MaxDepth` or `MaxPointerDepth` |
+| `binco.ErrPointerTypeMismatch` | an id defined by another type |
+| `binco.ErrSchemaMismatch` | a schema fingerprint differs |
+| `binco.ErrTrailingBytes` | `DecodeExact` found data after the value |
+| `binco.ErrWrongArrayType` | `NewArraySerializer` got mismatched type parameters |
+| `gen.ErrCodeGenFailed`, `gen.ErrNameCollision`, `gen.ErrNoSerializer` | generator failures |
 
-**Breaking changes**
+Wrap errors with `%w`; never compare error strings. A decoder returns the error
+from the nested codec unchanged. Stream codecs pass I/O errors through, except
+the `io.EOF`/`io.ErrUnexpectedEOF` distinction.
 
-* Reordering or removing fields.
-* Changing a field's codec or unit (`varint` to `scalar`, seconds to milliseconds).
-* Changing a length codec.
+Decoding untrusted input is bounded by what arrived:
 
-When a break is unavoidable, introduce a new version and keep the reader able to
-decode the old one; see [Versioning and migration](#610-version-fields).
+* `binco.CheckLength`/`CheckLengthElem` reject a length larger than the
+  remaining bytes before allocating.
+* `binco.AllocHint` caps the initial allocation by the input size.
+* `binco.MaxZeroSizeElements` caps containers of zero-byte elements.
+* `binco.MaxDepth`/`MaxPointerDepth` bound recursion with `binco.ErrTooDeep`.
+* `Skip` applies the same range checks as `Unmarshal`.
+* Stream reads use `ReadFull`/`CopyN`/`ReadFixed`/`DiscardFixed`, which fail
+  with `io.ErrNoProgress` instead of blocking forever.
 
-The generated `SchemaFingerprint` constant is the cheap check: store it beside a
-payload (or compare it at deployment time) and a reordered field is caught before
-the data is misread.
+`pkg/stream/safety_test.go` pins these rules. `make race`, `GOARCH=386 go test
+./...` and the cross-compilation matrix cover the host-independence guarantees.
 
+## 7. FAQ
 
-## 14. FAQ
+**Does binco replace JSON everywhere?** No. It is a schema-driven binary format
+for typed internal payloads. JSON, YAML and XML usually stay at external
+boundaries; `binco -scan` reports candidates.
 
-**Where should I start?** The [Getting started](#getting-started) table maps a task to the
-section that answers it. [Quick start](#3-quick-start) encodes and decodes a
-value in three steps and ends with a short reading list.
+**Why is there no framing?** A payload is values only. A protocol that sends
+several values decides its own length prefix or delimiter;
+[pkg/stream](pkg/stream/README.md#framing) shows the usual length-prefixed
+frame and the RPC package is a complete example.
 
-**Buffer API or stream API?** Use the buffer API unless the payload is a flow
-that is too large to hold in memory or arrives on a connection;
-[Buffers and streams](#42-buffers-and-streams) compares them. The bytes are
-identical, so a buffer payload can be decoded by a stream codec and vice
-versa (through a `bytes.Reader`/`bytes.Buffer`).
+**Are maps deterministic?** Not by default, because Go map order is not.
+`values.NewSortedMapSerializer` sorts entries by encoded key bytes.
 
-**How do I debug a payload that will not decode?** Check the error with
-`errors.Is` first - `ErrTruncated` means the payload ended inside a value,
-`ErrWrongFormat` means a byte is not a valid flag. Then dissect the bytes with
-[A payload dissected](#1310-a-payload-dissected) and the rest of
-[The stream format](#13-the-stream-format). `binco.DecodeExact` reports leftover
-bytes with `ErrTrailingBytes`.
+**Can an old reader ignore new fields?** Yes, if the new fields are appended and
+the old reader simply stops before them. The schema fingerprint is the early
+warning for every other change.
 
-**Can I modify a decoded string or byte slice?** With `values.String` and
-`values.ByteSlice`, yes: they copy. With `values.StringView` and
-`values.ByteSliceView`, no: the value aliases the input buffer. Copy it with
-`strings.Clone`/`bytes.Clone`, or use the copying codecs.
+**Which API should I use, buffer or stream?** Use buffers for a value you hold
+(message, file, cache entry) and streams for a flow you consume as it arrives
+(connection, pipe, large file). The bytes are identical.
 
-**Can I use binco for data that must be readable by a program in another
-language?** Yes. The format is described in [The stream format](#13-the-stream-format)
-and uses only LEB128 varints, ZigZag, little-endian fixed-width integers, length
-prefixes and the pointer flags. You need to replicate the schema, not a runtime.
+## 8. Working on binco
 
-**Why are there no field tags?** Because the schema is code. Tags would add
-bytes to every payload; the receiver already knows the order.
+`AGENTS.md` is the maintainer guide: repository layout, commands, architecture,
+generator pipeline, testing, style, CI and the release checklist.
 
-**Can I skip a field I do not understand?** If you know its codec, yes:
-`Skip`. If you do not know its length (an unknown Type, an unknown schema), no;
-stop and report it.
+Before finishing a change, run:
 
-**Do I need the generator?** No. The hand-written codec in
-[Structs by hand](#63-structs-by-hand) is exactly what the generator emits.
-
-**Can I serialize a struct with unexported fields?** Yes, in the same package
-where it is declared (`reflect` is only used by the generator, which cannot see
-unexported fields of other packages). The generated code works on any field
-visible at the generation site.
-
-**Are maps deterministic?** No. Decoding is; encoding follows Go's map iteration
-order. Use sorted slices for canonical payloads.
-
-**Is there a size limit?** Lengths are `int` values, so the limit is the
-platform's `int` and available memory. Validate lengths at trust boundaries.
-
-**Can I mix buffer and stream codecs?** Yes for the format: bytes are
-identical. You cannot hand a `[]byte` to a stream codec without a
-`bytes.Reader`/`bytes.Buffer` in between.
-
-**What happens if the payload has trailing bytes?** Nothing: `Unmarshal`
-consumes one value. Check the returned `n` if you require the payload to be
-fully consumed.
-
-**Does pointer identity work with the stream API?** Yes: `pkg/stream/values` has the same
-`NewPointerSerializer` and `WrapPointer`, and the same rules apply.
-
-**Is the generated code stable across versions?** The format is; the generated
-source can change when the generator improves. Commit the generated file and
-review diffs, exactly like any other generated code.
-
-
-## 15. Working on binco
-
-The architecture, repository layout, commands, testing strategy, conventions
-and the full list of runnable examples live in [`AGENTS.md`](./AGENTS.md),
-which is the entry point for contributors and coding agents. The everyday
-commands are `go test ./...`, `make cover`, `make doc-check` and
-`make cross`; AGENTS.md explains each one. The user-facing documentation
-is this file; the stream format in
-[The stream format](#13-the-stream-format) is the shared reference.
-
+```bash
+gofmt -l .
+go vet ./...
+go test ./...
+go test -race ./...
+GOARCH=386 go test ./...
+golangci-lint run --build-tags=fuzz
+make doc-check examples cross-quick deps-check
+```
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+MIT. See [LICENSE](LICENSE). The RPC framework is derived from
+[arpc](https://github.com/lesismal/arpc) by lesismal.
