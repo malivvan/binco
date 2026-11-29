@@ -2377,3 +2377,5 @@ steps in each task.
   `ErrUnsupportedArch` docs.
 - [x] REL-03 — `cmd/targets.txt` drives `make cli-portable`, the CI
   `CLI portability` job and the release job; README/AGENTS document the matrix.
+- [x] REL-15 — draft release, archive checksums, upload-then-publish ordering,
+  and the AGENTS release checklist.

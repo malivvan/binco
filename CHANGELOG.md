@@ -7,6 +7,12 @@ from it.
 
 ## Unreleased
 
+### Changed
+
+- Releases are created as drafts, checksummed (`checksums.txt`), uploaded, and
+  published only after every CLI archive exists, so a failed build cannot leave
+  a public release without binaries.
+
 ### Added
 
 - `cmd/targets.txt` is the single source of truth for the CLI release matrix;

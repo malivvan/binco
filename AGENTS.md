@@ -629,8 +629,11 @@ Release checklist:
 2. Bump the library `require` in `cmd/go.mod` to the new version.
 3. `gofmt -l .`, `go vet ./...`, `go test ./...`, `go test -race ./...`,
    `GOARCH=386 go test ./...`, and `make cli-vet cli-test cli-race cli-lint`.
-4. Tag `vX.Y.Z` and push the tag; CI publishes the release and the CLI
-   binaries.
+4. Tag `vX.Y.Z` and push the tag. CI creates a draft release, builds every
+   target in `cmd/targets.txt`, writes and uploads `checksums.txt`, uploads the
+   archives, and only then publishes the draft.
+5. Verify the published release is no longer a draft, that it contains every
+   archive, and that `sha256sum -c checksums.txt` succeeds.
 
 ## 13. Traps to know about
 

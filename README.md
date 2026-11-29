@@ -5185,6 +5185,11 @@ exactly that list, the CI `CLI portability` job runs it, and the release job
 reads the same file, so the published assets cannot drift from the declared
 contract. wasm, plan9, aix and mips are not shipped as CLI binaries.
 
+The release is created as a draft, every archive is built and uploaded, a
+`checksums.txt` is generated from the archives, and only then is the draft
+published. A failed CLI build therefore leaves an invisible draft instead of a
+public tag with no binaries.
+
 ## 8. Package guide
 
 The public codec packages are `varnum`, `scalar`, `value`, `direct`, `ptrmap`
