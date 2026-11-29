@@ -1,6 +1,6 @@
 {{- /* gen.FieldTmplPipe */}}
 {{- $ulp := Tmpl.UnmarshalLastParam (eq .Index 0) .Gops }}
-{{- $fieldSerializer := Serializer.Of .Field.FullName .Tops .Gops }}
+{{- $fieldSerializer := Serializer.SerializerOf .Field.FullName .Tops .Gops }}
 {{- if eq .Index 1 }}
 	var n1 int
 {{- end }}

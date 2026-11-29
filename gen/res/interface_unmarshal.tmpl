@@ -16,8 +16,8 @@ switch typ {
 		// The writer stored a nil interface value.
 		return nil, n, nil
 {{- range $e := .Impls }}
-	case {{ Serializer.TypeVar $e }}:
-		{{ $v }}, n1, err = {{ Serializer.TypedVar $e }}.UnmarshalData({{ $ulp }})
+	case {{ Serializer.TypeIDVar $e }}:
+		{{ $v }}, n1, err = {{ Serializer.TypedSerializerVar $e }}.UnmarshalData({{ $ulp }})
 {{- end }}
 	default:
 		err = binco.NewUnexpectedTypeError(typ)

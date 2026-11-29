@@ -60,7 +60,7 @@ func (c TypeNameConverter) Imports() []Import {
 func (c TypeNameConverter) ConvertToRelativeName(fname FullName) (
 	rname RelativeName, err error) {
 	op := newRelativeNameOp(c.gopts)
-	if err = Scan(Config{}, fname, op, TypeOptions{}); err != nil {
+	if err = Scan(ScanConfig{}, fname, op, TypeOptions{}); err != nil {
 		return "", fmt.Errorf("cannot convert %v to a relative name: %w", fname, err)
 	}
 	return op.RelativeName(), nil
@@ -70,7 +70,7 @@ func (c TypeNameConverter) ConvertToRelativeName(fname FullName) (
 func (c TypeNameConverter) ConvertToFullName(cname CompleteName) (
 	fname FullName, err error) {
 	op := newFullNameOp(c.knownPkgs, c.mu, c.gopts)
-	if err = Scan(Config{}, cname, op, TypeOptions{}); err != nil {
+	if err = Scan(ScanConfig{}, cname, op, TypeOptions{}); err != nil {
 		return "", fmt.Errorf("cannot convert %v to a full name: %w", cname, err)
 	}
 	return op.FullName(), nil

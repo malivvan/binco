@@ -15,8 +15,8 @@ switch typ {
 	case 0:
 		return n, nil
 {{- range $e := .Impls }}
-	case {{ Serializer.TypeVar $e }}:
-		n1, err = {{ Serializer.TypedVar $e }}.SkipData({{ $ulp }})
+	case {{ Serializer.TypeIDVar $e }}:
+		n1, err = {{ Serializer.TypedSerializerVar $e }}.SkipData({{ $ulp }})
 {{- end }}
 	default:
 		err = binco.NewUnexpectedTypeError(typ)

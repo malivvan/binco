@@ -1,6 +1,6 @@
 {{- /* gen.FieldTmplPipe */}}
 {{- $vf := print .Val "." .Field.FieldName }}
-{{- $serializer := Serializer.Of .Field.FullName .Tops .Gops }}
+{{- $serializer := Serializer.SerializerOf .Field.FullName .Tops .Gops }}
 
 {{- $call := print $serializer ".Size(" $vf ")" }}
 {{- if eq .FieldsCount 1 }}

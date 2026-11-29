@@ -19,7 +19,7 @@ type SerializerFns struct {
 	registered      map[FullName]struct{}
 	serializerNames map[FullName]string
 	names           map[string]FullName
-	utilFns         TmplFns
+	utilFns         TemplateFns
 	gopts           GeneratorOptions
 }
 
@@ -196,10 +196,10 @@ func (f SerializerFns) StringOpts(anonData AnonType) (string, error) {
 	return b.String(), nil
 }
 
-// FieldTmplPipe builds the data one field template renders.
-func (f SerializerFns) FieldTmplPipe(structType StructType,
-	fieldType FieldType, index int, opts GeneratorOptions) FieldTmplPipe {
-	pipe := FieldTmplPipe{
+// FieldData builds the data one field template renders.
+func (f SerializerFns) FieldData(structType StructType,
+	fieldType FieldType, index int, opts GeneratorOptions) FieldTemplateData {
+	pipe := FieldTemplateData{
 		Val:         f.Val(structType),
 		FieldsCount: len(structType.SerializedFields()),
 		Field:       fieldType,
@@ -215,7 +215,7 @@ func (f SerializerFns) FieldTmplPipe(structType StructType,
 }
 
 // RelName returns the name the generated file uses for a type.
-func (f SerializerFns) RelName(name FullName) (string, error) {
+func (f SerializerFns) RelativeName(name FullName) (string, error) {
 	rname, err := f.converter.ConvertToRelativeName(name)
 	if err != nil {
 		return "", err
@@ -225,16 +225,16 @@ func (f SerializerFns) RelName(name FullName) (string, error) {
 
 // Elem returns the serializer expression for the element type of a container.
 func (f SerializerFns) Elem(anonType AnonType, opts GeneratorOptions) (string, error) {
-	return f.Of(anonType.ElemType, TypeOptions{}, opts)
+	return f.SerializerOf(anonType.ElemType, TypeOptions{}, opts)
 }
 
 // Key returns the serializer expression for the key type of a map.
 func (f SerializerFns) Key(anonType AnonType, opts GeneratorOptions) (string, error) {
-	return f.Of(anonType.KeyType, TypeOptions{}, opts)
+	return f.SerializerOf(anonType.KeyType, TypeOptions{}, opts)
 }
 
 // Of returns the expression that names the serializer of a type.
-func (f SerializerFns) Of(fullName FullName, tops TypeOptions,
+func (f SerializerFns) SerializerOf(fullName FullName, tops TypeOptions,
 	opts GeneratorOptions,
 ) (string, error) {
 	anonType, ok, err := f.builder.BuildAnonType(fullName, tops)
@@ -259,7 +259,7 @@ func (f SerializerFns) Of(fullName FullName, tops TypeOptions,
 	}
 	ref, pst := rules[string(fullName)]
 	if !pst {
-		return f.Var(fullName)
+		return f.SerializerVar(fullName)
 	}
 	switch fullName {
 	case "int", "int64", "int32", "int16", "int8":
@@ -378,8 +378,8 @@ func (f SerializerFns) Val(tp any) string {
 // one identifier, which does not compile. The type takes SuffixImpl in that
 // case, so a package can generate serializers for its own unexported records
 // without renaming them or supplying a name for each one.
-func (f SerializerFns) Type(fullName FullName) (string, error) {
-	v, err := f.Var(fullName)
+func (f SerializerFns) SerializerType(fullName FullName) (string, error) {
+	v, err := f.SerializerVar(fullName)
 	if err != nil {
 		return "", err
 	}
@@ -403,7 +403,7 @@ func (f SerializerFns) SchemaVar(fullName FullName) (string, error) {
 }
 
 // TypeVar returns the name of the generated identifier constant.
-func (f SerializerFns) TypeVar(fullName FullName) (string, error) {
+func (f SerializerFns) TypeIDVar(fullName FullName) (string, error) {
 	name, err := f.codecName(fullName)
 	if err != nil {
 		return "", err
@@ -412,7 +412,7 @@ func (f SerializerFns) TypeVar(fullName FullName) (string, error) {
 }
 
 // TypedVar returns the name of the generated typed serializer.
-func (f SerializerFns) TypedVar(fullName FullName) (string, error) {
+func (f SerializerFns) TypedSerializerVar(fullName FullName) (string, error) {
 	name, err := f.codecName(fullName)
 	if err != nil {
 		return "", err
@@ -421,7 +421,7 @@ func (f SerializerFns) TypedVar(fullName FullName) (string, error) {
 }
 
 // Var returns the name of the generated serializer variable.
-func (f SerializerFns) Var(name FullName) (string, error) {
+func (f SerializerFns) SerializerVar(name FullName) (string, error) {
 	codec, err := f.codecName(name)
 	if err != nil {
 		return "", err
@@ -433,7 +433,7 @@ func (f SerializerFns) Var(name FullName) (string, error) {
 func NewSerializerFns(converter TypeNameConverter,
 	builder TypeBuilder,
 	foreignTypes map[FullName]struct{},
-	utilFns TmplFns,
+	utilFns TemplateFns,
 	gopts GeneratorOptions,
 ) (SerializerFns, error) {
 	return newSerializerFns(converter, builder, foreignTypes, nil, utilFns, gopts)
@@ -445,7 +445,7 @@ func newSerializerFns(converter TypeNameConverter,
 	builder TypeBuilder,
 	foreignTypes map[FullName]struct{},
 	registered map[FullName]struct{},
-	utilFns TmplFns,
+	utilFns TemplateFns,
 	gopts GeneratorOptions,
 ) (SerializerFns, error) {
 	if registered == nil {

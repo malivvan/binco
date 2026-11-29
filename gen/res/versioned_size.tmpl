@@ -7,4 +7,4 @@
         {{- $curr = $e }}
     {{- end }}
 {{- end }}
-return {{ Serializer.TypedVar $curr }}.Size({{ Serializer.RelName $curr }}({{ $val }}))
+return {{ Serializer.TypedSerializerVar $curr }}.Size({{ Serializer.RelativeName $curr }}({{ $val }}))

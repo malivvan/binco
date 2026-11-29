@@ -643,13 +643,13 @@ func registerFns(builder Builder, converter TypeNameConverter,
 	tmpl *template.Template,
 	gopts GeneratorOptions,
 ) (SerializerFns, error) {
-	tmplFns := TmplFns{tmpl: tmpl}
+	tmplFns := TemplateFns{tmpl: tmpl}
 	serializerFns, err := newSerializerFns(converter, builder, foreignTypes, registered, tmplFns, gopts)
 	if err != nil {
 		return SerializerFns{}, err
 	}
 	m := map[string]any{}
-	m["Tmpl"] = func() TmplFns {
+	m["Tmpl"] = func() TemplateFns {
 		return tmplFns
 	}
 	m["Serializer"] = func() SerializerFns {

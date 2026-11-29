@@ -6,13 +6,13 @@ import (
 	"text/template"
 )
 
-// TmplFns holds the helpers that build the signatures and the option lists of the generated code.
-type TmplFns struct {
+// TemplateFns holds the helpers that build the signatures and the option lists of the generated code.
+type TemplateFns struct {
 	tmpl *template.Template
 }
 
 // ModImportName is the package name of the API a template targets: binco or wire.
-func (f TmplFns) ModImportName(opts GeneratorOptions) string {
+func (f TemplateFns) ModImportName(opts GeneratorOptions) string {
 	if opts.Wire {
 		return "wire"
 	}
@@ -20,7 +20,7 @@ func (f TmplFns) ModImportName(opts GeneratorOptions) string {
 }
 
 // SkipLastParam is the argument a Skip call passes on.
-func (f TmplFns) SkipLastParam(opts GeneratorOptions) string {
+func (f TemplateFns) SkipLastParam(opts GeneratorOptions) string {
 	if opts.Wire {
 		return "r"
 	}
@@ -28,7 +28,7 @@ func (f TmplFns) SkipLastParam(opts GeneratorOptions) string {
 }
 
 // SkipSignatureLastParam is the last parameter of a Skip signature.
-func (f TmplFns) SkipSignatureLastParam(opts GeneratorOptions) string {
+func (f TemplateFns) SkipSignatureLastParam(opts GeneratorOptions) string {
 	if opts.Wire {
 		return "r wire.Reader"
 	}
@@ -36,7 +36,7 @@ func (f TmplFns) SkipSignatureLastParam(opts GeneratorOptions) string {
 }
 
 // UnmarshalLastParam is the argument an Unmarshal call passes on.
-func (f TmplFns) UnmarshalLastParam(first bool, opts GeneratorOptions) string {
+func (f TemplateFns) UnmarshalLastParam(first bool, opts GeneratorOptions) string {
 	if opts.Wire {
 		return "r"
 	}
@@ -47,7 +47,7 @@ func (f TmplFns) UnmarshalLastParam(first bool, opts GeneratorOptions) string {
 }
 
 // UnmarshalSignatureLastParam is the last parameter of an Unmarshal signature.
-func (f TmplFns) UnmarshalSignatureLastParam(opts GeneratorOptions) string {
+func (f TemplateFns) UnmarshalSignatureLastParam(opts GeneratorOptions) string {
 	if opts.Wire {
 		return "r wire.Reader"
 	}
@@ -55,7 +55,7 @@ func (f TmplFns) UnmarshalSignatureLastParam(opts GeneratorOptions) string {
 }
 
 // MarshalLastParam is the argument a Marshal call passes on.
-func (f TmplFns) MarshalLastParam(first bool, opts GeneratorOptions) string {
+func (f TemplateFns) MarshalLastParam(first bool, opts GeneratorOptions) string {
 	if opts.Wire {
 		return "w"
 	}
@@ -66,7 +66,7 @@ func (f TmplFns) MarshalLastParam(first bool, opts GeneratorOptions) string {
 }
 
 // MarshalSignatureLastParam is the last parameter of a Marshal signature.
-func (f TmplFns) MarshalSignatureLastParam(opts GeneratorOptions) string {
+func (f TemplateFns) MarshalSignatureLastParam(opts GeneratorOptions) string {
 	if opts.Wire {
 		return "w wire.Writer"
 	}
@@ -74,7 +74,7 @@ func (f TmplFns) MarshalSignatureLastParam(opts GeneratorOptions) string {
 }
 
 // Include renders another template into the current one.
-func (f TmplFns) Include(name string, pipeline any) (str string, err error) {
+func (f TemplateFns) Include(name string, pipeline any) (str string, err error) {
 	var buf bytes.Buffer
 	if err = f.tmpl.ExecuteTemplate(&buf, name, pipeline); err != nil {
 		return
@@ -87,7 +87,7 @@ func (f TmplFns) Include(name string, pipeline any) (str string, err error) {
 //
 // An undefined unit means the default codec, the same rule the mode tables
 // apply; calling the unit's own Serializer with the zero value would panic.
-func (f TmplFns) TimeSerializer(topts TypeOptions) string {
+func (f TemplateFns) TimeSerializer(topts TypeOptions) string {
 	if topts.TimeUnit == TimeUnitUndefined {
 		return defaultTimeSerializer
 	}
@@ -95,18 +95,18 @@ func (f TmplFns) TimeSerializer(topts TypeOptions) string {
 }
 
 // ByteSliceWire reports whether byte slices need the wire codec.
-func (f TmplFns) ByteSliceWire(name FullName,
+func (f TemplateFns) ByteSliceWire(name FullName,
 	gopts GeneratorOptions) bool {
 	return gopts.Wire && (name == "[]byte" || name == "[]uint8")
 }
 
 // Minus subtracts b from a, for templates that must compare indices.
-func (f TmplFns) Minus(a int, b int) int {
+func (f TemplateFns) Minus(a int, b int) int {
 	return a - b
 }
 
 // WithComma prefixes a non-empty option list with a comma and a space.
-func (f TmplFns) WithComma(str string) string {
+func (f TemplateFns) WithComma(str string) string {
 	if str == "" {
 		return str
 	}
@@ -114,12 +114,12 @@ func (f TmplFns) WithComma(str string) string {
 }
 
 // ArrayType reports whether a type name is an array.
-func (f TmplFns) ArrayType(name FullName) (ok bool) {
+func (f TemplateFns) ArrayType(name FullName) (ok bool) {
 	return arrayRe.MatchString(string(name))
 }
 
 // PtrType reports whether a type name is a pointer.
-func (f TmplFns) PtrType(name FullName) (ok bool) {
+func (f TemplateFns) PtrType(name FullName) (ok bool) {
 	return ptrRe.MatchString(string(name))
 }
 
@@ -129,18 +129,18 @@ func (f TmplFns) PtrType(name FullName) (ok bool) {
 // The write goes through OptionalTypeSerializer so that the writer and the
 // reader of the marker cannot drift, and so that a short buffer panics with
 // binco.ErrBufferTooSmall instead of a runtime index error.
-func (f TmplFns) NilInterfaceMarshal(opts GeneratorOptions) string {
+func (f TemplateFns) NilInterfaceMarshal(opts GeneratorOptions) string {
 	return "return values.OptionalTypeID.Marshal(0, " +
 		f.MarshalLastParam(true, opts) + ")"
 }
 
 // NilInterfaceSize is the encoded size of a nil interface value.
-func (f TmplFns) NilInterfaceSize() string {
+func (f TemplateFns) NilInterfaceSize() string {
 	return "1"
 }
 
-// FieldTmplPipe is the data passed to the field templates.
-type FieldTmplPipe struct {
+// FieldTemplateData is the data passed to the field templates.
+type FieldTemplateData struct {
 	Val         string
 	FieldsCount int
 	Field       FieldType

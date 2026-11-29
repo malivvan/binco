@@ -59,7 +59,7 @@ func TestScan(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			r := &recorder[gen.FullName]{}
-			if err := gen.Scan(gen.Config{}, tc.scan, r, gen.TypeOptions{}); err != nil {
+			if err := gen.Scan(gen.ScanConfig{}, tc.scan, r, gen.TypeOptions{}); err != nil {
 				t.Fatalf("Scan: %v", err)
 			}
 			if got := events(r.events); got != tc.wantEvents {
@@ -71,7 +71,7 @@ func TestScan(t *testing.T) {
 
 func TestScanTypeInfo(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	if err := gen.Scan(gen.Config{},
+	if err := gen.Scan(gen.ScanConfig{},
 		"*github.com/user/project/types.Foo", r, gen.TypeOptions{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestScanTypeInfo(t *testing.T) {
 
 func TestScanContainerInfo(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	if err := gen.Scan(gen.Config{}, "map[string][]int", r, gen.TypeOptions{}); err != nil {
+	if err := gen.Scan(gen.ScanConfig{}, "map[string][]int", r, gen.TypeOptions{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	m := r.infos[0]
@@ -118,7 +118,7 @@ func TestScanContainerInfo(t *testing.T) {
 
 func TestScanArrayInfo(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	if err := gen.Scan(gen.Config{}, "*[4][]byte", r, gen.TypeOptions{}); err != nil {
+	if err := gen.Scan(gen.ScanConfig{}, "*[4][]byte", r, gen.TypeOptions{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	a := r.infos[0]
@@ -129,7 +129,7 @@ func TestScanArrayInfo(t *testing.T) {
 
 func TestScanWithoutParams(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	if err := gen.Scan(gen.Config{WithoutParams: true}, "pkg.Type[pkg.A]", r,
+	if err := gen.Scan(gen.ScanConfig{WithoutParams: true}, "pkg.Type[pkg.A]", r,
 		gen.TypeOptions{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestScanWithoutParams(t *testing.T) {
 
 func TestScanErrors(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	err := gen.Scan(gen.Config{}, "struct{}", r, gen.TypeOptions{})
+	err := gen.Scan(gen.ScanConfig{}, "struct{}", r, gen.TypeOptions{})
 	if err == nil {
 		t.Fatal("Scan of an unsupported name returned no error")
 	}
@@ -152,7 +152,7 @@ func TestScanErrors(t *testing.T) {
 func TestScanToptsPropagation(t *testing.T) {
 	r := &recorder[gen.FullName]{}
 	tops := gen.TypeOptions{LenValidator: "Validate"}
-	if err := gen.Scan(gen.Config{}, "[]int", r, tops); err != nil {
+	if err := gen.Scan(gen.ScanConfig{}, "[]int", r, tops); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	if r.tops[0].LenValidator != "Validate" {
@@ -207,17 +207,17 @@ func TestScanPropagatesOpErrors(t *testing.T) {
 	boom := errors.New("boom")
 	cases := []struct {
 		name   string
-		cfg    gen.Config
+		cfg    gen.ScanConfig
 		scan   gen.CompleteName
 		failOn string
 		callAt int
 	}{
-		{"container", gen.Config{}, "[]example.com/p.Foo", "Foo", 0},
+		{"container", gen.ScanConfig{}, "[]example.com/p.Foo", "Foo", 0},
 		// A map reports its key and its element in one type name, so the key
 		// error is reached by failing on the second type the scan reports.
-		{"container key", gen.Config{}, "map[example.com/p.Key]example.com/p.Value", "", 2},
-		{"defined", gen.Config{}, "example.com/p.Foo", "Foo", 0},
-		{"type parameter", gen.Config{}, "example.com/p.Gen[example.com/p.Param]", "Param", 0},
+		{"container key", gen.ScanConfig{}, "map[example.com/p.Key]example.com/p.Value", "", 2},
+		{"defined", gen.ScanConfig{}, "example.com/p.Foo", "Foo", 0},
+		{"type parameter", gen.ScanConfig{}, "example.com/p.Gen[example.com/p.Param]", "Param", 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -244,11 +244,11 @@ func (o *countingOp) ProcessRightSquare() {}
 // parameters of a generic name.
 func TestWithoutParamsSkipsTypeParameters(t *testing.T) {
 	with := &countingOp{}
-	if err := gen.Scan(gen.Config{}, "example.com/p.Gen[example.com/p.Param]", with, gen.TypeOptions{}); err != nil {
+	if err := gen.Scan(gen.ScanConfig{}, "example.com/p.Gen[example.com/p.Param]", with, gen.TypeOptions{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	without := &countingOp{}
-	if err := gen.Scan(gen.Config{WithoutParams: true}, "example.com/p.Gen[example.com/p.Param]", without, gen.TypeOptions{}); err != nil {
+	if err := gen.Scan(gen.ScanConfig{WithoutParams: true}, "example.com/p.Gen[example.com/p.Param]", without, gen.TypeOptions{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	if without.types >= with.types {
@@ -293,7 +293,7 @@ func TestParseMap(t *testing.T) {
 
 func TestScanNestedParams(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	if err := gen.Scan(gen.Config{}, "pkg.Type[[]int, map[string]int]", r,
+	if err := gen.Scan(gen.ScanConfig{}, "pkg.Type[[]int, map[string]int]", r,
 		gen.TypeOptions{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
@@ -307,7 +307,7 @@ func TestScanNestedParams(t *testing.T) {
 
 func TestScanWithoutParamsSkipsNestedParams(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	if err := gen.Scan(gen.Config{WithoutParams: true},
+	if err := gen.Scan(gen.ScanConfig{WithoutParams: true},
 		"pkg.Type[[]int, map[string]int]", r, gen.TypeOptions{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}

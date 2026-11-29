@@ -149,7 +149,7 @@ func (b Builder) CollectAnonTypes(name FullName,
 		return
 	}
 	op := NewCollectAnonOp(m, b.converter)
-	return Scan(Config{}, name, op, tops)
+	return Scan(ScanConfig{}, name, op, tops)
 }
 
 // UsesAny reports whether the type name mentions the empty interface.
@@ -169,7 +169,7 @@ func (b Builder) BuildAnonType(name FullName, tops TypeOptions) (
 	}
 	op := NewMakeAnonOp(b.converter)
 
-	if err = Scan(Config{}, name, op, tops); err != nil {
+	if err = Scan(ScanConfig{}, name, op, tops); err != nil {
 		if err != ErrStop {
 			return
 		}
@@ -750,7 +750,7 @@ func (p *anyProbe) ProcessRightSquare() {}
 // usesAnyName reports whether name mentions the empty interface anywhere.
 func usesAnyName(name FullName) bool {
 	p := &anyProbe{}
-	_ = Scan(Config{}, name, p, TypeOptions{})
+	_ = Scan(ScanConfig{}, name, p, TypeOptions{})
 	return p.saw
 }
 

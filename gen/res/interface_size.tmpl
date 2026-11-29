@@ -15,8 +15,8 @@ if {{ $v }} == nil {
 {{- else }}
 	switch t := {{ $v }}.(type) {
 	{{- range $e := .Impls }}
-		case {{ Serializer.RelName $e }}:
-			return {{ Serializer.TypedVar $e }}.Size(t)
+		case {{ Serializer.RelativeName $e }}:
+			return {{ Serializer.TypedSerializerVar $e }}.Size(t)
 	{{- end }}
 		default:
 			panic(fmt.Sprintf(binco.ErrorPrefix+"unexpected %v type", t))

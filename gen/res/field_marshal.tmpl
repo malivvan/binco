@@ -2,7 +2,7 @@
 {{- $mlp := Tmpl.MarshalLastParam (eq .Index 0) .Gops }}
 
 {{- $vf := print .Val "." .Field.FieldName }}
-{{- $fieldSerializer := Serializer.Of .Field.FullName .Tops .Gops }}
+{{- $fieldSerializer := Serializer.SerializerOf .Field.FullName .Tops .Gops }}
 
 {{- $nVar := "n" }}
 {{- if gt .Index 0 }}

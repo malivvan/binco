@@ -38,11 +38,11 @@ func TestIgnoredFieldKeepsOptionsAligned(t *testing.T) {
 		t.Fatalf("SerializedFields = %v, %v", serialized[0].FieldName, serialized[1].FieldName)
 	}
 
-	pipe := f.FieldTmplPipe(structType, serialized[1], 1, f.gopts)
+	pipe := f.FieldData(structType, serialized[1], 1, f.gopts)
 	if pipe.Tops.Validator != "ValidateC" {
 		t.Fatalf("field C received validator %q, want ValidateC", pipe.Tops.Validator)
 	}
-	pipe = f.FieldTmplPipe(structType, serialized[0], 0, f.gopts)
+	pipe = f.FieldData(structType, serialized[0], 0, f.gopts)
 	if pipe.Tops.Validator != "ValidateA" {
 		t.Fatalf("field A received validator %q, want ValidateA", pipe.Tops.Validator)
 	}

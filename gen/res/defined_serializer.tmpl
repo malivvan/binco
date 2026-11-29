@@ -1,17 +1,17 @@
 {{/* gen.DefinedType */}}
 {{- $v := Serializer.Val . }}
-{{- $serializerVar := Serializer.Var .FullName }}
-{{- $serializerType := Serializer.Type .FullName }}
-{{- $type := Serializer.RelName .FullName}}
-{{- $fieldSerializer := Serializer.Of .UnderlyingTypeName .Tops .Gops }}
+{{- $serializerVar := Serializer.SerializerVar .FullName }}
+{{- $serializerType := Serializer.SerializerType .FullName }}
+{{- $type := Serializer.RelativeName .FullName}}
+{{- $fieldSerializer := Serializer.SerializerOf .UnderlyingTypeName .Tops .Gops }}
 {{- $mslp := Tmpl.MarshalSignatureLastParam .Gops }}
 {{- $mlp := Tmpl.MarshalLastParam true .Gops }}
 {{- $uslp := Tmpl.UnmarshalSignatureLastParam .Gops }}
 {{- $ulp := Tmpl.UnmarshalLastParam true .Gops }}
 
-{{- $ft := Serializer.RelName .UnderlyingTypeName }}
+{{- $ft := Serializer.RelativeName .UnderlyingTypeName }}
 {{- if Tmpl.PtrType .UnderlyingTypeName }}
-  {{- $ft = print "(" (Serializer.RelName .UnderlyingTypeName) ")" }}
+  {{- $ft = print "(" (Serializer.RelativeName .UnderlyingTypeName) ")" }}
 {{- end }}
 
 var {{ $serializerVar }} = {{ $serializerType }}{}

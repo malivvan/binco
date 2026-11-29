@@ -47,7 +47,7 @@ func FuzzScan(f *testing.F) {
 		if len(name) > maxFuzzName {
 			t.Skip()
 		}
-		for _, cfg := range []gen.Config{{}, {WithoutParams: true}} {
+		for _, cfg := range []gen.ScanConfig{{}, {WithoutParams: true}} {
 			op := &limitedOp{limit: 256}
 			// A limit error is expected for deeply nested or very long names;
 			// the target only asserts that scanning never panics.

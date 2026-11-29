@@ -10,9 +10,9 @@ var n1 int
 switch typ {
 {{- range $i, $e := .Versions }}
     {{- $vopt := index $.Vops.Versions $i }}
-	case {{ Serializer.TypeVar $e }}:
-		var tmp {{ Serializer.RelName $e }}
-		tmp, n1, err = {{ Serializer.TypedVar $e }}.UnmarshalData({{ $ulp }})
+	case {{ Serializer.TypeIDVar $e }}:
+		var tmp {{ Serializer.RelativeName $e }}
+		tmp, n1, err = {{ Serializer.TypedSerializerVar $e }}.UnmarshalData({{ $ulp }})
 		n += n1
 		if err != nil {
 			return
@@ -20,7 +20,7 @@ switch typ {
         {{- if ne $vopt.Migration "" }}
 		{{ $v }} = {{ $vopt.Migration }}(tmp)
         {{- else }}
-		{{ $v }} = {{ Serializer.RelName $.FullName }}(tmp)
+		{{ $v }} = {{ Serializer.RelativeName $.FullName }}(tmp)
         {{- end }}
 {{- end }}
 	default:

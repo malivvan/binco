@@ -8,4 +8,4 @@
         {{- $curr = $e }}
     {{- end }}
 {{- end }}
-return {{ Serializer.TypedVar $curr }}.Marshal({{ Serializer.RelName $curr }}({{ $val }}), {{ $mlp }})
+return {{ Serializer.TypedSerializerVar $curr }}.Marshal({{ Serializer.RelativeName $curr }}({{ $val }}), {{ $mlp }})

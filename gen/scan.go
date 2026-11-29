@@ -15,19 +15,19 @@ import (
 // which is how the templates learn about nesting.
 
 // Config tunes the scanner; WithoutParams skips the type parameters of a name.
-type Config struct {
+type ScanConfig struct {
 	WithoutParams bool
 }
 
 // Scan walks name and reports every type it contains to op.
-func Scan[T QualifiedName](cfg Config, name T, op Op[T], tops TypeOptions) (
+func Scan[T QualifiedName](cfg ScanConfig, name T, op Op[T], tops TypeOptions) (
 	err error) {
-	return New(cfg, op, tops).Scan(name)
+	return NewScanner(cfg, op, tops).Scan(name)
 }
 
 // Scanner decomposes type names, outermost type first.
 type Scanner[T QualifiedName] struct {
-	cfg  Config
+	cfg  ScanConfig
 	op   Op[T]
 	tops TypeOptions
 }
@@ -119,8 +119,8 @@ func (s Scanner[T]) Scan(name T) error {
 	return s.scan(name, 0)
 }
 
-// New returns a Scanner for one call.
-func New[T QualifiedName](cfg Config, op Op[T], opts TypeOptions) Scanner[T] {
+// NewScanner returns a Scanner for one call.
+func NewScanner[T QualifiedName](cfg ScanConfig, op Op[T], opts TypeOptions) Scanner[T] {
 	return Scanner[T]{cfg, op, opts}
 }
 

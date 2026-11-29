@@ -1,7 +1,7 @@
 {{/* gen.Type */}}
-{{- $typedSerializerVar := Serializer.TypedVar .FullName }}
-{{- $typeVar := Serializer.TypeVar .FullName }}
-{{- $serializerVar := Serializer.Var .FullName }}
-{{- $type := Serializer.RelName .FullName }}
+{{- $typedSerializerVar := Serializer.TypedSerializerVar .FullName }}
+{{- $typeVar := Serializer.TypeIDVar .FullName }}
+{{- $serializerVar := Serializer.SerializerVar .FullName }}
+{{- $type := Serializer.RelativeName .FullName }}
 
 var {{ $typedSerializerVar }} = values.NewTypedSerializer({{ $typeVar }}, {{ $serializerVar }})

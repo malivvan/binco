@@ -1,8 +1,8 @@
 {{/* gen.StructType */}}
 {{- $v := Serializer.Val . }}
-{{- $serializerVar := Serializer.Var .FullName }}
-{{- $serializerType := Serializer.Type .FullName }}
-{{- $Type := Serializer.RelName .FullName }}
+{{- $serializerVar := Serializer.SerializerVar .FullName }}
+{{- $serializerType := Serializer.SerializerType .FullName }}
+{{- $Type := Serializer.RelativeName .FullName }}
 {{- $mslp := Tmpl.MarshalSignatureLastParam .Gops }}
 {{- $uslp := Tmpl.UnmarshalSignatureLastParam .Gops }}
 {{- $td := . }}
@@ -22,14 +22,14 @@ func (s {{ $serializerType }}) Marshal({{ $v }} {{ $Type }}, {{ $mslp }}) (n int
 		return
 	{{- else }}
 		{{- range $i, $f := .SerializedFields }}
-			{{- Tmpl.Include "field_marshal.tmpl" (Serializer.FieldTmplPipe $td $f $i .Gops) }}		
+			{{- Tmpl.Include "field_marshal.tmpl" (Serializer.FieldData $td $f $i .Gops) }}		
 		{{- end }}
 	{{- end }}
 }
 
 func (s {{ $serializerType }}) Unmarshal({{ $uslp }}) ({{ $v }} {{ $Type }}, n int, err error) {
 	{{- range $i, $f := .SerializedFields }}
-		{{- Tmpl.Include "field_unmarshal.tmpl" (Serializer.FieldTmplPipe $td $f $i .Gops) }}		
+		{{- Tmpl.Include "field_unmarshal.tmpl" (Serializer.FieldData $td $f $i .Gops) }}		
 	{{- end }}
   {{- if ne .Sops.Validator "" }}
 	  if err != nil {
@@ -43,7 +43,7 @@ func (s {{ $serializerType }}) Unmarshal({{ $uslp }}) ({{ $v }} {{ $Type }}, n i
 
 func (s {{ $serializerType }}) UnmarshalBudget({{ if .Gops.Wire }}r wire.Reader{{ else }}bs []byte{{ end }}, budget *binco.Budget) ({{ $v }} {{ $Type }}, n int, err error) {
 	{{- range $i, $f := .SerializedFields }}
-		{{- Tmpl.Include "field_unmarshal_budget.tmpl" (Serializer.FieldTmplPipe $td $f $i .Gops) }}
+		{{- Tmpl.Include "field_unmarshal_budget.tmpl" (Serializer.FieldData $td $f $i .Gops) }}
 	{{- end }}
 	{{- if ne .Sops.Validator "" }}
 	if err != nil {
@@ -56,7 +56,7 @@ func (s {{ $serializerType }}) UnmarshalBudget({{ if .Gops.Wire }}r wire.Reader{
 
 func (s {{ $serializerType }}) SkipBudget({{ if .Gops.Wire }}r wire.Reader{{ else }}bs []byte{{ end }}, budget *binco.Budget) (n int, err error) {
 	{{- range $i, $f := .SerializedFields }}
-		{{- Tmpl.Include "field_skip_budget.tmpl" (Serializer.FieldTmplPipe $td $f $i .Gops) }}
+		{{- Tmpl.Include "field_skip_budget.tmpl" (Serializer.FieldData $td $f $i .Gops) }}
 	{{- end }}
 	return
 }
@@ -66,14 +66,14 @@ func (s {{ $serializerType }}) Size({{ $v }} {{ $Type }}) (size int) {
 		return
 	{{- else }}
 		{{- range $i, $f := .SerializedFields }}
-			{{- Tmpl.Include "field_size.tmpl" (Serializer.FieldTmplPipe $td $f $i .Gops) }}		
+			{{- Tmpl.Include "field_size.tmpl" (Serializer.FieldData $td $f $i .Gops) }}		
 		{{- end }}
 	{{- end }}
 }
 
 func (s {{ $serializerType }}) Skip({{ $uslp }}) (n int, err error) {
 	{{- range $i, $f := .SerializedFields }}
-		{{- Tmpl.Include "field_skip.tmpl" (Serializer.FieldTmplPipe $td $f $i .Gops) }}		
+		{{- Tmpl.Include "field_skip.tmpl" (Serializer.FieldData $td $f $i .Gops) }}		
 	{{- end }}
 	return
 }
