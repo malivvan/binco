@@ -57,7 +57,7 @@ type sfResp struct {
 	Tags []string
 }
 
-// sfTags is the codec of sfResp.Tags.
+// sfTags is the binco stream serializer of sfResp.Tags.
 var sfTags = svalues.NewSliceSerializer(svalues.String, nil)
 
 func (r sfResp) MarshalBinco(w stream.Writer) (n int, err error) {

@@ -76,7 +76,7 @@ func TestRequest_BodyBind(t *testing.T) {
 	}
 	var n int
 	if err := ctx.Bind(&n); err == nil {
-		t.Fatal("Bind with a codec error should fail")
+		t.Fatal("Bind with a decoding error should fail")
 	}
 
 	ctx.Message.SetError(true)

@@ -53,7 +53,8 @@ func TestNewMessage(t *testing.T) {
 		t.Fatalf("Get(k) = %v, %v", v, ok)
 	}
 
-	// The internal constructor honors the flags and encodes values with the codec.
+	// The internal constructor honors the flags and encodes values with the
+	// binco stream marshaller.
 	msg = newMessage(CmdResponse, "m", &payload{A: 1, B: "b"}, true, true, 1, nil, nil)
 	if !msg.IsError() || !msg.IsAsync() {
 		t.Fatal("newMessage should set isError and isAsync")
