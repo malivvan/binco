@@ -7,8 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-
-	"github.com/rs/zerolog/log"
 )
 
 // runProgram writes the temporary generator program to a scratch directory,

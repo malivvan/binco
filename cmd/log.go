@@ -4,100 +4,139 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
-
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 )
 
-// logOptions configures the process logger.
-type logOptions struct {
-	// Level is the minimum level to log. An empty string means info.
-	Level string
-	// LevelExplicit reports whether Level came from the command line, so
-	// -verbose does not override it.
-	LevelExplicit bool
-	// File is the path of a JSON log file; empty disables it.
-	File string
-	// Verbose lowers the level to debug when Level is not explicit.
-	Verbose bool
-	// Out is the console destination; nil means os.Stderr.
-	Out io.Writer
+// level is a console log severity.
+type level int
+
+const (
+	levelDebug level = iota
+	levelInfo
+	levelWarn
+	levelError
+)
+
+// String returns the three-letter label used in log lines.
+func (l level) String() string {
+	switch l {
+	case levelDebug:
+		return "DBG"
+	case levelInfo:
+		return "INF"
+	case levelWarn:
+		return "WRN"
+	case levelError:
+		return "ERR"
+	default:
+		return "???"
+	}
 }
 
-// setupLogging configures the process logger and returns the function that
-// closes the log file, if any.
-//
-// The console writer is always used for stdout/stderr, whether or not the
-// stream is a terminal; only the colors are dropped when it is not. When a log
-// file is configured, it receives the raw JSON events while the console keeps
-// the human-readable format.
-func setupLogging(opts logOptions) (closeFile func(), err error) {
-	level, err := parseLogLevel(opts.Level)
-	if err == nil && opts.Level == "" {
-		level = zerolog.InfoLevel
-	}
-	if err != nil {
-		return nil, err
-	}
-	if opts.Verbose && !opts.LevelExplicit {
-		level = zerolog.DebugLevel
-	}
-
-	out := opts.Out
-	if out == nil {
-		out = os.Stderr
-	}
-	zerolog.TimeFieldFormat = time.RFC3339
-	console := zerolog.ConsoleWriter{
-		Out:        out,
-		TimeFormat: time.RFC3339,
-		NoColor:    !isTerminal(out),
-	}
-
-	writers := []io.Writer{console}
-	closeFile = func() {}
-	if opts.File != "" {
-		f, openErr := os.OpenFile(opts.File, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-		if openErr != nil {
-			return nil, fmt.Errorf("opening the log file: %w", openErr)
-		}
-		writers = append(writers, f)
-		closeFile = func() { _ = f.Close() }
-	}
-
-	zerolog.SetGlobalLevel(level)
-	log.Logger = zerolog.New(zerolog.MultiLevelWriter(writers...)).With().Timestamp().Logger()
-	return closeFile, nil
+// logger writes console-formatted log lines: timestamp, level, message and
+// key=value fields, one line per event.
+type logger struct {
+	mu      sync.Mutex
+	w       io.Writer
+	verbose bool
 }
 
-// parseLogLevel accepts the zerolog level names plus a few common spellings.
-// The empty string is not an error here; the caller decides its default.
-func parseLogLevel(s string) (zerolog.Level, error) {
-	name := strings.ToLower(strings.TrimSpace(s))
-	switch name {
-	case "":
-		return zerolog.InfoLevel, nil
-	case "warning":
-		name = "warn"
-	case "none", "off":
-		name = "disabled"
-	}
-	level, err := zerolog.ParseLevel(name)
-	if err != nil {
-		return zerolog.NoLevel, fmt.Errorf("invalid log level %q (want trace, debug, info, warn, error, fatal, panic or disabled)", s)
-	}
-	return level, nil
+// newLogger returns a logger writing to w.
+func newLogger(w io.Writer, verbose bool) *logger {
+	return &logger{w: w, verbose: verbose}
 }
 
-// isTerminal reports whether w is a character device, using only the standard
-// library.
-func isTerminal(w io.Writer) bool {
-	f, ok := w.(*os.File)
-	if !ok {
-		return false
+// log is the process logger. setupLogger configures it from -verbose.
+var log = newLogger(os.Stderr, false)
+
+// setupLogger enables or disables debug events.
+func setupLogger(verbose bool) {
+	log.mu.Lock()
+	log.verbose = verbose
+	log.mu.Unlock()
+}
+
+// Debug starts a debug event.
+func (l *logger) Debug() *event { return &event{l: l, level: levelDebug} }
+
+// Info starts an info event.
+func (l *logger) Info() *event { return &event{l: l, level: levelInfo} }
+
+// Warn starts a warning event.
+func (l *logger) Warn() *event { return &event{l: l, level: levelWarn} }
+
+// Error starts an error event.
+func (l *logger) Error() *event { return &event{l: l, level: levelError} }
+
+// event accumulates the fields of one log line.
+type event struct {
+	l      *logger
+	level  level
+	fields strings.Builder
+}
+
+// Str adds a string field.
+func (e *event) Str(key, value string) *event { return e.field(key, value) }
+
+// Int adds an integer field.
+func (e *event) Int(key string, value int) *event {
+	return e.field(key, strconv.Itoa(value))
+}
+
+// Bool adds a boolean field.
+func (e *event) Bool(key string, value bool) *event {
+	return e.field(key, strconv.FormatBool(value))
+}
+
+// Strs adds a list field.
+func (e *event) Strs(key string, values []string) *event {
+	if len(values) == 0 {
+		return e
 	}
-	fi, err := f.Stat()
-	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+	return e.field(key, "["+strings.Join(values, " ")+"]")
+}
+
+// Err adds an error field. A nil error adds nothing.
+func (e *event) Err(err error) *event {
+	if err == nil {
+		return e
+	}
+	return e.field("error", err.Error())
+}
+
+// Msg writes the event with the given message.
+func (e *event) Msg(msg string) {
+	e.l.write(e.level, msg, e.fields.String())
+}
+
+// field appends one key=value pair.
+func (e *event) field(key, value string) *event {
+	e.fields.WriteByte(' ')
+	e.fields.WriteString(key)
+	e.fields.WriteByte('=')
+	e.fields.WriteString(quoteLogValue(value))
+	return e
+}
+
+// write formats and writes one line. Debug events are dropped unless the
+// logger is verbose.
+func (l *logger) write(sev level, msg, fields string) {
+	if l == nil || (sev == levelDebug && !l.verbose) {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	_, _ = fmt.Fprintf(l.w, "%s %s %s%s\n",
+		time.Now().Format(time.RFC3339), sev.String(), msg, fields)
+}
+
+// quoteLogValue quotes a value that would otherwise break the key=value form.
+func quoteLogValue(s string) string {
+	if s == "" || strings.ContainsAny(s, " \t\n\"=") {
+		return strconv.Quote(s)
+	}
+	return s
 }

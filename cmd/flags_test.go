@@ -12,7 +12,7 @@ func TestParseOptionsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseOptions: %v", err)
 	}
-	want := cliOptions{logLevel: "info", outName: "binco.gen.go", selector: "."}
+	want := cliOptions{outName: "binco.gen.go", selector: "."}
 	if *got != want {
 		t.Fatalf("options = %+v; want %+v", *got, want)
 	}
@@ -28,47 +28,38 @@ func TestParseOptions(t *testing.T) {
 		{
 			name: "single dash long flags",
 			args: []string{
-				"-debug", "-dry-run", "-scan", "-verbose",
-				"-logfile=x.log", "-loglevel=warn", "-o=out.go", "./...",
+				"-debug", "-dry-run", "-scan", "-verbose", "-o=out.go", "./...",
 			},
 			want: cliOptions{
 				debug: true, dryRun: true, scan: true, verbose: true,
-				logFile: "x.log", logLevel: "warn", outName: "out.go",
-				selector: "./...", levelExplicit: true,
+				outName: "out.go", selector: "./...",
 			},
 		},
 		{
 			name: "double dash flags",
 			args: []string{
 				"--debug", "--dry-run", "--scan", "--verbose",
-				"--logfile", "x.log", "--loglevel", "warn",
 				"--output", "out.go", ".",
 			},
 			want: cliOptions{
 				debug: true, dryRun: true, scan: true, verbose: true,
-				logFile: "x.log", logLevel: "warn", outName: "out.go",
-				selector: ".", levelExplicit: true,
+				outName: "out.go", selector: ".",
 			},
 		},
 		{
 			name: "output long name",
 			args: []string{"-output=generated.go"},
-			want: cliOptions{logLevel: "info", outName: "generated.go", selector: "."},
+			want: cliOptions{outName: "generated.go", selector: "."},
 		},
 		{
 			name: "version",
 			args: []string{"-version"},
-			want: cliOptions{logLevel: "info", outName: "binco.gen.go", selector: ".", version: true},
+			want: cliOptions{outName: "binco.gen.go", selector: ".", version: true},
 		},
 		{
 			name: "double dash terminator",
 			args: []string{"--", "./..."},
-			want: cliOptions{logLevel: "info", outName: "binco.gen.go", selector: "./..."},
-		},
-		{
-			name: "explicit log level",
-			args: []string{"-loglevel=debug"},
-			want: cliOptions{logLevel: "debug", outName: "binco.gen.go", selector: ".", levelExplicit: true},
+			want: cliOptions{outName: "binco.gen.go", selector: "./..."},
 		},
 	}
 	for _, tt := range tests {

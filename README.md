@@ -196,7 +196,7 @@ Release notes live in [CHANGELOG.md](./CHANGELOG.md).
 * Go 1.27.3 or newer.
 * The **library has no third-party dependencies**: `go.mod` requires nothing,
   and there is no `go.sum` or `vendor` directory. The CLI is a separate module
-  (`cmd/go.mod`) and is the only consumer of cobra and zerolog. The generator's
+  (`cmd/go.mod`) and has no third-party dependencies either. The generator's
   import fixing and path validation live in `internal/` as small local
   implementations that replace `golang.org/x/tools` and `golang.org/x/mod` (see
   [`AGENTS.md`](./AGENTS.md)).
@@ -4969,27 +4969,23 @@ single-dash spelling and the GNU double-dash one (`-debug` or `--debug`).
 | Flag | Meaning |
 |------|---------|
 | `-o`, `-output` | generated file name, relative to each package directory (default `binco.gen.go`) |
-| `-verbose` | verbose logging: sets the level to `debug` unless `-loglevel` is given |
+| `-verbose` | verbose logging: also show debug events |
 | `-debug` | keep the temporary generator program on disk, and continue after a failing package |
 | `-dry-run` | dry run: scan, render and validate, but change nothing |
 | `-scan` | read-only audit of the selected packages for encodings binco could replace |
-| `-logfile=<path>` | also write the log to this file as JSON |
-| `-loglevel=<level>` | minimum level: `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `panic` or `disabled` (default `info`) |
 
-Logs are always console-formatted on stderr, colored when stderr is a terminal;
-`-logfile` adds the same events as one JSON object per line in a file. Every
-run ends with a pretty-printed table on stdout listing each package, whether it
-was written, skipped or failed, the size of the result and its path; a dry run
-shows `would write`.
+Logs are plain console lines on stderr; `-verbose` adds debug events. Every run
+ends with an aligned table on stdout listing each package, whether it was
+written, skipped or failed, the size of the result and its path; a dry run shows
+`would write`.
 
 **Read-only modes.** `-dry-run` and `-scan` never modify the selected
 packages: they write no generated file, no `binco.failed.gen.go` diagnostic and
 no kept generator (even when `-debug` is also set, which logs a warning), and
 they resolve packages with `-mod=readonly` so `go.mod` and `go.sum` stay
-untouched. The only file either mode can create is an explicit `-logfile`.
-`-verbose` lowers the level to `debug` unless `-loglevel` says otherwise. A
-package without directives is skipped; a failing package stops the run at the
-first error, and `-debug` lets the run continue across packages for triage.
+untouched. `-verbose` adds debug events. A package without directives is
+skipped; a failing package stops the run at the first error, and `-debug` lets
+the run continue across packages for triage.
 
 **Directive syntax**
 

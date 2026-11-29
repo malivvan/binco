@@ -261,7 +261,7 @@ jobs:
         with:
           go-version-file: cmd/go.mod
           cache: true
-          cache-dependency-path: cmd/go.sum
+          cache-dependency-path: cmd/go.mod
 
       - name: Build
         run: make cli-build
@@ -314,7 +314,7 @@ jobs:
         with:
           go-version-file: cmd/go.mod
           cache: true
-          cache-dependency-path: cmd/go.sum
+          cache-dependency-path: cmd/go.mod
 
       - name: Build every supported target
         shell: bash

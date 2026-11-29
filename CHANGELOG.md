@@ -19,12 +19,11 @@ from it.
 - CLI flag `-dry-run`, which runs the whole pipeline but reports what would be
   written instead of touching the filesystem (no output, no failure dump, no
   kept generator even with `-debug`, and `-mod=readonly` for the go tool), and a
-  pretty-printed per-package summary table at the end of every run.
+  aligned per-package summary table at the end of every run.
 - The CLI's `-debug` only keeps the temporary generator and continues after a
   failing package; verbose logging moved to the new `-verbose` flag.
-- CLI flags `-logfile` (a JSON log file) and `-loglevel` (trace to disabled);
-  the console output is always zerolog's console format, with colors on a
-  terminal, and long flags accept both `-flag` and `--flag`.
+- The CLI logs plain console lines to stderr; `-verbose` adds debug events.
+  There is no file logging. Long flags accept both `-flag` and `--flag`.
 - The `binco` CLI, implemented by the `cmd` main package, generates serializers
   from `//binco:` comments attached to the package clause, type declarations
   and struct fields. It renders the usual `emitter.Generator` program, runs it,
@@ -35,6 +34,10 @@ from it.
 
 ### Changed
 
+- The CLI uses a small internal console logger and table printer instead of
+  zerolog, so `cmd` has no third-party dependencies at all. The `-logfile` and
+  `-loglevel` flags are removed: logging always goes to stderr, and `-verbose`
+  enables debug events.
 - The CLI uses the standard library `flag` package instead of cobra and pflag.
   It accepts the same single- and double-dash flags, `-h`/`--help` and
   `-version`, and no longer needs the pflag-specific spelling normalization.

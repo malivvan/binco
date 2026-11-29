@@ -28,7 +28,7 @@ documentation, tests and generated files are updated with it.
 
 1. **No third-party dependencies in the library.** `go.mod` requires nothing;
    there is no `go.sum` and no `vendor/` directory. The CLI is a nested module
-   (`cmd/go.mod`) and carries its own dependencies. The few
+   (`cmd/go.mod`) and has no third-party dependencies either. The few
    helpers the generator used to take from `golang.org/x/{mod,tools}` live in
    `internal/`. `GOPROXY=off go build ./...` and `go test ./...` must pass.
 2. **Two codec trees, one format.** Every codec exists for a `[]byte` and for an
@@ -135,14 +135,14 @@ it, and delete it if a stray copy is left behind.
 └── .github/workflows/  CI
 ```
 
-`cmd/` is a separate module: it needs cobra and zerolog, and the library must
-keep its no-dependency rule. The root `./...` patterns skip a nested module
+`cmd/` is a separate module: it has no third-party dependencies either, and
+the library must keep its no-dependency rule. The root `./...` patterns skip a nested module
 without an error, so `make test`, `go vet ./...` and `make portable` keep
 covering the library only; `make cli-test`/`cli-vet` and the `test-cli` CI job
 cover the CLI.
 
-The CLI is a nested module. It carries its own dependencies and consumes the
-library through `replace github.com/malivvan/binco => ..`, so in-repo builds
+The CLI is a nested module. It consumes the library through
+`replace github.com/malivvan/binco => ..`, so in-repo builds
 and tests use the working tree. Because a replace directive makes
 `go install pkg@version` reject the module, build the CLI from a checkout
 (`make cli-build`, `cd cmd && go build -o ../binco .`, or `cd cmd && go install .`)
@@ -660,7 +660,7 @@ Release checklist:
   must sit immediately above their declaration, with no blank line in between.
 * **`-dry-run` and `-scan` are read-only.** They write no generated file, no
   failure dump and no kept generator (even with `-debug`), and they pass
-  `-mod=readonly` to the go tool; only an explicit `-logfile` is created. Keep
-  this guarantee when changing the pipeline.
+  `-mod=readonly` to the go tool. Keep this guarantee when changing the
+  pipeline.
 * **`/tmp` size.** Some sandboxes have a small `/tmp`; if `go test -race` fails
   with a disk-quota error, set `GOTMPDIR` to a directory on a larger disk.

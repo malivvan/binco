@@ -13,8 +13,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-
-	"github.com/rs/zerolog/log"
 )
 
 func main() {
@@ -38,17 +36,7 @@ func run(args []string) int {
 		fmt.Printf("binco version %s\n", version)
 		return 0
 	}
-	closeFile, err := setupLogging(logOptions{
-		Level:         opts.logLevel,
-		LevelExplicit: opts.levelExplicit,
-		File:          opts.logFile,
-		Verbose:       opts.verbose,
-	})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "binco: %v\n", err)
-		return 1
-	}
-	defer closeFile()
+	setupLogger(opts.verbose)
 
 	ctx := context.Background()
 	if opts.scan {

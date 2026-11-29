@@ -36,13 +36,8 @@ type cliOptions struct {
 	scan     bool
 	verbose  bool
 	version  bool
-	logFile  string
-	logLevel string
 	outName  string
 	selector string
-	// levelExplicit reports whether -loglevel was given, so -verbose does not
-	// override it.
-	levelExplicit bool
 }
 
 // Usage is printed by -h and --help.
@@ -237,12 +232,8 @@ func newFlagSet(opts *cliOptions) *flag.FlagSet {
 	fs.BoolVar(&opts.scan, "scan", false,
 		"scan for encodings binco could replace instead of generating")
 	fs.BoolVar(&opts.verbose, "verbose", false,
-		"verbose logging: set the level to debug unless -loglevel is given")
+		"verbose logging: show debug events")
 	fs.BoolVar(&opts.version, "version", false, "print the version and exit")
-	fs.StringVar(&opts.logFile, "logfile", "",
-		"write a JSON log to this file, in addition to the console")
-	fs.StringVar(&opts.logLevel, "loglevel", "info",
-		"minimum log level: trace, debug, info, warn, error, fatal, panic or disabled")
 	fs.StringVar(&opts.outName, "o", "binco.gen.go",
 		"generated file name, relative to each package directory")
 	fs.StringVar(&opts.outName, "output", "binco.gen.go",
@@ -253,16 +244,11 @@ func newFlagSet(opts *cliOptions) *flag.FlagSet {
 // parseOptions parses args (without the program name). "-h" and "--help" return
 // flag.ErrHelp.
 func parseOptions(args []string) (*cliOptions, error) {
-	opts := &cliOptions{logLevel: "info", outName: "binco.gen.go", selector: "."}
+	opts := &cliOptions{outName: "binco.gen.go", selector: "."}
 	fs := newFlagSet(opts)
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
-	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "loglevel" {
-			opts.levelExplicit = true
-		}
-	})
 	switch fs.NArg() {
 	case 0:
 	case 1:

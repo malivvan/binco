@@ -56,7 +56,7 @@ func TestHelpListsFlags(t *testing.T) {
 	out := buf.String()
 	for _, want := range []string{
 		"-debug", "-dry-run", "-scan", "-verbose", "-version",
-		"-logfile", "-loglevel", "-o", "-output",
+		"-o", "-output",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help output does not document %s", want)

@@ -2,137 +2,76 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
-	"os"
-	"path/filepath"
+	"errors"
 	"strings"
 	"testing"
-
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 )
 
-func TestParseLogLevel(t *testing.T) {
+func TestLoggerLevels(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	l := newLogger(&buf, false)
+	l.Debug().Msg("hidden")
+	l.Info().Str("package", "example.com/app").Int("n", 3).Msg("hello")
+	l.Warn().Bool("dry", true).Msg("careful")
+	l.Error().Err(errors.New("boom bad")).Msg("failed")
+
+	out := buf.String()
+	for _, want := range []string{
+		" INF hello package=example.com/app n=3",
+		" WRN careful dry=true",
+		` ERR failed error="boom bad"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output does not contain %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "hidden") {
+		t.Errorf("output contains a debug event without -verbose:\n%s", out)
+	}
+}
+
+func TestLoggerVerbose(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	l := newLogger(&buf, true)
+	l.Debug().Str("key", "value").Msg("visible")
+	if !strings.Contains(buf.String(), " DBG visible key=value") {
+		t.Errorf("output = %q; want the debug event", buf.String())
+	}
+}
+
+func TestLoggerStrs(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	l := newLogger(&buf, false)
+	l.Info().Strs("argv", []string{"go", "run", "./..."}).Msg("running")
+	l.Info().Strs("empty", nil).Msg("nothing")
+	out := buf.String()
+	if !strings.Contains(out, `argv="[go run ./...]"`) {
+		t.Errorf("output = %q; want the list field", out)
+	}
+	if strings.Contains(out, "empty=") {
+		t.Errorf("output = %q; an empty list should add no field", out)
+	}
+}
+
+func TestQuoteLogValue(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		in      string
-		want    zerolog.Level
-		wantErr bool
+		in   string
+		want string
 	}{
-		{"", zerolog.InfoLevel, false},
-		{"trace", zerolog.TraceLevel, false},
-		{"DEBUG", zerolog.DebugLevel, false},
-		{"info", zerolog.InfoLevel, false},
-		{"warn", zerolog.WarnLevel, false},
-		{"warning", zerolog.WarnLevel, false},
-		{"error", zerolog.ErrorLevel, false},
-		{"fatal", zerolog.FatalLevel, false},
-		{"panic", zerolog.PanicLevel, false},
-		{"disabled", zerolog.Disabled, false},
-		{"off", zerolog.Disabled, false},
-		{"loud", zerolog.NoLevel, true},
+		{"plain", "plain"},
+		{"", `""`},
+		{"two words", `"two words"`},
+		{`a"b`, `"a\"b"`},
+		{"a=b", `"a=b"`},
+		{"line\nbreak", `"line\nbreak"`},
 	}
 	for _, tt := range tests {
-		got, err := parseLogLevel(tt.in)
-		if tt.wantErr {
-			if err == nil {
-				t.Errorf("parseLogLevel(%q) = %v; want an error", tt.in, got)
-			}
-			continue
-		}
-		if err != nil || got != tt.want {
-			t.Errorf("parseLogLevel(%q) = %v, %v; want %v", tt.in, got, err, tt.want)
+		if got := quoteLogValue(tt.in); got != tt.want {
+			t.Errorf("quoteLogValue(%q) = %q; want %q", tt.in, got, tt.want)
 		}
 	}
-}
-
-func TestSetupLoggingConsoleAndFile(t *testing.T) {
-	resetLogger(t)
-	var console bytes.Buffer
-	file := filepath.Join(t.TempDir(), "binco.log")
-	closeFile, err := setupLogging(logOptions{
-		Level:         "info",
-		LevelExplicit: true,
-		File:          file,
-		Out:           &console,
-	})
-	if err != nil {
-		t.Fatalf("setupLogging: %v", err)
-	}
-	defer closeFile()
-
-	log.Info().Str("package", "example.com/app").Msg("hello console")
-	log.Debug().Msg("hidden at info")
-
-	if !strings.Contains(console.String(), "hello console") {
-		t.Errorf("console output = %q; want the info event", console.String())
-	}
-	if strings.Contains(console.String(), "hidden at info") {
-		t.Errorf("console output contains a debug event at info level: %q", console.String())
-	}
-
-	data, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatalf("log file: %v", err)
-	}
-	if !json.Valid(bytes.TrimSpace(data)) {
-		t.Fatalf("log file is not JSON: %q", data)
-	}
-	var event map[string]any
-	if err = json.Unmarshal(bytes.TrimSpace(data), &event); err != nil {
-		t.Fatalf("log file: %v", err)
-	}
-	if event["message"] != "hello console" || event["package"] != "example.com/app" {
-		t.Errorf("log file event = %v", event)
-	}
-}
-
-func TestSetupLoggingVerboseLevel(t *testing.T) {
-	resetLogger(t)
-	var console bytes.Buffer
-	closeFile, err := setupLogging(logOptions{Verbose: true, Out: &console})
-	if err != nil {
-		t.Fatalf("setupLogging: %v", err)
-	}
-	defer closeFile()
-	log.Debug().Msg("visible in debug mode")
-	if !strings.Contains(console.String(), "visible in debug mode") {
-		t.Errorf("console output = %q; want the debug event", console.String())
-	}
-}
-
-func TestSetupLoggingExplicitLevelWinsOverVerbose(t *testing.T) {
-	resetLogger(t)
-	var console bytes.Buffer
-	closeFile, err := setupLogging(logOptions{
-		Verbose:       true,
-		Level:         "error",
-		LevelExplicit: true,
-		Out:           &console,
-	})
-	if err != nil {
-		t.Fatalf("setupLogging: %v", err)
-	}
-	defer closeFile()
-	log.Info().Msg("hidden by the explicit level")
-	if strings.Contains(console.String(), "hidden by the explicit level") {
-		t.Errorf("console output = %q; want no info event", console.String())
-	}
-}
-
-func TestSetupLoggingInvalidLevel(t *testing.T) {
-	resetLogger(t)
-	if _, err := setupLogging(logOptions{Level: "loud", LevelExplicit: true}); err == nil {
-		t.Fatal("setupLogging with an invalid level = nil error")
-	}
-}
-
-// resetLogger restores the global logger after a test that reconfigures it.
-func resetLogger(t *testing.T) {
-	t.Helper()
-	previous := log.Logger
-	t.Cleanup(func() {
-		log.Logger = previous
-		zerolog.SetGlobalLevel(zerolog.TraceLevel)
-	})
 }

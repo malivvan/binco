@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/rs/zerolog/log"
 )
 
 // generateOptions controls one generation run.
@@ -149,22 +147,11 @@ func reportGenerate(w io.Writer, selector string, results []packageResult, opts 
 	p.section("Packages")
 	rows := make([][]string, 0, len(results))
 	for _, r := range results {
-		var status string
-		switch r.Status {
-		case "written":
-			status = p.status("ok", r.Status)
-		case "would write":
-			status = p.status("warn", r.Status)
-		case "failed":
-			status = p.status("bad", r.Status)
-		default:
-			status = p.paint(ansiDim, r.Status)
-		}
 		size := ""
 		if r.Bytes > 0 {
 			size = fmt.Sprintf("%d B", r.Bytes)
 		}
-		rows = append(rows, []string{r.Package, status, size, r.Output})
+		rows = append(rows, []string{r.Package, r.Status, size, r.Output})
 	}
 	p.table([]string{"PACKAGE", "STATUS", "SIZE", "OUTPUT"}, rows)
 
