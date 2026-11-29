@@ -27,8 +27,8 @@ func TestExplicitDTMIDs(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"StructImplDTM  binco.DTM = 42",
-		"DefinedImplDTM binco.DTM = 7",
+		"StructImplDTM  binco.Type = 42",
+		"DefinedImplDTM binco.Type = 7",
 	)
 
 	registry, err := g.DTMRegistry()
@@ -121,7 +121,7 @@ func TestMixedDTMIDModesFail(t *testing.T) {
 func TestNegativeDTMIsRejected(t *testing.T) {
 	_, err := emitter.NewGenerator(
 		genopts.WithPath("github.com/malivvan/binco/internal/testdata"),
-		genopts.WithDTM(reflect.TypeFor[testdata.StructImpl](), -1),
+		genopts.WithDTM(reflect.TypeFor[testdata.StructImpl](), 0),
 	)
 	if err == nil {
 		t.Fatal("NewGenerator accepted a negative identifier")
@@ -140,7 +140,7 @@ func TestAddTypedDeclaresDTM(t *testing.T) {
 		t.Fatalf("AddTyped: %v", err)
 	}
 	src := generate(t, g)
-	mustContain(t, src, "SimpleStructDTM binco.DTM = 1", "SimpleStructTypedBinco")
+	mustContain(t, src, "SimpleStructDTM binco.Type = 1", "SimpleStructTypedBinco")
 
 	registry, err := g.DTMRegistry()
 	if err != nil {
@@ -162,8 +162,8 @@ func TestAddTypedDoesNotDuplicateDTM(t *testing.T) {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)
-	mustContain(t, src, "StructImplDTM  binco.DTM = 1", "DefinedImplDTM binco.DTM = 2")
-	if got := strings.Count(src, "StructImplDTM  binco.DTM = 1"); got != 1 {
+	mustContain(t, src, "StructImplDTM  binco.Type = 1", "DefinedImplDTM binco.Type = 2")
+	if got := strings.Count(src, "StructImplDTM  binco.Type = 1"); got != 1 {
 		t.Fatalf("StructImplDTM declared %d times:\n%s", got, src)
 	}
 }

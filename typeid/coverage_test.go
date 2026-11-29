@@ -9,18 +9,16 @@ import (
 	"github.com/malivvan/binco/varnum"
 )
 
-// TestDTMSerializerRejectsNonPositiveIdentifiers checks the write-side rule: a
+// TestDTMSerializerRejectsZeroIdentifiers checks the write-side rule: a
 // zero or negative identifier would be written as a huge unsigned number, so it
 // is refused instead.
-func TestDTMSerializerRejectsNonPositiveIdentifiers(t *testing.T) {
+func TestDTMSerializerRejectsZeroIdentifiers(t *testing.T) {
 	calls := []struct {
 		name string
 		call func()
 	}{
 		{"Marshal zero", func() { typeid.DTMSerializer.Marshal(0, make([]byte, 8)) }},
-		{"Marshal negative", func() { typeid.DTMSerializer.Marshal(-1, make([]byte, 8)) }},
 		{"Size zero", func() { typeid.DTMSerializer.Size(0) }},
-		{"Size negative", func() { typeid.DTMSerializer.Size(-1) }},
 	}
 	for _, tc := range calls {
 		t.Run(tc.name, func(t *testing.T) {

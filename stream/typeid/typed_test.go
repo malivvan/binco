@@ -12,7 +12,7 @@ import (
 	wvarnum "github.com/malivvan/binco/stream/varnum"
 )
 
-const dtm binco.DTM = 7
+const dtm binco.Type = 7
 
 func reader(bs ...byte) stream.Reader {
 	return stream.NewReader(bytes.NewReader(bs))
@@ -92,7 +92,7 @@ func TestWrongDTM(t *testing.T) {
 }
 
 func TestDTMSerializer(t *testing.T) {
-	for _, v := range []binco.DTM{1, 300, binco.DTM(1 << 20)} {
+	for _, v := range []binco.Type{1, 300, binco.Type(1 << 20)} {
 		bs := encode(t, typeid.DTMSerializer, v)
 
 		got, n, err := typeid.DTMSerializer.Unmarshal(reader(bs...))

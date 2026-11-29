@@ -93,7 +93,7 @@ func TestResolveDTMsRejectsNonPositiveIDs(t *testing.T) {
 		t.Fatalf("NewGenerator: %v", err)
 	}
 	g.dtmGroups = [][]dtmEntry{{{Name: "SimpleStruct", FullName: "testdata.SimpleStruct"}}}
-	g.dtmIDs = map[string]binco.DTM{"testdata.SimpleStruct": 0}
+	g.dtmIDs = map[string]binco.Type{"testdata.SimpleStruct": 0}
 	if _, err := g.resolveDTMs(); !errors.Is(err, binco.ErrDuplicateDTM) {
 		t.Fatalf("resolveDTMs with identifier 0 = %v, want ErrDuplicateDTM", err)
 	}
@@ -132,7 +132,7 @@ func TestTypeDTMEntryReportsConversionErrors(t *testing.T) {
 // TestDTMIDsForReportsConversionErrors checks the pinned-identifier resolution.
 func TestDTMIDsForReportsConversionErrors(t *testing.T) {
 	settings := conflictingAliasOptions(t)
-	settings.DTMs = map[reflect.Type]binco.DTM{
+	settings.DTMs = map[reflect.Type]binco.Type{
 		reflect.TypeFor[testdata.SameName](): 1,
 		reflect.TypeFor[other.SameName]():    2,
 	}

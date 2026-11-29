@@ -38,7 +38,7 @@ type streamCase struct {
 func streamCases() []streamCase {
 	sl := wvalue.NewSliceSerializer[int32](wscalar.Int32)
 	mp := wvalue.NewMapSerializer[int, int](wvarnum.Int, wvarnum.Int)
-	typed := wtypeid.NewSerializer(binco.DTM(7), wvarnum.Int32)
+	typed := wtypeid.NewSerializer(binco.Type(7), wvarnum.Int32)
 	return []streamCase{
 		{
 			name:           "value.String",
@@ -117,7 +117,7 @@ func streamCases() []streamCase {
 		{
 			name: "typeid optional dtm",
 			encode: func(w stream.Writer) (int, error) {
-				return wtypeid.OptionalDTMSerializer.Marshal(binco.DTM(0), w)
+				return wtypeid.OptionalDTMSerializer.Marshal(binco.Type(0), w)
 			},
 			decode: func(r stream.Reader) (int, error) {
 				_, n, err := wtypeid.OptionalDTMSerializer.Unmarshal(r)

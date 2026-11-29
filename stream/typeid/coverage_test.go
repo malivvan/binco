@@ -20,7 +20,6 @@ func TestDTMSerializerRejectsNonPositiveIdentifiers(t *testing.T) {
 		call func() (int, error)
 	}{
 		{"Marshal zero", func() (int, error) { return typeid.DTMSerializer.Marshal(0, &bytes.Buffer{}) }},
-		{"Marshal negative", func() (int, error) { return typeid.DTMSerializer.Marshal(-1, &bytes.Buffer{}) }},
 	}
 	for _, tc := range calls {
 		t.Run(tc.name, func(t *testing.T) {

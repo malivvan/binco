@@ -13,7 +13,7 @@ import (
 // payload writes for a nil value: one zero byte, on the way in and on the way
 // out.
 func TestOptionalDTMSerializerNilMarker(t *testing.T) {
-	bs := binco.Encode(typeid.OptionalDTMSerializer, binco.DTM(0))
+	bs := binco.Encode(typeid.OptionalDTMSerializer, binco.Type(0))
 	if len(bs) != 1 || bs[0] != 0 {
 		t.Fatalf("Marshal(0) = %v, want [0]", bs)
 	}
@@ -33,7 +33,7 @@ func TestOptionalDTMSerializerNilMarker(t *testing.T) {
 // TestOptionalDTMSerializerMatchesDTMSerializer checks that every non-zero
 // identifier keeps the bytes, size and skip of the plain DTM codec.
 func TestOptionalDTMSerializerMatchesDTMSerializer(t *testing.T) {
-	for _, v := range []binco.DTM{1, 7, 127, 128, 300, 1 << 20} {
+	for _, v := range []binco.Type{1, 7, 127, 128, 300, 1 << 20} {
 		want := binco.Encode(typeid.DTMSerializer, v)
 		got := binco.Encode(typeid.OptionalDTMSerializer, v)
 		if len(got) != len(want) {
@@ -59,7 +59,7 @@ func TestOptionalDTMSerializerMatchesDTMSerializer(t *testing.T) {
 
 // TestOptionalDTMSerializerRejectsBadInput checks truncation, non-canonical
 // encodings and the identifier width: an identifier above the host's int cannot
-// be held by binco.DTM, and Skip must agree with Unmarshal about it.
+// be held by binco.Type, and Skip must agree with Unmarshal about it.
 func TestOptionalDTMSerializerRejectsBadInput(t *testing.T) {
 	if _, _, err := typeid.OptionalDTMSerializer.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Unmarshal(nil) = %v, want ErrTruncated", err)
@@ -77,7 +77,7 @@ func TestOptionalDTMSerializerRejectsBadInput(t *testing.T) {
 	}
 
 	if strconv.IntSize == 32 {
-		// MaxInt64 fits PositiveInt64 but not binco.DTM on a 32-bit host.
+		// MaxInt64 fits PositiveInt64 but not binco.Type on a 32-bit host.
 		big := []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f}
 		if _, _, err := typeid.OptionalDTMSerializer.Unmarshal(big); !errors.Is(err, binco.ErrOverflow) {
 			t.Fatalf("Unmarshal of MaxInt64 = %v, want ErrOverflow", err)
@@ -85,28 +85,5 @@ func TestOptionalDTMSerializerRejectsBadInput(t *testing.T) {
 		if _, err := typeid.OptionalDTMSerializer.Skip(big); !errors.Is(err, binco.ErrOverflow) {
 			t.Fatalf("Skip of MaxInt64 = %v, want ErrOverflow", err)
 		}
-	}
-}
-
-// TestOptionalDTMSerializerRejectsNegative checks the write side: a negative
-// identifier is not a reserved marker and cannot be encoded.
-func TestOptionalDTMSerializerRejectsNegative(t *testing.T) {
-	calls := []struct {
-		name string
-		call func()
-	}{
-		{"Marshal", func() { typeid.OptionalDTMSerializer.Marshal(-1, make([]byte, 8)) }},
-		{"Size", func() { typeid.OptionalDTMSerializer.Size(-1) }},
-	}
-	for _, tc := range calls {
-		t.Run(tc.name, func(t *testing.T) {
-			defer func() {
-				err, ok := recover().(error)
-				if !ok || !errors.Is(err, binco.ErrOverflow) {
-					t.Fatalf("panic value %v, want ErrOverflow", err)
-				}
-			}()
-			tc.call()
-		})
 	}
 }

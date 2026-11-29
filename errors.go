@@ -103,16 +103,16 @@ var ErrUnsupportedArch = errors.New(ErrorPrefix + "unsupported architecture, " +
 
 // UnexpectedDTMError reports a type identifier that the reader does not know.
 type UnexpectedDTMError struct {
-	dtm DTM
+	dtm Type
 }
 
 // NewUnexpectedDTMError builds an UnexpectedDTMError for dtm.
-func NewUnexpectedDTMError(dtm DTM) UnexpectedDTMError {
+func NewUnexpectedDTMError(dtm Type) UnexpectedDTMError {
 	return UnexpectedDTMError{dtm: dtm}
 }
 
 // DTM returns the identifier that was read.
-func (e UnexpectedDTMError) DTM() DTM {
+func (e UnexpectedDTMError) DTM() Type {
 	return e.dtm
 }
 
@@ -123,22 +123,22 @@ func (e UnexpectedDTMError) Error() string {
 
 // WrongDTMError reports a payload written as a different type than the one expected.
 type WrongDTMError struct {
-	expected DTM
-	actual   DTM
+	expected Type
+	actual   Type
 }
 
 // NewWrongDTMError builds a WrongDTMError.
-func NewWrongDTMError(expected, actual DTM) WrongDTMError {
+func NewWrongDTMError(expected, actual Type) WrongDTMError {
 	return WrongDTMError{expected: expected, actual: actual}
 }
 
 // Expected returns the identifier the reader was built for.
-func (e WrongDTMError) Expected() DTM {
+func (e WrongDTMError) Expected() Type {
 	return e.expected
 }
 
 // Actual returns the identifier found in the payload.
-func (e WrongDTMError) Actual() DTM {
+func (e WrongDTMError) Actual() Type {
 	return e.actual
 }
 

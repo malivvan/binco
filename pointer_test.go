@@ -8,11 +8,11 @@ import (
 	"github.com/malivvan/binco"
 )
 
-// TestReversePtrMapScope checks the decode-side map: lookups report the type an
+// TestReversePointerMapScope checks the decode-side map: lookups report the type an
 // id was defined with, Leave ends a level, and Clear forgets both the pointers
 // and the nesting budget.
-func TestReversePtrMapScope(t *testing.T) {
-	rev := binco.NewReversePtrMap()
+func TestReversePointerMapScope(t *testing.T) {
+	rev := binco.NewReversePointerMap()
 	v := 5
 	ptr := unsafe.Pointer(&v)
 	intPtr := reflect.TypeFor[*int]()
@@ -48,5 +48,38 @@ func TestReversePtrMapScope(t *testing.T) {
 	rev.Clear()
 	if err := rev.Enter(); err != nil {
 		t.Fatalf("Enter after the second Clear: %v", err)
+	}
+}
+
+func TestPointerMapRoundTrip(t *testing.T) {
+	m := binco.NewPointerMap()
+	v := 7
+	ptr := unsafe.Pointer(&v)
+	typ := reflect.TypeFor[*int]()
+
+	id := m.Put(ptr, typ)
+	if id != 0 || m.Next() != 1 || m.Len() != 1 {
+		t.Fatalf("Put = %d, Next = %d, Len = %d", id, m.Next(), m.Len())
+	}
+	got, ok := m.Get(ptr, typ)
+	if !ok || got != id {
+		t.Fatalf("Get = (%d, %v), want (%d, true)", got, ok, id)
+	}
+	if _, ok := m.Get(ptr, reflect.TypeFor[int]()); ok {
+		t.Fatal("Get matched a different type")
+	}
+	m.Clear()
+	if m.Len() != 0 || m.Next() != 0 {
+		t.Fatalf("Clear left Len=%d Next=%d", m.Len(), m.Next())
+	}
+}
+
+func TestTypeUnderlyingIsUint(t *testing.T) {
+	if got := reflect.TypeFor[binco.Type]().Kind(); got != reflect.Uint {
+		t.Fatalf("binco.Type kind = %v, want uint", got)
+	}
+	var zero binco.Type
+	if zero != 0 {
+		t.Fatalf("zero Type = %d", zero)
 	}
 }

@@ -14,15 +14,15 @@ import (
 // only resolved when that type matches the field that reads it. A payload can
 // therefore not make a *string out of an *int: the mismatch is reported as
 // binco.ErrWrongType instead of being cast with unsafe.Pointer.
-func NewPtrSerializer[T any](ptrMap *binco.PtrMap, revPtrMap *binco.ReversePtrMap,
+func NewPtrSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	baseSerializer binco.Serializer[T],
 ) ptrCodec[T] {
-	return ptrCodec[T]{ptrMap, revPtrMap, baseSerializer, reflect.TypeFor[T]()}
+	return ptrCodec[T]{ptrMap, revPointerMap, baseSerializer, reflect.TypeFor[T]()}
 }
 
 type ptrCodec[T any] struct {
-	ptrMap         *binco.PtrMap
-	revPtrMap      *binco.ReversePtrMap
+	ptrMap         *binco.PointerMap
+	revPointerMap      *binco.ReversePointerMap
 	baseSerializer binco.Serializer[T]
 	typ            reflect.Type
 }
@@ -30,10 +30,10 @@ type ptrCodec[T any] struct {
 func (s ptrCodec[T]) Marshal(v *T, bs []byte) (n int) {
 	binco.CheckWrite(bs, 0, 1)
 	if v == nil {
-		bs[0] = byte(binco.PtrNil)
+		bs[0] = byte(binco.PointerNil)
 		return 1
 	}
-	bs[0] = byte(binco.PtrMapping)
+	bs[0] = byte(binco.PointerMapping)
 	n = 1
 	id, newOne := idFor(unsafe.Pointer(v), s.typ, s.ptrMap)
 	n += varnum.PositiveInt.Marshal(id, bs[n:])
@@ -48,15 +48,15 @@ func (s ptrCodec[T]) Unmarshal(bs []byte) (v *T, n int, err error) {
 		err = binco.ErrTruncated
 		return
 	}
-	if err = s.revPtrMap.Enter(); err != nil {
+	if err = s.revPointerMap.Enter(); err != nil {
 		return nil, 0, err
 	}
-	defer s.revPtrMap.Leave()
+	defer s.revPointerMap.Leave()
 	switch bs[0] {
-	case byte(binco.PtrNil):
+	case byte(binco.PointerNil):
 		n = 1
 		return
-	case byte(binco.PtrMapping):
+	case byte(binco.PointerMapping):
 		var n1 int
 
 		var id int
@@ -67,10 +67,10 @@ func (s ptrCodec[T]) Unmarshal(bs []byte) (v *T, n int, err error) {
 		if err != nil {
 			return
 		}
-		ptr, typ, pst := s.revPtrMap.Get(id)
+		ptr, typ, pst := s.revPointerMap.Get(id)
 		if !pst || ptr == nil {
 			var n1 int
-			v, n1, err = resolveData(id, s.typ, s.baseSerializer, s.revPtrMap, bs[n:])
+			v, n1, err = resolveData(id, s.typ, s.baseSerializer, s.revPointerMap, bs[n:])
 			n += n1
 			return
 		}
@@ -102,15 +102,15 @@ func (s ptrCodec[T]) Skip(bs []byte) (n int, err error) {
 		err = binco.ErrTruncated
 		return
 	}
-	if err = s.revPtrMap.Enter(); err != nil {
+	if err = s.revPointerMap.Enter(); err != nil {
 		return 0, err
 	}
-	defer s.revPtrMap.Leave()
+	defer s.revPointerMap.Leave()
 	switch bs[0] {
-	case byte(binco.PtrNil):
+	case byte(binco.PointerNil):
 		n = 1
 		return
-	case byte(binco.PtrMapping):
+	case byte(binco.PointerMapping):
 		n = 1
 		var id int
 
@@ -121,9 +121,9 @@ func (s ptrCodec[T]) Skip(bs []byte) (n int, err error) {
 		if err != nil {
 			return
 		}
-		_, _, pst := s.revPtrMap.Get(id)
+		_, _, pst := s.revPointerMap.Get(id)
 		if !pst {
-			s.revPtrMap.Put(id, nil, s.typ)
+			s.revPointerMap.Put(id, nil, s.typ)
 			n1, err = s.baseSerializer.Skip(bs[n:])
 			n += n1
 			if err != nil {
@@ -137,7 +137,7 @@ func (s ptrCodec[T]) Skip(bs []byte) (n int, err error) {
 }
 
 func resolveData[T any](id int, typ reflect.Type, serializer binco.Serializer[T],
-	revPtrMap *binco.ReversePtrMap,
+	revPointerMap *binco.ReversePointerMap,
 	bs []byte,
 ) (v *T, n int, err error) {
 	var k T
@@ -147,7 +147,7 @@ func resolveData[T any](id int, typ reflect.Type, serializer binco.Serializer[T]
 	// The identifier is registered before the value is decoded so that a
 	// reference inside the value resolves to the value being built. That is what
 	// restores cycles; the depth counter bounds the recursion.
-	revPtrMap.Put(id, unsafe.Pointer(&k), typ)
+	revPointerMap.Put(id, unsafe.Pointer(&k), typ)
 	k, n1, err = serializer.Unmarshal(bs)
 	n += n1
 	if err != nil {
@@ -157,7 +157,7 @@ func resolveData[T any](id int, typ reflect.Type, serializer binco.Serializer[T]
 	return
 }
 
-func idFor(ptr unsafe.Pointer, typ reflect.Type, ptrMap *binco.PtrMap) (id int, newOne bool) {
+func idFor(ptr unsafe.Pointer, typ reflect.Type, ptrMap *binco.PointerMap) (id int, newOne bool) {
 	id, pst := ptrMap.Get(ptr, typ)
 	if !pst {
 		id = ptrMap.Put(ptr, typ)

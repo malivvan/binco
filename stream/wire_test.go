@@ -171,13 +171,13 @@ func TestEncodeDecodeHelpers(t *testing.T) {
 }
 
 func TestPointerMapping(t *testing.T) {
-	var ptrMap = binco.NewPtrMap()
+	var ptrMap = binco.NewPointerMap()
 
-	var revPtrMap = binco.NewReversePtrMap()
+	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrSerializer = wptrmap.NewPtrSerializer(ptrMap, revPtrMap, wvarnum.Int)
+	var ptrSerializer = wptrmap.NewPtrSerializer(ptrMap, revPointerMap, wvarnum.Int)
 
-	var listSerializer = wptrmap.Wrap(ptrMap, revPtrMap, wvalue.NewSliceSerializer(ptrSerializer))
+	var listSerializer = wptrmap.Wrap(ptrMap, revPointerMap, wvalue.NewSliceSerializer(ptrSerializer))
 
 	a, b := 10, 20
 	bs := encode(t, listSerializer, []*int{&a, &a, &b})
@@ -192,8 +192,8 @@ func TestPointerMapping(t *testing.T) {
 	if _, err = listSerializer.Marshal([]*int{&a, &a, &b}, stream.NewWriter(&buf)); err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	if !bytes.Equal(buf.Bytes(), []byte{3, byte(binco.PtrMapping), 0, 20,
-		byte(binco.PtrMapping), 0, byte(binco.PtrMapping), 1, 40}) {
+	if !bytes.Equal(buf.Bytes(), []byte{3, byte(binco.PointerMapping), 0, 20,
+		byte(binco.PointerMapping), 0, byte(binco.PointerMapping), 1, 40}) {
 		t.Fatalf("Marshal = %v", buf.Bytes())
 	}
 }

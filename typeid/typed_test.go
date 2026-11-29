@@ -9,7 +9,7 @@ import (
 	"github.com/malivvan/binco/varnum"
 )
 
-const dtm binco.DTM = 7
+const dtm binco.Type = 7
 
 func TestSerializer(t *testing.T) {
 	serializer := typeid.NewSerializer(dtm, varnum.Int)
@@ -68,7 +68,7 @@ func TestWrongDTM(t *testing.T) {
 }
 
 func TestDTMSerializer(t *testing.T) {
-	for _, v := range []binco.DTM{1, 300, binco.DTM(1 << 20)} {
+	for _, v := range []binco.Type{1, 300, binco.Type(1 << 20)} {
 		bs := binco.Encode(typeid.DTMSerializer, v)
 		if len(bs) != typeid.DTMSerializer.Size(v) {
 			t.Fatalf("Size = %d, Marshal wrote %d", typeid.DTMSerializer.Size(v), len(bs))

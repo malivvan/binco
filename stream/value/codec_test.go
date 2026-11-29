@@ -192,10 +192,10 @@ func TestPtr(t *testing.T) {
 	serializer := value.NewPtrSerializer(wvarnum.Int)
 
 	var nilPtr *int
-	if bs := encode(t, serializer, nilPtr); !bytes.Equal(bs, []byte{byte(binco.PtrNil)}) {
+	if bs := encode(t, serializer, nilPtr); !bytes.Equal(bs, []byte{byte(binco.PointerNil)}) {
 		t.Fatalf("Marshal(nil) = %v", bs)
 	}
-	if got, err := decode(t, serializer, []byte{byte(binco.PtrNil)}); err != nil || got != nil {
+	if got, err := decode(t, serializer, []byte{byte(binco.PointerNil)}); err != nil || got != nil {
 		t.Fatalf("Unmarshal(nil) = (%v, %v)", got, err)
 	}
 
@@ -212,10 +212,10 @@ func TestPtr(t *testing.T) {
 		t.Fatalf("Skip = (%d, %v)", n, err)
 	}
 
-	if _, _, err = serializer.Unmarshal(reader(byte(binco.PtrMapping))); err != binco.ErrWrongFormat {
+	if _, _, err = serializer.Unmarshal(reader(byte(binco.PointerMapping))); err != binco.ErrWrongFormat {
 		t.Fatalf("Unmarshal of a mapping flag returned %v", err)
 	}
-	if _, err = serializer.Skip(reader(byte(binco.PtrMapping))); err != binco.ErrWrongFormat {
+	if _, err = serializer.Skip(reader(byte(binco.PointerMapping))); err != binco.ErrWrongFormat {
 		t.Fatalf("Skip of a mapping flag returned %v", err)
 	}
 	if _, _, err = serializer.Unmarshal(reader()); !errors.Is(err, io.EOF) {
@@ -225,7 +225,7 @@ func TestPtr(t *testing.T) {
 		t.Fatalf("Skip of an empty stream returned %v", err)
 	}
 
-	if _, _, err = serializer.Unmarshal(reader(byte(binco.PtrNotNil), 0x80)); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, _, err = serializer.Unmarshal(reader(byte(binco.PointerNotNil), 0x80)); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("Unmarshal of a truncated value returned %v", err)
 	}
 }

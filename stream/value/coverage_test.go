@@ -164,7 +164,7 @@ func TestPointerDepthIsBoundedInEveryStreamMethod(t *testing.T) {
 	}
 
 	// The counter is back at zero, so a shallow value still works.
-	shallow := []byte{byte(binco.PtrNil)}
+	shallow := []byte{byte(binco.PointerNil)}
 	if _, _, err := c.Unmarshal(bytes.NewReader(shallow)); err != nil {
 		t.Fatalf("Unmarshal after ErrTooDeep = %v", err)
 	}
@@ -190,10 +190,10 @@ func TestPointerCodecPropagatesBaseErrors(t *testing.T) {
 
 	// failingElemSerializer fails to read and to skip the pointed-to value.
 	reading := wvalue.NewPtrSerializer(failingElemSerializer{err: boom})
-	if _, _, err := reading.Unmarshal(reader(byte(binco.PtrNotNil))); !errors.Is(err, boom) {
+	if _, _, err := reading.Unmarshal(reader(byte(binco.PointerNotNil))); !errors.Is(err, boom) {
 		t.Fatalf("Unmarshal = %v, want %v", err, boom)
 	}
-	if _, err := reading.Skip(reader(byte(binco.PtrNotNil))); !errors.Is(err, boom) {
+	if _, err := reading.Skip(reader(byte(binco.PointerNotNil))); !errors.Is(err, boom) {
 		t.Fatalf("Skip = %v, want %v", err, boom)
 	}
 

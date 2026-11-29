@@ -15,7 +15,7 @@ type marshaller struct{ v int }
 func (m marshaller) MarshalBinco(bs []byte) (n int) { return varnum.Int.Marshal(m.v, bs) }
 func (m marshaller) SizeBinco() (size int)          { return varnum.Int.Size(m.v) }
 
-type marshallerTyped struct{ dtm binco.DTM }
+type marshallerTyped struct{ dtm binco.Type }
 
 func (m marshallerTyped) MarshalTypedBinco(bs []byte) (n int) {
 	bs[0] = byte(m.dtm)
@@ -69,11 +69,11 @@ func TestValidatorFn(t *testing.T) {
 	}
 }
 
-func TestPtrMaps(t *testing.T) {
+func TestPointerMaps(t *testing.T) {
 	a := new(int)
 	b := new(int)
-	m := binco.NewPtrMap()
-	rev := binco.NewReversePtrMap()
+	m := binco.NewPointerMap()
+	rev := binco.NewReversePointerMap()
 
 	intType := reflect.TypeFor[int]()
 	if _, ok := m.Get(unsafe.Pointer(a), intType); ok {

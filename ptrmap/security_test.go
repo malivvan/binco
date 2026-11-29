@@ -13,14 +13,14 @@ import (
 // TestTypeConfusionIsRejected covers S3: an identifier defined by one type used
 // to be handed to a codec of another type and cast with unsafe.Pointer.
 func TestTypeConfusionIsRejected(t *testing.T) {
-	ptrMap := binco.NewPtrMap()
-	revPtrMap := binco.NewReversePtrMap()
+	ptrMap := binco.NewPointerMap()
+	revPointerMap := binco.NewReversePointerMap()
 
-	intSerializer := ptrmap.NewPtrSerializer(ptrMap, revPtrMap, varnum.Int)
-	stringSerializer := ptrmap.NewPtrSerializer(ptrMap, revPtrMap, value.String)
+	intSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
+	stringSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, value.String)
 
 	// Define identifier 0 as an *int.
-	v, _, err := intSerializer.Unmarshal([]byte{byte(binco.PtrMapping), 0, 10})
+	v, _, err := intSerializer.Unmarshal([]byte{byte(binco.PointerMapping), 0, 10})
 	if err != nil {
 		t.Fatalf("Unmarshal of the definition returned %v", err)
 	}
@@ -29,7 +29,7 @@ func TestTypeConfusionIsRejected(t *testing.T) {
 	}
 
 	// Read the same identifier back as a *string.
-	if _, _, err = stringSerializer.Unmarshal([]byte{byte(binco.PtrMapping), 0}); !errors.Is(err, binco.ErrWrongType) {
+	if _, _, err = stringSerializer.Unmarshal([]byte{byte(binco.PointerMapping), 0}); !errors.Is(err, binco.ErrWrongType) {
 		t.Fatalf("Unmarshal of a cross-typed reference returned %v, want ErrWrongType", err)
 	}
 }
@@ -60,11 +60,11 @@ func (innerValueSer) Skip(bs []byte) (n int, err error) {
 // first field share an address and used to receive the same identifier, so the
 // second value was written as a reference to the wrong type.
 func TestSameAddressDifferentTypes(t *testing.T) {
-	ptrMap := binco.NewPtrMap()
-	revPtrMap := binco.NewReversePtrMap()
+	ptrMap := binco.NewPointerMap()
+	revPointerMap := binco.NewReversePointerMap()
 
-	innerSerializer := ptrmap.NewPtrSerializer(ptrMap, revPtrMap, innerValueSer{})
-	intSerializer := ptrmap.NewPtrSerializer(ptrMap, revPtrMap, varnum.Int64)
+	innerSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, innerValueSer{})
+	intSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int64)
 
 	o := &inner{Value: 7}
 	bs := make([]byte, innerSerializer.Size(o))
@@ -79,13 +79,13 @@ func TestSameAddressDifferentTypes(t *testing.T) {
 }
 
 // TestPlainPointerDepthIsBounded covers S4 for the plain pointer codec: a
-// payload of nested PtrNotNil values used to recurse until the goroutine stack
+// payload of nested PointerNotNil values used to recurse until the goroutine stack
 // died. The node type and its serializer come from pointer_test.go.
 func TestPlainPointerDepthIsBounded(t *testing.T) {
 	ns := &nodeSerializer{}
 	ns.next = value.NewPtrSerializer[node](ns)
 
-	// Each node costs one PtrNotNil byte and one value byte.
+	// Each node costs one PointerNotNil byte and one value byte.
 	deep := make([]byte, 2*(binco.MaxPointerDepth+2))
 	if _, _, err := ns.next.Unmarshal(deep); !errors.Is(err, binco.ErrTooDeep) {
 		t.Fatalf("Unmarshal of a deeply nested value returned %v, want ErrTooDeep", err)
@@ -98,17 +98,17 @@ func TestPlainPointerDepthIsBounded(t *testing.T) {
 // TestReferenceDepthIsBounded covers S4 for the shared-pointer codec, whose
 // depth is counted per decoded value on the reverse map.
 func TestReferenceDepthIsBounded(t *testing.T) {
-	ptrMap := binco.NewPtrMap()
-	revPtrMap := binco.NewReversePtrMap()
+	ptrMap := binco.NewPointerMap()
+	revPointerMap := binco.NewReversePointerMap()
 
 	ns := &nodeSerializer{}
-	ns.next = ptrmap.NewPtrSerializer(ptrMap, revPtrMap, ns)
+	ns.next = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, ns)
 
-	// Each level is a PtrMapping flag, a fresh identifier and a value byte.
+	// Each level is a PointerMapping flag, a fresh identifier and a value byte.
 	depth := binco.MaxDepth + 2
 	bs := make([]byte, 0, depth*4)
 	for i := range depth {
-		bs = append(bs, byte(binco.PtrMapping))
+		bs = append(bs, byte(binco.PointerMapping))
 		bs = append(bs, binco.Encode(varnum.PositiveInt, i)...)
 		bs = append(bs, 0)
 	}

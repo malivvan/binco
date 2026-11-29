@@ -65,8 +65,8 @@ func TestWithDTM(t *testing.T) {
 	if err := genopts.WithDTM(tp, 0)(&o); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("WithDTM(0) = %v, want ErrOverflow", err)
 	}
-	if err := genopts.WithDTM(tp, -1)(&o); !errors.Is(err, binco.ErrOverflow) {
-		t.Fatalf("WithDTM(-1) = %v, want ErrOverflow", err)
+	if err := genopts.WithDTM(tp, 0)(&o); !errors.Is(err, binco.ErrOverflow) {
+		t.Fatalf("WithDTM(0) = %v, want ErrOverflow", err)
 	}
 	if err := genopts.WithDTM(tp, 7)(&o); err != nil {
 		t.Fatalf("WithDTM(7): %v", err)

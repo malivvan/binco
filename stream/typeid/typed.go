@@ -7,17 +7,17 @@ import (
 
 // Serializer pairs a streaming serializer with the type identifier written in front of its payloads.
 type Serializer[T any] struct {
-	dtm        binco.DTM
+	dtm        binco.Type
 	serializer stream.Serializer[T]
 }
 
 // NewSerializer returns a typed serializer for dtm that delegates the data to serializer.
-func NewSerializer[T any](dtm binco.DTM, serializer stream.Serializer[T]) Serializer[T] {
+func NewSerializer[T any](dtm binco.Type, serializer stream.Serializer[T]) Serializer[T] {
 	return Serializer[T]{dtm, serializer}
 }
 
 // DTM returns the identifier the serializer writes.
-func (s Serializer[T]) DTM() binco.DTM {
+func (s Serializer[T]) DTM() binco.Type {
 	return s.dtm
 }
 

@@ -60,7 +60,7 @@ func TestByteSliceEdgeCases(t *testing.T) {
 
 func TestPtrUnmarshalTruncated(t *testing.T) {
 	serializer := value.NewPtrSerializer(varnum.Int)
-	if _, _, err := serializer.Unmarshal([]byte{byte(binco.PtrNotNil)}); err != binco.ErrTruncated {
+	if _, _, err := serializer.Unmarshal([]byte{byte(binco.PointerNotNil)}); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal of a truncated pointer returned %v", err)
 	}
 }

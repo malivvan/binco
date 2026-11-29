@@ -33,7 +33,7 @@ type Options struct {
 	// type or as an interface implementation. Without it the generator numbers
 	// the types in registration order, so adding or removing one renumbers the
 	// others and old payloads decode as the wrong type.
-	DTMs map[reflect.Type]binco.DTM
+	DTMs map[reflect.Type]binco.Type
 
 	Mode   Mode
 	Stream bool
@@ -50,7 +50,7 @@ type Options struct {
 func New() Options {
 	return Options{
 		SerializerNames: make(map[reflect.Type]string),
-		DTMs:            make(map[reflect.Type]binco.DTM),
+		DTMs:            make(map[reflect.Type]binco.Type),
 		Logger:          log.New(io.Discard, "", 0),
 		importAliases:   make(map[ImportPath]Alias),
 	}
@@ -141,12 +141,12 @@ func WithLogger(logger *log.Logger) SetOption {
 // Identifiers are written to the payload and cannot change without breaking
 // stored data, so pin them instead of relying on registration order. If any
 // type is pinned, every type that receives an identifier must be pinned.
-func WithDTM(t reflect.Type, dtm binco.DTM) SetOption {
+func WithDTM(t reflect.Type, dtm binco.Type) SetOption {
 	return func(o *Options) (err error) {
 		if classifier.AnyType(t) {
 			return NewUnsupportedDTMTypeError(t)
 		}
-		if dtm <= 0 {
+		if dtm == 0 {
 			return binco.ErrOverflow
 		}
 		o.DTMs[t] = dtm
@@ -204,7 +204,7 @@ func Apply(ops []SetOption, o *Options) (err error) {
 		}
 	}
 	if o.DTMs == nil {
-		o.DTMs = make(map[reflect.Type]binco.DTM)
+		o.DTMs = make(map[reflect.Type]binco.Type)
 	}
 	if o.Logger == nil {
 		o.Logger = log.New(io.Discard, "", 0)

@@ -43,8 +43,8 @@ type Generator struct {
 	// registration group has claimed yet.
 	typedDTMs    map[string]dtmEntry
 	typedOrder   []string
-	dtmIDs       map[string]binco.DTM
-	resolvedDTMs map[string]binco.DTM
+	dtmIDs       map[string]binco.Type
+	resolvedDTMs map[string]binco.Type
 	opts         genopts.Options
 	// anyRegistered is set once the empty interface has a generated serializer.
 	// AddStruct and AddDefinedType refuse a type that holds any until then.
@@ -78,7 +78,7 @@ func (g *Generator) markRegistered(fullName typename.FullName) {
 func (g *Generator) resolveDTMs() ([][]dtmValue, error) {
 	explicit := len(g.dtmIDs) > 0
 	next := 1
-	seenIDs := map[binco.DTM]string{}
+	seenIDs := map[binco.Type]string{}
 	seenNames := map[string]string{}
 	allGroups := g.dtmGroups
 	if len(g.typedDTMs) > 0 {
@@ -93,7 +93,7 @@ func (g *Generator) resolveDTMs() ([][]dtmValue, error) {
 		}
 	}
 	groups := make([][]dtmValue, 0, len(allGroups))
-	resolved := make(map[string]binco.DTM, len(g.dtmIDs))
+	resolved := make(map[string]binco.Type, len(g.dtmIDs))
 	for _, group := range allGroups {
 		values := make([]dtmValue, 0, len(group))
 		for _, e := range group {
@@ -108,10 +108,10 @@ func (g *Generator) resolveDTMs() ([][]dtmValue, error) {
 					return nil, fmt.Errorf("%w: no identifier for %s; pin every registered type with genopts.WithDTM, or none",
 						binco.ErrDuplicateDTM, e.FullName)
 				}
-				id = binco.DTM(next)
+				id = binco.Type(next)
 				next++
 			}
-			if id <= 0 {
+			if id == 0 {
 				return nil, fmt.Errorf("%w: %s has a non-positive identifier %d",
 					binco.ErrDuplicateDTM, e.FullName, id)
 			}
@@ -134,11 +134,11 @@ func (g *Generator) resolveDTMs() ([][]dtmValue, error) {
 //
 // With pinned identifiers the result is stable across builds, so it can be
 // committed as a golden file and compared in CI.
-func (g *Generator) DTMRegistry() (map[string]binco.DTM, error) {
+func (g *Generator) DTMRegistry() (map[string]binco.Type, error) {
 	if _, err := g.resolveDTMs(); err != nil {
 		return nil, err
 	}
-	out := make(map[string]binco.DTM, len(g.resolvedDTMs))
+	out := make(map[string]binco.Type, len(g.resolvedDTMs))
 	for name, id := range g.resolvedDTMs {
 		out[name] = id
 	}
@@ -574,9 +574,9 @@ func NewGenerator(opts ...genopts.SetOption) (g *Generator, err error) {
 
 // dtmIDsFor resolves the pinned identifiers to the full names the templates use.
 func dtmIDsFor(settings genopts.Options, converter cnvtr.TypeNameConverter) (
-	dtmIDs map[string]binco.DTM, err error,
+	dtmIDs map[string]binco.Type, err error,
 ) {
-	dtmIDs = make(map[string]binco.DTM, len(settings.DTMs))
+	dtmIDs = make(map[string]binco.Type, len(settings.DTMs))
 	for t, id := range settings.DTMs {
 		cname, cerr := typename.TypeCompleteName(t)
 		if cerr != nil {
@@ -606,7 +606,7 @@ type dtmEntry struct {
 // dtmValue is one rendered identifier: the constant name and its literal value.
 type dtmValue struct {
 	Name string
-	ID   binco.DTM
+	ID   binco.Type
 }
 
 // templatesFS holds the template files compiled into the binary.

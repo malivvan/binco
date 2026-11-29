@@ -33,7 +33,7 @@ func checkDTM(t *testing.T, bs []byte) {
 	if n < 0 || n > len(bs) {
 		t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
 	}
-	if err == nil && dtm <= 0 {
+	if err == nil && dtm == 0 {
 		t.Fatalf("Unmarshal returned the non-positive identifier %d", dtm)
 	}
 	if err != nil {
@@ -64,9 +64,6 @@ func checkOptionalDTM(t *testing.T, bs []byte) {
 	if err != nil {
 		return
 	}
-	if dtm < 0 {
-		t.Fatalf("optional Unmarshal returned the negative identifier %d", dtm)
-	}
 	if skipN, skipErr := typeid.OptionalDTMSerializer.Skip(bs); skipErr != nil || skipN != n {
 		t.Fatalf("optional Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
 	}
@@ -89,7 +86,7 @@ func FuzzTyped(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	serializer := typeid.NewSerializer[binco.DTM](7, typeid.DTMSerializer)
+	serializer := typeid.NewSerializer[binco.Type](7, typeid.DTMSerializer)
 	f.Fuzz(func(t *testing.T, bs []byte) {
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {

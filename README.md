@@ -1148,24 +1148,24 @@ import (
 )
 
 func MakeTwoPtrsSerializer() binco.Serializer[TwoPtrs] {
-	ptrMap, revPtrMap := binco.NewPtrMap(), binco.NewReversePtrMap()
-	return ptrmap.Wrap(ptrMap, revPtrMap, newTwoPtrsSerializer(ptrMap, revPtrMap))
+	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
+	return ptrmap.Wrap(ptrMap, revPointerMap, newTwoPtrsSerializer(ptrMap, revPointerMap))
 }
 
 func MakeEmbeddedPtrsSerializer() binco.Serializer[EmbeddedPtrs] {
-	ptrMap, revPtrMap := binco.NewPtrMap(), binco.NewReversePtrMap()
-	return ptrmap.Wrap(ptrMap, revPtrMap, newEmbeddedPtrsSerializer(ptrMap, revPtrMap))
+	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
+	return ptrmap.Wrap(ptrMap, revPointerMap, newEmbeddedPtrsSerializer(ptrMap, revPointerMap))
 }
 
-func newTwoPtrsSerializer(ptrMap *binco.PtrMap, revPtrMap *binco.ReversePtrMap) twoPtrsSerializer {
-	return twoPtrsSerializer{strPtrSerializer: ptrmap.NewPtrSerializer(ptrMap, revPtrMap, value.String)}
+func newTwoPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) twoPtrsSerializer {
+	return twoPtrsSerializer{strPtrSerializer: ptrmap.NewPtrSerializer(ptrMap, revPointerMap, value.String)}
 }
 
-func newEmbeddedPtrsSerializer(ptrMap *binco.PtrMap, revPtrMap *binco.ReversePtrMap) embeddedPtrsSerializer {
+func newEmbeddedPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) embeddedPtrsSerializer {
 	return embeddedPtrsSerializer{
 
-		twoSerializer:  newTwoPtrsSerializer(ptrMap, revPtrMap),
-		ptr3Serializer: ptrmap.NewPtrSerializer(ptrMap, revPtrMap, value.String),
+		twoSerializer:  newTwoPtrsSerializer(ptrMap, revPointerMap),
+		ptr3Serializer: ptrmap.NewPtrSerializer(ptrMap, revPointerMap, value.String),
 	}
 }
 
@@ -1329,8 +1329,8 @@ nil pointers: [1 1]
 
 The wiring rules:
 
-1. Every `ptrmap` codec of one value shares the same `PtrMap` and
-   `ReversePtrMap`, or the ids will not match.
+1. Every `ptrmap` codec of one value shares the same `PointerMap` and
+   `ReversePointerMap`, or the ids will not match.
 2. Wrap the outermost codec with `ptrmap.Wrap`, which clears both maps around
    every operation (including `Size`, which assigns ids). A wrapped codec is
    stateful: give each goroutine its own maps.
@@ -1464,11 +1464,11 @@ import (
 )
 
 func MakeLinkedListSerializer[T any](valSerializer binco.Serializer[T]) binco.Serializer[LinkedList[T]] {
-	ptrMap, revPtrMap := binco.NewPtrMap(), binco.NewReversePtrMap()
-	return ptrmap.Wrap(ptrMap, revPtrMap, newLinkedListSerializer(ptrMap, revPtrMap, valSerializer))
+	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
+	return ptrmap.Wrap(ptrMap, revPointerMap, newLinkedListSerializer(ptrMap, revPointerMap, valSerializer))
 }
 
-func newLinkedListSerializer[T any](ptrMap *binco.PtrMap, revPtrMap *binco.ReversePtrMap,
+func newLinkedListSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	valSerializer binco.Serializer[T],
 ) linkedListSerializer[T] {
 	var (
@@ -1477,7 +1477,7 @@ func newLinkedListSerializer[T any](ptrMap *binco.PtrMap, revPtrMap *binco.Rever
 	)
 
 	elem = elemSerializer[T]{valSerializer: valSerializer, elemPtrSerializer: &elemPtrSerializer}
-	elemPtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPtrMap, elem)
+	elemPtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, elem)
 
 	return linkedListSerializer[T]{elemPtrSerializer: elemPtrSerializer}
 }
@@ -1766,12 +1766,12 @@ import (
 func MakeGraphSerializer[T comparable, V any](keySerializer binco.Serializer[T],
 	valSerializer binco.Serializer[V],
 ) binco.Serializer[Graph[T, V]] {
-	ptrMap, revPtrMap := binco.NewPtrMap(), binco.NewReversePtrMap()
-	return ptrmap.Wrap(ptrMap, revPtrMap, newGraphSerializer(ptrMap, revPtrMap, keySerializer, valSerializer))
+	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
+	return ptrmap.Wrap(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap, keySerializer, valSerializer))
 }
 
-func newGraphSerializer[T comparable, V any](ptrMap *binco.PtrMap,
-	revPtrMap *binco.ReversePtrMap, keySerializer binco.Serializer[T], valSerializer binco.Serializer[V],
+func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
+	revPointerMap *binco.ReversePointerMap, keySerializer binco.Serializer[T], valSerializer binco.Serializer[V],
 ) graphSerializer[T, V] {
 	var (
 		edgesSerializer    binco.Serializer[map[T]*Edge[T, V]]
@@ -1783,8 +1783,8 @@ func newGraphSerializer[T comparable, V any](ptrMap *binco.PtrMap,
 		edge   = edgeSerializer[T, V]{vertexPtrSerializer: &vertexPtrSerializer}
 		vertex = vertexSerializer[T, V]{valSerializer: valSerializer, edgesSerializer: &edgesSerializer}
 	)
-	edgePtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPtrMap, edge)
-	vertexPtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPtrMap, vertex)
+	edgePtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, edge)
+	vertexPtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, vertex)
 
 	edgesSerializer = value.NewMapSerializer(keySerializer, edgePtrSerializer)
 	verticesSerializer = value.NewMapSerializer(keySerializer, vertexPtrSerializer)
@@ -2016,7 +2016,7 @@ import (
 )
 
 const (
-	FooDTM binco.DTM = iota + 1
+	FooDTM binco.Type = iota + 1
 	BarDTM
 )
 
@@ -2150,7 +2150,7 @@ DTM prefix: 1 (1 byte), data: [10]
 
 **An interface with a dispatch table.** Unmarshalling needs the concrete type,
 which is unknown until the DTM is read, so the interface codec switches on it
-(or looks it up in a `map[binco.DTM]`). The second program implements an
+(or looks it up in a `map[binco.Type]`). The second program implements an
 `Instruction` interface with two concrete instructions and reports unknown ids
 with `binco.NewUnexpectedDTMError`.
 
@@ -2216,7 +2216,7 @@ import (
 )
 
 const (
-	CopyDTM binco.DTM = iota + 1
+	CopyDTM binco.Type = iota + 1
 	InsertDTM
 )
 
@@ -2490,7 +2490,7 @@ import (
 )
 
 const (
-	FooV1DTM binco.DTM = iota + 1
+	FooV1DTM binco.Type = iota + 1
 	FooV2DTM
 )
 
@@ -2717,7 +2717,7 @@ import (
 )
 
 const (
-	LoginDTM binco.DTM = iota + 1
+	LoginDTM binco.Type = iota + 1
 	ChatDTM
 	UploadDTM
 )
@@ -3006,7 +3006,7 @@ type unknownMessage struct{}
 
 func (unknownMessage) writeTo(w stream.Writer) (n int, err error) {
 
-	if n, err = wtypeid.DTMSerializer.Marshal(binco.DTM(99), w); err != nil {
+	if n, err = wtypeid.DTMSerializer.Marshal(binco.Type(99), w); err != nil {
 		return
 	}
 	var n1 int
@@ -3713,7 +3713,7 @@ import (
 	"github.com/malivvan/binco/varnum"
 )
 
-const FooDTM binco.DTM = 1
+const FooDTM binco.Type = 1
 
 var (
 	FooSerializer = fooSerializer{}
@@ -3998,8 +3998,8 @@ allocates a new slice each time).
 
   ```go
   func perRequest() binco.Serializer[Graph] {
-      ptrMap, revPtrMap := binco.NewPtrMap(), binco.NewReversePtrMap()
-      return ptrmap.Wrap(ptrMap, revPtrMap, newGraphSerializer(ptrMap, revPtrMap))
+      ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
+      return ptrmap.Wrap(ptrMap, revPointerMap, newGraphSerializer(ptrMap, revPointerMap))
   }
   ```
 
@@ -4404,7 +4404,7 @@ g.RegisterInterface(t reflect.Type, opts ...intropts.SetRegisterOption) error
 g.AddVersioned(t reflect.Type, opts ...veropts.SetOption) error
 g.RegisterVersioned(t reflect.Type, opts ...veropts.SetOption) error
 g.Generate() ([]byte, error)
-g.DTMRegistry() (map[string]binco.DTM, error)   // type name -> wire id, for a golden file
+g.DTMRegistry() (map[string]binco.Type, error)   // type name -> wire id, for a golden file
 ```
 
 **AddDefinedType** - a type whose underlying type is a number, string, array,
@@ -5167,7 +5167,7 @@ writes `pkg/people/binco.gen.go`, the file the generator program from
 package people
 
 const (
-	PersonDTM binco.DTM = 1
+	PersonDTM binco.Type = 1
 )
 
 var PersonBinco = personBinco{}
@@ -5245,8 +5245,13 @@ v, err := binco.Decode(varnum.Int, bs)   // Unmarshal without the byte count
 **Type identifiers**
 
 ```go
-type DTM int
+type Type uint
 ```
+
+`Type` is the wire type identifier (DTM). Identifiers are positive; zero is
+reserved for a nil interface value. It is a `uint` so a decoded identifier cannot
+be negative, while the wire codec still rejects zero and values that do not fit
+the host word.
 
 **Validators**
 
@@ -5265,9 +5270,9 @@ limited := binco.ValidatorFn[int](func(n int) error {
 **Pointer maps** (used by `ptrmap`)
 
 ```go
-ptrMap := binco.NewPtrMap()           // Put(unsafe.Pointer, reflect.Type) int,
+ptrMap := binco.NewPointerMap()           // Put(unsafe.Pointer, reflect.Type) int,
                                       // Get(unsafe.Pointer, reflect.Type), Len, Next, Clear
-revPtrMap := binco.NewReversePtrMap() // Put(int, unsafe.Pointer, reflect.Type),
+revPointerMap := binco.NewReversePointerMap() // Put(int, unsafe.Pointer, reflect.Type),
                                       // Get(int) (unsafe.Pointer, reflect.Type, bool),
                                       // Len, Enter, Leave, Clear
 ```
@@ -5414,10 +5419,10 @@ Rules:
 Pointer mapping: pointer identity, shared references and cycles.
 
 ```go
-ptrMap, revPtrMap := binco.NewPtrMap(), binco.NewReversePtrMap()
+ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 
-ptrCodec := ptrmap.NewPtrSerializer(ptrMap, revPtrMap, baseCodec) // *Base
-wrapped := ptrmap.Wrap(ptrMap, revPtrMap, anyCodec)       // resets the maps per call
+ptrCodec := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, baseCodec) // *Base
+wrapped := ptrmap.Wrap(ptrMap, revPointerMap, anyCodec)       // resets the maps per call
 ```
 
 Wiring rules:
@@ -5442,11 +5447,11 @@ being cast with `unsafe.Pointer`. Recursive references stop at
 Type identifiers in front of payloads.
 
 ```go
-typeid.DTMSerializer                                 // binco.Serializer[binco.DTM]
+typeid.DTMSerializer                                 // binco.Serializer[binco.Type]
 typeid.OptionalDTMSerializer                         // the same, with 0 reserved for a nil interface
-typeid.NewSerializer[T any](dtm binco.DTM, serializer binco.Serializer[T]) typeid.Serializer[T]
+typeid.NewSerializer[T any](dtm binco.Type, serializer binco.Serializer[T]) typeid.Serializer[T]
 
-serializer.DTM() binco.DTM
+serializer.DTM() binco.Type
 serializer.UnmarshalData(bs []byte) (T, int, error)  // data only
 serializer.SkipData(bs []byte) (int, error)
 ```
@@ -5592,9 +5597,9 @@ typeid.DTMSerializer.Unmarshal(bs)
 serializer.UnmarshalData(bs) / serializer.SkipData(bs)
 
 // Pointer mapping
-ptrMap, revPtrMap := binco.NewPtrMap(), binco.NewReversePtrMap()
-ptrmap.NewPtrSerializer(ptrMap, revPtrMap, base)
-ptrmap.Wrap(ptrMap, revPtrMap, outer)
+ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
+ptrmap.NewPtrSerializer(ptrMap, revPointerMap, base)
+ptrmap.Wrap(ptrMap, revPointerMap, outer)
 
 // Zero copy
 direct.String.Unmarshal(bs)      // aliases bs
@@ -5893,9 +5898,9 @@ A pointer starts with a one-byte flag:
 
 | Flag | Name | Meaning |
 |------|------|---------|
-| `0` | `binco.PtrNotNil` | the pointed-to value follows |
-| `1` | `binco.PtrNil` | nil, nothing follows |
-| `2` | `binco.PtrMapping` | an identifier follows; data only the first time |
+| `0` | `binco.PointerNotNil` | the pointed-to value follows |
+| `1` | `binco.PointerNil` | nil, nothing follows |
+| `2` | `binco.PointerMapping` | an identifier follows; data only the first time |
 
 The plain pointer codec (`value.NewPtrSerializer`) writes flags 0 and 1 and rejects flag 2:
 

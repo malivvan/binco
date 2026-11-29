@@ -83,7 +83,7 @@ func (s ptrCodec[T]) leave() {
 func (s ptrCodec[T]) Marshal(v *T, bs []byte) (n int) {
 	binco.CheckWrite(bs, 0, 1)
 	if v == nil {
-		bs[0] = byte(binco.PtrNil)
+		bs[0] = byte(binco.PointerNil)
 		n = 1
 		return
 	}
@@ -91,7 +91,7 @@ func (s ptrCodec[T]) Marshal(v *T, bs []byte) (n int) {
 		panic(binco.ErrTooDeep)
 	}
 	defer s.leave()
-	bs[0] = byte(binco.PtrNotNil)
+	bs[0] = byte(binco.PointerNotNil)
 	return 1 + s.baseSerializer.Marshal(*v, bs[1:])
 }
 
@@ -100,11 +100,11 @@ func (s ptrCodec[T]) Unmarshal(bs []byte) (v *T, n int, err error) {
 		err = binco.ErrTruncated
 		return
 	}
-	if bs[0] == byte(binco.PtrNil) {
+	if bs[0] == byte(binco.PointerNil) {
 		n = 1
 		return
 	}
-	if bs[0] != byte(binco.PtrNotNil) {
+	if bs[0] != byte(binco.PointerNotNil) {
 		err = binco.ErrWrongFormat
 		return
 	}
@@ -137,11 +137,11 @@ func (s ptrCodec[T]) Skip(bs []byte) (n int, err error) {
 		err = binco.ErrTruncated
 		return
 	}
-	if bs[0] == byte(binco.PtrNil) {
+	if bs[0] == byte(binco.PointerNil) {
 		n = 1
 		return
 	}
-	if bs[0] != byte(binco.PtrNotNil) {
+	if bs[0] != byte(binco.PointerNotNil) {
 		err = binco.ErrWrongFormat
 		return
 	}

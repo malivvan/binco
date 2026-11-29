@@ -11,21 +11,21 @@ import (
 )
 
 func TestPointerMapping(t *testing.T) {
-	var ptrMap = binco.NewPtrMap()
+	var ptrMap = binco.NewPointerMap()
 
-	var revPtrMap = binco.NewReversePtrMap()
+	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrCodec = ptrmap.NewPtrSerializer(ptrMap, revPtrMap, varnum.Int)
+	var ptrCodec = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
 
-	var listSerializer = ptrmap.Wrap(ptrMap, revPtrMap, value.NewSliceSerializer(ptrCodec))
+	var listSerializer = ptrmap.Wrap(ptrMap, revPointerMap, value.NewSliceSerializer(ptrCodec))
 
 	a, b := 10, 20
 	v := []*int{&a, &a, &b}
 
 	bs := binco.Encode(listSerializer, v)
 
-	want := []byte{3, byte(binco.PtrMapping), 0, 20, byte(binco.PtrMapping), 0,
-		byte(binco.PtrMapping), 1, 40}
+	want := []byte{3, byte(binco.PointerMapping), 0, 20, byte(binco.PointerMapping), 0,
+		byte(binco.PointerMapping), 1, 40}
 	if !reflect.DeepEqual(bs, want) {
 		t.Fatalf("Marshal = %v, want %v", bs, want)
 	}
@@ -47,12 +47,12 @@ func TestPointerMapping(t *testing.T) {
 		t.Fatal("distinct pointers were merged")
 	}
 
-	if ptrMap.Len() != 0 || revPtrMap.Len() != 0 {
-		t.Fatalf("maps were not reset: %d, %d", ptrMap.Len(), revPtrMap.Len())
+	if ptrMap.Len() != 0 || revPointerMap.Len() != 0 {
+		t.Fatalf("maps were not reset: %d, %d", ptrMap.Len(), revPointerMap.Len())
 	}
 
 	nilBS := binco.Encode(listSerializer, []*int{nil})
-	if !reflect.DeepEqual(nilBS, []byte{1, byte(binco.PtrNil)}) {
+	if !reflect.DeepEqual(nilBS, []byte{1, byte(binco.PointerNil)}) {
 		t.Fatalf("Marshal of [nil] = %v", nilBS)
 	}
 	got, _, err = listSerializer.Unmarshal(nilBS)
@@ -101,14 +101,14 @@ func (s *nodeSerializer) Skip(bs []byte) (n int, err error) {
 }
 
 func TestCyclicGraph(t *testing.T) {
-	var ptrMap = binco.NewPtrMap()
+	var ptrMap = binco.NewPointerMap()
 
-	var revPtrMap = binco.NewReversePtrMap()
+	var revPointerMap = binco.NewReversePointerMap()
 
 	var ns = &nodeSerializer{}
 
-	ns.next = ptrmap.NewPtrSerializer(ptrMap, revPtrMap, ns)
-	serializer := ptrmap.Wrap(ptrMap, revPtrMap, ns.next)
+	ns.next = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, ns)
+	serializer := ptrmap.Wrap(ptrMap, revPointerMap, ns.next)
 
 	a := &node{Value: 1}
 	b := &node{Value: 2, Next: a}
@@ -134,14 +134,14 @@ func TestCyclicGraph(t *testing.T) {
 }
 
 func TestPtrErrors(t *testing.T) {
-	serializer := ptrmap.NewPtrSerializer(binco.NewPtrMap(), binco.NewReversePtrMap(), varnum.Int)
+	serializer := ptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
 	if _, _, err := serializer.Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v", err)
 	}
 	if _, err := serializer.Skip(nil); err != binco.ErrTruncated {
 		t.Fatalf("Skip(nil) returned %v", err)
 	}
-	for _, bs := range [][]byte{{byte(binco.PtrNotNil), 0}, {3, 0}} {
+	for _, bs := range [][]byte{{byte(binco.PointerNotNil), 0}, {3, 0}} {
 		if _, _, err := serializer.Unmarshal(bs); err != binco.ErrWrongFormat {
 			t.Fatalf("Unmarshal(%v) returned %v, want ErrWrongFormat", bs, err)
 		}
@@ -150,7 +150,7 @@ func TestPtrErrors(t *testing.T) {
 		}
 	}
 
-	if _, _, err := serializer.Unmarshal([]byte{byte(binco.PtrMapping), 0x80}); err != binco.ErrTruncated {
+	if _, _, err := serializer.Unmarshal([]byte{byte(binco.PointerMapping), 0x80}); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal of a truncated id returned %v", err)
 	}
 }

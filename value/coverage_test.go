@@ -271,7 +271,7 @@ func TestPointerDepthIsBoundedInEveryMethod(t *testing.T) {
 	})
 
 	// The counter is back at zero, so a shallow value still works.
-	shallow := []byte{byte(binco.PtrNil)}
+	shallow := []byte{byte(binco.PointerNil)}
 	if _, n, err := c.Unmarshal(shallow); err != nil || n != 1 {
 		t.Fatalf("Unmarshal after ErrTooDeep = (%d, %v)", n, err)
 	}

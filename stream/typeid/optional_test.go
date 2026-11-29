@@ -15,7 +15,7 @@ import (
 // payload writes for a nil value: one zero byte, on the way in and on the way
 // out.
 func TestOptionalDTMSerializerNilMarker(t *testing.T) {
-	bs := encode(t, typeid.OptionalDTMSerializer, binco.DTM(0))
+	bs := encode(t, typeid.OptionalDTMSerializer, binco.Type(0))
 	if len(bs) != 1 || bs[0] != 0 {
 		t.Fatalf("Marshal(0) = %v, want [0]", bs)
 	}
@@ -32,7 +32,7 @@ func TestOptionalDTMSerializerNilMarker(t *testing.T) {
 // TestOptionalDTMSerializerMatchesDTMSerializer checks that every non-zero
 // identifier keeps the bytes and size of the plain DTM codec.
 func TestOptionalDTMSerializerMatchesDTMSerializer(t *testing.T) {
-	for _, v := range []binco.DTM{1, 7, 127, 128, 300, 1 << 20} {
+	for _, v := range []binco.Type{1, 7, 127, 128, 300, 1 << 20} {
 		want := encode(t, typeid.DTMSerializer, v)
 		got := encode(t, typeid.OptionalDTMSerializer, v)
 		if !bytes.Equal(got, want) {
@@ -50,7 +50,7 @@ func TestOptionalDTMSerializerMatchesDTMSerializer(t *testing.T) {
 
 // TestOptionalDTMSerializerRejectsBadInput checks the stream rules: an empty
 // stream is io.EOF, a non-canonical identifier is rejected, and on a 32-bit host
-// Skip agrees with Unmarshal about an identifier that does not fit binco.DTM.
+// Skip agrees with Unmarshal about an identifier that does not fit binco.Type.
 func TestOptionalDTMSerializerRejectsBadInput(t *testing.T) {
 	if _, _, err := typeid.OptionalDTMSerializer.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream = %v, want io.EOF", err)
@@ -78,18 +78,4 @@ func TestOptionalDTMSerializerRejectsBadInput(t *testing.T) {
 			t.Fatalf("Skip of MaxInt64 = %v, want ErrOverflow", err)
 		}
 	}
-}
-
-// TestOptionalDTMSerializerRejectsNegative checks the write side.
-func TestOptionalDTMSerializerRejectsNegative(t *testing.T) {
-	if _, err := typeid.OptionalDTMSerializer.Marshal(-1, &bytes.Buffer{}); !errors.Is(err, binco.ErrOverflow) {
-		t.Fatalf("Marshal(-1) = %v, want ErrOverflow", err)
-	}
-	defer func() {
-		err, ok := recover().(error)
-		if !ok || !errors.Is(err, binco.ErrOverflow) {
-			t.Fatalf("panic value %v, want ErrOverflow", err)
-		}
-	}()
-	typeid.OptionalDTMSerializer.Size(-1)
 }

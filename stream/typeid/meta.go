@@ -11,32 +11,32 @@ import (
 // DTMSerializer reads and writes type identifiers.
 //
 // Identifiers are positive: Marshal returns binco.ErrOverflow for a zero or
-// negative value, which would otherwise be written as a huge unsigned number.
+// zero value, which would otherwise be written as a huge unsigned number.
 var DTMSerializer = metaCodec{}
 
 type metaCodec struct{}
 
-func (s metaCodec) Marshal(dtm binco.DTM, w stream.Writer) (n int, err error) {
-	if dtm <= 0 {
+func (s metaCodec) Marshal(dtm binco.Type, w stream.Writer) (n int, err error) {
+	if dtm == 0 {
 		return 0, binco.ErrOverflow
 	}
 	return varnum.PositiveInt64.Marshal(int64(dtm), w)
 }
 
-func (s metaCodec) Unmarshal(r stream.Reader) (dtm binco.DTM, n int, err error) {
+func (s metaCodec) Unmarshal(r stream.Reader) (dtm binco.Type, n int, err error) {
 	num, n, err := varnum.PositiveInt64.Unmarshal(r)
 	if err != nil {
 		return
 	}
-	if num <= 0 || int64(binco.DTM(num)) != num {
+	if num <= 0 || int64(binco.Type(num)) != num {
 		return 0, n, binco.ErrOverflow
 	}
-	dtm = binco.DTM(num)
+	dtm = binco.Type(num)
 	return
 }
 
-func (s metaCodec) Size(dtm binco.DTM) (size int) {
-	if dtm <= 0 {
+func (s metaCodec) Size(dtm binco.Type) (size int) {
+	if dtm == 0 {
 		panic(binco.ErrOverflow)
 	}
 	return varnum.PositiveInt64.Size(int64(dtm))
@@ -60,31 +60,25 @@ var OptionalDTMSerializer = optionalMetaCodec{}
 
 type optionalMetaCodec struct{}
 
-func (optionalMetaCodec) Marshal(dtm binco.DTM, w stream.Writer) (n int, err error) {
-	if dtm < 0 {
-		return 0, binco.ErrOverflow
-	}
+func (optionalMetaCodec) Marshal(dtm binco.Type, w stream.Writer) (n int, err error) {
 	return varnum.PositiveInt64.Marshal(int64(dtm), w)
 }
 
-func (optionalMetaCodec) Unmarshal(r stream.Reader) (dtm binco.DTM, n int, err error) {
+func (optionalMetaCodec) Unmarshal(r stream.Reader) (dtm binco.Type, n int, err error) {
 	num, n, err := varnum.Uint64.Unmarshal(r)
 	if err != nil {
 		return
 	}
 	// The identifier has the range of the plain DTM codec, plus zero: above
 	// MaxInt64 is rejected, and on a 32-bit host a value that does not fit
-	// binco.DTM is rejected instead of being truncated.
-	if num > math.MaxInt64 || int64(binco.DTM(num)) != int64(num) {
+	// binco.Type is rejected instead of being truncated.
+	if num > math.MaxInt64 || int64(binco.Type(num)) != int64(num) {
 		return 0, n, binco.ErrOverflow
 	}
-	return binco.DTM(num), n, nil
+	return binco.Type(num), n, nil
 }
 
-func (optionalMetaCodec) Size(dtm binco.DTM) (size int) {
-	if dtm < 0 {
-		panic(binco.ErrOverflow)
-	}
+func (optionalMetaCodec) Size(dtm binco.Type) (size int) {
 	return varnum.PositiveInt64.Size(int64(dtm))
 }
 

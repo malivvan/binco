@@ -189,10 +189,10 @@ func TestAnyDTMNumberingAndRegistry(t *testing.T) {
 	}
 	registerAny(t, g)
 	mustContain(t, generate(t, g),
-		"StructImplDTM  binco.DTM = 1",
-		"DefinedImplDTM binco.DTM = 2",
-		"AnyRecordDTM binco.DTM = 3",
-		"AnyNumberDTM binco.DTM = 4",
+		"StructImplDTM  binco.Type = 1",
+		"DefinedImplDTM binco.Type = 2",
+		"AnyRecordDTM binco.Type = 3",
+		"AnyNumberDTM binco.Type = 4",
 	)
 	registry, err := g.DTMRegistry()
 	if err != nil {

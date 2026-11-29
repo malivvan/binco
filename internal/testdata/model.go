@@ -115,7 +115,7 @@ type SelfSerialized struct {
 }
 
 // SelfSerializedDTM is the pinned identifier of SelfSerialized.
-const SelfSerializedDTM binco.DTM = 42
+const SelfSerializedDTM binco.Type = 42
 
 func (SelfSerialized) Describe() string { return "self" }
 
@@ -142,7 +142,7 @@ type StreamSelfSerialized struct {
 }
 
 // StreamSelfSerializedDTM is its pinned identifier.
-const StreamSelfSerializedDTM binco.DTM = 43
+const StreamSelfSerializedDTM binco.Type = 43
 
 func (StreamSelfSerialized) Describe() string { return "stream-self" }
 

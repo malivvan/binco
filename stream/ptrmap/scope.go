@@ -9,15 +9,15 @@ import (
 //
 // The maps are cleared in place instead of being reallocated, and both are
 // reset: clearing only one of them would leave stale identifiers behind.
-func Wrap[T any](ptrMap *binco.PtrMap, revPtrMap *binco.ReversePtrMap,
+func Wrap[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	serializer stream.Serializer[T],
 ) scope[T] {
-	return scope[T]{ptrMap, revPtrMap, serializer}
+	return scope[T]{ptrMap, revPointerMap, serializer}
 }
 
 type scope[T any] struct {
-	ptrMap     *binco.PtrMap
-	revPtrMap  *binco.ReversePtrMap
+	ptrMap     *binco.PointerMap
+	revPointerMap  *binco.ReversePointerMap
 	serializer stream.Serializer[T]
 }
 
@@ -27,7 +27,7 @@ func (p scope[T]) Marshal(v T, w stream.Writer) (n int, err error) {
 }
 
 func (p scope[T]) Unmarshal(r stream.Reader) (t T, n int, err error) {
-	defer p.revPtrMap.Clear()
+	defer p.revPointerMap.Clear()
 	return p.serializer.Unmarshal(r)
 }
 
@@ -37,6 +37,6 @@ func (p scope[T]) Size(v T) int {
 }
 
 func (p scope[T]) Skip(r stream.Reader) (n int, err error) {
-	defer p.revPtrMap.Clear()
+	defer p.revPointerMap.Clear()
 	return p.serializer.Skip(r)
 }

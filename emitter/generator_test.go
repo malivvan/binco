@@ -176,8 +176,8 @@ func TestGenerateInterface(t *testing.T) {
 	src := generate(t, g)
 
 	mustContain(t, src,
-		"StructImplDTM  binco.DTM = 1",
-		"DefinedImplDTM binco.DTM = 2",
+		"StructImplDTM  binco.Type = 1",
+		"DefinedImplDTM binco.Type = 2",
 		"var UniversalBinco = universalBinco{depth: new(binco.DepthCounter)}",
 		"var StructImplTypedBinco = typeid.NewSerializer(StructImplDTM, StructImplBinco)",
 		"var DefinedImplTypedBinco = typeid.NewSerializer(DefinedImplDTM, DefinedImplBinco)",
@@ -639,10 +639,10 @@ func TestGenerateDTMNumbering(t *testing.T) {
 	src := generate(t, g)
 
 	mustContain(t, src,
-		"StructImplDTM  binco.DTM = 1",
-		"DefinedImplDTM binco.DTM = 2",
-		"NamedADTM binco.DTM = 3",
-		"NamedBDTM binco.DTM = 4",
+		"StructImplDTM  binco.Type = 1",
+		"DefinedImplDTM binco.Type = 2",
+		"NamedADTM binco.Type = 3",
+		"NamedBDTM binco.Type = 4",
 	)
 }
 

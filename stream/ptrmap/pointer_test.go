@@ -31,21 +31,21 @@ func reader(bs ...byte) stream.Reader {
 }
 
 func TestPointerMapping(t *testing.T) {
-	var ptrMap = binco.NewPtrMap()
+	var ptrMap = binco.NewPointerMap()
 
-	var revPtrMap = binco.NewReversePtrMap()
+	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrCodec = wptrmap.NewPtrSerializer(ptrMap, revPtrMap, wvarnum.Int)
+	var ptrCodec = wptrmap.NewPtrSerializer(ptrMap, revPointerMap, wvarnum.Int)
 
-	var listSerializer = wptrmap.Wrap(ptrMap, revPtrMap, value.NewSliceSerializer(ptrCodec))
+	var listSerializer = wptrmap.Wrap(ptrMap, revPointerMap, value.NewSliceSerializer(ptrCodec))
 
 	a, b := 10, 20
 	v := []*int{&a, &a, &b}
 
 	bs := encode(t, listSerializer, v)
 
-	want := []byte{3, byte(binco.PtrMapping), 0, 20, byte(binco.PtrMapping), 0,
-		byte(binco.PtrMapping), 1, 40}
+	want := []byte{3, byte(binco.PointerMapping), 0, 20, byte(binco.PointerMapping), 0,
+		byte(binco.PointerMapping), 1, 40}
 	if !bytes.Equal(bs, want) {
 		t.Fatalf("Marshal = %v, want %v", bs, want)
 	}
@@ -63,12 +63,12 @@ func TestPointerMapping(t *testing.T) {
 		t.Fatal("distinct pointers were merged")
 	}
 
-	if ptrMap.Len() != 0 || revPtrMap.Len() != 0 {
-		t.Fatalf("maps were not reset: %d, %d", ptrMap.Len(), revPtrMap.Len())
+	if ptrMap.Len() != 0 || revPointerMap.Len() != 0 {
+		t.Fatalf("maps were not reset: %d, %d", ptrMap.Len(), revPointerMap.Len())
 	}
 
 	nilBS := encode(t, listSerializer, []*int{nil})
-	if !bytes.Equal(nilBS, []byte{1, byte(binco.PtrNil)}) {
+	if !bytes.Equal(nilBS, []byte{1, byte(binco.PointerNil)}) {
 		t.Fatalf("Marshal of [nil] = %v", nilBS)
 	}
 	got, _, err = listSerializer.Unmarshal(reader(nilBS...))
@@ -122,14 +122,14 @@ func (s *nodeSerializer) Skip(r stream.Reader) (n int, err error) {
 }
 
 func TestCyclicGraph(t *testing.T) {
-	var ptrMap = binco.NewPtrMap()
+	var ptrMap = binco.NewPointerMap()
 
-	var revPtrMap = binco.NewReversePtrMap()
+	var revPointerMap = binco.NewReversePointerMap()
 
 	var ns = &nodeSerializer{}
 
-	ns.next = wptrmap.NewPtrSerializer(ptrMap, revPtrMap, ns)
-	serializer := wptrmap.Wrap(ptrMap, revPtrMap, ns.next)
+	ns.next = wptrmap.NewPtrSerializer(ptrMap, revPointerMap, ns)
+	serializer := wptrmap.Wrap(ptrMap, revPointerMap, ns.next)
 
 	a := &node{Value: 1}
 	b := &node{Value: 2, Next: a}
@@ -155,14 +155,14 @@ func TestCyclicGraph(t *testing.T) {
 }
 
 func TestPtrErrors(t *testing.T) {
-	serializer := wptrmap.NewPtrSerializer(binco.NewPtrMap(), binco.NewReversePtrMap(), wvarnum.Int)
+	serializer := wptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarnum.Int)
 	if _, _, err := serializer.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream returned %v", err)
 	}
 	if _, err := serializer.Skip(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Skip of an empty stream returned %v", err)
 	}
-	for _, bs := range [][]byte{{byte(binco.PtrNotNil), 0}, {3, 0}} {
+	for _, bs := range [][]byte{{byte(binco.PointerNotNil), 0}, {3, 0}} {
 		if _, _, err := serializer.Unmarshal(reader(bs...)); err != binco.ErrWrongFormat {
 			t.Fatalf("Unmarshal(%v) returned %v, want ErrWrongFormat", bs, err)
 		}
@@ -171,15 +171,15 @@ func TestPtrErrors(t *testing.T) {
 		}
 	}
 
-	if _, _, err := serializer.Unmarshal(reader(byte(binco.PtrMapping), 0x80)); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, _, err := serializer.Unmarshal(reader(byte(binco.PointerMapping), 0x80)); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("Unmarshal of a truncated id returned %v", err)
 	}
 }
 
 func TestWriterErrors(t *testing.T) {
 	want := errors.New("write failed")
-	serializer := wptrmap.Wrap(binco.NewPtrMap(), binco.NewReversePtrMap(),
-		wptrmap.NewPtrSerializer(binco.NewPtrMap(), binco.NewReversePtrMap(), wvarnum.Int))
+	serializer := wptrmap.Wrap(binco.NewPointerMap(), binco.NewReversePointerMap(),
+		wptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), wvarnum.Int))
 	v := 1
 	if _, err := serializer.Marshal(&v, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)

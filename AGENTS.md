@@ -127,9 +127,9 @@ it, and delete it if a stray copy is left behind.
 ├── length.go           overflow-safe length checks, CheckWrite, Depth
 ├── fixed.go            FixedWidth interface and HostLittleEndian (bulk slice path)
 ├── numbers.go          numeric constraints and varint width constants
-├── pointer.go          PtrMap/ReversePtrMap (typed pointer ids)
+├── pointer.go          PointerMap/ReversePointerMap (typed pointer ids)
 ├── validation.go       Validator/ValidatorFn
-├── datatype.go         DTM
+├── datatype.go         Type (wire type identifier)
 ├── varnum/             LEB128 + ZigZag codecs
 ├── scalar/             fixed-width little-endian codecs and time
 ├── value/              bool, string, []byte, pointer, slice, array-adjacent, map
@@ -280,7 +280,7 @@ The generated code names the option packages through the aliases `arropts`,
 | `binco.Budget` / `DecodeBudget` | nested library containers and generated structs | opt-in total byte/element budget, `ErrBudgetExceeded` |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
 | canonical varints | `varnum` | `ErrNonCanonical` for a non-shortest encoding |
-| typed pointer ids | `binco.PtrMap` / `ReversePtrMap` | keyed by `(address, reflect.Type)`, mismatch is `ErrWrongType` |
+| typed pointer ids | `binco.PointerMap` / `ReversePointerMap` | keyed by `(address, reflect.Type)`, mismatch is `ErrWrongType` |
 
 Call `binco.CheckWrite` before writing, or panic with `binco.ErrBufferTooSmall`
 directly where a length is already known; never index the slice and let the
@@ -586,7 +586,7 @@ README does not exist, so it cannot drift.
 * **Errors** are values from `errors.go` or `fmt.Errorf("...: %w", err)`; the
   message is lower case and has no punctuation.
 * **No hidden state.** A codec is a value; the only stateful types are
-  `PtrMap`, `ReversePtrMap` (per-value, documented) and the generator (per run).
+  `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per run).
 * **Aliases** in imports: `genopts` (generator), `tpopts`, `stopts`, `fldopts`,
   `veropts`, `intropts`, `arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`,
   and `w…` for the streaming packages in hand-written code (`wvalue`,

@@ -14,29 +14,29 @@ import (
 // Every identifier remembers the type it was decoded as, and a reference is
 // only resolved when that type matches the field that reads it, so a payload
 // cannot turn an *int into a *string.
-func NewPtrSerializer[T any](ptrMap *binco.PtrMap, revPtrMap *binco.ReversePtrMap,
+func NewPtrSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	baseSerializer stream.Serializer[T],
 ) ptrCodec[T] {
-	return ptrCodec[T]{ptrMap, revPtrMap, baseSerializer, reflect.TypeFor[T]()}
+	return ptrCodec[T]{ptrMap, revPointerMap, baseSerializer, reflect.TypeFor[T]()}
 }
 
 type ptrCodec[T any] struct {
-	ptrMap         *binco.PtrMap
-	revPtrMap      *binco.ReversePtrMap
+	ptrMap         *binco.PointerMap
+	revPointerMap      *binco.ReversePointerMap
 	baseSerializer stream.Serializer[T]
 	typ            reflect.Type
 }
 
 func (s ptrCodec[T]) Marshal(v *T, w stream.Writer) (n int, err error) {
 	if v == nil {
-		err = w.WriteByte(byte(binco.PtrNil))
+		err = w.WriteByte(byte(binco.PointerNil))
 		if err != nil {
 			return
 		}
 		n++
 		return
 	}
-	err = w.WriteByte(byte(binco.PtrMapping))
+	err = w.WriteByte(byte(binco.PointerMapping))
 	if err != nil {
 		return
 	}
@@ -60,15 +60,15 @@ func (s ptrCodec[T]) Unmarshal(r stream.Reader) (v *T, n int, err error) {
 	if err != nil {
 		return
 	}
-	if err = s.revPtrMap.Enter(); err != nil {
+	if err = s.revPointerMap.Enter(); err != nil {
 		return nil, 0, err
 	}
-	defer s.revPtrMap.Leave()
+	defer s.revPointerMap.Leave()
 	switch b {
-	case byte(binco.PtrNil):
+	case byte(binco.PointerNil):
 		n = 1
 		return
-	case byte(binco.PtrMapping):
+	case byte(binco.PointerMapping):
 		var n1 int
 
 		var id int
@@ -79,7 +79,7 @@ func (s ptrCodec[T]) Unmarshal(r stream.Reader) (v *T, n int, err error) {
 		if err != nil {
 			return
 		}
-		ptr, typ, pst := s.revPtrMap.Get(id)
+		ptr, typ, pst := s.revPointerMap.Get(id)
 		if !pst || ptr == nil {
 			var n1 int
 			v, n1, err = s.unmarshalData(id, r)
@@ -114,15 +114,15 @@ func (s ptrCodec[T]) Skip(r stream.Reader) (n int, err error) {
 	if err != nil {
 		return
 	}
-	if err = s.revPtrMap.Enter(); err != nil {
+	if err = s.revPointerMap.Enter(); err != nil {
 		return 0, err
 	}
-	defer s.revPtrMap.Leave()
+	defer s.revPointerMap.Leave()
 	switch b {
-	case byte(binco.PtrNil):
+	case byte(binco.PointerNil):
 		n = 1
 		return
-	case byte(binco.PtrMapping):
+	case byte(binco.PointerMapping):
 		n = 1
 		var id int
 
@@ -133,9 +133,9 @@ func (s ptrCodec[T]) Skip(r stream.Reader) (n int, err error) {
 		if err != nil {
 			return
 		}
-		_, _, pst := s.revPtrMap.Get(id)
+		_, _, pst := s.revPointerMap.Get(id)
 		if !pst {
-			s.revPtrMap.Put(id, nil, s.typ)
+			s.revPointerMap.Put(id, nil, s.typ)
 			n1, err = s.baseSerializer.Skip(r)
 			n += n1
 			if err != nil {
@@ -153,7 +153,7 @@ func (s ptrCodec[T]) unmarshalData(id int, r stream.Reader) (v *T, n int, err er
 
 	var n1 int
 
-	s.revPtrMap.Put(id, unsafe.Pointer(&k), s.typ)
+	s.revPointerMap.Put(id, unsafe.Pointer(&k), s.typ)
 	k, n1, err = s.baseSerializer.Unmarshal(r)
 	n += n1
 	if err != nil {
@@ -163,7 +163,7 @@ func (s ptrCodec[T]) unmarshalData(id int, r stream.Reader) (v *T, n int, err er
 	return
 }
 
-func idFor(ptr unsafe.Pointer, typ reflect.Type, mp *binco.PtrMap) (id int, newOne bool) {
+func idFor(ptr unsafe.Pointer, typ reflect.Type, mp *binco.PointerMap) (id int, newOne bool) {
 	id, pst := mp.Get(ptr, typ)
 	if !pst {
 		id = mp.Put(ptr, typ)

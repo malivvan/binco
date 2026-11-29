@@ -13,7 +13,7 @@ import (
 
 func TestPointerCodecStreamErrors(t *testing.T) {
 	newSerializer := func() stream.Serializer[*int] {
-		return ptrmap.NewPtrSerializer(binco.NewPtrMap(), binco.NewReversePtrMap(), varnum.Int)
+		return ptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
 	}
 
 	tests := []struct {
@@ -30,11 +30,11 @@ func TestPointerCodecStreamErrors(t *testing.T) {
 			return err
 		}, binco.ErrWrongFormat},
 		{"unmarshal truncated id", func() error {
-			_, _, err := newSerializer().Unmarshal(reader(byte(binco.PtrMapping)))
+			_, _, err := newSerializer().Unmarshal(reader(byte(binco.PointerMapping)))
 			return err
 		}, io.EOF},
 		{"unmarshal truncated data", func() error {
-			_, _, err := newSerializer().Unmarshal(reader(byte(binco.PtrMapping), 0))
+			_, _, err := newSerializer().Unmarshal(reader(byte(binco.PointerMapping), 0))
 			return err
 		}, io.EOF},
 		{"skip empty", func() error {
@@ -46,11 +46,11 @@ func TestPointerCodecStreamErrors(t *testing.T) {
 			return err
 		}, binco.ErrWrongFormat},
 		{"skip truncated id", func() error {
-			_, err := newSerializer().Skip(reader(byte(binco.PtrMapping)))
+			_, err := newSerializer().Skip(reader(byte(binco.PointerMapping)))
 			return err
 		}, io.EOF},
 		{"skip truncated data", func() error {
-			_, err := newSerializer().Skip(reader(byte(binco.PtrMapping), 0))
+			_, err := newSerializer().Skip(reader(byte(binco.PointerMapping), 0))
 			return err
 		}, io.EOF},
 	}
@@ -66,7 +66,7 @@ func TestPointerCodecStreamErrors(t *testing.T) {
 
 func TestPointerCodecWriterErrors(t *testing.T) {
 	want := errors.New("write failed")
-	serializer := ptrmap.NewPtrSerializer(binco.NewPtrMap(), binco.NewReversePtrMap(), varnum.Int)
+	serializer := ptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
 	v := 5
 
 	if _, err := serializer.Marshal(nil, failingWriter{err: want}); !errors.Is(err, want) {

@@ -4,17 +4,17 @@ import "github.com/malivvan/binco"
 
 // Serializer pairs a serializer with the type identifier written in front of its payloads.
 type Serializer[T any] struct {
-	dtm        binco.DTM
+	dtm        binco.Type
 	serializer binco.Serializer[T]
 }
 
 // NewSerializer returns a typed serializer for dtm that delegates the data to the wrapped serializer.
-func NewSerializer[T any](dtm binco.DTM, serializer binco.Serializer[T]) Serializer[T] {
+func NewSerializer[T any](dtm binco.Type, serializer binco.Serializer[T]) Serializer[T] {
 	return Serializer[T]{dtm, serializer}
 }
 
 // DTM returns the identifier the serializer writes.
-func (d Serializer[T]) DTM() binco.DTM {
+func (d Serializer[T]) DTM() binco.Type {
 	return d.dtm
 }
 

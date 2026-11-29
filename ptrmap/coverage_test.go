@@ -31,15 +31,15 @@ func (c *chainCodec) Skip(bs []byte) (n int, err error) { return c.ptr.Skip(bs) 
 // Skip enters the shared depth counter just like Unmarshal, so hostile input
 // cannot recurse without bound.
 func TestSkipBoundsTheReferenceDepth(t *testing.T) {
-	ptrMap, revPtrMap := binco.NewPtrMap(), binco.NewReversePtrMap()
+	ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 	c := &chainCodec{}
-	c.ptr = ptrmap.NewPtrSerializer(ptrMap, revPtrMap, c)
+	c.ptr = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, c)
 
 	// Each level is a mapping reference with a fresh identifier, which makes the
 	// base serializer decode (and therefore recurse) at every level.
 	var payload []byte
 	for id := range binco.MaxDepth + 2 {
-		payload = append(payload, byte(binco.PtrMapping))
+		payload = append(payload, byte(binco.PointerMapping))
 		payload = append(payload, binco.Encode(varnum.PositiveInt, id)...)
 	}
 	if _, err := c.Skip(payload); !errors.Is(err, binco.ErrTooDeep) {
@@ -47,8 +47,8 @@ func TestSkipBoundsTheReferenceDepth(t *testing.T) {
 	}
 
 	// The counter is not left behind: a shallow value still skips.
-	revPtrMap.Clear()
-	if _, err := c.Skip([]byte{byte(binco.PtrNil)}); err != nil {
+	revPointerMap.Clear()
+	if _, err := c.Skip([]byte{byte(binco.PointerNil)}); err != nil {
 		t.Fatalf("Skip after ErrTooDeep = %v", err)
 	}
 }

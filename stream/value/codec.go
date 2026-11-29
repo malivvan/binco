@@ -96,7 +96,7 @@ func (s ptrCodec[T]) leave() {
 
 func (s ptrCodec[T]) Marshal(v *T, w stream.Writer) (n int, err error) {
 	if v == nil {
-		err = w.WriteByte(byte(binco.PtrNil))
+		err = w.WriteByte(byte(binco.PointerNil))
 		if err != nil {
 			return
 		}
@@ -107,7 +107,7 @@ func (s ptrCodec[T]) Marshal(v *T, w stream.Writer) (n int, err error) {
 		return 0, binco.ErrTooDeep
 	}
 	defer s.leave()
-	if err = w.WriteByte(byte(binco.PtrNotNil)); err != nil {
+	if err = w.WriteByte(byte(binco.PointerNotNil)); err != nil {
 		return
 	}
 	n, err = s.baseSerializer.Marshal(*v, w)
@@ -121,10 +121,10 @@ func (s ptrCodec[T]) Unmarshal(r stream.Reader) (v *T, n int, err error) {
 		return
 	}
 	n++
-	if b == byte(binco.PtrNil) {
+	if b == byte(binco.PointerNil) {
 		return
 	}
-	if b != byte(binco.PtrNotNil) {
+	if b != byte(binco.PointerNotNil) {
 		err = binco.ErrWrongFormat
 		return
 	}
@@ -160,10 +160,10 @@ func (s ptrCodec[T]) Skip(r stream.Reader) (n int, err error) {
 		return
 	}
 	n++
-	if b == byte(binco.PtrNil) {
+	if b == byte(binco.PointerNil) {
 		return
 	}
-	if b != byte(binco.PtrNotNil) {
+	if b != byte(binco.PointerNotNil) {
 		err = binco.ErrWrongFormat
 		return
 	}

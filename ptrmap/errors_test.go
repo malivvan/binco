@@ -10,7 +10,7 @@ import (
 
 func TestPointerCodecErrors(t *testing.T) {
 	newSerializer := func() binco.Serializer[*int] {
-		return ptrmap.NewPtrSerializer(binco.NewPtrMap(), binco.NewReversePtrMap(), varnum.Int)
+		return ptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
 	}
 
 	tests := []struct {
@@ -27,11 +27,11 @@ func TestPointerCodecErrors(t *testing.T) {
 			return err
 		}, binco.ErrWrongFormat},
 		{"unmarshal truncated id", func() error {
-			_, _, err := newSerializer().Unmarshal([]byte{byte(binco.PtrMapping)})
+			_, _, err := newSerializer().Unmarshal([]byte{byte(binco.PointerMapping)})
 			return err
 		}, binco.ErrTruncated},
 		{"unmarshal truncated data", func() error {
-			_, _, err := newSerializer().Unmarshal([]byte{byte(binco.PtrMapping), 0})
+			_, _, err := newSerializer().Unmarshal([]byte{byte(binco.PointerMapping), 0})
 			return err
 		}, binco.ErrTruncated},
 		{"skip empty", func() error {
@@ -43,11 +43,11 @@ func TestPointerCodecErrors(t *testing.T) {
 			return err
 		}, binco.ErrWrongFormat},
 		{"skip truncated id", func() error {
-			_, err := newSerializer().Skip([]byte{byte(binco.PtrMapping)})
+			_, err := newSerializer().Skip([]byte{byte(binco.PointerMapping)})
 			return err
 		}, binco.ErrTruncated},
 		{"skip truncated data", func() error {
-			_, err := newSerializer().Skip([]byte{byte(binco.PtrMapping), 0})
+			_, err := newSerializer().Skip([]byte{byte(binco.PointerMapping), 0})
 			return err
 		}, binco.ErrTruncated},
 	}
@@ -62,10 +62,10 @@ func TestPointerCodecErrors(t *testing.T) {
 }
 
 func TestPointerCodecNil(t *testing.T) {
-	serializer := ptrmap.NewPtrSerializer(binco.NewPtrMap(), binco.NewReversePtrMap(), varnum.Int)
+	serializer := ptrmap.NewPtrSerializer(binco.NewPointerMap(), binco.NewReversePointerMap(), varnum.Int)
 
 	bs := binco.Encode(serializer, (*int)(nil))
-	if len(bs) != 1 || bs[0] != byte(binco.PtrNil) {
+	if len(bs) != 1 || bs[0] != byte(binco.PointerNil) {
 		t.Fatalf("Marshal(nil) = %v", bs)
 	}
 	got, n, err := serializer.Unmarshal(bs)
