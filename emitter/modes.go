@@ -82,7 +82,7 @@ func nativeRules(tops tpopts.Options, opts genopts.Options) map[string]string {
 	if tops.TimeUnit != tpopts.TimeUnitUndefined {
 		timeSerializer = tops.TimeUnit.Serializer()
 	}
-	if opts.Stream {
+	if opts.Wire {
 		byteSlicePkg = ValuePkg
 	}
 	m["int"] = numPkg

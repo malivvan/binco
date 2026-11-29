@@ -138,17 +138,17 @@ func TestApplyGenParams(t *testing.T) {
 func TestApplyTypeParams(t *testing.T) {
 	t.Parallel()
 	ps, err := validateParams(scopeType, mustParse(t,
-		"stream;interface;impls=Circle,Square;marshaller"))
+		"wire;interface;impls=Circle,Square;marshaller"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ty := &Type{Name: "Shape", Kind: KindInterface}
-	stream, unsafe, notUnsafe, err := applyTypeParams(ty, ps)
+	wire, unsafe, notUnsafe, err := applyTypeParams(ty, ps)
 	if err != nil {
 		t.Fatalf("applyTypeParams: %v", err)
 	}
-	if !stream || unsafe || notUnsafe {
-		t.Errorf("mode flags = %v/%v/%v", stream, unsafe, notUnsafe)
+	if !wire || unsafe || notUnsafe {
+		t.Errorf("mode flags = %v/%v/%v", wire, unsafe, notUnsafe)
 	}
 	if !ty.Interface || !ty.Marshaller || len(ty.Impls) != 2 {
 		t.Errorf("interface = %#v", ty)

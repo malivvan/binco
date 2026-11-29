@@ -2,7 +2,7 @@
 //
 // A payload alone carries no hint about what it holds. Writing a binco.Type in
 // front of it names the type, which is what makes polymorphic fields, versioned
-// types and heterogeneous streams possible: the reader pulls the identifier off
+// types and heterogeneous wires possible: the reader pulls the identifier off
 // the wire and then knows which serializer to use.
 //
 // Identifiers are positive. The code generator emits them as literal constants;

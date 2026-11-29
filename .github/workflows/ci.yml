@@ -203,37 +203,37 @@ jobs:
             target: FuzzTyped
           - package: ./varint
             target: FuzzUnmarshal
-          - package: ./stream
-            target: FuzzStreamDecode
-          - package: ./stream/varint
+          - package: ./wire
+            target: FuzzWireDecode
+          - package: ./wire/varint
             target: FuzzUnmarshal
-          - package: ./stream/varint
+          - package: ./wire/varint
             target: FuzzSkip
-          - package: ./stream/scalar
+          - package: ./wire/scalar
             target: FuzzFixedWidth
-          - package: ./stream/scalar
+          - package: ./wire/scalar
             target: FuzzTime
-          - package: ./stream/direct
+          - package: ./wire/direct
             target: FuzzString
-          - package: ./stream/direct
+          - package: ./wire/direct
             target: FuzzArray
-          - package: ./stream/direct
+          - package: ./wire/direct
             target: FuzzScalars
-          - package: ./stream/pointer
+          - package: ./wire/pointer
             target: FuzzPointer
-          - package: ./stream/pointer
+          - package: ./wire/pointer
             target: FuzzPointerSlice
-          - package: ./stream/typeid
+          - package: ./wire/typeid
             target: FuzzType
-          - package: ./stream/typeid
+          - package: ./wire/typeid
             target: FuzzTyped
-          - package: ./stream/values
+          - package: ./wire/values
             target: FuzzString
-          - package: ./stream/values
+          - package: ./wire/values
             target: FuzzBytes
-          - package: ./stream/values
+          - package: ./wire/values
             target: FuzzSlice
-          - package: ./stream/values
+          - package: ./wire/values
             target: FuzzMap
           - package: ./emitter/scanner
             target: FuzzParseDefinedType

@@ -12,7 +12,7 @@ type {{ $serializerType }} struct {
 	depth *binco.DepthCounter
 }
 
-func (s {{ $serializerType }}) Marshal({{ $v }} {{ $type }}, {{ $mslp }}) (n int {{ if .Gops.Stream }} , err error {{ end }}) {
+func (s {{ $serializerType }}) Marshal({{ $v }} {{ $type }}, {{ $mslp }}) (n int {{ if .Gops.Wire }} , err error {{ end }}) {
 	{{- Tmpl.Include "versioned_marshal.tmpl" . -}}
 }
 

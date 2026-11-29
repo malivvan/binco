@@ -48,10 +48,10 @@ func (s scope) String() string {
 // allowedFlags lists the bare flags each scope accepts.
 var allowedFlags = map[scope]map[string]bool{
 	scopePackage: {
-		"stream": true, "unsafe": true, "notunsafe": true,
+		"wire": true, "unsafe": true, "notunsafe": true,
 	},
 	scopeType: {
-		"stream": true, "unsafe": true, "notunsafe": true,
+		"wire": true, "unsafe": true, "notunsafe": true,
 		"interface": true, "versioned": true, "typed": true,
 		"register": true, "marshaller": true, "underlyingtime": true,
 	},

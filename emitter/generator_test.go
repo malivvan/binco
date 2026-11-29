@@ -208,22 +208,22 @@ func TestGenerateVersioned(t *testing.T) {
 	)
 }
 
-func TestGenerateStream(t *testing.T) {
-	g := newGenerator(t, genopts.WithStream())
+func TestGenerateWire(t *testing.T) {
+	g := newGenerator(t, genopts.WithWire())
 	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"github.com/malivvan/binco/stream",
-		"func (s simpleStructBinco) Marshal(v SimpleStruct, w stream.Writer) (n int, err error)",
-		"func (s simpleStructBinco) Unmarshal(r stream.Reader) (v SimpleStruct, n int, err error)",
-		"func (s simpleStructBinco) Skip(r stream.Reader) (n int, err error)",
-		`"github.com/malivvan/binco/stream/values"`,
+		"github.com/malivvan/binco/wire",
+		"func (s simpleStructBinco) Marshal(v SimpleStruct, w wire.Writer) (n int, err error)",
+		"func (s simpleStructBinco) Unmarshal(r wire.Reader) (v SimpleStruct, n int, err error)",
+		"func (s simpleStructBinco) Skip(r wire.Reader) (n int, err error)",
+		`"github.com/malivvan/binco/wire/values"`,
 	)
 	if strings.Contains(src, `"github.com/malivvan/binco"`) &&
 		!strings.Contains(src, "UnmarshalBudget") {
-		t.Fatal("stream code must not import the buffer root package unless it needs it")
+		t.Fatal("wire code must not import the buffer root package unless it needs it")
 	}
 }
 
@@ -613,19 +613,19 @@ func TestGenerateMarshallerInterface(t *testing.T) {
 	)
 }
 
-func TestGenerateStreamMarshallerInterface(t *testing.T) {
-	g := newGenerator(t, genopts.WithStream())
+func TestGenerateWireMarshallerInterface(t *testing.T) {
+	g := newGenerator(t, genopts.WithWire())
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.StreamSelfSerialized]()),
+		intropts.WithStructImpl(reflect.TypeFor[testdata.WireSelfSerialized]()),
 		intropts.WithRegisterMarshaller()); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"if m, ok := v.(stream.MarshallerTyped); ok {",
+		"if m, ok := v.(wire.MarshallerTyped); ok {",
 		"return m.MarshalTypedBinco(w)",
 		"return m.SizeTypedBinco()",
-		"doesn't implement the stream.MarshallerTyped interface",
+		"doesn't implement the wire.MarshallerTyped interface",
 	)
 }
 
@@ -867,9 +867,9 @@ func TestGeneratedCodeCompilesInEveryMode(t *testing.T) {
 		{"safe", nil},
 		{"unsafe", []genopts.SetOption{genopts.WithUnsafe()}},
 		{"notunsafe", []genopts.SetOption{genopts.WithNotUnsafe()}},
-		{"stream", []genopts.SetOption{genopts.WithStream()}},
-		{"stream-unsafe", []genopts.SetOption{genopts.WithStream(), genopts.WithUnsafe()}},
-		{"stream-notunsafe", []genopts.SetOption{genopts.WithStream(), genopts.WithNotUnsafe()}},
+		{"wire", []genopts.SetOption{genopts.WithWire()}},
+		{"wire-unsafe", []genopts.SetOption{genopts.WithWire(), genopts.WithUnsafe()}},
+		{"wire-notunsafe", []genopts.SetOption{genopts.WithWire(), genopts.WithNotUnsafe()}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

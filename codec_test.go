@@ -11,11 +11,11 @@ import (
 	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/stream"
-	wscalar "github.com/malivvan/binco/stream/scalar"
-	wvalues "github.com/malivvan/binco/stream/values"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/wire"
+	wscalar "github.com/malivvan/binco/wire/scalar"
+	wvalues "github.com/malivvan/binco/wire/values"
 )
 
 type selfEncoded struct{ v int }
@@ -387,13 +387,13 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 	}
 
 	var buf [64]byte
-	w := stream.NewSliceWriter(buf[:])
+	w := wire.NewSliceWriter(buf[:])
 	n, err := wvalues.NewSliceSerializer[int32](wscalar.Int32).Marshal(vals, w)
 	if err != nil {
-		t.Fatalf("stream Marshal: %v", err)
+		t.Fatalf("wire Marshal: %v", err)
 	}
 	if got := buf[:n]; !bytes.Equal(got, want) {
-		t.Fatalf("stream slice = %v, want %v", got, want)
+		t.Fatalf("wire slice = %v, want %v", got, want)
 	}
 
 	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32), want)

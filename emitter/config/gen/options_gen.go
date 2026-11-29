@@ -35,8 +35,8 @@ type Options struct {
 	// others and old payloads decode as the wrong type.
 	Types map[reflect.Type]binco.Type
 
-	Mode   Mode
-	Stream bool
+	Mode Mode
+	Wire bool
 
 	// Logger receives the warnings the generator produces, such as a type
 	// parameter without an explicit import alias. Library code must not write to
@@ -170,10 +170,10 @@ func WithNotUnsafe() SetOption {
 	}
 }
 
-// WithStream generates codecs for readers and writers instead of byte slices.
-func WithStream() SetOption {
+// WithWire generates codecs for readers and writers instead of byte slices.
+func WithWire() SetOption {
 	return func(o *Options) (err error) {
-		o.Stream = true
+		o.Wire = true
 		return
 	}
 }

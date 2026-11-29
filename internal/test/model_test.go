@@ -24,8 +24,8 @@ func TestFixtureHelpers(t *testing.T) {
 	if got := (testdata.SelfSerialized{}).Describe(); got != "self" {
 		t.Fatalf("SelfSerialized.Describe = %q", got)
 	}
-	if got := (testdata.StreamSelfSerialized{}).Describe(); got != "stream-self" {
-		t.Fatalf("StreamSelfSerialized.Describe = %q", got)
+	if got := (testdata.WireSelfSerialized{}).Describe(); got != "wire-self" {
+		t.Fatalf("WireSelfSerialized.Describe = %q", got)
 	}
 	if got := (testdata.NamedA{}).Name(); got != "a" {
 		t.Fatalf("NamedA.Name = %q", got)
@@ -44,10 +44,10 @@ func TestFixtureHelpers(t *testing.T) {
 		t.Fatalf("SelfSerialized.MarshalTypedBinco = %d, want %d", n, len(tbuf))
 	}
 
-	ss := testdata.StreamSelfSerialized{V: 7}
+	ss := testdata.WireSelfSerialized{V: 7}
 	var out bytes.Buffer
 	n, err := ss.MarshalTypedBinco(&out)
 	if err != nil || n != out.Len() || n != ss.SizeTypedBinco() {
-		t.Fatalf("StreamSelfSerialized.MarshalTypedBinco = (%d, %v), len %d, size %d", n, err, out.Len(), ss.SizeTypedBinco())
+		t.Fatalf("WireSelfSerialized.MarshalTypedBinco = (%d, %v), len %d, size %d", n, err, out.Len(), ss.SizeTypedBinco())
 	}
 }

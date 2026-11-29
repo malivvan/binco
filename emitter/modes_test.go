@@ -8,13 +8,13 @@ import (
 )
 
 // TestNativeRulesHonoursPerTypeOptions checks the unsafe-mode table: a pinned
-// number encoding, a pinned time unit, and the streaming byte-slice codec.
+// number encoding, a pinned time unit, and the wire byte-slice codec.
 func TestNativeRulesHonoursPerTypeOptions(t *testing.T) {
 	tops := tpopts.Options{
 		NumEncoding: tpopts.NumEncodingRaw,
 		TimeUnit:    tpopts.TimeUnitNano,
 	}
-	rules := nativeRules(tops, genopts.Options{Stream: true})
+	rules := nativeRules(tops, genopts.Options{Wire: true})
 	if got := rules["int64"]; got != tpopts.NumEncodingRaw.Package() {
 		t.Fatalf("int64 rule = %q, want %q", got, tpopts.NumEncodingRaw.Package())
 	}

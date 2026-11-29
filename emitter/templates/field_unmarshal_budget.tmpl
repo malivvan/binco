@@ -9,8 +9,8 @@
 {{- if gt .Index 0 }}
 	{{- $nVar = "n1" }}
 {{- end }}
-{{- if .Gops.Stream }}
-{{ $vf }}, {{ $nVar }}, err = stream.UnmarshalBudget({{ $fieldSerializer }}, {{ $ulp }}, budget)
+{{- if .Gops.Wire }}
+{{ $vf }}, {{ $nVar }}, err = wire.UnmarshalBudget({{ $fieldSerializer }}, {{ $ulp }}, budget)
 {{- else }}
 {{ $vf }}, {{ $nVar }}, err = binco.UnmarshalBudget({{ $fieldSerializer }}, {{ $ulp }}, budget)
 {{- end }}

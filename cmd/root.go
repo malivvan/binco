@@ -68,7 +68,7 @@ A directive is a line comment whose text begins with binco:, either
 "//binco:..." or "// binco:...". The payload after the prefix is a
 semicolon-separated list of parameters. A parameter is one of:
 
-  flag        a bare lowercase identifier: stream, unsafe, notunsafe,
+  flag        a bare lowercase identifier: wire, unsafe, notunsafe,
               interface, versioned, typed, register, marshaller, ignore,
               underlyingtime
   key=value   split on the first '=', the key a lowercase identifier; the
@@ -87,7 +87,7 @@ first.
 
   // Package people declares the people types.
   //
-  //binco:stream
+  //binco:wire
   package people
 
   //binco:type=1;typed;validator=validatePerson
@@ -105,7 +105,7 @@ SCOPES
 
 PACKAGE SCOPE
 
-  stream                    genopts.WithStream()
+  wire                    genopts.WithWire()
   unsafe                    genopts.WithUnsafe()
   notunsafe                 genopts.WithNotUnsafe()
   path=<import path>        genopts.WithPath(...); overrides go list
@@ -122,7 +122,7 @@ PACKAGE SCOPE
   keyvalidator=<name>       default tpopts.WithKeyValidator(...)
   time=<unit>               default tpopts.WithTimeUnit(...)
 
-import, any and anydefined may be repeated. stream, unsafe and notunsafe are
+import, any and anydefined may be repeated. wire, unsafe and notunsafe are
 mutually exclusive and generator-wide; the check covers flags hoisted from
 types. The type-option keys are defaults: a type or field setting overrides
 them. A package-scope validator becomes the validator of each struct or
@@ -130,7 +130,7 @@ defined type, not of its fields.
 
 TYPE SCOPE
 
-  stream, unsafe, notunsafe   hoisted to the package (see above)
+  wire, unsafe, notunsafe   hoisted to the package (see above)
   interface                   an interface dispatcher
   versioned                   a versioned dispatcher
   typed                       an additional g.AddTyped(...)

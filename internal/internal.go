@@ -1,5 +1,5 @@
 // Package internal holds the shared implementation details of the module:
-// little-endian byte and stream coding, the bulk-copy decision, bounded stream
+// little-endian byte and wire coding, the bulk-copy decision, bounded wire
 // reads, generated-import pruning and module-path validation.
 //
 // Nothing here is public API, and nothing outside this module may import it.
@@ -220,18 +220,18 @@ func Read8[T binco.Integer8](r io.Reader) (t T, n int, err error) {
 }
 
 // Skip64 advances over eight bytes.
-func SkipStream64(r io.Reader) (int, error) { return skipStream(r, binco.Num64RawSize) }
+func SkipWire64(r io.Reader) (int, error) { return skipWire(r, binco.Num64RawSize) }
 
 // Skip32 advances over four bytes.
-func SkipStream32(r io.Reader) (int, error) { return skipStream(r, binco.Num32RawSize) }
+func SkipWire32(r io.Reader) (int, error) { return skipWire(r, binco.Num32RawSize) }
 
 // Skip16 advances over two bytes.
-func SkipStream16(r io.Reader) (int, error) { return skipStream(r, binco.Num16RawSize) }
+func SkipWire16(r io.Reader) (int, error) { return skipWire(r, binco.Num16RawSize) }
 
 // Skip8 advances over one byte.
-func SkipStream8(r io.Reader) (int, error) { return skipStream(r, binco.Num8RawSize) }
+func SkipWire8(r io.Reader) (int, error) { return skipWire(r, binco.Num8RawSize) }
 
-func skipStream(r io.Reader, size int) (int, error) {
+func skipWire(r io.Reader, size int) (int, error) {
 	n, err := CopyN(io.Discard, r, int64(size))
 	return int(n), err
 }
@@ -256,7 +256,7 @@ func ReadWord(r io.Reader) (int, int, error) {
 //
 // It reads the value, so a host that cannot hold it reports the same
 // ErrOverflow that Unmarshal does.
-func SkipStreamWord(r io.Reader) (int, error) {
+func SkipWireWord(r io.Reader) (int, error) {
 	_, n, err := ReadWord(r)
 	return n, err
 }
@@ -278,7 +278,7 @@ func ReadWordUnsigned(r io.Reader) (uint, int, error) {
 }
 
 // SkipWordUnsigned advances over a uint of the wire word width.
-func SkipStreamWordUnsigned(r io.Reader) (int, error) {
+func SkipWireWordUnsigned(r io.Reader) (int, error) {
 	_, n, err := ReadWordUnsigned(r)
 	return n, err
 }
@@ -297,16 +297,16 @@ func Of[T any](serializer any) (width int, ok bool) {
 	return width, true
 }
 
-// maxEmptyReads is the number of consecutive (0, nil) reads a stream may make
+// maxEmptyReads is the number of consecutive (0, nil) reads a wire may make
 // before it is considered stalled. It is the bound io.ReadAll uses.
 const maxEmptyReads = 100
 
 // errNegativeRead reports a reader that returned a negative count.
-var errNegativeRead = errors.New("streamio: reader returned a negative count")
+var errNegativeRead = errors.New("wireio: reader returned a negative count")
 
 // CopyN copies exactly n bytes from src to dst.
 //
-// written is the number of bytes copied, which is smaller than n when the stream
+// written is the number of bytes copied, which is smaller than n when the wire
 // ends early (io.ErrUnexpectedEOF) or stalls (io.ErrNoProgress).
 func CopyN(dst io.Writer, src io.Reader, n int64) (written int64, err error) {
 	var buf [4096]byte
@@ -339,7 +339,7 @@ func CopyN(dst io.Writer, src io.Reader, n int64) (written int64, err error) {
 		if rerr != nil {
 			if rerr == io.EOF {
 				// The same distinction as io.ReadFull: nothing read is a clean
-				// end of stream, a partial value is a truncation. Callers that
+				// end of wire, a partial value is a truncation. Callers that
 				// have already consumed part of the value (the blob decoders,
 				// which read a length first) map io.EOF themselves.
 				if written > 0 && written < n {
@@ -379,7 +379,7 @@ func (w *sliceWriter) Write(p []byte) (int, error) {
 }
 
 // ReadFixed reads exactly length bytes. It returns the bytes plus the number
-// read, which is smaller than length on a truncated stream.
+// read, which is smaller than length on a truncated wire.
 func ReadFixed(r io.Reader, length int) (body []byte, n int, err error) {
 	if length == 0 {
 		return []byte{}, 0, nil
@@ -388,7 +388,7 @@ func ReadFixed(r io.Reader, length int) (body []byte, n int, err error) {
 	n1, err := CopyN(&buf, r, int64(length))
 	if err != nil {
 		if err == io.EOF {
-			// The length was already read, so the stream ends inside the values.
+			// The length was already read, so the wire ends inside the values.
 			err = io.ErrUnexpectedEOF
 		}
 		return nil, int(n1), err

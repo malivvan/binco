@@ -213,8 +213,8 @@ func (r *renderer) genOptLines() []string {
 		out = append(out, fmt.Sprintf("genopts.WithPackage(%s)", quote(r.pkg.Gen.Package)))
 	}
 	switch {
-	case r.pkg.Gen.Stream:
-		out = append(out, "genopts.WithStream()")
+	case r.pkg.Gen.Wire:
+		out = append(out, "genopts.WithWire()")
 	case r.pkg.Gen.Mode == ModeUnsafe:
 		out = append(out, "genopts.WithUnsafe()")
 	case r.pkg.Gen.Mode == ModeNotUnsafe:

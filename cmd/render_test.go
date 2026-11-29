@@ -254,7 +254,7 @@ func TestRenderGeneratorOptions(t *testing.T) {
 	src := renderString(t, &Package{
 		ImportPath: "example.com/app",
 		Gen: GenConfig{
-			Stream:  true,
+			Wire:    true,
 			Package: "appcodec",
 			Imports: []Import{{Path: "example.com/x"}, {Path: "example.com/y", Alias: "y"}},
 		},
@@ -267,7 +267,7 @@ func TestRenderGeneratorOptions(t *testing.T) {
 		}},
 	})
 	wantFragments(t, src,
-		"genopts.WithStream()",
+		"genopts.WithWire()",
 		`genopts.WithPackage("appcodec")`,
 		`genopts.WithImport("example.com/x")`,
 		`genopts.WithImportAlias("example.com/y", "y")`,

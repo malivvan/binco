@@ -12,14 +12,14 @@ func TestBincoPayload(t *testing.T) {
 		payload string
 		ok      bool
 	}{
-		{comment: "//binco:stream", payload: "stream", ok: true},
-		{comment: "// binco:stream", payload: "stream", ok: true},
+		{comment: "//binco:wire", payload: "wire", ok: true},
+		{comment: "// binco:wire", payload: "wire", ok: true},
 		{comment: "//   binco: type=3 ; typed ", payload: "type=3 ; typed", ok: true},
 		{comment: "//binco:", payload: "", ok: true},
 		{comment: "// plain comment", ok: false},
-		{comment: "// binco stream", ok: false},
+		{comment: "// binco wire", ok: false},
 		{comment: "//binco", ok: false},
-		{comment: "/*binco:stream*/", ok: false},
+		{comment: "/*binco:wire*/", ok: false},
 	}
 	for _, tt := range tests {
 		payload, ok := bincoPayload(tt.comment)
@@ -43,18 +43,18 @@ func TestParseDirective(t *testing.T) {
 		},
 		{
 			name: "flags and values",
-			text: "stream;type=3;typed;",
+			text: "wire;type=3;typed;",
 			want: []param{
-				{Flag: "stream"},
+				{Flag: "wire"},
 				{Key: "type", Value: "3"},
 				{Flag: "typed"},
 			},
 		},
 		{
 			name: "spaces around separators",
-			text: " stream ; type = 3 ",
+			text: " wire ; type = 3 ",
 			want: []param{
-				{Flag: "stream"},
+				{Flag: "wire"},
 				{Key: "type", Value: "3"},
 			},
 		},
@@ -98,8 +98,8 @@ func TestParseDirectiveErrors(t *testing.T) {
 		text string
 		want string
 	}{
-		{"stream;;=x", "invalid directive key"},
-		{"Stream", "invalid directive flag"},
+		{"wire;;=x", "invalid directive key"},
+		{"Wire", "invalid directive flag"},
 		{"-x=1", "invalid directive key"},
 		{"validator=", "empty value"},
 		{"validator=two words", "contains whitespace"},
@@ -128,7 +128,7 @@ func TestValidateParams(t *testing.T) {
 		{
 			name:   "package scope accepts documented keys",
 			sc:     scopePackage,
-			params: []param{{Flag: "stream"}, {Key: "path", Value: "a/b"}, {Key: "any", Value: "A"}},
+			params: []param{{Flag: "wire"}, {Key: "path", Value: "a/b"}, {Key: "any", Value: "A"}},
 		},
 		{
 			name:   "type scope accepts interface keys",
@@ -143,8 +143,8 @@ func TestValidateParams(t *testing.T) {
 		{
 			name:   "unknown flag",
 			sc:     scopeField,
-			params: []param{{Flag: "stream"}},
-			want:   `unknown field flag "stream"`,
+			params: []param{{Flag: "wire"}},
+			want:   `unknown field flag "wire"`,
 		},
 		{
 			name:   "unknown key",

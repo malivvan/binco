@@ -73,8 +73,8 @@ func TestOptions(t *testing.T) {
 	if err := genopts.WithNotUnsafe()(&o); err != nil || o.Mode != genopts.ModeNotUnsafe {
 		t.Fatalf("WithNotUnsafe = (%v, %v)", o.Mode, err)
 	}
-	if err := genopts.WithStream()(&o); err != nil || !o.Stream {
-		t.Fatalf("WithStream = (%v, %v)", o.Stream, err)
+	if err := genopts.WithWire()(&o); err != nil || !o.Wire {
+		t.Fatalf("WithWire = (%v, %v)", o.Wire, err)
 	}
 }
 
@@ -93,13 +93,13 @@ func TestApply(t *testing.T) {
 	o := genopts.New()
 	ops := []genopts.SetOption{
 		genopts.WithPath("github.com/user/project"),
-		genopts.WithStream(),
+		genopts.WithWire(),
 		nil,
 	}
 	if err := genopts.Apply(ops, &o); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
-	if o.PkgPath != "github.com/user/project" || !o.Stream {
+	if o.PkgPath != "github.com/user/project" || !o.Wire {
 		t.Fatalf("unexpected options %+v", o)
 	}
 
