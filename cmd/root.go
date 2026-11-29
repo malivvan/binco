@@ -1,11 +1,32 @@
 package main
 
 import (
+	"runtime/debug"
+
 	"github.com/spf13/cobra"
 )
 
-// version is the reported CLI version; override with -ldflags at release time.
+// version is the reported CLI version; a release build overrides it with
+// -ldflags, and a go install build falls back to its module version.
 var version = "devel"
+
+func init() {
+	if version != "devel" {
+		return
+	}
+	if info, ok := debug.ReadBuildInfo(); ok {
+		version = moduleVersion(info, version)
+	}
+}
+
+// moduleVersion returns the version recorded in the build info when it names a
+// real module version, and fallback otherwise.
+func moduleVersion(info *debug.BuildInfo, fallback string) string {
+	if info == nil || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return fallback
+	}
+	return info.Main.Version
+}
 
 // logClose closes the JSON log file, when one was opened.
 var logClose = func() {}

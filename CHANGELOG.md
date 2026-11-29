@@ -92,6 +92,9 @@ from it.
 
 ### Fixed
 
+- A binary built with `go install github.com/malivvan/binco/cmd@vX.Y.Z` now
+  reports the module version from its build info instead of `devel`; the
+  release binaries keep the explicit `-ldflags` value.
 - CI now runs the race detector and `golangci-lint` on the nested CLI module
   too (`make cli-race`, `make cli-lint`); previously only its build, vet and
   tests ran.
