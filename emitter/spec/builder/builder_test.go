@@ -15,17 +15,17 @@ import (
 	bldr "github.com/malivvan/binco/emitter/spec/builder"
 	cnvtr "github.com/malivvan/binco/emitter/spec/converter"
 	"github.com/malivvan/binco/emitter/typename"
-	"github.com/malivvan/binco/testdata"
+	"github.com/malivvan/binco/internal/test"
 )
 
-const pkgPath = "github.com/malivvan/binco/testdata"
+const pkgPath = "github.com/malivvan/binco/internal/test"
 
 func typenameFullName(s string) typename.FullName { return typename.FullName(s) }
 
 func newBuilder(t *testing.T) bldr.TypeBuilder {
 	t.Helper()
 	gops := genopts.New()
-	if err := genopts.Apply([]genopts.SetOption{genopts.WithPath(pkgPath)}, &gops); err != nil {
+	if err := genopts.Apply([]genopts.SetOption{genopts.WithPath(pkgPath), genopts.WithPackage("testdata")}, &gops); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	return bldr.NewTypeBuilder(cnvtr.NewTypeNameConverter(gops), gops)

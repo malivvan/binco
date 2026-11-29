@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	genopts "github.com/malivvan/binco/emitter/config/gen"
-	"github.com/malivvan/binco/testdata"
+	"github.com/malivvan/binco/internal/test"
 )
 
 func TestGenerateComplexFields(t *testing.T) {

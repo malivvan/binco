@@ -14,8 +14,8 @@ import (
 	bldr "github.com/malivvan/binco/emitter/spec/builder"
 	cnvtr "github.com/malivvan/binco/emitter/spec/converter"
 	"github.com/malivvan/binco/emitter/typename"
-	"github.com/malivvan/binco/testdata"
-	other "github.com/malivvan/binco/testdata/other"
+	"github.com/malivvan/binco/internal/test"
+	other "github.com/malivvan/binco/internal/test/other"
 )
 
 const targetPkg = "example.com/target"
@@ -448,7 +448,7 @@ func TestFillCrossgen(t *testing.T) {
 		t.Fatal("the external type was not marked as cross-generated")
 	}
 
-	same := newGen(t, "github.com/malivvan/binco/testdata")
+	same := newGen(t, "github.com/malivvan/binco/internal/test")
 	same.markForeign(reflect.TypeFor[testdata.SimpleStruct](), "testdata.SimpleStruct")
 	if len(same.foreignTypes) != 0 {
 		t.Fatalf("a local type was marked as cross-generated: %v", same.foreignTypes)
@@ -557,10 +557,10 @@ func TestNewSerializerFnsErrors(t *testing.T) {
 	// A conversion that fails: two packages mapped to one alias cannot both be
 	// imported, so whichever is converted second is reported.
 	opts := genopts.New()
-	if err = genopts.WithImportAlias("github.com/malivvan/binco/testdata", "dup")(&opts); err != nil {
+	if err = genopts.WithImportAlias("github.com/malivvan/binco/internal/test", "dup")(&opts); err != nil {
 		t.Fatalf("WithImportAlias: %v", err)
 	}
-	if err = genopts.WithImportAlias("github.com/malivvan/binco/testdata/other", "dup")(&opts); err != nil {
+	if err = genopts.WithImportAlias("github.com/malivvan/binco/internal/test/other", "dup")(&opts); err != nil {
 		t.Fatalf("WithImportAlias: %v", err)
 	}
 	opts.SerializerNames = map[reflect.Type]string{
