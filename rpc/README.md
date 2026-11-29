@@ -50,7 +50,6 @@
 		- [Custom operations before conn's recv and send](#custom-operations-before-conns-recv-and-send)
 		- [Custom arpc.Client's Reader by wrapping net.Conn](#custom-arpcclients-reader-by-wrapping-netconn)
 		- [Custom arpc.Client's send queue capacity](#custom-arpcclients-send-queue-capacity)
-	- [JS Client](#js-client)
 	- [Web Chat Examples](#web-chat-examples)
 	- [Pub/Sub Examples](#pubsub-examples)
 	- [More Examples](#more-examples)
@@ -65,7 +64,6 @@
 - [x] Broadcast
 - [x] Middleware
 - [x] Pub/Sub
-- [x] [Opentracing](https://github.com/opentracing/opentracing-go)
 
 | Pattern | Interactive Directions       | Description              |
 | ------- | ---------------------------- | ------------------------ |
@@ -617,10 +615,6 @@ arpc.DefaultHandler.SetReaderWrapper(func(conn net.Conn) io.Reader) {
 ```golang
 arpc.DefaultHandler.SetSendQueueSize(4096)
 ```
-
-## JS Client 
-
-- See [arpc.js](https://github.com/lesismal/arpcex/blob/master/extension/jsclient/arpc.js)
 
 ## Web Chat Examples
 
