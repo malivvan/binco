@@ -440,7 +440,7 @@ func TestClient_ResponseParsing(t *testing.T) {
 	if err := c.parseResponse(nil, nil); err != ErrClientReconnecting {
 		t.Fatalf("parseResponse(nil) = %v", err)
 	}
-	notRsp := newMessage(CmdRequest, "m", "x", false, false, 1, nil, nil, nil)
+	notRsp := newMessage(CmdRequest, "m", "x", false, false, 1, nil, nil)
 	if err := c.parseResponse(notRsp, nil); err != ErrInvalidRspMessage {
 		t.Fatalf("parseResponse(request) = %v", err)
 	}
@@ -450,12 +450,12 @@ func TestClient_ResponseParsing(t *testing.T) {
 	if _, err := c.responseData(notRsp); err != ErrInvalidRspMessage {
 		t.Fatalf("responseData(request) = %v", err)
 	}
-	errRsp := newMessage(CmdResponse, "m", "bad", true, false, 1, nil, nil, nil)
+	errRsp := newMessage(CmdResponse, "m", "bad", true, false, 1, nil, nil)
 	if _, err := c.responseData(errRsp); err == nil || err.Error() != "bad" {
 		t.Fatalf("responseData(error) = %v", err)
 	}
 
-	rsp := newMessage(CmdResponse, "m", &payload{A: 1}, false, false, 1, nil, nil, nil)
+	rsp := newMessage(CmdResponse, "m", &payload{A: 1}, false, false, 1, nil, nil)
 	data, err := c.responseData(rsp)
 	if err != nil {
 		t.Fatalf("responseData = %v", err)
@@ -468,7 +468,7 @@ func TestClient_ResponseParsing(t *testing.T) {
 	if err := c.parseData(data, nil); err != nil {
 		t.Fatalf("parseData(nil) = %v", err)
 	}
-	if c.parseData(data, &s); s != `{"A":1,"B":""}` {
+	if c.parseData(data, &s); s != "\x02\x00" {
 		t.Fatalf("parseData(string) = %q", s)
 	}
 	if c.parseData(data, &b); string(b) != s {
@@ -694,7 +694,7 @@ func TestNewClient(t *testing.T) {
 	}
 	defer c.Stop()
 	recvWithin(t, peers, "conn")
-	if c.Handler == nil || c.Handler == DefaultHandler || c.Codec == nil || !c.IsClient() {
+	if c.Handler == nil || c.Handler == DefaultHandler || !c.IsClient() {
 		t.Fatal("unexpected Client setup")
 	}
 }

@@ -8,15 +8,13 @@ import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/malivvan/binco/rpc/codec"
 )
 
 func newTestRequest(c *Client, cmd byte, data interface{}, handlers ...HandlerFunc) *Request {
 	if c == nil {
-		c = &Client{Codec: codec.DefaultCodec, Handler: NewHandler()}
+		c = &Client{Handler: NewHandler()}
 	}
-	msg := newMessage(cmd, "m", data, false, false, 7, c.Handler, c.Codec, nil)
+	msg := newMessage(cmd, "m", data, false, false, 7, c.Handler, nil)
 	return newRequest(c, msg, handlers)
 }
 
@@ -57,7 +55,7 @@ func TestRequest_StdContext(t *testing.T) {
 
 func TestRequest_BodyBind(t *testing.T) {
 	ctx := newTestRequest(nil, CmdRequest, &payload{A: 1, B: "b"})
-	if string(ctx.Body()) != `{"A":1,"B":"b"}` {
+	if string(ctx.Body()) != "\x02\x01b" {
 		t.Fatalf("Body() = %s", ctx.Body())
 	}
 
@@ -66,7 +64,7 @@ func TestRequest_BodyBind(t *testing.T) {
 		t.Fatalf("Bind(struct) = %v, %+v", err, p)
 	}
 	var s string
-	if err := ctx.Bind(&s); err != nil || s != `{"A":1,"B":"b"}` {
+	if err := ctx.Bind(&s); err != nil || s != "\x02\x01b" {
 		t.Fatalf("Bind(string) = %v, %q", err, s)
 	}
 	var b []byte
@@ -82,7 +80,7 @@ func TestRequest_BodyBind(t *testing.T) {
 	}
 
 	ctx.Message.SetError(true)
-	if err := ctx.Bind(&s); err == nil || err.Error() != `{"A":1,"B":"b"}` {
+	if err := ctx.Bind(&s); err == nil || err.Error() != "\x02\x01b" {
 		t.Fatalf("Bind on an error message = %v", err)
 	}
 }
@@ -196,7 +194,7 @@ func TestRequest_Release(t *testing.T) {
 	h := NewHandler()
 	var freed int
 	h.HandleFree(func([]byte) { freed++ })
-	c := &Client{Codec: codec.DefaultCodec, Handler: h}
+	c := &Client{Handler: h}
 	ctx := newTestRequest(c, CmdRequest, "x")
 	ctx.Release()
 	if freed != 1 || ctx.Message != nil || ctx.Client != nil {

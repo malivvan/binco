@@ -14,7 +14,6 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/malivvan/binco/rpc/codec"
 	"github.com/malivvan/binco/rpc/log"
 	"github.com/malivvan/binco/rpc/util"
 )
@@ -72,8 +71,6 @@ type Client struct {
 
 	// Conn is the current conn; it changes on reconnect and Restart.
 	Conn net.Conn
-	// Codec encodes and decodes message bodies.
-	Codec codec.Codec
 	// Handler handles the Client's messages and events.
 	Handler Handler
 	// Reader reads from Conn, wrapped by Handler.WrapReader with BatchRecv.
@@ -194,13 +191,13 @@ func (c *Client) Keepalive(interval time.Duration) {
 }
 
 // NewMessage creates a Message with a new sequence number and the Client's
-// Handler and Codec. args[0], if any, must be a map[interface{}]interface{} of
+// Handler. args[0], if any, must be a map[interface{}]interface{} of
 // message values.
 func (c *Client) NewMessage(cmd byte, method string, v interface{}, args ...interface{}) *Message {
 	if len(args) == 0 {
-		return newMessage(cmd, method, v, false, false, atomic.AddUint64(&c.seq, 1), c.Handler, c.Codec, nil)
+		return newMessage(cmd, method, v, false, false, atomic.AddUint64(&c.seq, 1), c.Handler, nil)
 	}
-	return newMessage(cmd, method, v, false, false, atomic.AddUint64(&c.seq, 1), c.Handler, c.Codec, args[0].(map[interface{}]interface{}))
+	return newMessage(cmd, method, v, false, false, atomic.AddUint64(&c.seq, 1), c.Handler, args[0].(map[interface{}]interface{}))
 }
 
 // Call sends a request for method with req and waits for the response,
@@ -208,9 +205,10 @@ func (c *Client) NewMessage(cmd byte, method string, v interface{}, args ...inte
 // waiting. args[0], if any, must be a map[interface{}]interface{} of message
 // values.
 //
-// req and rsp may be []byte, string or pointers to them, or values handled
-// by the Client's Codec; see util.ValueToBytes. It returns ErrClientTimeout
-// on timeout, or the remote error for an error response.
+// req and rsp may be []byte, string or pointers to them, a scalar, or a value
+// with a binco stream marshaller/unmarshaller; see util.ValueToBytes. It
+// returns ErrClientTimeout on timeout, or the remote error for an error
+// response.
 func (c *Client) Call(method string, req interface{}, rsp interface{}, timeout time.Duration, args ...interface{}) error {
 	if err := c.checkCallArgs(method, timeout); err != nil {
 		return err
@@ -380,7 +378,7 @@ func (c *Client) parseData(data []byte, rsp interface{}) error {
 	case *[]byte:
 		*vt = append([]byte{}, data...)
 	default:
-		return c.Codec.Unmarshal(data, rsp)
+		return util.BytesToValue(data, rsp)
 	}
 	return nil
 }
@@ -1033,14 +1031,15 @@ func (c *Client) newRequestMessage(cmd byte, method string, v interface{}, isErr
 	// Keep the data apart from the header only for writev without coders, as
 	// coders need a contiguous buffer.
 	if c.Handler.AsyncWritev() && len(c.Handler.Coders()) == 0 {
-		return newWritevMessage(cmd, method, v, isError, isAsync, seq, c.Handler, c.Codec, values)
+		return newWritevMessage(cmd, method, v, isError, isAsync, seq, c.Handler, values)
 	}
-	return newMessage(cmd, method, v, isError, isAsync, seq, c.Handler, c.Codec, values)
+	return newMessage(cmd, method, v, isError, isAsync, seq, c.Handler, values)
 }
 
 // parseResponse decodes the response msg into rsp: *string and *[]byte get a
-// copy of the data, other types are decoded by the Codec. It returns the
-// remote error for an error response, and ErrClientReconnecting for a nil msg.
+// copy of the data, other types are decoded by their binco stream unmarshaller.
+// It returns the remote error for an error response, and ErrClientReconnecting
+// for a nil msg.
 func (c *Client) parseResponse(msg *Message, rsp interface{}) error {
 	if msg == nil {
 		return ErrClientReconnecting
@@ -1060,7 +1059,7 @@ func (c *Client) parseResponse(msg *Message, rsp interface{}) error {
 			// case *error:
 			// 	*vt = msg.Error()
 			default:
-				return c.Codec.Unmarshal(msg.Data(), rsp)
+				return util.BytesToValue(msg.Data(), rsp)
 			}
 		}
 	default:
@@ -1462,13 +1461,12 @@ func (c *Client) batchSendLoop(chSend chan *Message, chClose chan util.Empty) {
 
 // newClientWithConn creates and starts a server-role Client for an accepted
 // conn. onStop is called when it stops.
-func newClientWithConn(conn net.Conn, codec codec.Codec, handler Handler, onStop func(*Client)) *Client {
+func newClientWithConn(conn net.Conn, handler Handler, onStop func(*Client)) *Client {
 	log.Info("%v\t%v\tConnected", handler.LogTag(), conn.RemoteAddr())
 
 	c := &Client{
 		seq:             1,
 		Conn:            conn,
-		Codec:           codec,
 		Handler:         handler,
 		Head:            make([]byte, 4),
 		chClose:         make(chan util.Empty),
@@ -1489,7 +1487,7 @@ func newClientWithConn(conn net.Conn, codec codec.Codec, handler Handler, onStop
 
 // NewClient dials with dialer and starts a client-role Client on the conn.
 // args[0], if it is a Handler, is used as is; otherwise the Client uses a
-// clone of DefaultHandler. The Codec is codec.DefaultCodec.
+// clone of DefaultHandler.
 func NewClient(dialer DialerFunc, args ...interface{}) (*Client, error) {
 	conn, err := dialer()
 	if err != nil {
@@ -1509,7 +1507,6 @@ func NewClient(dialer DialerFunc, args ...interface{}) (*Client, error) {
 	c := &Client{
 		seq:             1,
 		Conn:            conn,
-		Codec:           codec.DefaultCodec,
 		Handler:         handler,
 		Dialer:          dialer,
 		Head:            make([]byte, 4),

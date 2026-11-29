@@ -11,13 +11,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/malivvan/binco/rpc/codec"
 	"github.com/malivvan/binco/rpc/log"
 	"github.com/malivvan/binco/rpc/util"
 )
 
 // Server is an rpc server. Each accepted conn is served by a Client in the
-// server role, sharing the Server's Codec and Handler.
+// server role, sharing the Server's Handler.
 type Server struct {
 	// Accepted counts the accepted conns (not counting those rejected by
 	// MaxLoad). It is updated without atomics by the accept loop.
@@ -31,8 +30,6 @@ type Server struct {
 	// seq is kept 64-bit aligned on 32-bit platforms.
 	seq uint64
 
-	// Codec encodes and decodes message bodies.
-	Codec codec.Codec
 	// Handler handles the messages and events of all conns.
 	Handler Handler
 
@@ -185,14 +182,14 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return nil
 }
 
-// NewMessage creates a Message with the Server's Handler and Codec and a new
-// sequence number. args[0], if any, must be a map[interface{}]interface{} of
-// message values.
+// NewMessage creates a Message with the Server's Handler and a new sequence
+// number. args[0], if any, must be a map[interface{}]interface{} of message
+// values.
 func (s *Server) NewMessage(cmd byte, method string, v interface{}, args ...interface{}) *Message {
 	if len(args) == 0 {
-		return newMessage(cmd, method, v, false, false, atomic.AddUint64(&s.seq, 1), s.Handler, s.Codec, nil)
+		return newMessage(cmd, method, v, false, false, atomic.AddUint64(&s.seq, 1), s.Handler, nil)
 	}
-	return newMessage(cmd, method, v, false, false, atomic.AddUint64(&s.seq, 1), s.Handler, s.Codec, args[0].(map[interface{}]interface{}))
+	return newMessage(cmd, method, v, false, false, atomic.AddUint64(&s.seq, 1), s.Handler, args[0].(map[interface{}]interface{}))
 }
 
 func (s *Server) addLoad() int64 {
@@ -247,7 +244,7 @@ func (s *Server) runLoop() error {
 			load := s.addLoad()
 			if s.MaxLoad <= 0 || load <= s.MaxLoad {
 				s.Accepted++
-				cli = newClientWithConn(conn, s.Codec, s.Handler, func(c *Client) {
+				cli = newClientWithConn(conn, s.Handler, func(c *Client) {
 					s.deleteClient(c)
 					s.subLoad()
 				})
@@ -271,12 +268,11 @@ func (s *Server) runLoop() error {
 	return err
 }
 
-// NewServer creates a Server with DefaultCodec and a clone of DefaultHandler.
+// NewServer creates a Server with a clone of DefaultHandler.
 func NewServer() *Server {
 	h := DefaultHandler.Clone()
 	h.SetLogTag("[ARPC SVR]")
 	return &Server{
-		Codec:   codec.DefaultCodec,
 		Handler: h,
 		clients: map[*Client]util.Empty{},
 	}

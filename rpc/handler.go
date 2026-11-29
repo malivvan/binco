@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/malivvan/binco/rpc/codec"
 	"github.com/malivvan/binco/rpc/log"
 	"github.com/malivvan/binco/rpc/util"
 )
@@ -359,7 +358,7 @@ type Handler interface {
 
 	// NewMessage creates a Message with this Handler, like the package-level
 	// NewMessage: isError and isAsync are ignored.
-	NewMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, codec codec.Codec, values map[interface{}]interface{}) *Message
+	NewMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, values map[interface{}]interface{}) *Message
 
 	// NewMessageWithBuffer wraps buffer, a complete encoded message, in a
 	// pooled Message. With EnablePool(true), buffer should come from Malloc
@@ -1195,8 +1194,8 @@ func (h *handler) Cancel() {
 	}
 }
 
-func (h *handler) NewMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, codec codec.Codec, values map[interface{}]interface{}) *Message {
-	return newMessage(cmd, method, v, false, false, seq, h, codec, values)
+func (h *handler) NewMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, values map[interface{}]interface{}) *Message {
+	return newMessage(cmd, method, v, false, false, seq, h, values)
 }
 
 func (h *handler) NewMessageWithBuffer(buffer []byte) *Message {

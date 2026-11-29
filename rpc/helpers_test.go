@@ -13,8 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/malivvan/binco/rpc/codec"
 	"github.com/malivvan/binco/rpc/log"
+	"github.com/malivvan/binco/stream"
+	svalues "github.com/malivvan/binco/stream/values"
+	svarint "github.com/malivvan/binco/stream/varint"
 )
 
 // waitTimeout bounds every wait in the tests, so that a bug fails the test
@@ -223,7 +225,7 @@ func pipeClient(t *testing.T, h Handler) (*Client, *testConn, *peer) {
 	t.Helper()
 	a, b := net.Pipe()
 	conn := &testConn{Conn: a}
-	c := newClientWithConn(conn, codec.DefaultCodec, h, nil)
+	c := newClientWithConn(conn, h, nil)
 	t.Cleanup(func() {
 		c.Stop()
 		b.Close()
@@ -257,8 +259,31 @@ func (xorCoder) Decode(c *Client, m *Message) *Message {
 	return xorCoder{}.Encode(c, m)
 }
 
-// payload is a struct encoded by the default JSON codec.
+// payload is a struct encoded with binco stream codecs.
 type payload struct {
 	A int
 	B string
+}
+
+func (p payload) MarshalBinco(w stream.Writer) (n int, err error) {
+	n1, err := svarint.Int.Marshal(p.A, w)
+	if err != nil {
+		return n1, err
+	}
+	n2, err := svalues.String.Marshal(p.B, w)
+	return n1 + n2, err
+}
+
+func (p payload) SizeBinco() int {
+	return svarint.Int.Size(p.A) + svalues.String.Size(p.B)
+}
+
+func (p *payload) UnmarshalBinco(r stream.Reader) (n int, err error) {
+	a, n1, err := svarint.Int.Unmarshal(r)
+	if err != nil {
+		return n1, err
+	}
+	b, n2, err := svalues.String.Unmarshal(r)
+	p.A, p.B = a, b
+	return n1 + n2, err
 }

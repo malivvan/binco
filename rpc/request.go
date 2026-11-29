@@ -8,6 +8,8 @@ import (
 	"math"
 	"sync"
 	"time"
+
+	"github.com/malivvan/binco/rpc/util"
 )
 
 var (
@@ -90,8 +92,8 @@ func (ctx *Request) Body() []byte {
 // it returns that error instead.
 //
 // *[]byte is set to the body without copying, so it is only valid until the
-// Message is released; *string gets a copy; other types are decoded by the
-// Client's Codec.
+// Message is released; *string gets a copy; other types are decoded by their
+// binco stream unmarshaller, see util.BytesToValue.
 func (ctx *Request) Bind(v interface{}) error {
 	msg := ctx.Message
 	if msg.IsError() {
@@ -107,7 +109,7 @@ func (ctx *Request) Bind(v interface{}) error {
 		// case *error:
 		// 	*vt = errors.New(util.BytesToStr(data))
 		default:
-			return ctx.Client.Codec.Unmarshal(data, v)
+			return util.BytesToValue(data, v)
 		}
 	}
 	return nil
@@ -189,7 +191,7 @@ func (ctx *Request) write(v interface{}, isError bool, timeout time.Duration) er
 		ctx.responseErr = v
 	}
 
-	rsp := newMessage(CmdResponse, req.method(), v, isError, req.IsAsync(), req.Seq(), cli.Handler, cli.Codec, ctx.Message.values)
+	rsp := newMessage(CmdResponse, req.method(), v, isError, req.IsAsync(), req.Seq(), cli.Handler, ctx.Message.values)
 	return cli.PushMsg(rsp, timeout)
 }
 
@@ -205,7 +207,7 @@ func (ctx *Request) writeDirectly(v interface{}, isError bool) error {
 	if _, ok := v.(error); ok {
 		isError = true
 	}
-	rsp := newMessage(CmdResponse, req.method(), v, isError, req.IsAsync(), req.Seq(), cli.Handler, cli.Codec, ctx.Message.values)
+	rsp := newMessage(CmdResponse, req.method(), v, isError, req.IsAsync(), req.Seq(), cli.Handler, ctx.Message.values)
 	if !cli.reconnecting {
 		coders := cli.Handler.Coders()
 		for j := 0; j < len(coders); j++ {

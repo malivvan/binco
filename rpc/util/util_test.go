@@ -9,8 +9,10 @@ import (
 	"errors"
 	"testing"
 
-	acodec "github.com/malivvan/binco/rpc/codec"
 	"github.com/malivvan/binco/rpc/log"
+	"github.com/malivvan/binco/stream"
+	svalues "github.com/malivvan/binco/stream/values"
+	svarint "github.com/malivvan/binco/stream/varint"
 )
 
 func init() {
@@ -20,6 +22,29 @@ func init() {
 type payload struct {
 	A int
 	B string
+}
+
+func (p payload) MarshalBinco(w stream.Writer) (n int, err error) {
+	n1, err := svarint.Int.Marshal(p.A, w)
+	if err != nil {
+		return n1, err
+	}
+	n2, err := svalues.String.Marshal(p.B, w)
+	return n1 + n2, err
+}
+
+func (p payload) SizeBinco() int {
+	return svarint.Int.Size(p.A) + svalues.String.Size(p.B)
+}
+
+func (p *payload) UnmarshalBinco(r stream.Reader) (n int, err error) {
+	a, n1, err := svarint.Int.Unmarshal(r)
+	if err != nil {
+		return n1, err
+	}
+	b, n2, err := svalues.String.Unmarshal(r)
+	p.A, p.B = a, b
+	return n1 + n2, err
 }
 
 func TestStrBytes(t *testing.T) {
@@ -44,11 +69,21 @@ func TestSafe(t *testing.T) {
 	Safe(func() { panic("boom") })
 }
 
+func TestAdapters(t *testing.T) {
+	data := ValueToBytes(NewMarshaler(svarint.Int, 7))
+	var n int
+	if err := BytesToValue(data, NewUnmarshaler(svarint.Int, &n)); err != nil || n != 7 {
+		t.Fatalf("adapter round trip = %v, %v", n, err)
+	}
+	if err := BytesToValue(data, NewUnmarshaler(svarint.Int, nil)); err != nil {
+		t.Fatalf("adapter without a destination = %v", err)
+	}
+}
+
 func TestValueToBytes(t *testing.T) {
 	bs := []byte("bytes")
 	s := "string"
 	err := errors.New("error")
-	codec := &acodec.JSONCodec{}
 
 	for _, tc := range []struct {
 		name  string
@@ -63,67 +98,68 @@ func TestValueToBytes(t *testing.T) {
 		{"*string", &s, "string", true},
 		{"error", err, "error", true},
 		{"*error", &err, "error", true},
-		{"struct", &payload{A: 1, B: "b"}, `{"A":1,"B":"b"}`, true},
+		{"int", 1, "\x02", true},
+		{"bool", true, "\x01", true},
+		{"struct", &payload{A: 1, B: "b"}, "\x02\x01b", true},
 	} {
-		if got := ValueToBytes(codec, tc.v); string(got) != tc.want {
+		if got := ValueToBytes(tc.v); string(got) != tc.want {
 			t.Fatalf("ValueToBytes(%s) = %q, want %q", tc.name, got, tc.want)
 		}
-		got, owned := ValueToBytesOwned(codec, tc.v)
+		got, owned := ValueToBytesOwned(tc.v)
 		if string(got) != tc.want || owned != tc.owned {
 			t.Fatalf("ValueToBytesOwned(%s) = %q, %v, want %q, %v", tc.name, got, owned, tc.want, tc.owned)
 		}
 	}
 
 	// []byte is returned without copying.
-	if got := ValueToBytes(nil, bs); &got[0] != &bs[0] {
+	if got := ValueToBytes(bs); &got[0] != &bs[0] {
 		t.Fatal("ValueToBytes should not copy a []byte")
 	}
 
-	// A nil codec means the default one; an encoding error gives nil.
-	if got := ValueToBytes(nil, 1); string(got) != "1" {
-		t.Fatalf("ValueToBytes with nil codec = %q", got)
-	}
-	if got, _ := ValueToBytesOwned(nil, 1); string(got) != "1" {
-		t.Fatalf("ValueToBytesOwned with nil codec = %q", got)
-	}
-	if got := ValueToBytes(codec, make(chan int)); got != nil {
+	// A value without a binco stream marshaller encodes as nil.
+	if got := ValueToBytes(make(chan int)); got != nil {
 		t.Fatalf("ValueToBytes of an unencodable value = %q", got)
 	}
-	if got, owned := ValueToBytesOwned(codec, make(chan int)); got != nil || !owned {
+	if got, owned := ValueToBytesOwned(make(chan int)); got != nil || !owned {
 		t.Fatalf("ValueToBytesOwned of an unencodable value = %q, %v", got, owned)
 	}
 }
 
 func TestBytesToValue(t *testing.T) {
-	data := []byte(`{"A":1,"B":"b"}`)
-	codec := &acodec.JSONCodec{}
+	data := []byte("\x02\x01b")
 
 	var b []byte
-	if err := BytesToValue(codec, data, &b); err != nil || !bytes.Equal(b, data) {
+	if err := BytesToValue(data, &b); err != nil || !bytes.Equal(b, data) {
 		t.Fatalf("BytesToValue(*[]byte) = %v, %q", err, b)
 	}
 	b[0] = 'X'
-	if data[0] != '{' {
+	if data[0] != 0x02 {
 		t.Fatal("BytesToValue should copy into *[]byte")
 	}
 
 	var s string
-	if err := BytesToValue(codec, data, &s); err != nil || s != string(data) {
+	if err := BytesToValue(data, &s); err != nil || s != string(data) {
 		t.Fatalf("BytesToValue(*string) = %v, %q", err, s)
 	}
 	var e error
-	if err := BytesToValue(codec, []byte("oops"), &e); err != nil || e == nil || e.Error() != "oops" {
+	if err := BytesToValue([]byte("oops"), &e); err != nil || e == nil || e.Error() != "oops" {
 		t.Fatalf("BytesToValue(*error) = %v, %v", err, e)
 	}
 	var p payload
-	if err := BytesToValue(nil, data, &p); err != nil || p != (payload{A: 1, B: "b"}) {
+	if err := BytesToValue(data, &p); err != nil || p != (payload{A: 1, B: "b"}) {
 		t.Fatalf("BytesToValue(struct) = %v, %+v", err, p)
 	}
-	if err := BytesToValue(codec, data, nil); err != nil {
+	var n int
+	if err := BytesToValue([]byte("\x02"), &n); err != nil || n != 1 {
+		t.Fatalf("BytesToValue(*int) = %v, %v", err, n)
+	}
+	if err := BytesToValue(data, nil); err != nil {
 		t.Fatalf("BytesToValue(nil) = %v", err)
 	}
-	var n int
-	if err := BytesToValue(codec, data, &n); err == nil {
-		t.Fatal("BytesToValue with a decoding error should fail")
+	if err := BytesToValue(data, &n); err == nil {
+		t.Fatal("BytesToValue with trailing bytes should fail")
+	}
+	if err := BytesToValue(data, &struct{ X int }{}); err == nil {
+		t.Fatal("BytesToValue without an Unmarshaler should fail")
 	}
 }

@@ -11,7 +11,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/malivvan/binco/rpc/codec"
 	"github.com/malivvan/binco/rpc/util"
 )
 
@@ -100,10 +99,10 @@ const (
 
 var (
 	// PingMessage is the shared heartbeat message.
-	PingMessage = newMessage(CmdPing, "", nil, false, false, 0, nil, nil, nil)
+	PingMessage = newMessage(CmdPing, "", nil, false, false, 0, nil, nil)
 
 	// PongMessage is the shared reply to PingMessage.
-	PongMessage = newMessage(CmdPong, "", nil, false, false, 0, nil, nil, nil)
+	PongMessage = newMessage(CmdPong, "", nil, false, false, 0, nil, nil)
 )
 
 // Header is the first HeaderIndexBodyLenEnd bytes of a Message read from the
@@ -162,7 +161,7 @@ type Message struct {
 	body []byte
 	// bodyPooled reports whether body was allocated by Handler.Malloc and must
 	// be freed on Release. It is false when body belongs to the caller or the
-	// codec.
+	// marshaller.
 	bodyPooled bool
 
 	handler Handler
@@ -415,20 +414,20 @@ func (m *Message) Set(key interface{}, value interface{}) {
 //
 // Note: isError and isAsync are ignored, both flags are left unset; use
 // SetError and SetAsync instead.
-func NewMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, h Handler, codec codec.Codec, values map[interface{}]interface{}) *Message {
-	return newMessage(cmd, method, v, false, false, seq, h, codec, values)
+func NewMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, h Handler, values map[interface{}]interface{}) *Message {
+	return newMessage(cmd, method, v, false, false, seq, h, values)
 }
 
 // newMessage creates a Message from the pool with v encoded into a single
 // contiguous Buffer. A nil h means DefaultHandler.
-func newMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, h Handler, codec codec.Codec, values map[interface{}]interface{}) *Message {
+func newMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, h Handler, values map[interface{}]interface{}) *Message {
 	var (
 		data    []byte
 		bodyLen int
 		msg     *Message
 	)
 
-	data = util.ValueToBytes(codec, v)
+	data = util.ValueToBytes(v)
 	bodyLen = len(method) + len(data)
 
 	if h == nil {
@@ -462,8 +461,8 @@ func newMessage(cmd byte, method string, v interface{}, isError bool, isAsync bo
 //
 // Data from a []byte or *[]byte is copied into a Handler.Malloc buffer, since
 // the caller may modify it before the async write completes.
-func newWritevMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, h Handler, codec codec.Codec, values map[interface{}]interface{}) *Message {
-	data, owned := util.ValueToBytesOwned(codec, v)
+func newWritevMessage(cmd byte, method string, v interface{}, isError bool, isAsync bool, seq uint64, h Handler, values map[interface{}]interface{}) *Message {
+	data, owned := util.ValueToBytesOwned(v)
 	bodyLen := len(method) + len(data)
 
 	if h == nil {

@@ -5,12 +5,19 @@
 package util
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
 	"runtime"
+	"time"
 	"unsafe"
 
-	acodec "github.com/malivvan/binco/rpc/codec"
+	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/rpc/log"
+	"github.com/malivvan/binco/stream"
+	sscalar "github.com/malivvan/binco/stream/scalar"
+	svalues "github.com/malivvan/binco/stream/values"
+	svarint "github.com/malivvan/binco/stream/varint"
 )
 
 // Empty is a zero-size type, mainly used as a signal channel element.
@@ -47,41 +54,63 @@ func BytesToStr(b []byte) string {
 	return *(*string)(unsafe.Pointer(&b))
 }
 
-// ValueToBytes converts v to []byte: []byte and string (or pointers to them)
-// and error are used as-is without copying, other values are encoded by codec,
-// or acodec.DefaultCodec if codec is nil. It returns nil if v is nil or the
-// encoding fails.
-func ValueToBytes(codec acodec.Codec, v interface{}) []byte {
-	if v == nil {
-		return nil
-	}
-	var (
-		err  error
-		data []byte
-	)
-	switch vt := v.(type) {
-	case []byte:
-		data = vt
-	case *[]byte:
-		data = *vt
-	case string:
-		data = StrToBytes(vt)
-	case *string:
-		data = StrToBytes(*vt)
-	case error:
-		data = StrToBytes(vt.Error())
-	case *error:
-		data = StrToBytes((*vt).Error())
-	default:
-		if codec == nil {
-			codec = acodec.DefaultCodec
-		}
-		data, err = codec.Marshal(vt)
-		if err != nil {
-			log.Error("ValueToBytes: %v", err)
-		}
-	}
+// Unmarshaler decodes a message body written by a binco stream marshaller.
+//
+// A message body is one binco stream value: the encoder is any value that
+// implements stream.Marshaller, and a struct or container that is not a scalar
+// provides the decoder through UnmarshalBinco.
+type Unmarshaler interface {
+	UnmarshalBinco(r stream.Reader) (n int, err error)
+}
 
+// NewMarshaler adapts a binco stream serializer and a value into a message
+// body. It is how a generated serializer such as UserBinco becomes the req or
+// rsp of a call.
+func NewMarshaler[T any](s stream.Serializer[T], v T) stream.Marshaller {
+	return marshaler[T]{s: s, v: v}
+}
+
+type marshaler[T any] struct {
+	s stream.Serializer[T]
+	v T
+}
+
+func (m marshaler[T]) MarshalBinco(w stream.Writer) (int, error) {
+	return m.s.Marshal(m.v, w)
+}
+
+func (m marshaler[T]) SizeBinco() int {
+	return m.s.Size(m.v)
+}
+
+// NewUnmarshaler adapts a binco stream serializer and a destination into an
+// Unmarshaler, so a generated serializer such as UserBinco can decode into v.
+func NewUnmarshaler[T any](s stream.Serializer[T], v *T) Unmarshaler {
+	return unmarshaler[T]{s: s, v: v}
+}
+
+type unmarshaler[T any] struct {
+	s stream.Serializer[T]
+	v *T
+}
+
+func (u unmarshaler[T]) UnmarshalBinco(r stream.Reader) (int, error) {
+	value, n, err := u.s.Unmarshal(r)
+	if err == nil && u.v != nil {
+		*u.v = value
+	}
+	return n, err
+}
+
+// ValueToBytes encodes v into a message body.
+//
+// []byte and string (or pointers to them) and error are used as-is without
+// copying, as the raw body. Boolean, numeric, floating-point, time.Time and
+// complex values are encoded with the matching binco stream codec of the
+// module, and any other value with its MarshalBinco method. It returns nil if v
+// is nil or the encoding fails.
+func ValueToBytes(v interface{}) []byte {
+	data, _ := ValueToBytesOwned(v)
 	return data
 }
 
@@ -91,12 +120,11 @@ func ValueToBytes(codec acodec.Codec, v interface{}) []byte {
 //
 // owned is false only for []byte and *[]byte inputs, whose content the caller
 // may still modify; callers that keep such a slice must copy it. Strings,
-// errors and codec output cannot be modified by the caller, so owned is true.
-func ValueToBytesOwned(codec acodec.Codec, v interface{}) (data []byte, owned bool) {
+// errors and encoded values cannot be modified by the caller, so owned is true.
+func ValueToBytesOwned(v interface{}) (data []byte, owned bool) {
 	if v == nil {
 		return nil, true
 	}
-	var err error
 	switch vt := v.(type) {
 	case []byte:
 		return vt, false
@@ -110,42 +138,166 @@ func ValueToBytesOwned(codec acodec.Codec, v interface{}) (data []byte, owned bo
 		return StrToBytes(vt.Error()), true
 	case *error:
 		return StrToBytes((*vt).Error()), true
-	default:
-		if codec == nil {
-			codec = acodec.DefaultCodec
-		}
-		data, err = codec.Marshal(vt)
-		if err != nil {
-			log.Error("ValueToBytesOwned: %v", err)
-		}
+	}
+
+	if data, ok := scalarToBytes(v); ok {
 		return data, true
 	}
+
+	m, ok := v.(stream.Marshaller)
+	if !ok {
+		log.Error("ValueToBytes: %T is not a binco stream value", v)
+		return nil, true
+	}
+	buf := bytes.NewBuffer(make([]byte, 0, m.SizeBinco()))
+	if _, err := stream.Marshal(m, buf); err != nil {
+		log.Error("ValueToBytes: %v", err)
+		return nil, true
+	}
+	return buf.Bytes(), true
 }
 
 // BytesToValue decodes data into v, which should be a pointer. *[]byte gets a
 // copy of data, *string gets string(data), *error gets errors.New(string(data)),
-// and other types are decoded by codec, or acodec.DefaultCodec if codec is nil.
-// It does nothing if v is nil.
-func BytesToValue(codec acodec.Codec, data []byte, v interface{}) error {
-	var err error
-	if v != nil {
-		switch vt := v.(type) {
-		case *[]byte:
-			*vt = make([]byte, len(data))
-			copy(*vt, data)
-		case *string:
-			*vt = string(data)
-		case *error:
-			*vt = errors.New(string(data))
-		default:
-			if codec == nil {
-				codec = acodec.DefaultCodec
-			}
-			err = codec.Unmarshal(data, vt)
-			if err != nil {
-				log.Error("ValueToBytes: %v", err)
-			}
-		}
+// pointers to scalars are decoded with the matching binco stream codec, and
+// other types must implement Unmarshaler. It does nothing if v is nil.
+func BytesToValue(data []byte, v interface{}) error {
+	if v == nil {
+		return nil
 	}
-	return err
+	switch vt := v.(type) {
+	case *[]byte:
+		*vt = make([]byte, len(data))
+		copy(*vt, data)
+		return nil
+	case *string:
+		*vt = string(data)
+		return nil
+	case *error:
+		*vt = errors.New(string(data))
+		return nil
+	}
+
+	if ok, err := scalarFromBytes(data, v); ok {
+		return err
+	}
+
+	u, ok := v.(Unmarshaler)
+	if !ok {
+		return fmt.Errorf("rpc: %T is not a binco stream value", v)
+	}
+	r := bytes.NewReader(data)
+	n, err := u.UnmarshalBinco(r)
+	if err != nil {
+		return err
+	}
+	if n != len(data) {
+		return fmt.Errorf("%w: decoded %d of %d bytes", binco.ErrTrailingBytes, n, len(data))
+	}
+	return nil
+}
+
+// scalarToBytes encodes the scalar v with the binco stream codec the generator
+// picks for its Go type.
+func scalarToBytes(v interface{}) (data []byte, ok bool) {
+	switch vt := v.(type) {
+	case bool:
+		return marshalScalar(svalues.Bool, vt), true
+	case int:
+		return marshalScalar(svarint.Int, vt), true
+	case int8:
+		return marshalScalar(sscalar.Int8, vt), true
+	case int16:
+		return marshalScalar(svarint.Int16, vt), true
+	case int32:
+		return marshalScalar(svarint.Int32, vt), true
+	case int64:
+		return marshalScalar(svarint.Int64, vt), true
+	case uint:
+		return marshalScalar(svarint.Uint, vt), true
+	case uint8:
+		return marshalScalar(sscalar.Uint8, vt), true
+	case uint16:
+		return marshalScalar(svarint.Uint16, vt), true
+	case uint32:
+		return marshalScalar(svarint.Uint32, vt), true
+	case uint64:
+		return marshalScalar(svarint.Uint64, vt), true
+	case float32:
+		return marshalScalar(sscalar.Float32, vt), true
+	case float64:
+		return marshalScalar(sscalar.Float64, vt), true
+	case complex64:
+		return marshalScalar(sscalar.Complex64, vt), true
+	case complex128:
+		return marshalScalar(sscalar.Complex128, vt), true
+	case time.Time:
+		return marshalScalar(sscalar.TimeUnixUTC, vt), true
+	}
+	return nil, false
+}
+
+// marshalScalar encodes v with s, logging and returning nil on error.
+func marshalScalar[T any](s stream.Serializer[T], v T) []byte {
+	buf := bytes.NewBuffer(make([]byte, 0, s.Size(v)))
+	if _, err := s.Marshal(v, buf); err != nil {
+		log.Error("ValueToBytes: %v", err)
+		return nil
+	}
+	return buf.Bytes()
+}
+
+// scalarFromBytes decodes data into the scalar v points to. ok is false when v
+// is not a pointer to a supported scalar.
+func scalarFromBytes(data []byte, v interface{}) (ok bool, err error) {
+	switch p := v.(type) {
+	case *bool:
+		return true, decodeScalar(data, svalues.Bool, p)
+	case *int:
+		return true, decodeScalar(data, svarint.Int, p)
+	case *int8:
+		return true, decodeScalar(data, sscalar.Int8, p)
+	case *int16:
+		return true, decodeScalar(data, svarint.Int16, p)
+	case *int32:
+		return true, decodeScalar(data, svarint.Int32, p)
+	case *int64:
+		return true, decodeScalar(data, svarint.Int64, p)
+	case *uint:
+		return true, decodeScalar(data, svarint.Uint, p)
+	case *uint8:
+		return true, decodeScalar(data, sscalar.Uint8, p)
+	case *uint16:
+		return true, decodeScalar(data, svarint.Uint16, p)
+	case *uint32:
+		return true, decodeScalar(data, svarint.Uint32, p)
+	case *uint64:
+		return true, decodeScalar(data, svarint.Uint64, p)
+	case *float32:
+		return true, decodeScalar(data, sscalar.Float32, p)
+	case *float64:
+		return true, decodeScalar(data, sscalar.Float64, p)
+	case *complex64:
+		return true, decodeScalar(data, sscalar.Complex64, p)
+	case *complex128:
+		return true, decodeScalar(data, sscalar.Complex128, p)
+	case *time.Time:
+		return true, decodeScalar(data, sscalar.TimeUnixUTC, p)
+	}
+	return false, nil
+}
+
+// decodeScalar decodes one scalar value from data into dst, which must consume
+// the whole body.
+func decodeScalar[T any](data []byte, s stream.Serializer[T], dst *T) error {
+	r := bytes.NewReader(data)
+	value, n, err := s.Unmarshal(r)
+	if err != nil {
+		return err
+	}
+	if n != len(data) {
+		return fmt.Errorf("%w: decoded %d of %d bytes", binco.ErrTrailingBytes, n, len(data))
+	}
+	*dst = value
+	return nil
 }

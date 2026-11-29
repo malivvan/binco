@@ -15,8 +15,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/malivvan/binco/rpc/codec"
 )
 
 func TestNewHandler(t *testing.T) {
@@ -310,7 +308,7 @@ func TestHandler_Singleflight(t *testing.T) {
 func rawClient(t *testing.T, h Handler) (*Client, *peer) {
 	a, b := net.Pipe()
 	t.Cleanup(func() { a.Close(); b.Close() })
-	c := &Client{Conn: a, Handler: h, Codec: codec.DefaultCodec, Head: make([]byte, 4)}
+	c := &Client{Conn: a, Handler: h, Head: make([]byte, 4)}
 	c.initReader()
 	return c, &peer{t: t, conn: b}
 }
@@ -320,7 +318,7 @@ func TestHandler_Recv(t *testing.T) {
 		h := NewHandler()
 		h.SetReadTimeout(time.Second)
 		c, p := rawClient(t, h)
-		go p.write(newMessage(CmdNotify, "m", "data", false, false, 3, nil, nil, nil).Buffer)
+		go p.write(newMessage(CmdNotify, "m", "data", false, false, 3, nil, nil).Buffer)
 		msg, err := h.Recv(c)
 		if err != nil || msg.Cmd() != CmdNotify || msg.Method() != "m" || string(msg.Data()) != "data" || msg.Seq() != 3 {
 			t.Fatalf("Recv = %v, %v", msg, err)
@@ -351,7 +349,7 @@ func TestHandler_Recv(t *testing.T) {
 		h := NewHandler()
 		h.SetMaxBodyLen(4)
 		c, p := rawClient(t, h)
-		go p.write(newMessage(CmdNotify, "m", "data", false, false, 1, nil, nil, nil).Buffer)
+		go p.write(newMessage(CmdNotify, "m", "data", false, false, 1, nil, nil).Buffer)
 		if _, err := h.Recv(c); err == nil {
 			t.Fatal("Recv of a too long body should fail")
 		}
@@ -361,7 +359,7 @@ func TestHandler_Recv(t *testing.T) {
 		h := NewHandler()
 		c, p := rawClient(t, h)
 		go func() {
-			p.write(newMessage(CmdNotify, "m", "data", false, false, 1, nil, nil, nil).Buffer[:10])
+			p.write(newMessage(CmdNotify, "m", "data", false, false, 1, nil, nil).Buffer[:10])
 			p.conn.Close()
 		}()
 		if _, err := h.Recv(c); err == nil {
@@ -405,7 +403,7 @@ func TestHandler_OnMessage(t *testing.T) {
 		return c, p
 	}
 	request := func(cmd byte, method string, seq uint64) []byte {
-		return newMessage(cmd, method, "req", false, false, seq, nil, nil, nil).Buffer
+		return newMessage(cmd, method, "req", false, false, seq, nil, nil).Buffer
 	}
 
 	t.Run("SyncHandler", func(t *testing.T) {
@@ -436,9 +434,9 @@ func TestHandler_OnMessage(t *testing.T) {
 			h.Handle("/ok", func(ctx *Request) { ctx.Write("ok") }, false)
 		})
 		// Method length 0, and longer than the body: both dropped.
-		bad := newMessage(CmdRequest, "", "req", false, false, 1, nil, nil, nil)
+		bad := newMessage(CmdRequest, "", "req", false, false, 1, nil, nil)
 		p.write(bad.Buffer)
-		bad = newMessage(CmdRequest, "/x", "", false, false, 2, nil, nil, nil)
+		bad = newMessage(CmdRequest, "/x", "", false, false, 2, nil, nil)
 		bad.SetMethodLen(10)
 		p.write(bad.Buffer)
 		p.write(request(CmdRequest, "/ok", 3))
@@ -465,8 +463,8 @@ func TestHandler_OnMessage(t *testing.T) {
 		_, p := newPeerClient(t, func(h Handler) {
 			h.HandleSessionMiss(func(c *Client, m *Message) { missed <- m.Seq() })
 		})
-		p.write(newMessage(CmdResponse, "/m", "rsp", false, false, 100, nil, nil, nil).Buffer)
-		p.write(newMessage(CmdResponse, "/m", "rsp", false, true, 101, nil, nil, nil).Buffer)
+		p.write(newMessage(CmdResponse, "/m", "rsp", false, false, 100, nil, nil).Buffer)
+		p.write(newMessage(CmdResponse, "/m", "rsp", false, true, 101, nil, nil).Buffer)
 		if seq := recvWithin(t, missed, "miss"); seq != 100 {
 			t.Fatalf("missed seq %v", seq)
 		}
@@ -482,9 +480,9 @@ func TestHandler_OnMessage(t *testing.T) {
 		})
 		// Neither a new remote Stream without handler nor a message for an
 		// unknown local Stream is handled.
-		msg := newMessage(CmdStream, "/nostream", "x", false, false, 1, nil, nil, nil)
+		msg := newMessage(CmdStream, "/nostream", "x", false, false, 1, nil, nil)
 		p.write(msg.Buffer)
-		msg = newMessage(CmdStream, "/nostream", "x", false, false, 2, nil, nil, nil)
+		msg = newMessage(CmdStream, "/nostream", "x", false, false, 2, nil, nil)
 		msg.SetStreamLocal(true)
 		p.write(msg.Buffer)
 		recvWithin(t, done, "message done")
@@ -496,7 +494,7 @@ func TestHandler_OnMessage(t *testing.T) {
 		c, p := newPeerClient(t, func(h Handler) {
 			h.HandleDisconnected(func(*Client) { disconnected <- struct{}{} })
 		})
-		msg := newMessage(CmdRequest, "/m", "x", false, false, 1, nil, nil, nil)
+		msg := newMessage(CmdRequest, "/m", "x", false, false, 1, nil, nil)
 		msg.SetCmd(0x3F)
 		p.write(msg.Buffer)
 		recvWithin(t, disconnected, "stop on an invalid cmd")
@@ -535,13 +533,13 @@ func TestHandler_EnablePool(t *testing.T) {
 		t.Fatalf("pooled Append = %v", b)
 	}
 	// Messages and Requests are released when done.
-	msg := newMessage(CmdRequest, "m", "x", false, false, 1, h, nil, nil)
+	msg := newMessage(CmdRequest, "m", "x", false, false, 1, h, nil)
 	ctx := newRequest(&Client{}, msg, nil)
 	h.OnRequestDone(ctx)
 	if ctx.Message != nil {
 		t.Fatal("OnRequestDone should release the Request")
 	}
-	msg = newMessage(CmdRequest, "m", "x", false, false, 1, h, nil, nil)
+	msg = newMessage(CmdRequest, "m", "x", false, false, 1, h, nil)
 	h.OnMessageDone(nil, msg)
 	if msg.Buffer != nil {
 		t.Fatal("OnMessageDone should release the Message")
@@ -552,7 +550,7 @@ func TestHandler_EnablePool(t *testing.T) {
 		t.Fatalf("Append = %v", b)
 	}
 	h.Free(nil)
-	msg = newMessage(CmdRequest, "m", "x", false, false, 1, h, nil, nil)
+	msg = newMessage(CmdRequest, "m", "x", false, false, 1, h, nil)
 	ctx = newRequest(&Client{}, msg, nil)
 	h.OnRequestDone(ctx)
 	h.OnMessageDone(nil, msg)
@@ -584,7 +582,7 @@ func TestHandler_Request(t *testing.T) {
 
 func TestHandler_NewMessage(t *testing.T) {
 	h := NewHandler()
-	msg := h.NewMessage(CmdRequest, "m", "x", true, true, 9, codec.DefaultCodec, map[interface{}]interface{}{"k": 1})
+	msg := h.NewMessage(CmdRequest, "m", "x", true, true, 9, map[interface{}]interface{}{"k": 1})
 	if msg.Cmd() != CmdRequest || msg.Seq() != 9 || msg.IsError() || msg.IsAsync() || msg.handler != h {
 		t.Fatal("unexpected message")
 	}
@@ -692,7 +690,7 @@ func TestDefaultHandlerFuncs(t *testing.T) {
 
 func TestHeaderBodyLenEncoding(t *testing.T) {
 	// The wire header is little endian, as documented.
-	msg := newMessage(CmdNotify, "ab", "cde", false, false, 0x0102, nil, nil, nil)
+	msg := newMessage(CmdNotify, "ab", "cde", false, false, 0x0102, nil, nil)
 	if binary.LittleEndian.Uint32(msg.Buffer[0:4]) != 5 || binary.LittleEndian.Uint64(msg.Buffer[8:16]) != 0x0102 {
 		t.Fatal("unexpected header encoding")
 	}

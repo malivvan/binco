@@ -15,7 +15,7 @@ import (
 // streamMessage builds a stream message as the peer would send it. local is
 // set on messages from the side that created the Stream.
 func streamMessage(id uint64, method string, v interface{}, local, eof bool) []byte {
-	msg := newMessage(CmdStream, method, v, false, false, id, nil, nil, nil)
+	msg := newMessage(CmdStream, method, v, false, false, id, nil, nil)
 	msg.SetStreamLocal(local)
 	msg.SetStreamEOF(eof)
 	return msg.Buffer

@@ -88,7 +88,7 @@ func (s *Stream) Recv(v interface{}) error {
 			return io.EOF
 		}
 		data := msg.Data()
-		err := util.BytesToValue(s.cli.Codec, data, v)
+		err := util.BytesToValue(data, v)
 		s.cli.Handler.OnMessageDone(s.cli, msg)
 		return err
 	case <-s.cli.chClose:
@@ -101,7 +101,7 @@ func (s *Stream) RecvContext(ctx context.Context, v interface{}) error {
 	select {
 	case msg := <-s.chData:
 		data := msg.Data()
-		err := util.BytesToValue(s.cli.Codec, data, v)
+		err := util.BytesToValue(data, v)
 		s.cli.Handler.OnMessageDone(s.cli, msg)
 		return err
 	case <-ctx.Done():
@@ -120,9 +120,9 @@ func (s *Stream) RecvWith(ctx context.Context, v interface{}) error {
 // map[interface{}]interface{} used as the message values.
 func (s *Stream) newMessage(v interface{}, args ...interface{}) *Message {
 	if len(args) == 0 {
-		return newMessage(CmdStream, s.method, v, false, false, s.id, s.cli.Handler, s.cli.Codec, nil)
+		return newMessage(CmdStream, s.method, v, false, false, s.id, s.cli.Handler, nil)
 	}
-	return newMessage(CmdStream, s.method, v, false, false, s.id, s.cli.Handler, s.cli.Codec, args[0].(map[interface{}]interface{}))
+	return newMessage(CmdStream, s.method, v, false, false, s.id, s.cli.Handler, args[0].(map[interface{}]interface{}))
 }
 
 // Send sends v to the peer, see SendContext.
@@ -178,7 +178,7 @@ func (s *Stream) send(ctx context.Context, v interface{}, eof bool, args ...inte
 		return err
 	}
 
-	data := util.ValueToBytes(c.Codec, v)
+	data := util.ValueToBytes(v)
 	msg := s.newMessage(data, args...)
 	msg.SetStreamLocal(s.local)
 	msg.SetStreamEOF(eof)

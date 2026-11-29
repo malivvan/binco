@@ -184,8 +184,8 @@ func TestRPC(t *testing.T) {
 			if err := c.Call("/not/found", "x", &rsp, time.Second); err == nil || err.Error() != ErrMethodNotFound.Error() {
 				t.Fatalf("Call(not found) = %v", err)
 			}
-			var n int
-			if err := c.Call(routeEcho, "x", &n, time.Second); err == nil {
+			var p payload
+			if err := c.Call(routeEcho, "x", &p, time.Second); err == nil {
 				t.Fatal("Call decoding into a mismatched type should fail")
 			}
 		})

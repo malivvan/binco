@@ -11,6 +11,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/malivvan/binco/stream"
+	svalues "github.com/malivvan/binco/stream/values"
+	svarint "github.com/malivvan/binco/stream/varint"
 )
 
 const (
@@ -25,18 +29,66 @@ type sfReq struct {
 	ID int
 }
 
+func (r sfReq) MarshalBinco(w stream.Writer) (n int, err error) {
+	return svarint.Int.Marshal(r.ID, w)
+}
+
+func (r sfReq) SizeBinco() int {
+	return svarint.Int.Size(r.ID)
+}
+
+func (r *sfReq) UnmarshalBinco(rd stream.Reader) (n int, err error) {
+	id, n, err := svarint.Int.Unmarshal(rd)
+	r.ID = id
+	return n, err
+}
+
 // String makes sfReq a fmt.Stringer so the default singleflight key func can
 // derive a key from it.
 func (r *sfReq) String() string {
 	return fmt.Sprintf("sfReq:%d", r.ID)
 }
 
-// sfResp is a struct response used to exercise the codec-decode singleflight
+// sfResp is a struct response used to exercise the struct-decode singleflight
 // path(where the decode-once optimization matters most).
 type sfResp struct {
 	ID   int
 	Name string
 	Tags []string
+}
+
+// sfTags is the codec of sfResp.Tags.
+var sfTags = svalues.NewSliceSerializer(svalues.String, nil)
+
+func (r sfResp) MarshalBinco(w stream.Writer) (n int, err error) {
+	n1, err := svarint.Int.Marshal(r.ID, w)
+	if err != nil {
+		return n1, err
+	}
+	n2, err := svalues.String.Marshal(r.Name, w)
+	if err != nil {
+		return n1 + n2, err
+	}
+	n3, err := sfTags.Marshal(r.Tags, w)
+	return n1 + n2 + n3, err
+}
+
+func (r sfResp) SizeBinco() int {
+	return svarint.Int.Size(r.ID) + svalues.String.Size(r.Name) + sfTags.Size(r.Tags)
+}
+
+func (r *sfResp) UnmarshalBinco(rd stream.Reader) (n int, err error) {
+	id, n1, err := svarint.Int.Unmarshal(rd)
+	if err != nil {
+		return n1, err
+	}
+	name, n2, err := svalues.String.Unmarshal(rd)
+	if err != nil {
+		return n1 + n2, err
+	}
+	tags, n3, err := sfTags.Unmarshal(rd)
+	r.ID, r.Name, r.Tags = id, name, tags
+	return n1 + n2 + n3, err
 }
 
 // newSingleflightServer starts a server on an ephemeral port that counts how

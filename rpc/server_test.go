@@ -22,7 +22,7 @@ func serverClients(s *Server) int {
 
 func TestNewServer(t *testing.T) {
 	s := NewServer()
-	if s.Handler == nil || s.Handler == DefaultHandler || s.Codec == nil || s.Handler.LogTag() != "[ARPC SVR]" {
+	if s.Handler == nil || s.Handler == DefaultHandler || s.Handler.LogTag() != "[ARPC SVR]" {
 		t.Fatal("unexpected Server setup")
 	}
 	m1 := s.NewMessage(CmdNotify, "m", "x")
@@ -146,7 +146,7 @@ func TestServer_KickInHandler(t *testing.T) {
 	}
 	defer conn.Close()
 	waitFor(t, "client accepted", func() bool { return serverClients(s) == 1 })
-	conn.Write(newMessage(CmdNotify, "/kick", nil, false, false, 1, nil, nil, nil).Buffer)
+	conn.Write(newMessage(CmdNotify, "/kick", nil, false, false, 1, nil, nil).Buffer)
 	recvWithin(t, disconnected, "OnDisconnected")
 	waitFor(t, "client removed", func() bool { return serverClients(s) == 0 && atomic.LoadInt64(&s.CurrLoad) == 0 })
 }

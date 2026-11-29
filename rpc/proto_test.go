@@ -9,8 +9,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-
-	"github.com/malivvan/binco/rpc/codec"
 )
 
 func TestHeader(t *testing.T) {
@@ -36,7 +34,7 @@ func TestHeader(t *testing.T) {
 
 func TestNewMessage(t *testing.T) {
 	values := map[interface{}]interface{}{"k": "v"}
-	msg := NewMessage(CmdRequest, "method", "data", true, true, 42, nil, nil, values)
+	msg := NewMessage(CmdRequest, "method", "data", true, true, 42, nil, values)
 
 	if msg.handler != DefaultHandler {
 		t.Fatal("nil Handler should mean DefaultHandler")
@@ -56,11 +54,11 @@ func TestNewMessage(t *testing.T) {
 	}
 
 	// The internal constructor honors the flags and encodes values with the codec.
-	msg = newMessage(CmdResponse, "m", &payload{A: 1, B: "b"}, true, true, 1, nil, codec.DefaultCodec, nil)
+	msg = newMessage(CmdResponse, "m", &payload{A: 1, B: "b"}, true, true, 1, nil, nil)
 	if !msg.IsError() || !msg.IsAsync() {
 		t.Fatal("newMessage should set isError and isAsync")
 	}
-	if string(msg.Data()) != `{"A":1,"B":"b"}` {
+	if string(msg.Data()) != "\x02\x01b" {
 		t.Fatalf("Data() = %s", msg.Data())
 	}
 }
@@ -69,7 +67,7 @@ func TestNewWritevMessage(t *testing.T) {
 	h := NewHandler()
 
 	t.Run("Empty", func(t *testing.T) {
-		msg := newWritevMessage(CmdNotify, "m", nil, false, false, 1, nil, nil, nil)
+		msg := newWritevMessage(CmdNotify, "m", nil, false, false, 1, nil, nil)
 		if msg.body != nil || msg.bodyPooled || msg.BodyLen() != 1 {
 			t.Fatalf("body=%v pooled=%v bodyLen=%v", msg.body, msg.bodyPooled, msg.BodyLen())
 		}
@@ -79,7 +77,7 @@ func TestNewWritevMessage(t *testing.T) {
 	})
 
 	t.Run("Owned", func(t *testing.T) {
-		msg := newWritevMessage(CmdNotify, "m", "data", true, true, 1, h, nil, nil)
+		msg := newWritevMessage(CmdNotify, "m", "data", true, true, 1, h, nil)
 		if string(msg.body) != "data" || msg.bodyPooled {
 			t.Fatalf("body=%q pooled=%v", msg.body, msg.bodyPooled)
 		}
@@ -93,7 +91,7 @@ func TestNewWritevMessage(t *testing.T) {
 
 	t.Run("BytesCopied", func(t *testing.T) {
 		data := []byte("data")
-		msg := newWritevMessage(CmdNotify, "m", data, false, false, 1, h, nil, nil)
+		msg := newWritevMessage(CmdNotify, "m", data, false, false, 1, h, nil)
 		data[0] = 'X'
 		if string(msg.body) != "data" || !msg.bodyPooled {
 			t.Fatalf("body=%q pooled=%v, want a pooled copy", msg.body, msg.bodyPooled)
@@ -110,7 +108,7 @@ func TestNewWritevMessage(t *testing.T) {
 }
 
 func TestMessage_Flags(t *testing.T) {
-	msg := newMessage(CmdStream, "m", "d", false, false, 1, nil, nil, nil)
+	msg := newMessage(CmdStream, "m", "d", false, false, 1, nil, nil)
 
 	msg.SetStreamLocal(true)
 	msg.SetStreamEOF(true)
@@ -157,7 +155,7 @@ func TestMessage_Flags(t *testing.T) {
 }
 
 func TestMessage_FlagBit(t *testing.T) {
-	msg := newMessage(CmdNotify, "m", nil, false, false, 1, nil, nil, nil)
+	msg := newMessage(CmdNotify, "m", nil, false, false, 1, nil, nil)
 	for i := 0; i < 8; i++ {
 		if err := msg.SetFlagBit(i, true); err != nil {
 			t.Fatalf("SetFlagBit(%v, true): %v", i, err)
@@ -192,7 +190,7 @@ func TestMessage_FlagBit(t *testing.T) {
 }
 
 func TestMessage_Fields(t *testing.T) {
-	msg := newMessage(CmdRequest, "method", "data", false, false, 1, nil, nil, nil)
+	msg := newMessage(CmdRequest, "method", "data", false, false, 1, nil, nil)
 
 	msg.SetSeq(1<<63 + 7)
 	if msg.Seq() != 1<<63+7 {
@@ -209,7 +207,7 @@ func TestMessage_Fields(t *testing.T) {
 }
 
 func TestMessage_Values(t *testing.T) {
-	msg := newMessage(CmdRequest, "m", nil, false, false, 1, nil, nil, nil)
+	msg := newMessage(CmdRequest, "m", nil, false, false, 1, nil, nil)
 	if msg.Values() != nil {
 		t.Fatal("Values() should be nil initially")
 	}
@@ -235,7 +233,7 @@ func TestMessage_RetainRelease(t *testing.T) {
 	var freed [][]byte
 	h.HandleFree(func(b []byte) { freed = append(freed, b) })
 
-	msg := newMessage(CmdNotify, "m", "data", false, false, 1, h, nil, nil)
+	msg := newMessage(CmdNotify, "m", "data", false, false, 1, h, nil)
 	if n := msg.Retain(); n != 1 {
 		t.Fatalf("Retain() = %v, want 1", n)
 	}
@@ -252,7 +250,7 @@ func TestMessage_RetainRelease(t *testing.T) {
 	// A message without a handler is released without freeing.
 	(&Message{Buffer: []byte{1}}).Release()
 
-	msg = newMessage(CmdNotify, "m", "data", false, false, 1, h, nil, nil)
+	msg = newMessage(CmdNotify, "m", "data", false, false, 1, h, nil)
 	msg.Payback()
 	if msg.Buffer != nil || len(freed) != 1 {
 		t.Fatal("Payback should reset the message without freeing its buffer")
@@ -306,8 +304,8 @@ func TestErrors(t *testing.T) {
 func TestMessage_WireRoundTrip(t *testing.T) {
 	// A message written by newWritevMessage has the same wire bytes as the
 	// contiguous one.
-	a := newMessage(CmdRequest, "method", []byte("data"), false, true, 9, nil, nil, nil)
-	b := newWritevMessage(CmdRequest, "method", []byte("data"), false, true, 9, nil, nil, nil)
+	a := newMessage(CmdRequest, "method", []byte("data"), false, true, 9, nil, nil)
+	b := newWritevMessage(CmdRequest, "method", []byte("data"), false, true, 9, nil, nil)
 	wire := append(append([]byte{}, b.Buffer...), b.body...)
 	if !bytes.Equal(a.Buffer, wire) {
 		t.Fatalf("wire mismatch:\n%v\n%v", a.Buffer, wire)

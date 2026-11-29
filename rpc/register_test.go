@@ -9,10 +9,50 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/malivvan/binco/stream"
+	svarint "github.com/malivvan/binco/stream/varint"
 )
 
 type calcReq struct{ A, B int }
 type calcRsp struct{ Sum int }
+
+func (r calcReq) MarshalBinco(w stream.Writer) (n int, err error) {
+	n1, err := svarint.Int.Marshal(r.A, w)
+	if err != nil {
+		return n1, err
+	}
+	n2, err := svarint.Int.Marshal(r.B, w)
+	return n1 + n2, err
+}
+
+func (r calcReq) SizeBinco() int {
+	return svarint.Int.Size(r.A) + svarint.Int.Size(r.B)
+}
+
+func (r *calcReq) UnmarshalBinco(rd stream.Reader) (n int, err error) {
+	a, n1, err := svarint.Int.Unmarshal(rd)
+	if err != nil {
+		return n1, err
+	}
+	b, n2, err := svarint.Int.Unmarshal(rd)
+	r.A, r.B = a, b
+	return n1 + n2, err
+}
+
+func (r calcRsp) MarshalBinco(w stream.Writer) (n int, err error) {
+	return svarint.Int.Marshal(r.Sum, w)
+}
+
+func (r calcRsp) SizeBinco() int {
+	return svarint.Int.Size(r.Sum)
+}
+
+func (r *calcRsp) UnmarshalBinco(rd stream.Reader) (n int, err error) {
+	sum, n, err := svarint.Int.Unmarshal(rd)
+	r.Sum = sum
+	return n, err
+}
 
 // calcService exercises every kind of method Register handles:
 //   - Add/AddBinding: an eligible pair, AddBinding is registered as "Add".
