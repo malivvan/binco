@@ -5295,7 +5295,7 @@ adds no bytes to an existing codec;
 `wire.NewSchemaSerializer` is the wire twin.
 
 **Errors**: see the [error reference](#10-error-reference), plus
-`UnexpectedTypeError` (`Type()`) and `WrongTypeError` (`Expected()`, `Actual()`).
+`UnexpectedTypeError` (`TypeID()`) and `WrongTypeError` (`Expected()`, `Actual()`).
 
 ### 8.2 varint
 
