@@ -500,7 +500,8 @@ func TestPtrBaseErrors(t *testing.T) {
 	wantErr := errors.New("base")
 	serializer := value.NewPtrSerializer(failingSerializer{err: wantErr})
 	v := 5
-	bs := binco.Encode(serializer, &v)
+	bs := make([]byte, serializer.Size(&v))
+	serializer.Marshal(&v, bs)
 
 	if _, _, err := serializer.Unmarshal(bs); !errors.Is(err, wantErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, wantErr)

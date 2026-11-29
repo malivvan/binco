@@ -2342,3 +2342,7 @@ steps in each task.
 - [x] REL-04 — generated interface/`any` serializers carry a
   `*binco.DepthCounter` and guard Marshal/Unmarshal/Size/Skip; fragment tests
   and the all-mode compile test pass.
+- [x] REL-11 — `Encode`, `Marshal`, `MarshalTyped`, `stream.Encode` and
+  `stream.EncodeTo` verify the `Size`/`Marshal` contract with
+  `binco.ErrWrongSize`; the ptrmap fixtures marshal directly where they
+  intentionally exercise an unwrapped codec.

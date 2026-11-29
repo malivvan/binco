@@ -67,8 +67,10 @@ func TestSameAddressDifferentTypes(t *testing.T) {
 	intSerializer := ptrmap.NewPtrSerializer(ptrMap, revPtrMap, varnum.Int64)
 
 	o := &inner{Value: 7}
-	binco.Encode(innerSerializer, o)
-	binco.Encode(intSerializer, &o.Value)
+	bs := make([]byte, innerSerializer.Size(o))
+	innerSerializer.Marshal(o, bs)
+	bs = make([]byte, intSerializer.Size(&o.Value))
+	intSerializer.Marshal(&o.Value, bs)
 
 	if ptrMap.Len() != 2 {
 		t.Fatalf("the pointer map holds %d entries, want 2 (address and type are both part of the key)",
