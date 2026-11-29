@@ -32,6 +32,8 @@ from it.
 
 ### Changed
 
+- `internal/doccheck` precompiles its retired-name matchers and uses `strconv`
+  for number parsing, removing per-run regular-expression construction.
 - Ignore and clean the Windows build artifacts too (`binco.exe`,
   `cmd/cmd.exe`, `*.test.exe`), and document the CLI check command without a
   bare `go build ./...`, which would leave `cmd/cmd` behind.
@@ -100,6 +102,9 @@ from it.
 
 ### Fixed
 
+- Generator failures no longer claim to keep the scratch directory when a
+  normal or dry run removes it, the empty-output error includes the generator's
+  stderr, and a build-constraint error names the file it came from.
 - The CLI scanner honours the current build context (`go/build.MatchFile`), so
   files excluded by GOOS/GOARCH or build tags are no longer scanned; a type
   that exists only on another platform can no longer break generation.

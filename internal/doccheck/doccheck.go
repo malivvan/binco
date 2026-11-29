@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -83,6 +84,16 @@ var (
 	constName   = regexp.MustCompile(`^([A-Z]\w*)`)
 	exportedRE  = regexp.MustCompile(`^(?:func|type|var|const)\s+(?:\([^)]*\)\s*)?([A-Z]\w*)`)
 )
+
+// retiredPatterns matches each retired name as a whole word, so "decomposes"
+// is not reported for the retired "compose".
+var retiredPatterns = func() map[string]*regexp.Regexp {
+	out := make(map[string]*regexp.Regexp, len(retiredNames))
+	for term := range retiredNames {
+		out[term] = regexp.MustCompile(`\b` + regexp.QuoteMeta(term) + `\b`)
+	}
+	return out
+}()
 
 // mustSymbolRE builds the alias.Symbol matcher from the alias names.
 func mustSymbolRE() *regexp.Regexp {
@@ -386,9 +397,7 @@ func checkRetired(text, name string) []string {
 	}
 	sort.Strings(terms)
 	for _, term := range terms {
-		// Match whole words only: "compose" is retired, "decomposes" is not.
-		pattern := regexp.MustCompile(`\b` + regexp.QuoteMeta(term) + `\b`)
-		if pattern.MatchString(text) {
+		if retiredPatterns[term].MatchString(text) {
 			problems = append(problems, fmt.Sprintf("%s: retired name %q (%s)",
 				name, term, retiredNames[term]))
 		}
@@ -398,9 +407,6 @@ func checkRetired(text, name string) []string {
 
 // atoi parses a decimal number matched by the regular expressions above.
 func atoi(s string) int {
-	n := 0
-	for _, r := range s {
-		n = n*10 + int(r-'0')
-	}
+	n, _ := strconv.Atoi(s)
 	return n
 }
