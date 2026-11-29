@@ -2,9 +2,11 @@ package stream
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"sync"
 
+	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/internal/streamio"
 )
 
@@ -174,8 +176,10 @@ func (d *Decoder) Reset(r io.Reader) {
 // the call and flushed before Encode returns. The buffer is allocated per call;
 // use an Encoder in a loop.
 func Encode[T any](s Serializer[T], w io.Writer, v T) (n int, err error) {
+	size := s.Size(v)
 	if sw, ok := w.(Writer); ok {
-		return s.Marshal(v, sw)
+		n, err = s.Marshal(v, sw)
+		return checkStreamSize(n, size, err)
 	}
 	bw := writerPool.Get().(*bufio.Writer)
 	bw.Reset(w)
@@ -185,12 +189,26 @@ func Encode[T any](s Serializer[T], w io.Writer, v T) (n int, err error) {
 	}
 	bw.Reset(io.Discard)
 	writerPool.Put(bw)
-	return
+	return checkStreamSize(n, size, err)
+}
+
+// checkStreamSize reports a codec that wrote a different number of bytes than
+// its Size method promised. A stream cannot roll back, so the error is returned
+// after the bytes were written.
+func checkStreamSize(n, size int, err error) (int, error) {
+	if err != nil {
+		return n, err
+	}
+	if n != size {
+		return n, fmt.Errorf("%w: serializer wrote %d of %d bytes", binco.ErrWrongSize, n, size)
+	}
+	return n, nil
 }
 
 // EncodeTo writes v through an Encoder that the caller reuses.
 func EncodeTo[T any](e *Encoder, s Serializer[T], v T) (n int, err error) {
-	return s.Marshal(v, e.Writer())
+	n, err = s.Marshal(v, e.Writer())
+	return checkStreamSize(n, s.Size(v), err)
 }
 
 // Decode reads a value from r.
