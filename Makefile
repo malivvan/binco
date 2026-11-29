@@ -33,11 +33,11 @@ cover:
 	$(GO) test -coverprofile=$(COVEROUT) $(PKGS)
 	$(GO) tool cover -func=$(COVEROUT) | tail -1
 
-# README.md and AGENTS.md are part of the contract. main.go verifies
+# README.md and AGENTS.md are part of the contract. binco.go verifies
 # every internal link, every documented symbol (through `go doc`), the section
 # numbering, the table of contents and the retired names.
 doc-check:
-	$(GO) run main.go doc-check
+	$(GO) run binco.go doc-check
 
 # Every target Go supports must build. The full run cross-compiles every target
 # in `go tool dist list`, then compiles the test files on a representative
@@ -151,4 +151,4 @@ bench:
 
 # Compile and run the complete Go programs in README.md.
 examples:
-	$(GO) run main.go examples
+	$(GO) run binco.go examples

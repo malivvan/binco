@@ -296,7 +296,7 @@ func TestToolingCommands(t *testing.T) {
 		t.Skip("tooling commands run the go tool")
 	}
 	for _, command := range []string{"doc-check", "examples"} {
-		cmd := exec.Command("go", "run", "main.go", command)
+		cmd := exec.Command("go", "run", "binco.go", command)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v\n%s", command, err, out)
 		}

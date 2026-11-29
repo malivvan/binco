@@ -3,8 +3,8 @@
 // Command tooling runs the repository's documentation checks and README
 // example programs.
 //
-// It is a build-ignored tool: run it with `go run main.go doc-check` or
-// `go run main.go examples`. Keeping the tooling in one file keeps the library
+// It is a build-ignored tool: run it with `go run binco.go doc-check` or
+// `go run binco.go examples`. Keeping the tooling in one file keeps the library
 // packages free of command code while `make doc-check` and `make examples` stay
 // the public entry points.
 package main
