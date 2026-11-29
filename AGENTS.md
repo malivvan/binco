@@ -648,7 +648,10 @@ Release checklist:
   changing a command, an error, a default or a limit means updating both.
 * **Nested CLI module.** `go build ./...` and `go test ./...` from the root do
   not include `cmd/`; that is the module boundary, not a missing package. Use
-  the `cli-*` Makefile entries or run the commands inside `cmd/`.
+  the `cli-*` Makefile entries or run the commands inside `cmd/`. Running
+  `go build ./...` inside `cmd/` writes the binary as `cmd/cmd`; build with
+  `make cli-build` or `go build -o ../binco .`, and `make clean` removes both
+  `binco` and `cmd/cmd`.
 * **`cmd/go.mod` replace.** The CLI requires `github.com/malivvan/binco
   v1.0.0` and replaces it with `..`; bump the `require` line with every tag.
   A replace directive makes `go install pkg@version` reject the module, so

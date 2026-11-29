@@ -26,6 +26,7 @@ lint:
 
 clean:
 	rm -f binco cmd/cmd coverage.out coverage.html
+	rm -rf dist
 
 # Coverage of every package in the module.
 cover:
