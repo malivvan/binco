@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/internal/fixedwidth"
 	"github.com/malivvan/binco/scalar"
 )
@@ -32,11 +32,11 @@ func TestBigEndianHost(t *testing.T) {
 	for _, v := range values {
 		want = append(want, littleEndianInt32(v)...)
 	}
-	got := binco.Encode(composite.NewSliceSerializer[int32](scalar.Int32), values)
+	got := binco.Encode(compose.NewSliceSerializer[int32](scalar.Int32), values)
 	if !bytes.Equal(got, want) {
 		t.Fatalf("slice = %v, want %v", got, want)
 	}
-	back, err := binco.Decode(composite.NewSliceSerializer[int32](scalar.Int32), got)
+	back, err := binco.Decode(compose.NewSliceSerializer[int32](scalar.Int32), got)
 	if err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}

@@ -90,12 +90,12 @@ make cli-build                    # build the binary as ./binco from ./cmd
 make cli-test cli-vet             # the same checks the test-cli CI job runs
 
 # Faster iteration.
-go test ./composite/ -run TestSorted -v
+go test ./compose/ -run TestSorted -v
 go test -short ./...             # skips the generated-code compilation test
 
 # Fuzz targets live behind the "fuzz" build tag.
 go test -tags=fuzz -run='^$' ./...                                  # compile them
-go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./composite
+go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./compose
 go test -tags=fuzz -run='^$' -fuzz=FuzzUnmarshal -fuzztime=30s ./varnum
 
 # Offline check: the module must need no network.
@@ -122,7 +122,7 @@ it, and delete it if a stray copy is left behind.
 ├── datatype.go         DTM
 ├── varnum/             LEB128 + ZigZag codecs
 ├── scalar/             fixed-width little-endian codecs and time
-├── composite/          bool, string, []byte, pointer, slice, array-adjacent, map
+├── compose/          bool, string, []byte, pointer, slice, array-adjacent, map
 ├── direct/           zero-copy strings/blobs, array codec, fast scalars
 ├── ptrmap/             shared pointers, cycles, Wrap
 ├── typeid/             DTM meta-codec and typed serializers
@@ -150,7 +150,7 @@ it. Build it with an explicit output name (`make cli-build` or
 | `binco` | `binco/stream` | identical |
 | `binco/varnum` | `binco/stream/varnum` | identical |
 | `binco/scalar` | `binco/stream/scalar` | identical |
-| `binco/composite` | `binco/stream/composite` | identical |
+| `binco/compose` | `binco/stream/compose` | identical |
 | `binco/direct` | `binco/stream/direct` | identical |
 | `binco/ptrmap` | `binco/stream/ptrmap` | identical |
 | `binco/typeid` | `binco/stream/typeid` | identical |
@@ -208,14 +208,14 @@ emitter ──► templates ──► internal/importfix
    │
    ├─► spec ◄── spec/builder ◄── scanner, classifier, typename
    └─► spec/converter
-user code ──► ptrmap, typeid ──► composite, direct ──► varnum, scalar ──► binco
+user code ──► ptrmap, typeid ──► compose, direct ──► varnum, scalar ──► binco
                                     │
                               config/* options
 ```
 
 * `binco` knows nothing about the codec packages. It defines the contract, the
   error values and the safety helpers.
-* `varnum`/`scalar`/`composite`/`direct` depend only on `binco`, `config/*` and
+* `varnum`/`scalar`/`compose`/`direct` depend only on `binco`, `config/*` and
   each other where a container needs an element codec.
 * `ptrmap` and `typeid` compose codecs; they do not add wire types of their own.
 * `stream/*` mirrors the same layering for streams.
@@ -227,13 +227,13 @@ user code ──► ptrmap, typeid ──► composite, direct ──► varnum,
 |---------|------|-------|
 | `varnum` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
 | `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
-| `composite` | length-prefixed containers and pointers | per-element interface dispatch |
+| `compose` | length-prefixed containers and pointers | per-element interface dispatch |
 | `direct` | aliasing strings/blobs, arrays | scalars converted with `encoding/binary`; arrays validated at construction |
 | `ptrmap` | pointer identity, cycles | typed ids, per-value depth limit, `Wrap` clears the maps |
 | `typeid` | DTM dispatch | positive ids only; typed serializer embeds the id |
 
 A codec family must agree byte for byte with its siblings:
-`varnum`/`scalar`/`direct` on numbers, `composite`/`direct` on strings and
+`varnum`/`scalar`/`direct` on numbers, `compose`/`direct` on strings and
 blobs, buffer and stream everywhere.
 
 An `any` (empty interface) field has no runtime codec: the generator emits a DTM
@@ -251,7 +251,7 @@ stream constructor returns `stream.Serializer[T]`), which is all a caller needs.
 
 The generated code names the option packages through the aliases `arropts`,
 `bslopts`, `mapopts`, `slopts` and `stropts`, and the streaming libraries as
-`wcomposite`, `wscalar`, ... in hand-written code; keep those spellings.
+`wcompose`, `wscalar`, ... in hand-written code; keep those spellings.
 
 ### 4.5 Limits and safety
 
@@ -278,7 +278,7 @@ import it.
 |---------|----------------|-----------|
 | `le` | little-endian fixed-width coding in a `[]byte` | `scalar`, `direct` |
 | `lew` | the same over an `io.Reader`/`io.Writer` | `stream/scalar`, `stream/direct` |
-| `fixedwidth` | decides whether a slice can be copied in bulk | both `composite` trees |
+| `fixedwidth` | decides whether a slice can be copied in bulk | both `compose` trees |
 | `wireio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
 | `importfix` | prunes unused imports, dedupes, groups, gofmts | `emitter` |
 | `modpath` | module and import path validation | `emitter/typename`, `emitter/config/gen` |
@@ -456,7 +456,7 @@ The suite is table-driven and lives next to the code. What it covers:
 
 | Package | Targets |
 |---------|---------|
-| `composite` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap`, `FuzzPtr` |
+| `compose` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap`, `FuzzPtr` |
 | `direct` | `FuzzString`, `FuzzByteSlice`, `FuzzArray`, `FuzzScalars` |
 | `scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `ptrmap` | `FuzzPointer`, `FuzzPointerSlice` |
@@ -464,7 +464,7 @@ The suite is table-driven and lives next to the code. What it covers:
 | `varnum` | `FuzzUnmarshal` |
 | `stream` | `FuzzStreamDecode` (one value per streaming family: no panic, no over-read, `Skip` agreement) |
 | `stream/varnum` | `FuzzUnmarshal`, `FuzzSkip` |
-| `stream/composite` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
+| `stream/compose` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
 | `emitter/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the

@@ -1,4 +1,4 @@
-package composite_test
+package compose_test
 
 import (
 	"errors"
@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	bslopts "github.com/malivvan/binco/config/byte_slice"
 	mapopts "github.com/malivvan/binco/config/map"
 	slopts "github.com/malivvan/binco/config/slice"
@@ -26,27 +26,27 @@ func TestHugeLengthDoesNotPanic(t *testing.T) {
 		fn   func() error
 	}{
 		{"String", func() error {
-			_, _, err := composite.String.Unmarshal(maxInt64Varint)
+			_, _, err := compose.String.Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"ByteSlice", func() error {
-			_, _, err := composite.ByteSlice.Unmarshal(maxInt64Varint)
+			_, _, err := compose.ByteSlice.Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"Slice", func() error {
-			_, _, err := composite.NewSliceSerializer(varnum.Int).Unmarshal(maxInt64Varint)
+			_, _, err := compose.NewSliceSerializer(varnum.Int).Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"Map", func() error {
-			_, _, err := composite.NewMapSerializer(varnum.Int, varnum.Int).Unmarshal(maxInt64Varint)
+			_, _, err := compose.NewMapSerializer(varnum.Int, varnum.Int).Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"StringSkip", func() error {
-			_, err := composite.String.Skip(maxInt64Varint)
+			_, err := compose.String.Skip(maxInt64Varint)
 			return err
 		}},
 		{"ByteSliceSkip", func() error {
-			_, err := composite.ByteSlice.Skip(maxInt64Varint)
+			_, err := compose.ByteSlice.Skip(maxInt64Varint)
 			return err
 		}},
 	}
@@ -76,13 +76,13 @@ func TestHugeLengthAllocatesLittle(t *testing.T) {
 
 	before := allocBytes()
 	for range 3 {
-		if _, _, err := composite.NewSliceSerializer(varnum.Int).Unmarshal(payload); err == nil {
+		if _, _, err := compose.NewSliceSerializer(varnum.Int).Unmarshal(payload); err == nil {
 			t.Fatal("Unmarshal of a truncated slice returned no error")
 		}
-		if _, _, err := composite.NewMapSerializer(varnum.Int, varnum.Int).Unmarshal(payload); err == nil {
+		if _, _, err := compose.NewMapSerializer(varnum.Int, varnum.Int).Unmarshal(payload); err == nil {
 			t.Fatal("Unmarshal of a truncated map returned no error")
 		}
-		if _, _, err := composite.ByteSlice.Unmarshal([]byte{0x80, 0x80, 0x80, 0x80, 0x01}); err == nil {
+		if _, _, err := compose.ByteSlice.Unmarshal([]byte{0x80, 0x80, 0x80, 0x80, 0x01}); err == nil {
 			t.Fatal("Unmarshal of a truncated blob returned no error")
 		}
 	}
@@ -107,21 +107,21 @@ func TestValidatorsAreHonoured(t *testing.T) {
 		}
 		return nil
 	})
-	long := binco.Encode(composite.String, "abcd")
+	long := binco.Encode(compose.String, "abcd")
 
-	if _, _, err := composite.NewStringSerializer(stropts.WithLenValidator(tooLong)).
+	if _, _, err := compose.NewStringSerializer(stropts.WithLenValidator(tooLong)).
 		Unmarshal(long); err == nil {
 		t.Fatal("NewStringSerializer ignored its length validator")
 	}
-	if _, _, err := composite.NewByteSliceSerializer(
+	if _, _, err := compose.NewByteSliceSerializer(
 		bslopts.WithLenValidator(tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewByteSliceSerializer ignored its length validator")
 	}
-	if _, _, err := composite.NewSliceSerializer(varnum.Int,
+	if _, _, err := compose.NewSliceSerializer(varnum.Int,
 		slopts.WithLenValidator[int](tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewSliceSerializer ignored its length validator")
 	}
-	if _, _, err := composite.NewMapSerializer(varnum.Int, varnum.Int,
+	if _, _, err := compose.NewMapSerializer(varnum.Int, varnum.Int,
 		mapopts.WithLenValidator[int, int](tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewMapSerializer ignored its length validator")
 	}
@@ -134,10 +134,10 @@ func TestZeroSizeElementsAreBounded(t *testing.T) {
 	payload := binco.Encode(varnum.PositiveInt, huge)
 
 	start := time.Now()
-	if _, _, err := composite.NewSliceSerializer(zeroSerializer{}).Unmarshal(payload); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, _, err := compose.NewSliceSerializer(zeroSerializer{}).Unmarshal(payload); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Unmarshal returned %v, want ErrTooLargeLength", err)
 	}
-	if _, err := composite.NewSliceSerializer(zeroSerializer{}).Skip(payload); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, err := compose.NewSliceSerializer(zeroSerializer{}).Skip(payload); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Skip returned %v, want ErrTooLargeLength", err)
 	}
 	if elapsed := time.Since(start); elapsed > time.Second {

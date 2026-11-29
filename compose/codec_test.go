@@ -1,4 +1,4 @@
-package composite_test
+package compose_test
 
 import (
 	"errors"
@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	bslopts "github.com/malivvan/binco/config/byte_slice"
 	mapopts "github.com/malivvan/binco/config/map"
 	slopts "github.com/malivvan/binco/config/slice"
@@ -43,7 +43,7 @@ func checkPanics(t *testing.T, fn func()) {
 
 func TestBool(t *testing.T) {
 	for _, v := range []bool{true, false} {
-		bs := binco.Encode(composite.Bool, v)
+		bs := binco.Encode(compose.Bool, v)
 		want := byte(0)
 		if v {
 			want = 1
@@ -51,61 +51,61 @@ func TestBool(t *testing.T) {
 		if len(bs) != 1 || bs[0] != want {
 			t.Fatalf("Marshal(%v) = %v, want [%d]", v, bs, want)
 		}
-		got, n, err := composite.Bool.Unmarshal(bs)
+		got, n, err := compose.Bool.Unmarshal(bs)
 		if err != nil || n != 1 || got != v {
 			t.Fatalf("Unmarshal(%v) = (%v, %d, %v)", bs, got, n, err)
 		}
-		if n, err = composite.Bool.Skip(bs); err != nil || n != 1 {
+		if n, err = compose.Bool.Skip(bs); err != nil || n != 1 {
 			t.Fatalf("Skip(%v) = (%d, %v)", bs, n, err)
 		}
 	}
-	if _, _, err := composite.Bool.Unmarshal([]byte{2}); err != binco.ErrWrongFormat {
+	if _, _, err := compose.Bool.Unmarshal([]byte{2}); err != binco.ErrWrongFormat {
 		t.Fatalf("Unmarshal(2) returned %v, want ErrWrongFormat", err)
 	}
-	if _, _, err := composite.Bool.Unmarshal(nil); err != binco.ErrTruncated {
+	if _, _, err := compose.Bool.Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v, want ErrTruncated", err)
 	}
-	if _, err := composite.Bool.Skip([]byte{2}); err != binco.ErrWrongFormat {
+	if _, err := compose.Bool.Skip([]byte{2}); err != binco.ErrWrongFormat {
 		t.Fatalf("Skip(2) returned %v, want ErrWrongFormat", err)
 	}
-	if _, err := composite.Bool.Skip(nil); err != binco.ErrTruncated {
+	if _, err := compose.Bool.Skip(nil); err != binco.ErrTruncated {
 		t.Fatalf("Skip(nil) returned %v, want ErrTruncated", err)
 	}
 }
 
 func TestString(t *testing.T) {
 	for _, v := range []string{"", "a", "hello world", "héllo"} {
-		bs := binco.Encode(composite.String, v)
-		if len(bs) != composite.String.Size(v) {
-			t.Fatalf("Size(%q) = %d, Marshal wrote %d bytes", v, composite.String.Size(v), len(bs))
+		bs := binco.Encode(compose.String, v)
+		if len(bs) != compose.String.Size(v) {
+			t.Fatalf("Size(%q) = %d, Marshal wrote %d bytes", v, compose.String.Size(v), len(bs))
 		}
-		got, n, err := composite.String.Unmarshal(bs)
+		got, n, err := compose.String.Unmarshal(bs)
 		if err != nil || n != len(bs) || got != v {
 			t.Fatalf("Unmarshal(%v) = (%q, %d, %v)", bs, got, n, err)
 		}
-		if n, err = composite.String.Skip(bs); err != nil || n != len(bs) {
+		if n, err = compose.String.Skip(bs); err != nil || n != len(bs) {
 			t.Fatalf("Skip(%v) = (%d, %v)", bs, n, err)
 		}
 	}
 
-	if bs := binco.Encode(composite.String, "hello world"); bs[0] != 11 {
+	if bs := binco.Encode(compose.String, "hello world"); bs[0] != 11 {
 		t.Fatalf("length prefix = %d, want 11", bs[0])
 	}
 
-	if _, _, err := composite.String.Unmarshal([]byte{5, 'a'}); err != binco.ErrTruncated {
+	if _, _, err := compose.String.Unmarshal([]byte{5, 'a'}); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal of a truncated string returned %v", err)
 	}
-	if _, err := composite.String.Skip([]byte{5, 'a'}); err != binco.ErrTruncated {
+	if _, err := compose.String.Skip([]byte{5, 'a'}); err != binco.ErrTruncated {
 		t.Fatalf("Skip of a truncated string returned %v", err)
 	}
-	if _, _, err := composite.NewStringSerializer().Unmarshal(nil); err != binco.ErrTruncated {
+	if _, _, err := compose.NewStringSerializer().Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v", err)
 	}
 }
 
 func TestStringOptions(t *testing.T) {
 
-	serializer := composite.NewStringSerializer(stropts.WithLenSerializer(scalar.Int))
+	serializer := compose.NewStringSerializer(stropts.WithLenSerializer(scalar.Int))
 	bs := binco.Encode(serializer, "abc")
 	if want := append([]byte{3, 0, 0, 0, 0, 0, 0, 0}, 'a', 'b', 'c'); !reflect.DeepEqual(bs, want) {
 		t.Fatalf("Marshal = %v, want %v", bs, want)
@@ -115,7 +115,7 @@ func TestStringOptions(t *testing.T) {
 	}
 
 	wantErr := errors.New("too long")
-	valid := composite.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](
+	valid := compose.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](
 		func(n int) error {
 			if n > 2 {
 				return wantErr
@@ -132,36 +132,36 @@ func TestStringOptions(t *testing.T) {
 
 func TestByteSlice(t *testing.T) {
 	for _, v := range [][]byte{nil, {}, {1}, {1, 2, 3}} {
-		bs := binco.Encode(composite.ByteSlice, v)
-		if len(bs) != composite.ByteSlice.Size(v) {
-			t.Fatalf("Size = %d, Marshal wrote %d", composite.ByteSlice.Size(v), len(bs))
+		bs := binco.Encode(compose.ByteSlice, v)
+		if len(bs) != compose.ByteSlice.Size(v) {
+			t.Fatalf("Size = %d, Marshal wrote %d", compose.ByteSlice.Size(v), len(bs))
 		}
-		got, n, err := composite.ByteSlice.Unmarshal(bs)
+		got, n, err := compose.ByteSlice.Unmarshal(bs)
 		if err != nil || n != len(bs) || !reflect.DeepEqual(got, append([]byte{}, v...)) {
 			t.Fatalf("Unmarshal(%v) = (%v, %d, %v)", bs, got, n, err)
 		}
-		if n, err = composite.ByteSlice.Skip(bs); err != nil || n != len(bs) {
+		if n, err = compose.ByteSlice.Skip(bs); err != nil || n != len(bs) {
 			t.Fatalf("Skip(%v) = (%d, %v)", bs, n, err)
 		}
 	}
-	if _, _, err := composite.ByteSlice.Unmarshal([]byte{3, 1}); err != binco.ErrTruncated {
+	if _, _, err := compose.ByteSlice.Unmarshal([]byte{3, 1}); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal of a truncated slice returned %v", err)
 	}
-	if _, err := composite.ByteSlice.Skip([]byte{3, 1}); err != binco.ErrTruncated {
+	if _, err := compose.ByteSlice.Skip([]byte{3, 1}); err != binco.ErrTruncated {
 		t.Fatalf("Skip of a truncated slice returned %v", err)
 	}
 
-	bs := binco.Encode(composite.ByteSlice, []byte{1, 2, 3})
-	got, _, _ := composite.ByteSlice.Unmarshal(bs)
+	bs := binco.Encode(compose.ByteSlice, []byte{1, 2, 3})
+	got, _, _ := compose.ByteSlice.Unmarshal(bs)
 	bs[1] = 9
 	if got[0] != 1 {
 		t.Fatal("Unmarshal returned a byte slice that shares memory with the payload")
 	}
-	checkPanics(t, func() { composite.MarshalByteSlice([]byte{1, 2, 3}, varnum.PositiveInt, make([]byte, 1)) })
+	checkPanics(t, func() { compose.MarshalByteSlice([]byte{1, 2, 3}, varnum.PositiveInt, make([]byte, 1)) })
 }
 
 func TestPtr(t *testing.T) {
-	serializer := composite.NewPtrSerializer(varnum.Int)
+	serializer := compose.NewPtrSerializer(varnum.Int)
 
 	var nilPtr *int
 	if bs := binco.Encode(serializer, nilPtr); !reflect.DeepEqual(bs, []byte{byte(binco.PtrNil)}) {
@@ -201,7 +201,7 @@ func TestPtr(t *testing.T) {
 }
 
 func TestSlice(t *testing.T) {
-	serializer := composite.NewSliceSerializer(varnum.Int)
+	serializer := compose.NewSliceSerializer(varnum.Int)
 	for _, v := range [][]int{nil, {}, {0}, {1, -1, 300}} {
 		bs := binco.Encode(serializer, v)
 		if len(bs) != serializer.Size(v) {
@@ -217,11 +217,11 @@ func TestSlice(t *testing.T) {
 	}
 
 	wantErr := errors.New("elem")
-	bad := composite.NewSliceSerializer(varnum.Int)
+	bad := compose.NewSliceSerializer(varnum.Int)
 	if _, _, err := bad.Unmarshal([]byte{2, 0xFF}); err == nil {
 		t.Fatal("Unmarshal of a malformed element returned no error")
 	}
-	failing := composite.NewSliceSerializer(failingSerializer{err: wantErr})
+	failing := compose.NewSliceSerializer(failingSerializer{err: wantErr})
 	if _, _, err := failing.Unmarshal([]byte{1, 0}); !errors.Is(err, wantErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, wantErr)
 	}
@@ -229,14 +229,14 @@ func TestSlice(t *testing.T) {
 		t.Fatalf("Skip returned %v, want %v", err, wantErr)
 	}
 
-	rawSerializer := composite.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
+	rawSerializer := compose.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
 	bs := binco.Encode(rawSerializer, []int{7})
 	if len(bs) != 9 || bs[0] != 1 || bs[8] != 14 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 
 	lenErr, elemErr := errors.New("len"), errors.New("elem")
-	valid := composite.NewSliceSerializer(varnum.Int,
+	valid := compose.NewSliceSerializer(varnum.Int,
 		slopts.WithLenValidator[int](binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
@@ -262,7 +262,7 @@ func TestSlice(t *testing.T) {
 }
 
 func TestMap(t *testing.T) {
-	serializer := composite.NewMapSerializer(composite.String, varnum.Int)
+	serializer := compose.NewMapSerializer(compose.String, varnum.Int)
 	for _, v := range []map[string]int{nil, {}, {"a": 1}, {"a": 1, "b": -2}} {
 		bs := binco.Encode(serializer, v)
 		if len(bs) != serializer.Size(v) {
@@ -286,7 +286,7 @@ func TestMap(t *testing.T) {
 	}
 
 	lenErr, keyErr, valErr := errors.New("len"), errors.New("key"), errors.New("value")
-	valid := composite.NewMapSerializer(composite.String, varnum.Int,
+	valid := compose.NewMapSerializer(compose.String, varnum.Int,
 		mapopts.WithLenValidator[string, int](binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
@@ -317,7 +317,7 @@ func TestMap(t *testing.T) {
 		t.Fatalf("value validator returned %v", err)
 	}
 
-	failingKey := composite.NewMapSerializer(failingSerializer{err: keyErr}, varnum.Int)
+	failingKey := compose.NewMapSerializer(failingSerializer{err: keyErr}, varnum.Int)
 	if _, _, err := failingKey.Unmarshal([]byte{1, 0}); !errors.Is(err, keyErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, keyErr)
 	}
@@ -325,7 +325,7 @@ func TestMap(t *testing.T) {
 		t.Fatalf("Skip returned %v, want %v", err, keyErr)
 	}
 
-	rawMap := composite.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenSerializer[int, int](scalar.Int))
+	rawMap := compose.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenSerializer[int, int](scalar.Int))
 	bs := binco.Encode(rawMap, map[int]int{1: 2})
 	if len(bs) < 9 || bs[0] != 1 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -336,23 +336,23 @@ func TestMap(t *testing.T) {
 }
 
 func TestNegativeLength(t *testing.T) {
-	if _, _, err := composite.NewStringSerializer(stropts.WithLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+	if _, _, err := compose.NewStringSerializer(stropts.WithLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("string returned %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := composite.NewByteSliceSerializer(bslopts.WithLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+	if _, _, err := compose.NewByteSliceSerializer(bslopts.WithLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("byte slice returned %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := composite.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+	if _, _, err := compose.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("slice returned %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := composite.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenSerializer[int, int](negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+	if _, _, err := compose.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenSerializer[int, int](negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("map returned %v, want ErrNegativeLength", err)
 	}
 }
 
 func TestValidByteSlice(t *testing.T) {
 	wantErr := errors.New("too long")
-	serializer := composite.NewByteSliceSerializer(bslopts.WithLenValidator(
+	serializer := compose.NewByteSliceSerializer(bslopts.WithLenValidator(
 		binco.ValidatorFn[int](func(n int) error {
 			if n > 2 {
 				return wantErr
@@ -377,14 +377,14 @@ func TestValidByteSlice(t *testing.T) {
 		t.Fatalf("Unmarshal of a truncated slice returned %v", err)
 	}
 
-	neg := composite.NewByteSliceSerializer(bslopts.WithLenSerializer(negativeLenSerializer{}))
+	neg := compose.NewByteSliceSerializer(bslopts.WithLenSerializer(negativeLenSerializer{}))
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
 }
 
 func TestValidStringErrorPaths(t *testing.T) {
-	valid := composite.NewStringSerializer()
+	valid := compose.NewStringSerializer()
 
 	if _, _, err := valid.Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v", err)
@@ -398,7 +398,7 @@ func TestValidStringErrorPaths(t *testing.T) {
 		t.Fatalf("Unmarshal of an empty string = (%q, %d, %v)", got, n, err)
 	}
 
-	neg := composite.NewStringSerializer(stropts.WithLenSerializer(negativeLenSerializer{}))
+	neg := compose.NewStringSerializer(stropts.WithLenSerializer(negativeLenSerializer{}))
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
@@ -408,8 +408,8 @@ func TestValidStringErrorPaths(t *testing.T) {
 }
 
 func TestSliceErrorPaths(t *testing.T) {
-	serializer := composite.NewSliceSerializer(varnum.Int)
-	valid := composite.NewSliceSerializer(varnum.Int)
+	serializer := compose.NewSliceSerializer(varnum.Int)
+	valid := compose.NewSliceSerializer(varnum.Int)
 
 	if _, _, err := serializer.Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v", err)
@@ -421,20 +421,20 @@ func TestSliceErrorPaths(t *testing.T) {
 		t.Fatalf("valid Unmarshal(nil) returned %v", err)
 	}
 
-	neg := composite.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](negativeLenSerializer{}))
+	neg := compose.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](negativeLenSerializer{}))
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v", err)
 	}
 	if _, err := neg.Skip([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Skip returned %v", err)
 	}
-	negValid := composite.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](negativeLenSerializer{}))
+	negValid := compose.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](negativeLenSerializer{}))
 	if _, _, err := negValid.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("valid Unmarshal returned %v", err)
 	}
 
 	wantErr := errors.New("elem")
-	failing := composite.NewSliceSerializer(failingSerializer{err: wantErr})
+	failing := compose.NewSliceSerializer(failingSerializer{err: wantErr})
 	if _, err := failing.Skip([]byte{1, 0}); !errors.Is(err, wantErr) {
 		t.Fatalf("Skip returned %v, want %v", err, wantErr)
 	}
@@ -448,8 +448,8 @@ func TestSliceErrorPaths(t *testing.T) {
 }
 
 func TestMapErrorPaths(t *testing.T) {
-	serializer := composite.NewMapSerializer(composite.String, varnum.Int)
-	valid := composite.NewMapSerializer(composite.String, varnum.Int)
+	serializer := compose.NewMapSerializer(compose.String, varnum.Int)
+	valid := compose.NewMapSerializer(compose.String, varnum.Int)
 
 	if _, _, err := serializer.Unmarshal(nil); err != binco.ErrTruncated {
 		t.Fatalf("Unmarshal(nil) returned %v", err)
@@ -461,7 +461,7 @@ func TestMapErrorPaths(t *testing.T) {
 		t.Fatalf("valid Unmarshal(nil) returned %v", err)
 	}
 
-	neg := composite.NewMapSerializer(composite.String, varnum.Int,
+	neg := compose.NewMapSerializer(compose.String, varnum.Int,
 		mapopts.WithLenSerializer[string, int](negativeLenSerializer{}))
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v", err)
@@ -469,15 +469,15 @@ func TestMapErrorPaths(t *testing.T) {
 	if _, err := neg.Skip([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Skip returned %v", err)
 	}
-	negValid := composite.NewMapSerializer(composite.String, varnum.Int,
+	negValid := compose.NewMapSerializer(compose.String, varnum.Int,
 		mapopts.WithLenSerializer[string, int](negativeLenSerializer{}))
 	if _, _, err := negValid.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("valid Unmarshal returned %v", err)
 	}
 
 	wantErr := errors.New("value")
-	failingValue := composite.NewMapSerializer(composite.String, failingSerializer{err: wantErr})
-	encoded := binco.Encode(composite.NewMapSerializer(composite.String, varnum.Int), map[string]int{"a": 1})
+	failingValue := compose.NewMapSerializer(compose.String, failingSerializer{err: wantErr})
+	encoded := binco.Encode(compose.NewMapSerializer(compose.String, varnum.Int), map[string]int{"a": 1})
 	if _, _, err := failingValue.Unmarshal(encoded); !errors.Is(err, wantErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, wantErr)
 	}
@@ -490,7 +490,7 @@ func TestMapErrorPaths(t *testing.T) {
 		t.Fatalf("valid Unmarshal = (%v, %v)", got, err)
 	}
 
-	failingKeyValid := composite.NewMapSerializer(failingSerializer{err: wantErr}, varnum.Int)
+	failingKeyValid := compose.NewMapSerializer(failingSerializer{err: wantErr}, varnum.Int)
 	if _, _, err := failingKeyValid.Unmarshal(encoded); !errors.Is(err, wantErr) {
 		t.Fatalf("valid Unmarshal returned %v, want %v", err, wantErr)
 	}
@@ -498,7 +498,7 @@ func TestMapErrorPaths(t *testing.T) {
 
 func TestPtrBaseErrors(t *testing.T) {
 	wantErr := errors.New("base")
-	serializer := composite.NewPtrSerializer(failingSerializer{err: wantErr})
+	serializer := compose.NewPtrSerializer(failingSerializer{err: wantErr})
 	v := 5
 	bs := binco.Encode(serializer, &v)
 

@@ -117,10 +117,10 @@ func TestSerializerFnsOf(t *testing.T) {
 		{"byte", tpopts.Options{}, "scalar.Byte"},
 		{"float64", tpopts.Options{}, "scalar.Float64"},
 		{"float32", tpopts.Options{}, "scalar.Float32"},
-		{"bool", tpopts.Options{}, "composite.Bool"},
-		{"string", tpopts.Options{}, "composite.String"},
-		{"[]byte", tpopts.Options{}, "composite.ByteSlice"},
-		{"[]uint8", tpopts.Options{}, "composite.ByteSlice"},
+		{"bool", tpopts.Options{}, "compose.Bool"},
+		{"string", tpopts.Options{}, "compose.String"},
+		{"[]byte", tpopts.Options{}, "compose.ByteSlice"},
+		{"[]uint8", tpopts.Options{}, "compose.ByteSlice"},
 		{"time.Time", tpopts.Options{}, "scalar.TimeUnixUTC"},
 		{"time.Time", tpopts.Options{TimeUnit: tpopts.TimeUnitNano}, "scalar.TimeUnixNano"},
 		{"target.Foo", tpopts.Options{}, "FooBinco"},
@@ -159,7 +159,7 @@ func TestSerializerFnsOf(t *testing.T) {
 	if value, err := notUnsafe.Of("int", tpopts.Options{}, notUnsafe.gopts); err != nil || value != "direct.Int" {
 		t.Fatalf("not-unsafe Of(int) = (%q, %v)", value, err)
 	}
-	if value, err := notUnsafe.Of("string", tpopts.Options{}, notUnsafe.gopts); err != nil || value != "composite.String" {
+	if value, err := notUnsafe.Of("string", tpopts.Options{}, notUnsafe.gopts); err != nil || value != "compose.String" {
 		t.Fatalf("not-unsafe Of(string) = (%q, %v)", value, err)
 	}
 }
@@ -175,7 +175,7 @@ func TestSerializerFnsKeyElem(t *testing.T) {
 	must := mustName(t)
 	f := newTestSerializerFns(t)
 	anon := spec.AnonType{KeyType: "string", ElemType: "int"}
-	if got := must(f.Key(anon, f.gopts)); got != "composite.String" {
+	if got := must(f.Key(anon, f.gopts)); got != "compose.String" {
 		t.Fatalf("Key = %q", got)
 	}
 	if got := must(f.Elem(anon, f.gopts)); got != "varnum.Int" {

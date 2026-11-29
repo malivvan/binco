@@ -1,6 +1,6 @@
 // Package direct encodes and decodes through direct memory access.
 //
-// The codecs here produce the same bytes as scalar and composite, but they hand
+// The codecs here produce the same bytes as scalar and compose, but they hand
 // out strings and byte slices that point into the input buffer instead of
 // copying it. That makes them the fastest option in this module, at one cost: a
 // decoded string or slice is only valid while its buffer is, and must not be

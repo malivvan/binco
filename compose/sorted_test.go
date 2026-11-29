@@ -1,4 +1,4 @@
-package composite_test
+package compose_test
 
 import (
 	"bytes"
@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -15,7 +15,7 @@ import (
 // with an ordinary map codec.
 func TestSortedMapIsDeterministic(t *testing.T) {
 	value := map[int]string{3: "c", 1: "a", 2: "b"}
-	sorted := composite.NewSortedMapSerializer(varnum.Int, composite.String)
+	sorted := compose.NewSortedMapSerializer(varnum.Int, compose.String)
 
 	want := binco.Encode(sorted, value)
 	for range 20 {
@@ -26,7 +26,7 @@ func TestSortedMapIsDeterministic(t *testing.T) {
 	if got := sorted.Size(value); got != len(want) {
 		t.Fatalf("Size = %d, Marshal wrote %d", got, len(want))
 	}
-	decoded, err := binco.Decode(composite.NewMapSerializer(varnum.Int, composite.String), want)
+	decoded, err := binco.Decode(compose.NewMapSerializer(varnum.Int, compose.String), want)
 	if err != nil {
 		t.Fatalf("Decode with the ordinary map codec: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestSortedMapIsDeterministic(t *testing.T) {
 // usual sentinel instead of silently writing a truncated entry.
 func TestSortedMapRejectsShortBuffer(t *testing.T) {
 	value := map[int]int{1: 1, 2: 2}
-	sorted := composite.NewSortedMapSerializer(varnum.Int, varnum.Int)
+	sorted := compose.NewSortedMapSerializer(varnum.Int, varnum.Int)
 	bs := make([]byte, sorted.Size(value)-1)
 
 	defer func() {
@@ -71,7 +71,7 @@ func (shortCodec) Skip(bs []byte) (n int, err error)             { return 2, nil
 // TestSortedMapRejectsInconsistentSize checks that a codec whose Marshal
 // disagrees with its Size is reported rather than corrupting the payload.
 func TestSortedMapRejectsInconsistentSize(t *testing.T) {
-	sorted := composite.NewSortedMapSerializer(varnum.Int, shortCodec{})
+	sorted := compose.NewSortedMapSerializer(varnum.Int, shortCodec{})
 
 	defer func() {
 		err, ok := recover().(error)

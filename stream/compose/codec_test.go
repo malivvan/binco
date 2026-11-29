@@ -1,4 +1,4 @@
-package composite_test
+package compose_test
 
 import (
 	"bytes"
@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	bord "github.com/malivvan/binco/composite"
+	bord "github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/composite"
+	"github.com/malivvan/binco/stream/compose"
 	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
 	mapopts "github.com/malivvan/binco/stream/config/map"
 	slopts "github.com/malivvan/binco/stream/config/slice"
@@ -56,7 +56,7 @@ func (s failingElemSerializer) Skip(r stream.Reader) (n int, err error)         
 
 func TestBool(t *testing.T) {
 	for _, v := range []bool{true, false} {
-		bs := encode(t, composite.Bool, v)
+		bs := encode(t, compose.Bool, v)
 		want := byte(0)
 		if v {
 			want = 1
@@ -65,65 +65,65 @@ func TestBool(t *testing.T) {
 			t.Fatalf("Marshal(%v) = %v", v, bs)
 		}
 
-		got, n, err := composite.Bool.Unmarshal(reader(bs...))
+		got, n, err := compose.Bool.Unmarshal(reader(bs...))
 		if err != nil || n != 1 || got != v {
 			t.Fatalf("Unmarshal(%v) = (%v, %d, %v)", bs, got, n, err)
 		}
 
 		r := bytes.NewReader(append(bs, 0xAA))
-		if n, err = composite.Bool.Skip(stream.NewReader(r)); err != nil || n != 1 || r.Len() != 1 {
+		if n, err = compose.Bool.Skip(stream.NewReader(r)); err != nil || n != 1 || r.Len() != 1 {
 			t.Fatalf("Skip = (%d, %v), remaining %d", n, err, r.Len())
 		}
 	}
 
-	if _, _, err := composite.Bool.Unmarshal(reader(2)); err != binco.ErrWrongFormat {
+	if _, _, err := compose.Bool.Unmarshal(reader(2)); err != binco.ErrWrongFormat {
 		t.Fatalf("Unmarshal(2) returned %v, want ErrWrongFormat", err)
 	}
-	if _, err := composite.SkipBool(reader(2)); err != binco.ErrWrongFormat {
+	if _, err := compose.SkipBool(reader(2)); err != binco.ErrWrongFormat {
 		t.Fatalf("SkipBool(2) returned %v, want ErrWrongFormat", err)
 	}
-	if _, _, err := composite.Bool.Unmarshal(reader()); !errors.Is(err, io.EOF) {
+	if _, _, err := compose.Bool.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream returned %v", err)
 	}
-	if _, err := composite.Bool.Skip(reader()); !errors.Is(err, io.EOF) {
+	if _, err := compose.Bool.Skip(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Skip of an empty stream returned %v", err)
 	}
-	if got := composite.SizeBool(true); got != 1 {
+	if got := compose.SizeBool(true); got != 1 {
 		t.Fatalf("SizeBool = %d", got)
 	}
 }
 
 func TestString(t *testing.T) {
 	for _, v := range []string{"", "a", "hello world", "héllo"} {
-		bs := encode(t, composite.String, v)
+		bs := encode(t, compose.String, v)
 
 		if want := binco.Encode(bord.String, v); !bytes.Equal(bs, want) {
 			t.Fatalf("Marshal(%q) = %v, want %v", v, bs, want)
 		}
 
-		got, n, err := composite.String.Unmarshal(reader(bs...))
+		got, n, err := compose.String.Unmarshal(reader(bs...))
 		if err != nil || n != len(bs) || got != v {
 			t.Fatalf("Unmarshal(%v) = (%q, %d, %v)", bs, got, n, err)
 		}
 
 		r := bytes.NewReader(append(append([]byte{}, bs...), 0xAA))
-		if n, err = composite.String.Skip(stream.NewReader(r)); err != nil || n != len(bs) || r.Len() != 1 {
+		if n, err = compose.String.Skip(stream.NewReader(r)); err != nil || n != len(bs) || r.Len() != 1 {
 			t.Fatalf("Skip(%v) = (%d, %v), remaining %d", bs, n, err, r.Len())
 		}
 	}
 
-	if bs := encode(t, composite.String, "hello world"); bs[0] != 11 {
+	if bs := encode(t, compose.String, "hello world"); bs[0] != 11 {
 		t.Fatalf("length prefix = %d, want 11", bs[0])
 	}
 
-	if _, _, err := composite.String.Unmarshal(reader(5, 'a')); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, _, err := compose.String.Unmarshal(reader(5, 'a')); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("Unmarshal of a truncated string returned %v", err)
 	}
-	if _, err := composite.String.Skip(reader(5, 'a')); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, err := compose.String.Skip(reader(5, 'a')); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("Skip of a truncated string returned %v", err)
 	}
 
-	serializer := composite.NewStringSerializer(stropts.WithLenSerializer(wscalar.Int))
+	serializer := compose.NewStringSerializer(stropts.WithLenSerializer(wscalar.Int))
 	bs := encode(t, serializer, "abc")
 	if len(bs) != 11 || bs[0] != 3 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -133,7 +133,7 @@ func TestString(t *testing.T) {
 	}
 
 	wantErr := errors.New("too long")
-	valid := composite.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](
+	valid := compose.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](
 		func(n int) error {
 			if n > 2 {
 				return wantErr
@@ -150,30 +150,30 @@ func TestString(t *testing.T) {
 
 func TestByteSlice(t *testing.T) {
 	for _, v := range [][]byte{nil, {}, {1}, {1, 2, 3}} {
-		bs := encode(t, composite.ByteSlice, v)
+		bs := encode(t, compose.ByteSlice, v)
 		if want := binco.Encode(bord.ByteSlice, v); !bytes.Equal(bs, want) {
 			t.Fatalf("Marshal(%v) = %v, want %v", v, bs, want)
 		}
 
-		got, n, err := composite.ByteSlice.Unmarshal(reader(bs...))
+		got, n, err := compose.ByteSlice.Unmarshal(reader(bs...))
 		if err != nil || n != len(bs) || !reflect.DeepEqual(got, append([]byte{}, v...)) {
 			t.Fatalf("Unmarshal(%v) = (%v, %d, %v)", bs, got, n, err)
 		}
 
-		if n, err = composite.ByteSlice.Skip(reader(bs...)); err != nil || n != len(bs) {
+		if n, err = compose.ByteSlice.Skip(reader(bs...)); err != nil || n != len(bs) {
 			t.Fatalf("Skip(%v) = (%d, %v)", bs, n, err)
 		}
 	}
 
-	if _, _, err := composite.ByteSlice.Unmarshal(reader(3, 1)); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, _, err := compose.ByteSlice.Unmarshal(reader(3, 1)); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("Unmarshal of a truncated slice returned %v", err)
 	}
-	if _, err := composite.ByteSlice.Skip(reader(3, 1)); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, err := compose.ByteSlice.Skip(reader(3, 1)); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("Skip of a truncated slice returned %v", err)
 	}
 
 	wantErr := errors.New("too long")
-	valid := composite.NewByteSliceSerializer(bslopts.WithLenValidator(binco.ValidatorFn[int](
+	valid := compose.NewByteSliceSerializer(bslopts.WithLenValidator(binco.ValidatorFn[int](
 		func(n int) error {
 			if n > 2 {
 				return wantErr
@@ -189,7 +189,7 @@ func TestByteSlice(t *testing.T) {
 }
 
 func TestPtr(t *testing.T) {
-	serializer := composite.NewPtrSerializer(wvarnum.Int)
+	serializer := compose.NewPtrSerializer(wvarnum.Int)
 
 	var nilPtr *int
 	if bs := encode(t, serializer, nilPtr); !bytes.Equal(bs, []byte{byte(binco.PtrNil)}) {
@@ -231,7 +231,7 @@ func TestPtr(t *testing.T) {
 }
 
 func TestSlice(t *testing.T) {
-	serializer := composite.NewSliceSerializer(wvarnum.Int)
+	serializer := compose.NewSliceSerializer(wvarnum.Int)
 	for _, v := range [][]int{nil, {}, {0}, {1, -1, 300}} {
 		bs := encode(t, serializer, v)
 		if want := binco.Encode(bord.NewSliceSerializer(bvarint.Int), v); !bytes.Equal(bs, want) {
@@ -247,7 +247,7 @@ func TestSlice(t *testing.T) {
 	}
 
 	wantErr := errors.New("elem")
-	failing := composite.NewSliceSerializer(failingElemSerializer{err: wantErr})
+	failing := compose.NewSliceSerializer(failingElemSerializer{err: wantErr})
 	if _, _, err := failing.Unmarshal(reader(1, 0)); !errors.Is(err, wantErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, wantErr)
 	}
@@ -256,7 +256,7 @@ func TestSlice(t *testing.T) {
 	}
 
 	lenErr, elemErr := errors.New("len"), errors.New("elem")
-	valid := composite.NewSliceSerializer(wvarnum.Int,
+	valid := compose.NewSliceSerializer(wvarnum.Int,
 		slopts.WithLenValidator[int](binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
@@ -276,14 +276,14 @@ func TestSlice(t *testing.T) {
 		t.Fatalf("element validator returned %v", err)
 	}
 
-	rawLen := composite.NewSliceSerializer(wvarnum.Int, slopts.WithLenSerializer[int](wscalar.Int))
+	rawLen := compose.NewSliceSerializer(wvarnum.Int, slopts.WithLenSerializer[int](wscalar.Int))
 	if bs := encode(t, rawLen, []int{7}); len(bs) != 9 || bs[0] != 1 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 }
 
 func TestMap(t *testing.T) {
-	serializer := composite.NewMapSerializer(composite.String, wvarnum.Int)
+	serializer := compose.NewMapSerializer(compose.String, wvarnum.Int)
 	for _, v := range []map[string]int{{}, {"a": 1}, {"a": 1, "b": -2}} {
 		bs := encode(t, serializer, v)
 		got, n, err := serializer.Unmarshal(reader(bs...))
@@ -302,20 +302,20 @@ func TestMap(t *testing.T) {
 	}
 
 	keyErr, valErr := errors.New("key"), errors.New("value")
-	failingKey := composite.NewMapSerializer(failingElemSerializer{err: keyErr}, wvarnum.Int)
+	failingKey := compose.NewMapSerializer(failingElemSerializer{err: keyErr}, wvarnum.Int)
 	if _, _, err := failingKey.Unmarshal(reader(1, 0)); !errors.Is(err, keyErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, keyErr)
 	}
 	if _, err := failingKey.Skip(reader(1, 0)); !errors.Is(err, keyErr) {
 		t.Fatalf("Skip returned %v, want %v", err, keyErr)
 	}
-	failingValue := composite.NewMapSerializer(wvarnum.Int, failingElemSerializer{err: valErr})
+	failingValue := compose.NewMapSerializer(wvarnum.Int, failingElemSerializer{err: valErr})
 	if _, _, err := failingValue.Unmarshal(reader(1, 0)); !errors.Is(err, valErr) {
 		t.Fatalf("Unmarshal returned %v, want %v", err, valErr)
 	}
 
 	lenErr := errors.New("len")
-	valid := composite.NewMapSerializer(wvarnum.Int, wvarnum.Int,
+	valid := compose.NewMapSerializer(wvarnum.Int, wvarnum.Int,
 		mapopts.WithLenValidator[int, int](binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
@@ -335,7 +335,7 @@ func TestMap(t *testing.T) {
 			return nil
 		})))
 
-	intMap := composite.NewMapSerializer(wvarnum.Int, wvarnum.Int)
+	intMap := compose.NewMapSerializer(wvarnum.Int, wvarnum.Int)
 	if _, _, err := valid.Unmarshal(reader(encode(t, intMap, map[int]int{1: 1, 2: 2})...)); !errors.Is(err, lenErr) {
 		t.Fatalf("length validator returned %v", err)
 	}
@@ -346,7 +346,7 @@ func TestMap(t *testing.T) {
 		t.Fatalf("value validator returned %v", err)
 	}
 
-	rawLen := composite.NewMapSerializer(wvarnum.Int, wvarnum.Int, mapopts.WithLenSerializer[int, int](wscalar.Int))
+	rawLen := compose.NewMapSerializer(wvarnum.Int, wvarnum.Int, mapopts.WithLenSerializer[int, int](wscalar.Int))
 	if bs := encode(t, rawLen, map[int]int{1: 2}); len(bs) < 9 || bs[0] != 1 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
@@ -358,24 +358,24 @@ func TestNegativeLength(t *testing.T) {
 		fn   func() error
 	}{
 		{"string", func() error {
-			_, _, err := composite.NewStringSerializer(stropts.WithLenSerializer(failingLenSerializer{})).Unmarshal(reader(0))
+			_, _, err := compose.NewStringSerializer(stropts.WithLenSerializer(failingLenSerializer{})).Unmarshal(reader(0))
 			return err
 		}},
 		{"byte slice", func() error {
-			_, _, err := composite.NewByteSliceSerializer(bslopts.WithLenSerializer(failingLenSerializer{})).Unmarshal(reader(0))
+			_, _, err := compose.NewByteSliceSerializer(bslopts.WithLenSerializer(failingLenSerializer{})).Unmarshal(reader(0))
 			return err
 		}},
 		{"slice", func() error {
-			_, _, err := composite.NewSliceSerializer(wvarnum.Int, slopts.WithLenSerializer[int](failingLenSerializer{})).Unmarshal(reader(0))
+			_, _, err := compose.NewSliceSerializer(wvarnum.Int, slopts.WithLenSerializer[int](failingLenSerializer{})).Unmarshal(reader(0))
 			return err
 		}},
 		{"map", func() error {
-			_, _, err := composite.NewMapSerializer(wvarnum.Int, wvarnum.Int,
+			_, _, err := compose.NewMapSerializer(wvarnum.Int, wvarnum.Int,
 				mapopts.WithLenSerializer[int, int](failingLenSerializer{})).Unmarshal(reader(0))
 			return err
 		}},
 		{"skip string", func() error {
-			_, err := composite.NewStringSerializer(stropts.WithLenSerializer(failingLenSerializer{})).Skip(reader(0))
+			_, err := compose.NewStringSerializer(stropts.WithLenSerializer(failingLenSerializer{})).Skip(reader(0))
 			return err
 		}},
 	}
@@ -401,23 +401,23 @@ func TestWriterErrors(t *testing.T) {
 		name string
 		fn   func(w stream.Writer) error
 	}{
-		{"bool", func(w stream.Writer) error { _, err := composite.Bool.Marshal(true, w); return err }},
-		{"string", func(w stream.Writer) error { _, err := composite.String.Marshal("abc", w); return err }},
+		{"bool", func(w stream.Writer) error { _, err := compose.Bool.Marshal(true, w); return err }},
+		{"string", func(w stream.Writer) error { _, err := compose.String.Marshal("abc", w); return err }},
 		{"byte slice", func(w stream.Writer) error {
-			_, err := composite.ByteSlice.Marshal([]byte{1, 2}, w)
+			_, err := compose.ByteSlice.Marshal([]byte{1, 2}, w)
 			return err
 		}},
 		{"ptr", func(w stream.Writer) error {
 			v := 5
-			_, err := composite.NewPtrSerializer(wvarnum.Int).Marshal(&v, w)
+			_, err := compose.NewPtrSerializer(wvarnum.Int).Marshal(&v, w)
 			return err
 		}},
 		{"slice", func(w stream.Writer) error {
-			_, err := composite.NewSliceSerializer(wvarnum.Int).Marshal([]int{1}, w)
+			_, err := compose.NewSliceSerializer(wvarnum.Int).Marshal([]int{1}, w)
 			return err
 		}},
 		{"map", func(w stream.Writer) error {
-			_, err := composite.NewMapSerializer(wvarnum.Int, wvarnum.Int).Marshal(map[int]int{1: 2}, w)
+			_, err := compose.NewMapSerializer(wvarnum.Int, wvarnum.Int).Marshal(map[int]int{1: 2}, w)
 			return err
 		}},
 	}

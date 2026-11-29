@@ -1,4 +1,4 @@
-package composite
+package compose
 
 import (
 	"github.com/malivvan/binco"

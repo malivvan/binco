@@ -5,7 +5,7 @@
 // nothing while encoding. The same format is available over byte streams in the
 // subpackage stream, is generated for user types by subpackage emitter, and supports
 // shared pointers, type identifiers and validation through the ptrmap, typeid
-// and composite packages.
+// and compose packages.
 //
 // This package holds the pieces every codec shares: the Serializer and
 // Marshaller interfaces, the Encode and Decode helpers, the error values, the

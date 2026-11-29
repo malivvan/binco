@@ -1,6 +1,6 @@
 //go:build fuzz
 
-package composite_test
+package compose_test
 
 import (
 	"fmt"
@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	bslopts "github.com/malivvan/binco/config/byte_slice"
 	mapopts "github.com/malivvan/binco/config/map"
 	slopts "github.com/malivvan/binco/config/slice"
@@ -33,11 +33,11 @@ func TestMain(m *testing.M) {
 }
 
 var (
-	fuzzString    binco.Serializer[string]      = composite.NewStringSerializer(stropts.WithLenValidator(lengthLimit()))
-	fuzzByteSlice binco.Serializer[[]byte]      = composite.NewByteSliceSerializer(bslopts.WithLenValidator(lengthLimit()))
-	fuzzSlice     binco.Serializer[[]int]       = composite.NewSliceSerializer(varnum.Int, slopts.WithLenValidator[int](lengthLimit()))
-	fuzzMap       binco.Serializer[map[int]int] = composite.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenValidator[int, int](lengthLimit()))
-	fuzzPtr       binco.Serializer[*int]        = composite.NewPtrSerializer(varnum.Int)
+	fuzzString    binco.Serializer[string]      = compose.NewStringSerializer(stropts.WithLenValidator(lengthLimit()))
+	fuzzByteSlice binco.Serializer[[]byte]      = compose.NewByteSliceSerializer(bslopts.WithLenValidator(lengthLimit()))
+	fuzzSlice     binco.Serializer[[]int]       = compose.NewSliceSerializer(varnum.Int, slopts.WithLenValidator[int](lengthLimit()))
+	fuzzMap       binco.Serializer[map[int]int] = compose.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenValidator[int, int](lengthLimit()))
+	fuzzPtr       binco.Serializer[*int]        = compose.NewPtrSerializer(varnum.Int)
 )
 
 func lengthLimit() binco.Validator[int] {

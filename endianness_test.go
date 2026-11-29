@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/internal/fixedwidth"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/stream"
-	wcomposite "github.com/malivvan/binco/stream/composite"
+	wcompose "github.com/malivvan/binco/stream/compose"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	"github.com/malivvan/binco/varnum"
 )
@@ -68,13 +68,13 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 		want = append(want, littleEndianInt32(v)...)
 	}
 
-	if got := binco.Encode(composite.NewSliceSerializer[int32](scalar.Int32), values); !bytes.Equal(got, want) {
+	if got := binco.Encode(compose.NewSliceSerializer[int32](scalar.Int32), values); !bytes.Equal(got, want) {
 		t.Fatalf("buffer slice = %v, want %v", got, want)
 	}
 
 	var buf [64]byte
 	w := stream.NewSliceWriter(buf[:])
-	n, err := wcomposite.NewSliceSerializer[int32](wscalar.Int32).Marshal(values, w)
+	n, err := wcompose.NewSliceSerializer[int32](wscalar.Int32).Marshal(values, w)
 	if err != nil {
 		t.Fatalf("stream Marshal: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 		t.Fatalf("stream slice = %v, want %v", got, want)
 	}
 
-	back, err := binco.Decode(composite.NewSliceSerializer[int32](scalar.Int32), want)
+	back, err := binco.Decode(compose.NewSliceSerializer[int32](scalar.Int32), want)
 	if err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
@@ -95,11 +95,11 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 
 // TestEmptySliceUsesTheSameBytesOnBothPaths checks the zero-length shortcut.
 func TestEmptySliceUsesTheSameBytesOnBothPaths(t *testing.T) {
-	got := binco.Encode(composite.NewSliceSerializer[int32](scalar.Int32), []int32{})
+	got := binco.Encode(compose.NewSliceSerializer[int32](scalar.Int32), []int32{})
 	if !bytes.Equal(got, []byte{0}) {
 		t.Fatalf("empty slice = %v, want [0]", got)
 	}
-	back, err := binco.Decode(composite.NewSliceSerializer[int32](scalar.Int32), got)
+	back, err := binco.Decode(compose.NewSliceSerializer[int32](scalar.Int32), got)
 	if err != nil || back == nil || len(back) != 0 {
 		t.Fatalf("empty slice round trip = (%v, %v), want an empty non-nil slice", back, err)
 	}

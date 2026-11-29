@@ -6,7 +6,7 @@ import (
 	unsafe_mod "unsafe"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	arropts "github.com/malivvan/binco/config/array"
 	"github.com/malivvan/binco/varnum"
 )
@@ -71,7 +71,7 @@ type arrayView[T, V any] struct {
 
 func (s arrayView[T, V]) Marshal(v T, bs []byte) (n int) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
-	return composite.MarshalSlice(sl, s.elemSerializer, s.lenSerializer, bs)
+	return compose.MarshalSlice(sl, s.elemSerializer, s.lenSerializer, bs)
 }
 
 // Unmarshal checks the decoded length before it decodes or allocates anything,
@@ -117,7 +117,7 @@ func (s arrayView[T, V]) Unmarshal(bs []byte) (v T, n int, err error) {
 
 func (s arrayView[T, V]) Size(v T) (size int) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
-	return composite.SizeSlice(sl, s.elemSerializer, s.lenSerializer)
+	return compose.SizeSlice(sl, s.elemSerializer, s.lenSerializer)
 }
 
 // Skip advances over an encoded array.

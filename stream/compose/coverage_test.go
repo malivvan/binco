@@ -1,4 +1,4 @@
-package composite_test
+package compose_test
 
 import (
 	"bytes"
@@ -9,7 +9,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	wcomposite "github.com/malivvan/binco/stream/composite"
+	wcompose "github.com/malivvan/binco/stream/compose"
 	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
 	mapopts "github.com/malivvan/binco/stream/config/map"
 	slopts "github.com/malivvan/binco/stream/config/slice"
@@ -54,19 +54,19 @@ func (w *oneByteWriter) WriteString(s string) (int, error) { return w.Write([]by
 // streaming string and byte slice codecs.
 func TestBlobDecoderErrors(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checkedText := wcomposite.NewStringSerializer(stropts.WithLenValidator(never))
-	checkedBlob := wcomposite.NewByteSliceSerializer(bslopts.WithLenValidator(never))
+	checkedText := wcompose.NewStringSerializer(stropts.WithLenValidator(never))
+	checkedBlob := wcompose.NewByteSliceSerializer(bslopts.WithLenValidator(never))
 
 	// An empty stream fails at the length.
 	for _, tc := range []struct {
 		name string
 		call func() error
 	}{
-		{"String", func() error { _, _, err := wcomposite.String.Unmarshal(reader()); return err }},
-		{"ByteSlice", func() error { _, _, err := wcomposite.ByteSlice.Unmarshal(reader()); return err }},
+		{"String", func() error { _, _, err := wcompose.String.Unmarshal(reader()); return err }},
+		{"ByteSlice", func() error { _, _, err := wcompose.ByteSlice.Unmarshal(reader()); return err }},
 		{"checked text", func() error { _, _, err := checkedText.Unmarshal(reader()); return err }},
 		{"checked blob", func() error { _, _, err := checkedBlob.Unmarshal(reader()); return err }},
-		{"ByteSlice.Skip", func() error { _, err := wcomposite.ByteSlice.Skip(reader()); return err }},
+		{"ByteSlice.Skip", func() error { _, err := wcompose.ByteSlice.Skip(reader()); return err }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := tc.call(); !errors.Is(err, io.EOF) {
@@ -80,11 +80,11 @@ func TestBlobDecoderErrors(t *testing.T) {
 		name string
 		call func() error
 	}{
-		{"String", func() error { _, _, err := wcomposite.String.Unmarshal(reader(5)); return err }},
-		{"ByteSlice", func() error { _, _, err := wcomposite.ByteSlice.Unmarshal(reader(5)); return err }},
+		{"String", func() error { _, _, err := wcompose.String.Unmarshal(reader(5)); return err }},
+		{"ByteSlice", func() error { _, _, err := wcompose.ByteSlice.Unmarshal(reader(5)); return err }},
 		{"checked text", func() error { _, _, err := checkedText.Unmarshal(reader(5)); return err }},
 		{"checked blob", func() error { _, _, err := checkedBlob.Unmarshal(reader(5)); return err }},
-		{"ByteSlice.Skip", func() error { _, err := wcomposite.ByteSlice.Skip(reader(5)); return err }},
+		{"ByteSlice.Skip", func() error { _, err := wcompose.ByteSlice.Skip(reader(5)); return err }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := tc.call(); !errors.Is(err, io.ErrUnexpectedEOF) {
@@ -94,12 +94,12 @@ func TestBlobDecoderErrors(t *testing.T) {
 	}
 
 	// A signed length codec lets a negative length through to the codec.
-	negativeText := wcomposite.NewStringSerializer(stropts.WithLenSerializer(wvarnum.Int),
+	negativeText := wcompose.NewStringSerializer(stropts.WithLenSerializer(wvarnum.Int),
 		stropts.WithLenValidator(never))
 	if _, _, err := negativeText.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("text with a negative length = %v, want ErrNegativeLength", err)
 	}
-	negativeBlob := wcomposite.NewByteSliceSerializer(bslopts.WithLenSerializer(wvarnum.Int),
+	negativeBlob := wcompose.NewByteSliceSerializer(bslopts.WithLenSerializer(wvarnum.Int),
 		bslopts.WithLenValidator(never))
 	if _, _, err := negativeBlob.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("blob with a negative length = %v, want ErrNegativeLength", err)
@@ -133,7 +133,7 @@ func (c *streamChainCodec) Skip(r stream.Reader) (n int, err error) { return c.p
 // four methods, and that hitting it does not poison the serializer.
 func TestPointerDepthIsBoundedInEveryStreamMethod(t *testing.T) {
 	c := &streamChainCodec{}
-	c.ptr = wcomposite.NewPtrSerializer[streamChain](c)
+	c.ptr = wcompose.NewPtrSerializer[streamChain](c)
 	depth := binco.MaxPointerDepth + 2
 
 	root := &streamChain{}
@@ -183,13 +183,13 @@ func TestPointerCodecPropagatesBaseErrors(t *testing.T) {
 	value := 1
 
 	// failingCodec fails to write the pointed-to value.
-	marshalling := wcomposite.NewPtrSerializer(failingCodec{err: boom})
+	marshalling := wcompose.NewPtrSerializer(failingCodec{err: boom})
 	if _, err := marshalling.Marshal(&value, &bytes.Buffer{}); !errors.Is(err, boom) {
 		t.Fatalf("Marshal = %v, want %v", err, boom)
 	}
 
 	// failingElemSerializer fails to read and to skip the pointed-to value.
-	reading := wcomposite.NewPtrSerializer(failingElemSerializer{err: boom})
+	reading := wcompose.NewPtrSerializer(failingElemSerializer{err: boom})
 	if _, _, err := reading.Unmarshal(reader(byte(binco.PtrNotNil))); !errors.Is(err, boom) {
 		t.Fatalf("Unmarshal = %v, want %v", err, boom)
 	}
@@ -206,7 +206,7 @@ func TestPointerCodecPropagatesBaseErrors(t *testing.T) {
 // TestSortedMapStream covers the streaming sorted map in every method.
 func TestSortedMapStream(t *testing.T) {
 	value := map[int]string{1: "a", 2: "b"}
-	sorted := wcomposite.NewSortedMapSerializer(wvarnum.Int, wcomposite.String)
+	sorted := wcompose.NewSortedMapSerializer(wvarnum.Int, wcompose.String)
 
 	var buf bytes.Buffer
 	n, err := sorted.Marshal(value, &buf)
@@ -228,7 +228,7 @@ func TestSortedMapStream(t *testing.T) {
 // TestMapStopsWhenNothingIsConsumed checks the zero-progress shortcut in the map
 // decoder and skipper.
 func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
-	m := wcomposite.NewMapSerializer[struct{}, struct{}](zeroStream{}, zeroStream{})
+	m := wcompose.NewMapSerializer[struct{}, struct{}](zeroStream{}, zeroStream{})
 	v, n, err := m.Unmarshal(reader(3))
 	if err != nil || len(v) != 1 || n != 1 {
 		t.Fatalf("Unmarshal = (%v, %d, %v), want one pair", v, n, err)
@@ -242,13 +242,13 @@ func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
 // the value-skip error path.
 func TestMapLengthAndValueErrors(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checked := wcomposite.NewMapSerializer(wvarnum.Int, wvarnum.Int,
+	checked := wcompose.NewMapSerializer(wvarnum.Int, wvarnum.Int,
 		mapopts.WithLenValidator[int, int](never))
 	if _, _, err := checked.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty stream = %v, want io.EOF", err)
 	}
 
-	negative := wcomposite.NewMapSerializer(wvarnum.Int, wvarnum.Int,
+	negative := wcompose.NewMapSerializer(wvarnum.Int, wvarnum.Int,
 		mapopts.WithLenSerializer[int, int](wvarnum.Int),
 		mapopts.WithLenValidator[int, int](never))
 	if _, _, err := negative.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
@@ -257,7 +257,7 @@ func TestMapLengthAndValueErrors(t *testing.T) {
 
 	// A map whose value serializer fails to skip reports the error.
 	boom := errors.New("boom")
-	badValue := wcomposite.NewMapSerializer(wvarnum.Int, failingElemSerializer{err: boom})
+	badValue := wcompose.NewMapSerializer(wvarnum.Int, failingElemSerializer{err: boom})
 	if _, err := badValue.Skip(reader(1, 0, 0)); !errors.Is(err, boom) {
 		t.Fatalf("Skip with a failing value = %v, want %v", err, boom)
 	}
@@ -267,7 +267,7 @@ func TestMapLengthAndValueErrors(t *testing.T) {
 // every error return.
 func TestSliceStreamBranches(t *testing.T) {
 	boom := errors.New("boom")
-	fixed := wcomposite.NewSliceSerializer(scalar.Int32)
+	fixed := wcompose.NewSliceSerializer(scalar.Int32)
 
 	var buf bytes.Buffer
 	if n, err := fixed.Marshal([]int32{1, 2}, &buf); err != nil || n != buf.Len() {
@@ -285,7 +285,7 @@ func TestSliceStreamBranches(t *testing.T) {
 
 	// An empty fixed-width slice writes only its length.
 	var empty bytes.Buffer
-	if _, err := wcomposite.MarshalSlice([]int32{}, scalar.Int32, wvarnum.PositiveInt, &empty); err != nil {
+	if _, err := wcompose.MarshalSlice([]int32{}, scalar.Int32, wvarnum.PositiveInt, &empty); err != nil {
 		t.Fatalf("MarshalSlice of an empty slice: %v", err)
 	}
 	if v, _, err := fixed.Unmarshal(reader(0)); err != nil || len(v) != 0 {
@@ -310,16 +310,16 @@ func TestSliceStreamBranches(t *testing.T) {
 		hugeLen = 1 << 29
 	}
 	huge := binco.Encode(bvarnum.PositiveInt, int(hugeLen))
-	if _, _, err := wcomposite.NewSliceSerializer(scalar.Int64).Unmarshal(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, _, err := wcompose.NewSliceSerializer(scalar.Int64).Unmarshal(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Unmarshal of a huge fixed length = %v, want ErrTooLargeLength", err)
 	}
-	if _, err := wcomposite.NewSliceSerializer(scalar.Int64).Skip(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, err := wcompose.NewSliceSerializer(scalar.Int64).Skip(bytes.NewReader(huge)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Skip of a huge fixed length = %v, want ErrTooLargeLength", err)
 	}
 
 	// Zero-size elements fill without looping, are capped, and exercise the
 	// allocation hint.
-	zero := wcomposite.NewSliceSerializer(zeroStream{})
+	zero := wcompose.NewSliceSerializer(zeroStream{})
 	if v, _, err := zero.Unmarshal(reader(3)); err != nil || len(v) != 3 {
 		t.Fatalf("zero-size Unmarshal = (%v, %v)", v, err)
 	}
@@ -338,7 +338,7 @@ func TestSliceStreamBranches(t *testing.T) {
 	}
 
 	// A signed length codec reaches the negative-length checks.
-	negative := wcomposite.NewSliceSerializer(wvarnum.Int, slopts.WithLenSerializer[int](wvarnum.Int))
+	negative := wcompose.NewSliceSerializer(wvarnum.Int, slopts.WithLenSerializer[int](wvarnum.Int))
 	if _, _, err := negative.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -353,7 +353,7 @@ func TestSliceStreamBranches(t *testing.T) {
 	}
 
 	// Element errors surface from Unmarshal and Skip.
-	badElem := wcomposite.NewSliceSerializer(failingElemSerializer{err: boom})
+	badElem := wcompose.NewSliceSerializer(failingElemSerializer{err: boom})
 	if _, _, err := badElem.Unmarshal(reader(1)); !errors.Is(err, boom) {
 		t.Fatalf("Unmarshal with a failing element = %v, want %v", err, boom)
 	}
@@ -362,7 +362,7 @@ func TestSliceStreamBranches(t *testing.T) {
 	}
 
 	// A writer that fails after the length byte reaches the fixed-width write.
-	if _, err := wcomposite.MarshalSlice([]int32{1}, scalar.Int32, wvarnum.PositiveInt,
+	if _, err := wcompose.MarshalSlice([]int32{1}, scalar.Int32, wvarnum.PositiveInt,
 		&oneByteWriter{err: boom}); !errors.Is(err, boom) {
 		t.Fatalf("MarshalSlice with a failing writer = %v, want %v", err, boom)
 	}
@@ -375,38 +375,38 @@ func TestUnmarshalValidSliceStream(t *testing.T) {
 	reject := binco.ValidatorFn[int](func(int) error { return binco.ErrWrongFormat })
 
 	// A clean decode.
-	v, _, err := wcomposite.UnmarshalValidSlice[int](wvarnum.Int, wvarnum.PositiveInt, nil, nil, reader(1, 2))
+	v, _, err := wcompose.UnmarshalValidSlice[int](wvarnum.Int, wvarnum.PositiveInt, nil, nil, reader(1, 2))
 	if err != nil || len(v) != 1 || v[0] != 1 {
 		t.Fatalf("valid decode = (%v, %v)", v, err)
 	}
 	// A fixed-width element takes the bulk path when no element validator is set.
-	if v, _, err := wcomposite.UnmarshalValidSlice[int32](scalar.Int32, wvarnum.PositiveInt, nil, nil,
+	if v, _, err := wcompose.UnmarshalValidSlice[int32](scalar.Int32, wvarnum.PositiveInt, nil, nil,
 		bytes.NewReader([]byte{1, 4, 0, 0, 0})); err != nil || len(v) != 1 || v[0] != 4 {
 		t.Fatalf("fixed decode = (%v, %v)", v, err)
 	}
-	if _, _, err := wcomposite.UnmarshalValidSlice[int](wvarnum.Int, wvarnum.PositiveInt, reject, nil, reader(1, 2)); !errors.Is(err, binco.ErrWrongFormat) {
+	if _, _, err := wcompose.UnmarshalValidSlice[int](wvarnum.Int, wvarnum.PositiveInt, reject, nil, reader(1, 2)); !errors.Is(err, binco.ErrWrongFormat) {
 		t.Fatalf("length validator = %v, want ErrWrongFormat", err)
 	}
-	if _, _, err := wcomposite.UnmarshalValidSlice[int](wvarnum.Int, wvarnum.PositiveInt, nil, reject, reader(1, 2)); !errors.Is(err, binco.ErrWrongFormat) {
+	if _, _, err := wcompose.UnmarshalValidSlice[int](wvarnum.Int, wvarnum.PositiveInt, nil, reject, reader(1, 2)); !errors.Is(err, binco.ErrWrongFormat) {
 		t.Fatalf("element validator = %v, want ErrWrongFormat", err)
 	}
-	if _, _, err := wcomposite.UnmarshalValidSlice[int](failingElemSerializer{err: boom}, wvarnum.PositiveInt, nil, nil, reader(1)); !errors.Is(err, boom) {
+	if _, _, err := wcompose.UnmarshalValidSlice[int](failingElemSerializer{err: boom}, wvarnum.PositiveInt, nil, nil, reader(1)); !errors.Is(err, boom) {
 		t.Fatalf("element decoder = %v, want %v", err, boom)
 	}
-	if _, _, err := wcomposite.UnmarshalValidSlice[int](wvarnum.Int, wvarnum.Int, nil, nil, reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
+	if _, _, err := wcompose.UnmarshalValidSlice[int](wvarnum.Int, wvarnum.Int, nil, nil, reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative length = %v, want ErrNegativeLength", err)
 	}
-	if _, _, err := wcomposite.UnmarshalValidSlice[int](wvarnum.Int, wvarnum.PositiveInt, nil, nil, reader()); !errors.Is(err, io.EOF) {
+	if _, _, err := wcompose.UnmarshalValidSlice[int](wvarnum.Int, wvarnum.PositiveInt, nil, nil, reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("empty stream = %v, want io.EOF", err)
 	}
 
 	zeroBytes := binco.Encode(bvarnum.PositiveInt, 3)
-	if v, _, err := wcomposite.UnmarshalValidSlice[struct{}](zeroStream{}, wvarnum.PositiveInt, nil, nil,
+	if v, _, err := wcompose.UnmarshalValidSlice[struct{}](zeroStream{}, wvarnum.PositiveInt, nil, nil,
 		bytes.NewReader(zeroBytes)); err != nil || len(v) != 3 {
 		t.Fatalf("zero-size elements = (%v, %v)", v, err)
 	}
 	capped := binco.Encode(bvarnum.PositiveInt, binco.MaxZeroSizeElements+1)
-	if _, _, err := wcomposite.UnmarshalValidSlice[struct{}](zeroStream{}, wvarnum.PositiveInt, nil, nil,
+	if _, _, err := wcompose.UnmarshalValidSlice[struct{}](zeroStream{}, wvarnum.PositiveInt, nil, nil,
 		bytes.NewReader(capped)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("zero-size elements above the cap = %v, want ErrTooLargeLength", err)
 	}
@@ -452,20 +452,20 @@ func TestSortedMapWriteErrors(t *testing.T) {
 	value := map[int]string{1: "a"}
 
 	// A failing key codec is reported instead of writing a shifted payload.
-	badKey := wcomposite.NewSortedMapSerializer(failingCodec{err: boom}, wcomposite.String)
+	badKey := wcompose.NewSortedMapSerializer(failingCodec{err: boom}, wcompose.String)
 	if _, err := badKey.Marshal(value, &bytes.Buffer{}); !errors.Is(err, boom) {
 		t.Fatalf("failing key codec = %v, want %v", err, boom)
 	}
 
 	// A failing length codec is reported by the first write.
-	badLen := wcomposite.NewSortedMapSerializer(wvarnum.Int, wcomposite.String,
+	badLen := wcompose.NewSortedMapSerializer(wvarnum.Int, wcompose.String,
 		mapopts.WithLenSerializer[int, string](failingLenStream{err: boom}))
 	if _, err := badLen.Marshal(value, &bytes.Buffer{}); !errors.Is(err, boom) {
 		t.Fatalf("failing length codec = %v, want %v", err, boom)
 	}
 
 	// The length byte is followed by the key, then the value.
-	sorted := wcomposite.NewSortedMapSerializer(wvarnum.Int, wcomposite.String)
+	sorted := wcompose.NewSortedMapSerializer(wvarnum.Int, wcompose.String)
 	if _, err := sorted.Marshal(value, &failAfterWriter{limit: 1, err: boom}); !errors.Is(err, boom) {
 		t.Fatalf("failing key write = %v, want %v", err, boom)
 	}
@@ -476,7 +476,7 @@ func TestSortedMapWriteErrors(t *testing.T) {
 
 // TestMapSkipNegativeLength checks the skipper's negative-length rule.
 func TestMapSkipNegativeLength(t *testing.T) {
-	m := wcomposite.NewMapSerializer(wvarnum.Int, wvarnum.Int,
+	m := wcompose.NewMapSerializer(wvarnum.Int, wvarnum.Int,
 		mapopts.WithLenSerializer[int, int](wvarnum.Int))
 	if _, err := m.Skip(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Skip of a negative length = %v, want ErrNegativeLength", err)

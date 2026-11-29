@@ -7,7 +7,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/composite"
+	"github.com/malivvan/binco/stream/compose"
 	arropts "github.com/malivvan/binco/stream/config/array"
 	"github.com/malivvan/binco/stream/varnum"
 )
@@ -67,7 +67,7 @@ type arrayView[T, V any] struct {
 
 func (s arrayView[T, V]) Marshal(v T, w stream.Writer) (n int, err error) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
-	return composite.MarshalSlice(sl, s.elemSerializer, s.lenSerializer, w)
+	return compose.MarshalSlice(sl, s.elemSerializer, s.lenSerializer, w)
 }
 
 // Unmarshal checks the decoded length before it decodes anything, and fills the
@@ -113,7 +113,7 @@ func (s arrayView[T, V]) Unmarshal(r stream.Reader) (v T, n int, err error) {
 
 func (s arrayView[T, V]) Size(v T) (size int) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
-	return composite.SizeSlice(sl, s.elemSerializer, s.lenSerializer)
+	return compose.SizeSlice(sl, s.elemSerializer, s.lenSerializer)
 }
 
 // Skip advances over an encoded array.

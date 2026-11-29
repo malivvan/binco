@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/scalar"
 )
 
@@ -39,7 +39,7 @@ func (s boolView) Size(_ bool) (size int) {
 }
 
 func (s boolView) Skip(bs []byte) (n int, err error) {
-	return composite.SkipBool(bs)
+	return compose.SkipBool(bs)
 }
 
 // Byte serializes a byte.

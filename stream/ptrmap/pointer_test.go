@@ -8,7 +8,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/composite"
+	"github.com/malivvan/binco/stream/compose"
 	wptrmap "github.com/malivvan/binco/stream/ptrmap"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
 )
@@ -37,7 +37,7 @@ func TestPointerMapping(t *testing.T) {
 
 	var ptrCodec = wptrmap.NewPtrSerializer(ptrMap, revPtrMap, wvarnum.Int)
 
-	var listSerializer = wptrmap.Wrap(ptrMap, revPtrMap, composite.NewSliceSerializer(ptrCodec))
+	var listSerializer = wptrmap.Wrap(ptrMap, revPtrMap, compose.NewSliceSerializer(ptrCodec))
 
 	a, b := 10, 20
 	v := []*int{&a, &a, &b}

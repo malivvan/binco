@@ -35,6 +35,11 @@ from it.
 
 ### Changed
 
+- The container package moved from `composite` to `compose` (the
+  `emitter.ComposePkg` rule): import `github.com/malivvan/binco/compose` for
+  `compose.String`, `compose.ByteSlice`, the slices, maps and pointers. The
+  streaming flavour is `stream/compose` and its customary alias in hand-written
+  code is `wcompose`.
 - The zero-copy package moved from `zerocopy` to `direct` (the
   `emitter.DirectPkg` rule): import `github.com/malivvan/binco/direct` for
   `direct.String`, `direct.ByteSlice`, the array codec and the fast scalars.

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/ptrmap"
 	"github.com/malivvan/binco/varnum"
 )
@@ -17,7 +17,7 @@ func TestTypeConfusionIsRejected(t *testing.T) {
 	revPtrMap := binco.NewReversePtrMap()
 
 	intSerializer := ptrmap.NewPtrSerializer(ptrMap, revPtrMap, varnum.Int)
-	stringSerializer := ptrmap.NewPtrSerializer(ptrMap, revPtrMap, composite.String)
+	stringSerializer := ptrmap.NewPtrSerializer(ptrMap, revPtrMap, compose.String)
 
 	// Define identifier 0 as an *int.
 	v, _, err := intSerializer.Unmarshal([]byte{byte(binco.PtrMapping), 0, 10})
@@ -81,7 +81,7 @@ func TestSameAddressDifferentTypes(t *testing.T) {
 // died. The node type and its serializer come from pointer_test.go.
 func TestPlainPointerDepthIsBounded(t *testing.T) {
 	ns := &nodeSerializer{}
-	ns.next = composite.NewPtrSerializer[node](ns)
+	ns.next = compose.NewPtrSerializer[node](ns)
 
 	// Each node costs one PtrNotNil byte and one value byte.
 	deep := make([]byte, 2*(binco.MaxPointerDepth+2))

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	arropts "github.com/malivvan/binco/config/array"
 	bsopts "github.com/malivvan/binco/config/byte_slice"
 	stropts "github.com/malivvan/binco/config/string"
@@ -28,7 +28,7 @@ func TestParityWithRaw(t *testing.T) {
 		}
 	}
 
-	check("bool", binco.Encode(direct.Bool, true), binco.Encode(composite.Bool, true))
+	check("bool", binco.Encode(direct.Bool, true), binco.Encode(compose.Bool, true))
 	check("byte", binco.Encode(direct.Byte, 255), binco.Encode(scalar.Byte, 255))
 	check("uint8", binco.Encode(direct.Uint8, 200), binco.Encode(scalar.Uint8, 200))
 	check("uint16", binco.Encode(direct.Uint16, math.MaxUint16), binco.Encode(scalar.Uint16, math.MaxUint16))
@@ -42,8 +42,8 @@ func TestParityWithRaw(t *testing.T) {
 	check("int", binco.Encode(direct.Int, -7), binco.Encode(scalar.Int, -7))
 	check("float64", binco.Encode(direct.Float64, 1.5), binco.Encode(scalar.Float64, 1.5))
 	check("float32", binco.Encode(direct.Float32, 1.5), binco.Encode(scalar.Float32, 1.5))
-	check("string", binco.Encode(direct.String, "hello"), binco.Encode(composite.String, "hello"))
-	check("byte slice", binco.Encode(direct.ByteSlice, []byte{1, 2}), binco.Encode(composite.ByteSlice, []byte{1, 2}))
+	check("string", binco.Encode(direct.String, "hello"), binco.Encode(compose.String, "hello"))
+	check("byte slice", binco.Encode(direct.ByteSlice, []byte{1, 2}), binco.Encode(compose.ByteSlice, []byte{1, 2}))
 
 	for _, tc := range []struct {
 		name string
@@ -128,7 +128,7 @@ func TestArray(t *testing.T) {
 		t.Fatalf("Skip = (%d, %v)", n, err)
 	}
 
-	sliceSerializer := composite.NewSliceSerializer(varnum.Int)
+	sliceSerializer := compose.NewSliceSerializer(varnum.Int)
 	short := binco.Encode(sliceSerializer, []int{1, 2})
 	if _, _, err = serializer.Unmarshal(short); err != binco.ErrWrongLength {
 		t.Fatalf("Unmarshal of a shorter array returned %v, want ErrWrongLength", err)
@@ -239,7 +239,7 @@ func TestStringSerializers(t *testing.T) {
 
 	for _, v := range []string{"", "a", "hello world", "héllo"} {
 		bs := binco.Encode(direct.String, v)
-		if want := binco.Encode(composite.String, v); !bytes.Equal(bs, want) {
+		if want := binco.Encode(compose.String, v); !bytes.Equal(bs, want) {
 			t.Fatalf("Marshal(%q) = %v, want %v", v, bs, want)
 		}
 		if len(bs) != direct.String.Size(v) {
@@ -296,7 +296,7 @@ func TestStringSerializers(t *testing.T) {
 func TestByteSliceSerializers(t *testing.T) {
 	for _, v := range [][]byte{nil, {}, {1, 2, 3}} {
 		bs := binco.Encode(direct.ByteSlice, v)
-		if want := binco.Encode(composite.ByteSlice, v); !bytes.Equal(bs, want) {
+		if want := binco.Encode(compose.ByteSlice, v); !bytes.Equal(bs, want) {
 			t.Fatalf("Marshal(%v) = %v, want %v", v, bs, want)
 		}
 		got, n, err := direct.ByteSlice.Unmarshal(bs)

@@ -9,7 +9,7 @@ import (
 const (
 	VarnumPkg          = "varnum"
 	ScalarPkg          = "scalar"
-	CompositePkg       = "composite"
+	ComposePkg         = "compose"
 	DirectPkg          = "direct"
 	DefTimeSerializer  = "TimeUnixUTC"
 	TimeSerializerRule = "time_serializer"
@@ -44,10 +44,10 @@ func portableRules(tops tpopts.Options) map[string]string {
 	m["byte"] = ScalarPkg
 	m["time.Time"] = ScalarPkg
 
-	m["bool"] = CompositePkg
-	m["string"] = CompositePkg
-	m["[]byte"] = CompositePkg
-	m["[]uint8"] = CompositePkg
+	m["bool"] = ComposePkg
+	m["string"] = ComposePkg
+	m["[]byte"] = ComposePkg
+	m["[]uint8"] = ComposePkg
 
 	m[TimeSerializerRule] = timeSerializer
 	return m
@@ -68,7 +68,7 @@ func nativeRules(tops tpopts.Options, opts genopts.Options) map[string]string {
 		timeSerializer = tops.TimeUnit.Serializer()
 	}
 	if opts.Stream {
-		byteSlicePkg = CompositePkg
+		byteSlicePkg = ComposePkg
 	}
 	m["int"] = numPkg
 	m["int64"] = numPkg
@@ -98,6 +98,6 @@ func nativeRules(tops tpopts.Options, opts genopts.Options) map[string]string {
 // hybridRules is nativeRules, except that strings keep the portable codec.
 func hybridRules(tops tpopts.Options, opts genopts.Options) map[string]string {
 	m := nativeRules(tops, opts)
-	m["string"] = CompositePkg
+	m["string"] = ComposePkg
 	return m
 }

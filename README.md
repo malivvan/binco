@@ -100,7 +100,7 @@ architecture, conventions and commands.
   * [binco](#81-binco)
   * [varnum](#82-varnum)
   * [scalar](#83-scalar)
-  * [composite](#84-composite)
+  * [compose](#84-compose)
   * [direct](#85-direct)
   * [ptrmap](#86-ptrmap)
   * [typeid](#87-typeid)
@@ -177,7 +177,7 @@ families still interoperate.
   [Streaming protocols](#611-streaming-protocols).
 * No reflection at run time: reflection exists only in the code generator.
 * No canonical map order by default: a Go map iterates in a random order, so
-  encoding one is not deterministic. `composite.NewSortedMapSerializer` writes
+  encoding one is not deterministic. `compose.NewSortedMapSerializer` writes
   the entries sorted by their encoded key bytes when the bytes must be
   reproducible; see [Collections](#65-collections).
 
@@ -208,7 +208,7 @@ import (
 	"github.com/malivvan/binco"            // core: interfaces, helpers, errors, DTM
 	"github.com/malivvan/binco/varnum"     // variable-length numbers
 	"github.com/malivvan/binco/scalar"     // fixed-width numbers and time
-	"github.com/malivvan/binco/composite"  // bool, string, []byte, pointers, slices, maps
+	"github.com/malivvan/binco/compose"  // bool, string, []byte, pointers, slices, maps
 	"github.com/malivvan/binco/direct"    // zero-copy scalars and containers
 	"github.com/malivvan/binco/ptrmap"     // pointer mapping
 	"github.com/malivvan/binco/typeid"     // type identifiers
@@ -254,10 +254,10 @@ func main() {
 ### 3.2 A string
 
 ```go
-import "github.com/malivvan/binco/composite"
+import "github.com/malivvan/binco/compose"
 
-bs := binco.Encode(composite.String, "hello world")   // [11 104 101 ... 100]
-text, err := binco.Decode(composite.String, bs)        // "hello world"
+bs := binco.Encode(compose.String, "hello world")   // [11 104 101 ... 100]
+text, err := binco.Decode(compose.String, bs)        // "hello world"
 ```
 
 `binco.Encode` allocates the exact buffer and returns it; `binco.Decode` returns
@@ -280,16 +280,16 @@ type Person struct {
 the core of the codec is:
 
 ```go
-var tagsSerializer = composite.NewSliceSerializer(composite.String)
+var tagsSerializer = compose.NewSliceSerializer(compose.String)
 
 func (PersonCodec) Marshal(v Person, bs []byte) (n int) {
-	n = composite.String.Marshal(v.Name, bs)
+	n = compose.String.Marshal(v.Name, bs)
 	n += varnum.Int.Marshal(v.Age, bs[n:])
 	return n + tagsSerializer.Marshal(v.Tags, bs[n:])
 }
 
 func (PersonCodec) Unmarshal(bs []byte) (v Person, n int, err error) {
-	v.Name, n, err = composite.String.Unmarshal(bs)
+	v.Name, n, err = compose.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -351,16 +351,16 @@ generator, generated file and the code that uses it - is in
 ```go
 import (
 	"github.com/malivvan/binco/stream"
-	wcomposite "github.com/malivvan/binco/stream/composite"
+	wcompose "github.com/malivvan/binco/stream/compose"
 )
 
 // Writing.
-if _, err := stream.Encode(wcomposite.String, conn, "hello"); err != nil {
+if _, err := stream.Encode(wcompose.String, conn, "hello"); err != nil {
 	return err
 }
 
 // Reading.
-msg, n, err := stream.Decode(wcomposite.String, conn)
+msg, n, err := stream.Decode(wcompose.String, conn)
 ```
 
 `stream.Encode` and `stream.Decode` accept any `io.Writer`/`io.Reader`.
@@ -404,16 +404,16 @@ type Serializer[T any] interface {
 * `Skip` advances over a value without building it.
 
 Codecs are values, not functions with hidden state. The exported ones are
-package-level variables (`varnum.Int`, `composite.String`, `scalar.Uint64`,
-`direct.Int32`, ...) and constructors (`composite.NewSliceSerializer`, `ptrmap.NewPtrSerializer`,
+package-level variables (`varnum.Int`, `compose.String`, `scalar.Uint64`,
+`direct.Int32`, ...) and constructors (`compose.NewSliceSerializer`, `ptrmap.NewPtrSerializer`,
 `typeid.NewSerializer`, ...). Because the interface is generic, codecs compose: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
 
 ```go
-ints := composite.NewSliceSerializer(varnum.Int)                               // []int
-rows := composite.NewSliceSerializer(composite.NewSliceSerializer(varnum.Int)) // [][]int
-byName := composite.NewMapSerializer(composite.String, varnum.Int)             // map[string]int
+ints := compose.NewSliceSerializer(varnum.Int)                               // []int
+rows := compose.NewSliceSerializer(compose.NewSliceSerializer(varnum.Int)) // [][]int
+byName := compose.NewMapSerializer(compose.String, varnum.Int)             // map[string]int
 ```
 
 ### 4.2 Buffers and streams
@@ -466,7 +466,7 @@ A value that exceeds `binco.MaxDepth` levels of nesting reports
 `binco.ErrTooDeep` instead of exhausting the stack.
 
 ```go
-name, err := binco.Decode(composite.String, bs)
+name, err := binco.Decode(compose.String, bs)
 switch {
 case errors.Is(err, binco.ErrTruncated):
 	// the payload ended inside the value
@@ -507,7 +507,7 @@ within a family:
 | `scalar` | fixed width, little-endian | large numbers, random-access data, speed |
 | `direct` | fixed width, same bytes as `scalar`; zero-copy strings and blobs | hot paths, aliasing views |
 
-`direct` is byte-compatible with `scalar` for numbers and with `composite` for
+`direct` is byte-compatible with `scalar` for numbers and with `compose` for
 strings and byte slices, so switching codecs never changes the format, only the
 code.
 
@@ -532,7 +532,7 @@ extra and remove the local-time surprise.
 |---------|----------------|--------------|-----------------|
 | `int`, `int64`, `int32`, `int16`, `uint`, ... | `varnum` | `direct` | `direct` |
 | `int8`, `uint8`, `byte`, `float32`, `float64` | `scalar` | `direct` | `direct` |
-| `bool`, `string`, `[]byte` | `composite` | `direct` | `direct` (`composite` for strings) |
+| `bool`, `string`, `[]byte` | `compose` | `direct` | `direct` (`compose` for strings) |
 | `time.Time` | `scalar.TimeUnixUTC` | `direct.TimeUnixUTC` | `direct.TimeUnixUTC` |
 
 ## 6. Use cases
@@ -627,10 +627,10 @@ func (millisCodec) Skip(bs []byte) (n int, err error) { return varnum.Int64.Skip
 
 ```go
 name := "hello world"
-bs := binco.Encode(composite.String, name)     // [11 104 101 ... 100]
+bs := binco.Encode(compose.String, name)     // [11 104 101 ... 100]
 
 blob := []byte{1, 2, 3}
-bs = binco.Encode(composite.ByteSlice, blob)   // [3 1 2 3]
+bs = binco.Encode(compose.ByteSlice, blob)   // [3 1 2 3]
 ```
 
 Strings are UTF-8 by convention, byte slices are fixed. Both are length-prefixed,
@@ -640,7 +640,7 @@ so `nil` and `""`/`[]byte{}` encode identically and decode to an empty value.
 after a validator accepted it.
 
 ```go
-boundedText := composite.NewStringSerializer(
+boundedText := compose.NewStringSerializer(
 	stropts.WithLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<16 {
 			return errors.New("string too long")
@@ -649,7 +649,7 @@ boundedText := composite.NewStringSerializer(
 	})),
 )
 
-boundedBlob := composite.NewByteSliceSerializer(
+boundedBlob := compose.NewByteSliceSerializer(
 	bslopts.WithLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<20 {
 			return errors.New("blob too large")
@@ -697,27 +697,27 @@ type Foo struct {
 package main
 
 import (
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/varnum"
 )
 
 var (
 	FooSerializer  = fooSerializer{}
-	intsSerializer = composite.NewSliceSerializer(varnum.Int)
+	intsSerializer = compose.NewSliceSerializer(varnum.Int)
 )
 
 type fooSerializer struct{}
 
 func (s fooSerializer) Marshal(v Foo, bs []byte) (n int) {
 
-	n = composite.String.Marshal(v.Str, bs)
+	n = compose.String.Marshal(v.Str, bs)
 
 	return n + intsSerializer.Marshal(v.Sl, bs[n:])
 }
 
 func (s fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
 
-	v.Str, n, err = composite.String.Unmarshal(bs)
+	v.Str, n, err = compose.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -730,11 +730,11 @@ func (s fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
 }
 
 func (s fooSerializer) Size(v Foo) (size int) {
-	return composite.String.Size(v.Str) + intsSerializer.Size(v.Sl)
+	return compose.String.Size(v.Str) + intsSerializer.Size(v.Sl)
 }
 
 func (s fooSerializer) Skip(bs []byte) (n int, err error) {
-	n, err = composite.String.Skip(bs)
+	n, err = compose.String.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -863,7 +863,7 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/varnum"
 	"github.com/malivvan/binco/direct"
 )
@@ -894,7 +894,7 @@ func main() {
 	}
 	fmt.Printf("skipped: %d bytes\n", n)
 
-	shorter := binco.Encode(composite.NewSliceSerializer(varnum.Int), []int{1, 2})
+	shorter := binco.Encode(compose.NewSliceSerializer(varnum.Int), []int{1, 2})
 	if _, _, err = serializer.Unmarshal(shorter); err != nil {
 		fmt.Printf("shorter payload: %v\n", err)
 	}
@@ -922,7 +922,7 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	slopts "github.com/malivvan/binco/config/slice"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/varnum"
@@ -932,9 +932,9 @@ func main() {
 	var (
 		value = []int{1, 2, 3}
 
-		serializer = composite.NewSliceSerializer(varnum.Int)
+		serializer = compose.NewSliceSerializer(varnum.Int)
 
-		rawLenSerializer = composite.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
+		rawLenSerializer = compose.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
 	)
 
 	bs := binco.Encode(serializer, value)
@@ -990,7 +990,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -998,7 +998,7 @@ func main() {
 	var (
 		value = map[int]string{1: "one", 2: "two", 3: "three"}
 
-		serializer = composite.NewMapSerializer(varnum.Int, composite.String)
+		serializer = compose.NewMapSerializer(varnum.Int, compose.String)
 	)
 
 	bs := make([]byte, serializer.Size(value))
@@ -1056,14 +1056,14 @@ empty:    len=0, nil=false
 fixed-size record matters:
 
 ```go
-seekable := composite.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
+seekable := compose.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
 ```
 
 **Canonical maps.** Use the sorted map codec when the bytes must be reproducible
 (signatures, content addressing, golden files):
 
 ```go
-canonical := composite.NewSortedMapSerializer(composite.String, varnum.Int)
+canonical := compose.NewSortedMapSerializer(compose.String, varnum.Int)
 ```
 
 **Sets.** A set is a map with an empty value, or a sorted slice of keys.
@@ -1081,7 +1081,7 @@ type Profile struct {
 	Bio      string    // always present
 }
 
-var profileSerializer = composite.NewPtrSerializer(composite.String) // use for Nickname
+var profileSerializer = compose.NewPtrSerializer(compose.String) // use for Nickname
 ```
 
 A nil pointer costs one byte, a non-nil pointer costs one byte plus the value.
@@ -1140,7 +1140,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/ptrmap"
 )
 
@@ -1155,14 +1155,14 @@ func MakeEmbeddedPtrsSerializer() binco.Serializer[EmbeddedPtrs] {
 }
 
 func newTwoPtrsSerializer(ptrMap *binco.PtrMap, revPtrMap *binco.ReversePtrMap) twoPtrsSerializer {
-	return twoPtrsSerializer{strPtrSerializer: ptrmap.NewPtrSerializer(ptrMap, revPtrMap, composite.String)}
+	return twoPtrsSerializer{strPtrSerializer: ptrmap.NewPtrSerializer(ptrMap, revPtrMap, compose.String)}
 }
 
 func newEmbeddedPtrsSerializer(ptrMap *binco.PtrMap, revPtrMap *binco.ReversePtrMap) embeddedPtrsSerializer {
 	return embeddedPtrsSerializer{
 
 		twoSerializer:  newTwoPtrsSerializer(ptrMap, revPtrMap),
-		ptr3Serializer: ptrmap.NewPtrSerializer(ptrMap, revPtrMap, composite.String),
+		ptr3Serializer: ptrmap.NewPtrSerializer(ptrMap, revPtrMap, compose.String),
 	}
 }
 
@@ -1260,7 +1260,7 @@ func main() {
 	fmt.Printf("  decoded: %q, %q\n", *back.Ptr1, *back.Ptr2)
 	fmt.Printf("  identity preserved: %v\n\n", back.Ptr1 == back.Ptr2)
 
-	embedded := NewEmbeddedPtrs("the same pointer in a composite struct")
+	embedded := NewEmbeddedPtrs("the same pointer in a compose struct")
 	bs = binco.Encode(MakeEmbeddedPtrsSerializer(), embedded)
 	fmt.Printf("EmbeddedPtrs: %v (%d bytes)\n", bs, len(bs))
 
@@ -1317,7 +1317,7 @@ TwoPtrs: [2 0 30 116 104 101 32 115 97 109 101 32 112 111 105 110 116 101 114 32
   identity preserved: true
 
 EmbeddedPtrs: [2 0 38 116 104 101 32 115 97 109 101 32 112 111 105 110 116 101 114 32 105 110 32 97 32 99 111 109 112 111 115 105 116 101 32 115 116 114 117 99 116 2 0 2 0] (45 bytes)
-  decoded: "the same pointer in a composite struct", "the same pointer in a composite struct", "the same pointer in a composite struct"
+  decoded: "the same pointer in a compose struct", "the same pointer in a compose struct", "the same pointer in a compose struct"
   identity preserved: true (all three are the same pointer)
 
 nil pointers: [1 1]
@@ -1336,7 +1336,7 @@ The wiring rules:
    pointer.
 
 **When not to use it.** For a tree without shared references, the plain
-`composite.NewPtrSerializer` is smaller and faster: no ids, no maps, no
+`compose.NewPtrSerializer` is smaller and faster: no ids, no maps, no
 bookkeeping per pointer.
 
 ### 6.8 Cycles linked lists trees graphs
@@ -1755,7 +1755,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/ptrmap"
 	"github.com/malivvan/binco/varnum"
 )
@@ -1783,8 +1783,8 @@ func newGraphSerializer[T comparable, V any](ptrMap *binco.PtrMap,
 	edgePtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPtrMap, edge)
 	vertexPtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPtrMap, vertex)
 
-	edgesSerializer = composite.NewMapSerializer(keySerializer, edgePtrSerializer)
-	verticesSerializer = composite.NewMapSerializer(keySerializer, vertexPtrSerializer)
+	edgesSerializer = compose.NewMapSerializer(keySerializer, edgePtrSerializer)
+	verticesSerializer = compose.NewMapSerializer(keySerializer, vertexPtrSerializer)
 
 	return graphSerializer[T, V]{verticesSerializer: verticesSerializer}
 }
@@ -1890,13 +1890,13 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/varnum"
 )
 
 func main() {
 	graph := CyclicGraph()
-	serializer := MakeGraphSerializer[int, string](varnum.Int, composite.String)
+	serializer := MakeGraphSerializer[int, string](varnum.Int, compose.String)
 
 	bs := make([]byte, serializer.Size(graph))
 	n := serializer.Marshal(graph, bs)
@@ -2007,7 +2007,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varnum"
 )
@@ -2049,20 +2049,20 @@ func (fooSerializer) Skip(bs []byte) (n int, err error) {
 type barSerializer struct{}
 
 func (barSerializer) Marshal(v Bar, bs []byte) (n int) {
-	return composite.String.Marshal(v.Str, bs)
+	return compose.String.Marshal(v.Str, bs)
 }
 
 func (barSerializer) Unmarshal(bs []byte) (v Bar, n int, err error) {
-	v.Str, n, err = composite.String.Unmarshal(bs)
+	v.Str, n, err = compose.String.Unmarshal(bs)
 	return
 }
 
 func (barSerializer) Size(v Bar) (size int) {
-	return composite.String.Size(v.Str)
+	return compose.String.Size(v.Str)
 }
 
 func (barSerializer) Skip(bs []byte) (n int, err error) {
-	return composite.String.Skip(bs)
+	return compose.String.Skip(bs)
 }
 ```
 
@@ -2207,7 +2207,7 @@ import (
 	"reflect"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varnum"
 )
@@ -2262,20 +2262,20 @@ func (copySerializer) Skip(bs []byte) (n int, err error) {
 type insertSerializer struct{}
 
 func (insertSerializer) Marshal(v Insert, bs []byte) (n int) {
-	return composite.String.Marshal(v.Str, bs)
+	return compose.String.Marshal(v.Str, bs)
 }
 
 func (insertSerializer) Unmarshal(bs []byte) (v Insert, n int, err error) {
-	v.Str, n, err = composite.String.Unmarshal(bs)
+	v.Str, n, err = compose.String.Unmarshal(bs)
 	return
 }
 
 func (insertSerializer) Size(v Insert) (size int) {
-	return composite.String.Size(v.Str)
+	return compose.String.Size(v.Str)
 }
 
 func (insertSerializer) Skip(bs []byte) (n int, err error) {
-	return composite.String.Skip(bs)
+	return compose.String.Skip(bs)
 }
 
 type instructionSerializer struct{}
@@ -2481,7 +2481,7 @@ import (
 	"strconv"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varnum"
 )
@@ -2523,20 +2523,20 @@ func (fooV1Serializer) Skip(bs []byte) (n int, err error) {
 type fooV2Serializer struct{}
 
 func (fooV2Serializer) Marshal(v FooV2, bs []byte) (n int) {
-	return composite.String.Marshal(v.Str, bs)
+	return compose.String.Marshal(v.Str, bs)
 }
 
 func (fooV2Serializer) Unmarshal(bs []byte) (v FooV2, n int, err error) {
-	v.Str, n, err = composite.String.Unmarshal(bs)
+	v.Str, n, err = compose.String.Unmarshal(bs)
 	return
 }
 
 func (fooV2Serializer) Size(v FooV2) (size int) {
-	return composite.String.Size(v.Str)
+	return compose.String.Size(v.Str)
 }
 
 func (fooV2Serializer) Skip(bs []byte) (n int, err error) {
-	return composite.String.Skip(bs)
+	return compose.String.Skip(bs)
 }
 
 type fooSerializer struct{}
@@ -2708,7 +2708,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	wcomposite "github.com/malivvan/binco/stream/composite"
+	wcompose "github.com/malivvan/binco/stream/compose"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
 )
@@ -2759,31 +2759,31 @@ var (
 type loginSerializer struct{}
 
 func (loginSerializer) Marshal(v Login, w stream.Writer) (n int, err error) {
-	return wcomposite.String.Marshal(v.User, w)
+	return wcompose.String.Marshal(v.User, w)
 }
 
 func (loginSerializer) Unmarshal(r stream.Reader) (v Login, n int, err error) {
-	v.User, n, err = wcomposite.String.Unmarshal(r)
+	v.User, n, err = wcompose.String.Unmarshal(r)
 	return
 }
 
 func (loginSerializer) Size(v Login) (size int) {
-	return wcomposite.String.Size(v.User)
+	return wcompose.String.Size(v.User)
 }
 
 func (loginSerializer) Skip(r stream.Reader) (n int, err error) {
-	return wcomposite.String.Skip(r)
+	return wcompose.String.Skip(r)
 }
 
 type chatSerializer struct{}
 
 func (chatSerializer) Marshal(v Chat, w stream.Writer) (n int, err error) {
-	n, err = wcomposite.String.Marshal(v.From, w)
+	n, err = wcompose.String.Marshal(v.From, w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wcomposite.String.Marshal(v.Text, w)
+	n1, err = wcompose.String.Marshal(v.Text, w)
 	n += n1
 	if err != nil {
 		return
@@ -2793,12 +2793,12 @@ func (chatSerializer) Marshal(v Chat, w stream.Writer) (n int, err error) {
 }
 
 func (chatSerializer) Unmarshal(r stream.Reader) (v Chat, n int, err error) {
-	v.From, n, err = wcomposite.String.Unmarshal(r)
+	v.From, n, err = wcompose.String.Unmarshal(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	v.Text, n1, err = wcomposite.String.Unmarshal(r)
+	v.Text, n1, err = wcompose.String.Unmarshal(r)
 	n += n1
 	if err != nil {
 		return
@@ -2809,17 +2809,17 @@ func (chatSerializer) Unmarshal(r stream.Reader) (v Chat, n int, err error) {
 }
 
 func (chatSerializer) Size(v Chat) (size int) {
-	return wcomposite.String.Size(v.From) + wcomposite.String.Size(v.Text) +
+	return wcompose.String.Size(v.From) + wcompose.String.Size(v.Text) +
 		wscalar.TimeUnixUTC.Size(v.At)
 }
 
 func (chatSerializer) Skip(r stream.Reader) (n int, err error) {
-	n, err = wcomposite.String.Skip(r)
+	n, err = wcompose.String.Skip(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wcomposite.String.Skip(r)
+	n1, err = wcompose.String.Skip(r)
 	n += n1
 	if err != nil {
 		return
@@ -2831,37 +2831,37 @@ func (chatSerializer) Skip(r stream.Reader) (n int, err error) {
 type uploadSerializer struct{}
 
 func (uploadSerializer) Marshal(v Upload, w stream.Writer) (n int, err error) {
-	n, err = wcomposite.String.Marshal(v.Name, w)
+	n, err = wcompose.String.Marshal(v.Name, w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wcomposite.ByteSlice.Marshal(v.Data, w)
+	n1, err = wcompose.ByteSlice.Marshal(v.Data, w)
 	return n + n1, err
 }
 
 func (uploadSerializer) Unmarshal(r stream.Reader) (v Upload, n int, err error) {
-	v.Name, n, err = wcomposite.String.Unmarshal(r)
+	v.Name, n, err = wcompose.String.Unmarshal(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	v.Data, n1, err = wcomposite.ByteSlice.Unmarshal(r)
+	v.Data, n1, err = wcompose.ByteSlice.Unmarshal(r)
 	n += n1
 	return
 }
 
 func (uploadSerializer) Size(v Upload) (size int) {
-	return wcomposite.String.Size(v.Name) + wcomposite.ByteSlice.Size(v.Data)
+	return wcompose.String.Size(v.Name) + wcompose.ByteSlice.Size(v.Data)
 }
 
 func (uploadSerializer) Skip(r stream.Reader) (n int, err error) {
-	n, err = wcomposite.String.Skip(r)
+	n, err = wcompose.String.Skip(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wcomposite.ByteSlice.Skip(r)
+	n1, err = wcompose.ByteSlice.Skip(r)
 	return n + n1, err
 }
 ```
@@ -3068,7 +3068,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	stropts "github.com/malivvan/binco/config/string"
 )
 
@@ -3087,7 +3087,7 @@ func (l lengthLimit) Validate(n int) error {
 
 func main() {
 
-	serializer := composite.NewStringSerializer(stropts.WithLenValidator(lengthLimit{max: maxLen}))
+	serializer := compose.NewStringSerializer(stropts.WithLenValidator(lengthLimit{max: maxLen}))
 
 	for _, value := range []string{"hello", strings.Repeat("a", maxLen+1)} {
 		bs := binco.Encode(serializer, value)
@@ -3102,7 +3102,7 @@ func main() {
 	}
 
 	big := strings.Repeat("a", maxLen+1)
-	got, _, err := composite.String.Unmarshal(binco.Encode(composite.String, big))
+	got, _, err := compose.String.Unmarshal(binco.Encode(compose.String, big))
 	if err != nil {
 		panic(err)
 	}
@@ -3139,7 +3139,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	slopts "github.com/malivvan/binco/config/slice"
 )
 
@@ -3165,8 +3165,8 @@ func main() {
 		return nil
 	})
 
-	serializer := composite.NewSliceSerializer(
-		composite.String,
+	serializer := compose.NewSliceSerializer(
+		compose.String,
 		slopts.WithLenValidator[string](lenVl),
 		slopts.WithElemValidator[string](elemVl),
 	)
@@ -3224,7 +3224,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	mapopts "github.com/malivvan/binco/config/map"
 	"github.com/malivvan/binco/varnum"
 )
@@ -3259,9 +3259,9 @@ func main() {
 		return nil
 	})
 
-	serializer := composite.NewMapSerializer(
+	serializer := compose.NewMapSerializer(
 		varnum.Int,
-		composite.String,
+		compose.String,
 		mapopts.WithLenValidator[int, string](lenVl),
 		mapopts.WithKeyValidator[int, string](keyVl),
 		mapopts.WithValueValidator[int, string](valueVl),
@@ -3333,14 +3333,14 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/varnum"
 )
 
 var (
 	idSerializer    = varnum.Int
-	nameSerializer  = composite.String
+	nameSerializer  = compose.String
 	scoreSerializer = scalar.Int32
 )
 
@@ -3430,7 +3430,7 @@ value in reverse order, buffer that value first and use the buffer API.
 
 `direct` decodes strings and byte slices without copying: the returned value
 **aliases the input buffer**. That is the fastest option and the easiest to get
-wrong. The program below shows the payload equivalence with `composite`, the
+wrong. The program below shows the payload equivalence with `compose`, the
 aliasing pitfall (a reused buffer changes strings that were already decoded), the
 fixes, and the array codec.
 
@@ -3445,7 +3445,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/direct"
 )
@@ -3454,7 +3454,7 @@ func main() {
 
 	value := "hello"
 	fmt.Printf("direct.String: %v\n", binco.Encode(direct.String, value))
-	fmt.Printf("composite.String:    %v\n\n", binco.Encode(composite.String, value))
+	fmt.Printf("compose.String:    %v\n\n", binco.Encode(compose.String, value))
 
 	messages := []string{"first", "second"}
 	buf := make([]byte, 64)
@@ -3490,12 +3490,12 @@ func main() {
 	payload[1] = 9
 	fmt.Printf("after modifying the payload: %v (the decoded slice changed)\n", data)
 
-	safe, _, err := composite.ByteSlice.Unmarshal(payload)
+	safe, _, err := compose.ByteSlice.Unmarshal(payload)
 	if err != nil {
 		panic(err)
 	}
 	payload[1] = 7
-	fmt.Printf("composite.ByteSlice copied %v and is unaffected by the payload change to %v\n",
+	fmt.Printf("compose.ByteSlice copied %v and is unaffected by the payload change to %v\n",
 		safe, payload)
 
 	parts := make([]string, 0, 4)
@@ -3524,7 +3524,7 @@ Output:
 
 ```text
 direct.String: [5 104 101 108 108 111]
-composite.String:    [5 104 101 108 108 111]
+compose.String:    [5 104 101 108 108 111]
 
 processing "first"
 processing "second"
@@ -3534,7 +3534,7 @@ copied strings after the loop:  ["first" "second"]
 
 decoded bytes: [1 2 3]
 after modifying the payload: [9 2 3] (the decoded slice changed)
-composite.ByteSlice copied [9 2 3] and is unaffected by the payload change to [3 7 2 3]
+compose.ByteSlice copied [9 2 3] and is unaffected by the payload change to [3 7 2 3]
 direct.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
 native array: [7 8 9] → [7 8 9] (13 bytes)
 ```
@@ -3545,7 +3545,7 @@ The rules:
    string changes under you.
 2. **Never write through the returned slice.** It is the payload.
 3. **Copy when it must outlive the buffer**: `strings.Clone(s)`,
-   `bytes.Clone(b)`, or use `composite.String`/`composite.ByteSlice`, which copy
+   `bytes.Clone(b)`, or use `compose.String`/`compose.ByteSlice`, which copy
    while decoding.
 
 Scalars are converted through `encoding/binary` with an explicit little-endian
@@ -3699,7 +3699,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varnum"
 )
@@ -3735,20 +3735,20 @@ func (fooSerializer) Skip(bs []byte) (n int, err error) {
 type barSerializer struct{}
 
 func (barSerializer) Marshal(v Bar, bs []byte) (n int) {
-	return composite.String.Marshal(v.Str, bs)
+	return compose.String.Marshal(v.Str, bs)
 }
 
 func (barSerializer) Unmarshal(bs []byte) (v Bar, n int, err error) {
-	v.Str, n, err = composite.String.Unmarshal(bs)
+	v.Str, n, err = compose.String.Unmarshal(bs)
 	return
 }
 
 func (barSerializer) Size(v Bar) (size int) {
-	return composite.String.Size(v.Str)
+	return compose.String.Size(v.Str)
 }
 
 func (barSerializer) Skip(bs []byte) (n int, err error) {
-	return composite.String.Skip(bs)
+	return compose.String.Skip(bs)
 }
 ```
 
@@ -3834,7 +3834,7 @@ type treeCodec struct {
 }
 
 func (c treeCodec) childrenSerializer() binco.Serializer[[]Tree] {
-	return composite.NewSliceSerializer(*c.self)
+	return compose.NewSliceSerializer(*c.self)
 }
 
 func (c treeCodec) Marshal(v Tree, bs []byte) (n int) {
@@ -3972,14 +3972,14 @@ func writeOrder(w io.Writer, v Order) error {
 `direct.String`/`direct.ByteSlice` are the only zero-allocation decoders, and
 `Skip` is the only way to decode nothing. For a fixed-size message, decode into
 reused fields (a slice's backing array can be reused by decoding into
-`v.Items[:0]` and appending, which is what `composite` cannot do for you - it
+`v.Items[:0]` and appending, which is what `compose` cannot do for you - it
 allocates a new slice each time).
 
 ### 6.18 Concurrency
 
 * **Buffer codecs are stateless** (except `ptrmap`), so they are safe to share
   across goroutines. A single `varnum.Int` in a global is fine.
-* **The plain pointer codec counts nesting in an atomic.** `composite.NewPtrSerializer`
+* **The plain pointer codec counts nesting in an atomic.** `compose.NewPtrSerializer`
   keeps one atomic counter per serializer to bound recursion; it stays free of
   data races, and only extremely deep *concurrent* nesting (tens of thousands of
   levels at once) could reach the limit. `ptrmap` counts per decoded value
@@ -4207,7 +4207,7 @@ func main() {
 package pkg
 
 import (
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -4247,12 +4247,12 @@ var FooBinco = fooBinco{}
 type fooBinco struct{}
 
 func (s fooBinco) Marshal(v Foo[Int], bs []byte) (n int) {
-	n = composite.String.Marshal(v.S, bs)
+	n = compose.String.Marshal(v.S, bs)
 	return n + IntBinco.Marshal(v.T, bs[n:])
 }
 
 func (s fooBinco) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
-	v.S, n, err = composite.String.Unmarshal(bs)
+	v.S, n, err = compose.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -4263,12 +4263,12 @@ func (s fooBinco) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
 }
 
 func (s fooBinco) Size(v Foo[Int]) (size int) {
-	size = composite.String.Size(v.S)
+	size = compose.String.Size(v.S)
 	return size + IntBinco.Size(v.T)
 }
 
 func (s fooBinco) Skip(bs []byte) (n int, err error) {
-	n, err = composite.String.Skip(bs)
+	n, err = compose.String.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -4371,9 +4371,9 @@ g, err := emitter.NewGenerator(
 
 **Modes**
 
-* *Portable* (default): `varnum`, `scalar`, `composite`. No `unsafe` package at all.
+* *Portable* (default): `varnum`, `scalar`, `compose`. No `unsafe` package at all.
 * *Unsafe*: `binco/direct` for numbers, bools, strings, byte slices and time.
-* *Not unsafe*: like unsafe, but strings use the copying `composite` codec, which
+* *Not unsafe*: like unsafe, but strings use the copying `compose` codec, which
   removes the zero-copy side effects.
 
 `Generate` wraps `ErrCodeGenFailed` around the real cause, so
@@ -4673,13 +4673,13 @@ package pkg
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/composite"
+	"github.com/malivvan/binco/compose"
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/scalar"
 )
 
 var (
-	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = composite.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](ValidateLength)))
+	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = compose.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](ValidateLength)))
 )
 
 // CustomFooSchemaFingerprint identifies the wire layout of Foo: a hash
@@ -4914,7 +4914,7 @@ func (s orderBinco) Skip(r stream.Reader) (n int, err error)
 ```
 
 and the imports become `binco/stream/...`. Byte slices are encoded with
-`binco/stream/composite` (a stream cannot hand out a view of unread bytes); everything
+`binco/stream/compose` (a stream cannot hand out a view of unread bytes); everything
 else mirrors the buffer codecs. A streaming codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per
 package.
@@ -5297,21 +5297,21 @@ scalar.TimeUnixUTC, scalar.TimeUnixMilliUTC, scalar.TimeUnixMicroUTC, scalar.Tim
 scalar.SkipInteger8, scalar.SkipInteger16, scalar.SkipInteger32, scalar.SkipInteger64
 ```
 
-### 8.4 composite
+### 8.4 compose
 
 Bools, strings, byte slices, pointers and the container codecs.
 
 ```go
-composite.Bool
-composite.String
-composite.ByteSlice
+compose.Bool
+compose.String
+compose.ByteSlice
 
-composite.NewStringSerializer(opts ...stropts.SetOption)         // string
-composite.NewByteSliceSerializer(opts ...bslopts.SetOption)      // []byte
-composite.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
+compose.NewStringSerializer(opts ...stropts.SetOption)         // string
+compose.NewByteSliceSerializer(opts ...bslopts.SetOption)      // []byte
+compose.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
 
-composite.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...slopts.SetOption[T])
-composite.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
+compose.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...slopts.SetOption[T])
+compose.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
 	valueSerializer binco.Serializer[V], opts ...mapopts.SetOption[T, V])
 ```
 
@@ -5327,16 +5327,16 @@ values; the generator rejects `map[any]T` for this reason.
 Building blocks for hand-written codecs:
 
 ```go
-composite.MarshalString, composite.SizeString, composite.SkipString
-composite.MarshalByteSlice, composite.SizeByteSlice, composite.SkipByteSlice
-composite.MarshalSlice, composite.UnmarshalSlice, composite.SizeSlice, composite.SkipSlice
-composite.UnmarshalValidSlice
-composite.SkipBool
+compose.MarshalString, compose.SizeString, compose.SkipString
+compose.MarshalByteSlice, compose.SizeByteSlice, compose.SkipByteSlice
+compose.MarshalSlice, compose.UnmarshalSlice, compose.SizeSlice, compose.SkipSlice
+compose.UnmarshalValidSlice
+compose.SkipBool
 ```
 
 ### 8.5 direct
 
-Same wire format as `scalar`/`composite`, faster, and zero-copy for strings and byte
+Same wire format as `scalar`/`compose`, faster, and zero-copy for strings and byte
 slices. Every scalar is available, plus arrays:
 
 ```go
@@ -5431,7 +5431,7 @@ own helpers can build option slices.
 | `binco/config/string` | `stropts` | `WithLenSerializer`, `WithLenValidator` |
 
 ```go
-bounded := composite.NewStringSerializer(
+bounded := compose.NewStringSerializer(
 	stropts.WithLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 64 {
 			return errors.New("string too long")
@@ -5440,7 +5440,7 @@ bounded := composite.NewStringSerializer(
 	})),
 )
 
-fixedLengths := composite.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
+fixedLengths := compose.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
 ```
 
 The streaming tree has the same options under `binco/stream/config/*`. In both
@@ -5475,14 +5475,14 @@ The adapters are correct but slow; prefer `bufio` at the call site. The helpers
 do the buffering for you:
 
 ```go
-n, err := stream.Encode(wcomposite.String, w, "hello")
-v, n, err := stream.Decode(wcomposite.String, r)
+n, err := stream.Encode(wcompose.String, w, "hello")
+v, n, err := stream.Decode(wcompose.String, r)
 
 // Reuse one buffer for a whole stream.
 enc := stream.NewEncoder(w)
 dec := stream.NewDecoder(r)
-n, err = stream.EncodeTo(enc, wcomposite.String, "hello")
-v, n, err = stream.DecodeFrom(dec, wcomposite.String)
+n, err = stream.EncodeTo(enc, wcompose.String, "hello")
+v, n, err = stream.DecodeFrom(dec, wcompose.String)
 ```
 
 `Decode` never buffers a reader it cannot read one byte from, because it cannot
@@ -5509,10 +5509,10 @@ type MarshallerTyped interface {
 }
 ```
 
-Subpackages: `stream/varnum`, `stream/scalar`, `stream/composite`, `stream/direct`,
+Subpackages: `stream/varnum`, `stream/scalar`, `stream/compose`, `stream/direct`,
 `stream/ptrmap`, `stream/typeid`, `stream/config/*`. `stream/direct` has no byte slice
 codec: a wire cannot hand out a view of bytes it has not read yet, so byte slices
-go through `stream/composite`.
+go through `stream/compose`.
 
 
 ## 9. Cheat sheet
@@ -5529,15 +5529,15 @@ bs = make([]byte, serializer.Size(v))
 n := serializer.Marshal(v, bs)
 
 // Containers
-composite.NewSliceSerializer(varnum.Int)
-composite.NewMapSerializer(composite.String, varnum.Int)
-composite.NewPtrSerializer(composite.String)
+compose.NewSliceSerializer(varnum.Int)
+compose.NewMapSerializer(compose.String, varnum.Int)
+compose.NewPtrSerializer(compose.String)
 direct.NewArraySerializer[[3]int, int](varnum.Int)
 
 // Validation
-composite.NewStringSerializer(stropts.WithLenValidator(vl))
-composite.NewSliceSerializer(elem, slopts.WithLenValidator[int](vl), slopts.WithElemValidator[int](evl))
-composite.NewMapSerializer(k, v, mapopts.WithLenValidator[K, V](vl), mapopts.WithKeyValidator[K, V](kvl))
+compose.NewStringSerializer(stropts.WithLenValidator(vl))
+compose.NewSliceSerializer(elem, slopts.WithLenValidator[int](vl), slopts.WithElemValidator[int](evl))
+compose.NewMapSerializer(k, v, mapopts.WithLenValidator[K, V](vl), mapopts.WithKeyValidator[K, V](kvl))
 
 // Type identifiers
 typeid.NewSerializer(MyDTM, myCodec)
@@ -5555,8 +5555,8 @@ direct.ByteSlice.Unmarshal(bs)   // aliases bs
 strings.Clone(s) / bytes.Clone(b) // make it independent
 
 // Streaming
-stream.Encode(wcomposite.String, w, "hi")
-stream.Decode(wcomposite.String, r)
+stream.Encode(wcompose.String, w, "hi")
+stream.Decode(wcompose.String, r)
 stream.NewWriter(w) / stream.NewReader(r)
 
 // Generator
@@ -5614,7 +5614,7 @@ if errors.As(err, &wrong) {
 * Encoding is deterministic except for maps (iteration order) and pointer ids
   (assignment order). Everything else is a pure function of the value.
 * Buffer codecs and streaming codecs emit identical bytes; `scalar`/`direct` agree
-  on numbers; `composite`/`direct` agree on strings and byte slices.
+  on numbers; `compose`/`direct` agree on strings and byte slices.
 * Decoding never reads past the value it returns and never panics on malformed
   input.
 * Lengths are checked without overflow: a decoded `MaxInt64` length returns
@@ -5847,7 +5847,7 @@ A pointer starts with a one-byte flag:
 | `1` | `binco.PtrNil` | nil, nothing follows |
 | `2` | `binco.PtrMapping` | an identifier follows; data only the first time |
 
-The plain pointer codec (`composite.NewPtrSerializer`) writes flags 0 and 1 and rejects flag 2:
+The plain pointer codec (`compose.NewPtrSerializer`) writes flags 0 and 1 and rejects flag 2:
 
 ```
 nil *string        ->  [1]
@@ -5956,7 +5956,7 @@ Reading it back is a matter of knowing the schema:
 ```go
 id, n1, err := varnum.Int.Unmarshal(bs)
 port, n2, err := scalar.Uint64.Unmarshal(bs[n1:])
-host, n3, err := composite.String.Unmarshal(bs[n1+n2:])
+host, n3, err := compose.String.Unmarshal(bs[n1+n2:])
 // id = 300, port = 15828, host = "localhost", n1+n2+n3 == len(bs)
 ```
 
@@ -5973,7 +5973,7 @@ sequence with the same codecs. In practice:
   payload that contains it. Old payloads lack the bytes, so new readers must
   know the format version some other way (a DTM, an envelope, or a version field
   at the front).
-* Changing a codec's *implementation* (`composite.String` to `direct.String`, a
+* Changing a codec's *implementation* (`compose.String` to `direct.String`, a
   generator mode switch) - the bytes are identical.
 * Adding a new type with a new DTM.
 
@@ -6011,9 +6011,9 @@ versa (through a `bytes.Reader`/`bytes.Buffer`).
 [The wire format](#13-the-wire-format). `binco.DecodeExact` reports leftover
 bytes with `ErrTrailingBytes`.
 
-**Can I modify a decoded string or byte slice?** With `composite`, yes: its
+**Can I modify a decoded string or byte slice?** With `compose`, yes: its
 codecs copy. With `direct`, no: the value aliases the input buffer. Copy it
-with `strings.Clone`/`bytes.Clone`, or use the `composite` codecs.
+with `strings.Clone`/`bytes.Clone`, or use the `compose` codecs.
 
 **Can I use binco for data that must be readable by a program in another
 language?** Yes. The format is described in [The wire format](#13-the-wire-format)

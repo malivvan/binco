@@ -5,7 +5,7 @@ import (
 	{{- if .Stream }}
 		"github.com/malivvan/binco"
 		"github.com/malivvan/binco/stream"
-		"github.com/malivvan/binco/stream/composite"
+		"github.com/malivvan/binco/stream/compose"
 		"github.com/malivvan/binco/stream/scalar"
 		"github.com/malivvan/binco/stream/direct"
 		"github.com/malivvan/binco/stream/varnum"
@@ -17,7 +17,7 @@ import (
 		stropts "github.com/malivvan/binco/stream/config/string"
 	{{- else }}
 		"github.com/malivvan/binco"
-		"github.com/malivvan/binco/composite"
+		"github.com/malivvan/binco/compose"
 		"github.com/malivvan/binco/scalar"
 		"github.com/malivvan/binco/direct"
 		"github.com/malivvan/binco/varnum"
