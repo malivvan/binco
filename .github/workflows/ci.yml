@@ -196,17 +196,17 @@ jobs:
             target: FuzzTyped
           - package: ./varnum
             target: FuzzUnmarshal
-          - package: ./wirefmt/varnum
+          - package: ./stream/varnum
             target: FuzzUnmarshal
-          - package: ./wirefmt/varnum
+          - package: ./stream/varnum
             target: FuzzSkip
-          - package: ./wirefmt/composite
+          - package: ./stream/composite
             target: FuzzString
-          - package: ./wirefmt/composite
+          - package: ./stream/composite
             target: FuzzByteSlice
-          - package: ./wirefmt/composite
+          - package: ./stream/composite
             target: FuzzSlice
-          - package: ./wirefmt/composite
+          - package: ./stream/composite
             target: FuzzMap
           - package: ./emitter/scanner
             target: FuzzParseDefinedType

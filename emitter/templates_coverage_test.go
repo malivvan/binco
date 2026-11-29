@@ -13,7 +13,7 @@ func TestSkipSignatureParameter(t *testing.T) {
 	if got := (emitter.TmplFns{}).SkipSignatureLastParam(genopts.Options{}); got != "bs []byte" {
 		t.Fatalf("SkipSignatureLastParam = %q, want %q", got, "bs []byte")
 	}
-	if got := (emitter.TmplFns{}).SkipSignatureLastParam(genopts.Options{Stream: true}); got != "r wirefmt.Reader" {
+	if got := (emitter.TmplFns{}).SkipSignatureLastParam(genopts.Options{Stream: true}); got != "r stream.Reader" {
 		t.Fatalf("SkipSignatureLastParam(stream) = %q", got)
 	}
 }

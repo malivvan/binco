@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
+	"github.com/malivvan/binco/stream"
+	wvarnum "github.com/malivvan/binco/stream/varnum"
 	"github.com/malivvan/binco/varnum"
-	"github.com/malivvan/binco/wirefmt"
-	wvarnum "github.com/malivvan/binco/wirefmt/varnum"
 )
 
 type Int int
@@ -122,7 +122,7 @@ const StreamSelfSerializedDTM binco.DTM = 43
 
 func (StreamSelfSerialized) Describe() string { return "stream-self" }
 
-func (s StreamSelfSerialized) MarshalTypedBinco(w wirefmt.Writer) (n int, err error) {
+func (s StreamSelfSerialized) MarshalTypedBinco(w stream.Writer) (n int, err error) {
 	n, err = wvarnum.PositiveInt.Marshal(int(StreamSelfSerializedDTM), w)
 	if err != nil {
 		return

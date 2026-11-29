@@ -9,10 +9,10 @@ import (
 	"github.com/malivvan/binco/composite"
 	"github.com/malivvan/binco/internal/fixedwidth"
 	"github.com/malivvan/binco/scalar"
+	"github.com/malivvan/binco/stream"
+	wcomposite "github.com/malivvan/binco/stream/composite"
+	wscalar "github.com/malivvan/binco/stream/scalar"
 	"github.com/malivvan/binco/varnum"
-	"github.com/malivvan/binco/wirefmt"
-	wcomposite "github.com/malivvan/binco/wirefmt/composite"
-	wscalar "github.com/malivvan/binco/wirefmt/scalar"
 	"github.com/malivvan/binco/zerocopy"
 )
 
@@ -73,7 +73,7 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 	}
 
 	var buf [64]byte
-	w := wirefmt.NewSliceWriter(buf[:])
+	w := stream.NewSliceWriter(buf[:])
 	n, err := wcomposite.NewSliceSerializer[int32](wscalar.Int32).Marshal(values, w)
 	if err != nil {
 		t.Fatalf("stream Marshal: %v", err)

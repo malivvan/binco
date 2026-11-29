@@ -45,7 +45,7 @@ documentation, tests and generated files are updated with it.
 4. **Stream decoding is bounded by the bytes that arrive.** A length read from a
    stream never becomes an upfront allocation, a codec never reads past the value
    it decodes, and a reader that stops making progress fails with
-   `io.ErrNoProgress` instead of blocking. `wirefmt/safety_test.go` enforces this
+   `io.ErrNoProgress` instead of blocking. `stream/safety_test.go` enforces this
    for every codec family.
 5. **Every exported package-level identifier has a doc comment**, and every
    exported behaviour has a section in the README or this file. Codec method sets
@@ -127,7 +127,7 @@ it, and delete it if a stray copy is left behind.
 ├── ptrmap/             shared pointers, cycles, Wrap
 ├── typeid/             DTM meta-codec and typed serializers
 ├── config/             option types: array, byte_slice, map, slice, string
-├── wirefmt/            the streaming mirror of everything above, package by package
+├── stream/            the streaming mirror of everything above, package by package
 ├── emitter/            the generator: API, spec model, builder, templates, scanner
 ├── cmd/                main package: the binco CLI
 ├── internal/           shared implementation details (see §4.6)
@@ -147,18 +147,18 @@ it. Build it with an explicit output name (`make cli-build` or
 
 | Buffer | Stream | Wire bytes |
 |--------|--------|------------|
-| `binco` | `binco/wirefmt` | identical |
-| `binco/varnum` | `binco/wirefmt/varnum` | identical |
-| `binco/scalar` | `binco/wirefmt/scalar` | identical |
-| `binco/composite` | `binco/wirefmt/composite` | identical |
-| `binco/zerocopy` | `binco/wirefmt/zerocopy` | identical |
-| `binco/ptrmap` | `binco/wirefmt/ptrmap` | identical |
-| `binco/typeid` | `binco/wirefmt/typeid` | identical |
-| `binco/config/*` | `binco/wirefmt/config/*` | n/a (options) |
+| `binco` | `binco/stream` | identical |
+| `binco/varnum` | `binco/stream/varnum` | identical |
+| `binco/scalar` | `binco/stream/scalar` | identical |
+| `binco/composite` | `binco/stream/composite` | identical |
+| `binco/zerocopy` | `binco/stream/zerocopy` | identical |
+| `binco/ptrmap` | `binco/stream/ptrmap` | identical |
+| `binco/typeid` | `binco/stream/typeid` | identical |
+| `binco/config/*` | `binco/stream/config/*` | n/a (options) |
 
 The stream tree is a separate implementation, not a wrapper: a buffer codec knows
 the whole input, a stream codec must cope with what has arrived. That costs
-duplication, which `wirefmt/golden_test.go` guards: it encodes with one side and
+duplication, which `stream/golden_test.go` guards: it encodes with one side and
 decodes with the other, both ways, and compares the bytes. When you change a
 codec family, add its value to that table.
 
@@ -166,8 +166,8 @@ Streaming-only rules (the buffer side has no counterpart):
 
 * A stream that ends before the first byte of a value returns `io.EOF`; a value
   that starts and does not finish returns `io.ErrUnexpectedEOF`.
-* `wirefmt.Decode` never buffers ahead, because it cannot know whether the caller
-  still needs the bytes of the next message. `wirefmt.NewDecoder` owns one
+* `stream.Decode` never buffers ahead, because it cannot know whether the caller
+  still needs the bytes of the next message. `stream.NewDecoder` owns one
   `bufio.Reader` and is the fast path for a stream the codec consumes.
 * Lengths are never turned into an upfront allocation; blobs grow with the bytes
   that arrive (`internal/wireio`).
@@ -218,7 +218,7 @@ user code ──► ptrmap, typeid ──► composite, zerocopy ──► varnu
 * `varnum`/`scalar`/`composite`/`zerocopy` depend only on `binco`, `config/*` and
   each other where a container needs an element codec.
 * `ptrmap` and `typeid` compose codecs; they do not add wire types of their own.
-* `wirefmt/*` mirrors the same layering for streams.
+* `stream/*` mirrors the same layering for streams.
 * `emitter` consumes the library and never the reverse.
 
 ### 4.3 Codec families
@@ -247,7 +247,7 @@ needs the union before it can render a type that holds `any`.
 `config/{array,byte_slice,map,slice,string}` hold the option structs. The plain
 `New*` constructors honour every validator, so there is no second constructor
 family: validators are options. Constructors return `binco.Serializer[T]` (a
-stream constructor returns `wirefmt.Serializer[T]`), which is all a caller needs.
+stream constructor returns `stream.Serializer[T]`), which is all a caller needs.
 
 The generated code names the option packages through the aliases `arropts`,
 `bslopts`, `mapopts`, `slopts` and `stropts`, and the streaming libraries as
@@ -277,7 +277,7 @@ import it.
 | Package | Responsibility | Shared by |
 |---------|----------------|-----------|
 | `le` | little-endian fixed-width coding in a `[]byte` | `scalar`, `zerocopy` |
-| `lew` | the same over an `io.Reader`/`io.Writer` | `wirefmt/scalar`, `wirefmt/zerocopy` |
+| `lew` | the same over an `io.Reader`/`io.Writer` | `stream/scalar`, `stream/zerocopy` |
 | `fixedwidth` | decides whether a slice can be copied in bulk | both `composite` trees |
 | `wireio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
 | `importfix` | prunes unused imports, dedupes, groups, gofmts | `emitter` |
@@ -321,7 +321,7 @@ Rules:
 The format is specified in README §13 (The wire format). Repository-side rules:
 
 * **The bytes are the contract.** `golden_test.go` (root) and
-  `wirefmt/golden_test.go` pin the primitive encodings and the cross-tree parity.
+  `stream/golden_test.go` pin the primitive encodings and the cross-tree parity.
   Changing them is a deliberate format change: update the vectors, the README and
   the CHANGELOG together.
 * **`int`/`uint` are 64-bit on every host.** A 32-bit build reports
@@ -414,13 +414,13 @@ first (`emitter.ErrNoAnySerializer`).
 
 1. Buffer flavour: implement `binco.Serializer[T]`, use `binco.CheckLength` for
    anything length-prefixed and `binco.CheckWrite` before writing.
-2. Stream flavour in the matching `wirefmt/…` package, with the same bytes and
+2. Stream flavour in the matching `stream/…` package, with the same bytes and
    the EOF mapping.
 3. `Size` must be exact; if the codec writes a fixed-width raw little-endian
    value, implement `FixedWidth()` so slices take the bulk path.
 4. Tests: round trip, boundaries, truncation (`ErrTruncated`), short output
    (`ErrBufferTooSmall`), `Skip` agreement, and a golden vector. Add the value to
-   `wirefmt/golden_test.go` when it belongs to a family that crosses trees.
+   `stream/golden_test.go` when it belongs to a family that crosses trees.
 5. Docs: package guide entry in the README, and a sentence here if it introduces
    a new mechanism.
 
@@ -442,7 +442,7 @@ The suite is table-driven and lives next to the code. What it covers:
 
 * every codec's round trip, boundaries (`0`, width edges, empty containers, nil),
   truncation and `Skip` agreement;
-* buffer/stream byte parity (`wirefmt/golden_test.go`);
+* buffer/stream byte parity (`stream/golden_test.go`);
 * pointer identity, cycles and depth limits;
 * DTM dispatch, version migration and pinned-id stability;
 * validators, allocation caps and zero-size containers;
@@ -462,9 +462,9 @@ The suite is table-driven and lives next to the code. What it covers:
 | `ptrmap` | `FuzzPointer`, `FuzzPointerSlice` |
 | `typeid` | `FuzzDTM`, `FuzzTyped` |
 | `varnum` | `FuzzUnmarshal` |
-| `wirefmt` | `FuzzStreamDecode` (one value per streaming family: no panic, no over-read, `Skip` agreement) |
-| `wirefmt/varnum` | `FuzzUnmarshal`, `FuzzSkip` |
-| `wirefmt/composite` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
+| `stream` | `FuzzStreamDecode` (one value per streaming family: no panic, no over-read, `Skip` agreement) |
+| `stream/varnum` | `FuzzUnmarshal`, `FuzzSkip` |
+| `stream/composite` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
 | `emitter/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the
@@ -491,7 +491,7 @@ already committed under `varnum/testdata/fuzz`).
 
 ### Stream safety
 
-`wirefmt/safety_test.go` is the contract for decoding untrusted streams. For one
+`stream/safety_test.go` is the contract for decoding untrusted streams. For one
 representative value of every codec family it checks that:
 
 * a nine-byte payload declaring a `MaxInt64` length fails immediately and

@@ -35,6 +35,11 @@ from it.
 
 ### Changed
 
+- The streaming tree moved from `wirefmt` to `stream`: import
+  `github.com/malivvan/binco/stream` for `stream.Decode`, `stream.NewReader`
+  and the `Reader`/`Writer` interfaces, and the matching subpackages of
+  `stream/` for each codec family. The buffer and stream trees still emit
+  identical bytes.
 - CLI builds are reproducible and stripped: `make cli-build` and the new
   `make cli-release` (used by the release job for every target) always pass
   `-trimpath -ldflags='-s -w'`.

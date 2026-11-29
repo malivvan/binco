@@ -373,16 +373,16 @@ func TestTmplFns(t *testing.T) {
 	if got := f.MarshalSignatureLastParam(genopts.Options{}); got != "bs []byte" {
 		t.Fatalf("MarshalSignatureLastParam = %q", got)
 	}
-	if got := f.MarshalSignatureLastParam(stream); got != "w wirefmt.Writer" {
+	if got := f.MarshalSignatureLastParam(stream); got != "w stream.Writer" {
 		t.Fatalf("MarshalSignatureLastParam = %q", got)
 	}
 	if got := f.UnmarshalSignatureLastParam(genopts.Options{}); got != "bs []byte" {
 		t.Fatalf("UnmarshalSignatureLastParam = %q", got)
 	}
-	if got := f.UnmarshalSignatureLastParam(stream); got != "r wirefmt.Reader" {
+	if got := f.UnmarshalSignatureLastParam(stream); got != "r stream.Reader" {
 		t.Fatalf("UnmarshalSignatureLastParam = %q", got)
 	}
-	if got := f.SkipSignatureLastParam(stream); got != "r wirefmt.Reader" {
+	if got := f.SkipSignatureLastParam(stream); got != "r stream.Reader" {
 		t.Fatalf("SkipSignatureLastParam = %q", got)
 	}
 	if got := f.MarshalLastParam(true, genopts.Options{}); got != "bs" {
@@ -409,7 +409,7 @@ func TestTmplFns(t *testing.T) {
 	if got := f.SkipLastParam(stream); got != "r" {
 		t.Fatalf("SkipLastParam = %q", got)
 	}
-	if got := f.ModImportName(stream); got != "wirefmt" {
+	if got := f.ModImportName(stream); got != "stream" {
 		t.Fatalf("ModImportName = %q", got)
 	}
 	if got := f.ModImportName(genopts.Options{}); got != "binco" {

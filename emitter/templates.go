@@ -16,10 +16,10 @@ type TmplFns struct {
 	tmpl *template.Template
 }
 
-// ModImportName is the package name of the API a template targets: binco or wirefmt.
+// ModImportName is the package name of the API a template targets: binco or stream.
 func (f TmplFns) ModImportName(opts genopts.Options) string {
 	if opts.Stream {
-		return "wirefmt"
+		return "stream"
 	}
 	return "binco"
 }
@@ -35,7 +35,7 @@ func (f TmplFns) SkipLastParam(opts genopts.Options) string {
 // SkipSignatureLastParam is the last parameter of a Skip signature.
 func (f TmplFns) SkipSignatureLastParam(opts genopts.Options) string {
 	if opts.Stream {
-		return "r wirefmt.Reader"
+		return "r stream.Reader"
 	}
 	return "bs []byte"
 }
@@ -54,7 +54,7 @@ func (f TmplFns) UnmarshalLastParam(first bool, opts genopts.Options) string {
 // UnmarshalSignatureLastParam is the last parameter of an Unmarshal signature.
 func (f TmplFns) UnmarshalSignatureLastParam(opts genopts.Options) string {
 	if opts.Stream {
-		return "r wirefmt.Reader"
+		return "r stream.Reader"
 	}
 	return "bs []byte"
 }
@@ -73,7 +73,7 @@ func (f TmplFns) MarshalLastParam(first bool, opts genopts.Options) string {
 // MarshalSignatureLastParam is the last parameter of a Marshal signature.
 func (f TmplFns) MarshalSignatureLastParam(opts genopts.Options) string {
 	if opts.Stream {
-		return "w wirefmt.Writer"
+		return "w stream.Writer"
 	}
 	return "bs []byte"
 }

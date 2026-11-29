@@ -105,7 +105,7 @@ architecture, conventions and commands.
   * [ptrmap](#86-ptrmap)
   * [typeid](#87-typeid)
   * [config](#88-config)
-  * [wirefmt](#89-wirefmt)
+  * [stream](#89-stream)
 * [Cheat sheet](#9-cheat-sheet)
 * [Error reference](#10-error-reference)
 * [Correctness guarantees and security](#11-correctness-guarantees-and-security)
@@ -212,7 +212,7 @@ import (
 	"github.com/malivvan/binco/zerocopy"    // zero-copy scalars and containers
 	"github.com/malivvan/binco/ptrmap"     // pointer mapping
 	"github.com/malivvan/binco/typeid"     // type identifiers
-	"github.com/malivvan/binco/wirefmt"    // streaming API
+	"github.com/malivvan/binco/stream"    // streaming API
 )
 ```
 
@@ -350,24 +350,24 @@ generator, generated file and the code that uses it - is in
 
 ```go
 import (
-	"github.com/malivvan/binco/wirefmt"
-	wcomposite "github.com/malivvan/binco/wirefmt/composite"
+	"github.com/malivvan/binco/stream"
+	wcomposite "github.com/malivvan/binco/stream/composite"
 )
 
 // Writing.
-if _, err := wirefmt.Encode(wcomposite.String, conn, "hello"); err != nil {
+if _, err := stream.Encode(wcomposite.String, conn, "hello"); err != nil {
 	return err
 }
 
 // Reading.
-msg, n, err := wirefmt.Decode(wcomposite.String, conn)
+msg, n, err := stream.Decode(wcomposite.String, conn)
 ```
 
-`wirefmt.Encode` and `wirefmt.Decode` accept any `io.Writer`/`io.Reader`.
+`stream.Encode` and `stream.Decode` accept any `io.Writer`/`io.Reader`.
 `Encode` buffers through a pooled `bufio.Writer`; `Decode` reads exactly the
 bytes it needs and never reads ahead, so it cannot swallow the next message of a
-shared stream. For a long-lived stream use `wirefmt.NewEncoder` and
-`wirefmt.NewDecoder`, which own one buffer each, or pass your own
+shared stream. For a long-lived stream use `stream.NewEncoder` and
+`stream.NewDecoder`, which own one buffer each, or pass your own
 `*bufio.Writer`/`*bufio.Reader`.
 
 **Where to go next**
@@ -422,10 +422,10 @@ The module ships two parallel APIs with the same wire format:
 
 | | Buffer API | Streaming API |
 |---|---|---|
-| package | `binco` and its subpackages | `binco/wirefmt` and its subpackages |
+| package | `binco` and its subpackages | `binco/stream` and its subpackages |
 | destination | `[]byte` you own | `io.Writer` |
 | source | `[]byte` | `io.Reader` |
-| interface | `Serializer[T]` | `wirefmt.Serializer[T]` |
+| interface | `Serializer[T]` | `stream.Serializer[T]` |
 | errors | only data errors | data errors **and** I/O errors |
 | use when | the payload is a value (message, file, cache entry) | the payload is a flow (connection, pipe, large file) |
 
@@ -2707,10 +2707,10 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/wirefmt"
-	wcomposite "github.com/malivvan/binco/wirefmt/composite"
-	wscalar "github.com/malivvan/binco/wirefmt/scalar"
-	wtypeid "github.com/malivvan/binco/wirefmt/typeid"
+	"github.com/malivvan/binco/stream"
+	wcomposite "github.com/malivvan/binco/stream/composite"
+	wscalar "github.com/malivvan/binco/stream/scalar"
+	wtypeid "github.com/malivvan/binco/stream/typeid"
 )
 
 const (
@@ -2735,18 +2735,18 @@ type Upload struct {
 }
 
 type typedMessage interface {
-	writeTo(w wirefmt.Writer) (n int, err error)
+	writeTo(w stream.Writer) (n int, err error)
 }
 
-func (m Login) writeTo(w wirefmt.Writer) (n int, err error) {
+func (m Login) writeTo(w stream.Writer) (n int, err error) {
 	return LoginTyped.Marshal(m, w)
 }
 
-func (m Chat) writeTo(w wirefmt.Writer) (n int, err error) {
+func (m Chat) writeTo(w stream.Writer) (n int, err error) {
 	return ChatTyped.Marshal(m, w)
 }
 
-func (m Upload) writeTo(w wirefmt.Writer) (n int, err error) {
+func (m Upload) writeTo(w stream.Writer) (n int, err error) {
 	return UploadTyped.Marshal(m, w)
 }
 
@@ -2758,11 +2758,11 @@ var (
 
 type loginSerializer struct{}
 
-func (loginSerializer) Marshal(v Login, w wirefmt.Writer) (n int, err error) {
+func (loginSerializer) Marshal(v Login, w stream.Writer) (n int, err error) {
 	return wcomposite.String.Marshal(v.User, w)
 }
 
-func (loginSerializer) Unmarshal(r wirefmt.Reader) (v Login, n int, err error) {
+func (loginSerializer) Unmarshal(r stream.Reader) (v Login, n int, err error) {
 	v.User, n, err = wcomposite.String.Unmarshal(r)
 	return
 }
@@ -2771,13 +2771,13 @@ func (loginSerializer) Size(v Login) (size int) {
 	return wcomposite.String.Size(v.User)
 }
 
-func (loginSerializer) Skip(r wirefmt.Reader) (n int, err error) {
+func (loginSerializer) Skip(r stream.Reader) (n int, err error) {
 	return wcomposite.String.Skip(r)
 }
 
 type chatSerializer struct{}
 
-func (chatSerializer) Marshal(v Chat, w wirefmt.Writer) (n int, err error) {
+func (chatSerializer) Marshal(v Chat, w stream.Writer) (n int, err error) {
 	n, err = wcomposite.String.Marshal(v.From, w)
 	if err != nil {
 		return
@@ -2792,7 +2792,7 @@ func (chatSerializer) Marshal(v Chat, w wirefmt.Writer) (n int, err error) {
 	return n + n1, err
 }
 
-func (chatSerializer) Unmarshal(r wirefmt.Reader) (v Chat, n int, err error) {
+func (chatSerializer) Unmarshal(r stream.Reader) (v Chat, n int, err error) {
 	v.From, n, err = wcomposite.String.Unmarshal(r)
 	if err != nil {
 		return
@@ -2813,7 +2813,7 @@ func (chatSerializer) Size(v Chat) (size int) {
 		wscalar.TimeUnixUTC.Size(v.At)
 }
 
-func (chatSerializer) Skip(r wirefmt.Reader) (n int, err error) {
+func (chatSerializer) Skip(r stream.Reader) (n int, err error) {
 	n, err = wcomposite.String.Skip(r)
 	if err != nil {
 		return
@@ -2830,7 +2830,7 @@ func (chatSerializer) Skip(r wirefmt.Reader) (n int, err error) {
 
 type uploadSerializer struct{}
 
-func (uploadSerializer) Marshal(v Upload, w wirefmt.Writer) (n int, err error) {
+func (uploadSerializer) Marshal(v Upload, w stream.Writer) (n int, err error) {
 	n, err = wcomposite.String.Marshal(v.Name, w)
 	if err != nil {
 		return
@@ -2840,7 +2840,7 @@ func (uploadSerializer) Marshal(v Upload, w wirefmt.Writer) (n int, err error) {
 	return n + n1, err
 }
 
-func (uploadSerializer) Unmarshal(r wirefmt.Reader) (v Upload, n int, err error) {
+func (uploadSerializer) Unmarshal(r stream.Reader) (v Upload, n int, err error) {
 	v.Name, n, err = wcomposite.String.Unmarshal(r)
 	if err != nil {
 		return
@@ -2855,7 +2855,7 @@ func (uploadSerializer) Size(v Upload) (size int) {
 	return wcomposite.String.Size(v.Name) + wcomposite.ByteSlice.Size(v.Data)
 }
 
-func (uploadSerializer) Skip(r wirefmt.Reader) (n int, err error) {
+func (uploadSerializer) Skip(r stream.Reader) (n int, err error) {
 	n, err = wcomposite.String.Skip(r)
 	if err != nil {
 		return
@@ -2881,8 +2881,8 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/wirefmt"
-	wtypeid "github.com/malivvan/binco/wirefmt/typeid"
+	"github.com/malivvan/binco/stream"
+	wtypeid "github.com/malivvan/binco/stream/typeid"
 )
 
 func main() {
@@ -2939,7 +2939,7 @@ type stats struct {
 	bytes    int
 }
 
-func receive(r wirefmt.Reader) (stats, error) {
+func receive(r stream.Reader) (stats, error) {
 	var st stats
 	for {
 
@@ -3001,7 +3001,7 @@ func sampleMessages() []typedMessage {
 
 type unknownMessage struct{}
 
-func (unknownMessage) writeTo(w wirefmt.Writer) (n int, err error) {
+func (unknownMessage) writeTo(w stream.Writer) (n int, err error) {
 
 	if n, err = wtypeid.DTMSerializer.Marshal(binco.DTM(99), w); err != nil {
 		return
@@ -3040,7 +3040,7 @@ it (for example to hand it to another goroutine), prefix it with its size:
 
 ```go
 payload := binco.Encode(OrderSerializer, order)
-wirefmt.Encode(wvarnum.PositiveInt, conn, len(payload))
+stream.Encode(wvarnum.PositiveInt, conn, len(payload))
 conn.Write(payload)
 ```
 
@@ -4907,14 +4907,14 @@ pruned and the result is gofmt-formatted.
 `genopts.WithStream()` changes the signatures:
 
 ```go
-func (s orderBinco) Marshal(v Order, w wirefmt.Writer) (n int, err error)
-func (s orderBinco) Unmarshal(r wirefmt.Reader) (v Order, n int, err error)
+func (s orderBinco) Marshal(v Order, w stream.Writer) (n int, err error)
+func (s orderBinco) Unmarshal(r stream.Reader) (v Order, n int, err error)
 func (s orderBinco) Size(v Order) (size int)
-func (s orderBinco) Skip(r wirefmt.Reader) (n int, err error)
+func (s orderBinco) Skip(r stream.Reader) (n int, err error)
 ```
 
-and the imports become `binco/wirefmt/...`. Byte slices are encoded with
-`binco/wirefmt/composite` (a stream cannot hand out a view of unread bytes); everything
+and the imports become `binco/stream/...`. Byte slices are encoded with
+`binco/stream/composite` (a stream cannot hand out a view of unread bytes); everything
 else mirrors the buffer codecs. A streaming codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per
 package.
@@ -5165,8 +5165,8 @@ var CountBinco = countBinco{}
 var KindBinco = kindBinco{}
 ```
 
-Because `stream` is set, the serializers take a `wirefmt.Reader` and a
-`wirefmt.Writer`; without it they take `[]byte`, exactly as in
+Because `stream` is set, the serializers take a `stream.Reader` and a
+`stream.Writer`; without it they take `[]byte`, exactly as in
 [Streaming mode](#79-streaming-mode). The result is ordinary generated code:
 commit it and run the CLI in CI to fail when it drifts.
 
@@ -5443,11 +5443,11 @@ bounded := composite.NewStringSerializer(
 fixedLengths := composite.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
 ```
 
-The streaming tree has the same options under `binco/wirefmt/config/*`. In both
+The streaming tree has the same options under `binco/stream/config/*`. In both
 trees the plain constructors honour the validators, so `WithLenValidator` is never
 silently ignored.
 
-### 8.9 wirefmt
+### 8.9 stream
 
 The streaming API mirrors the buffer API:
 
@@ -5467,22 +5467,22 @@ type Serializer[T any] interface {
 `*bufio.Reader` and `*bytes.Reader` satisfy `Reader`. For any other stream:
 
 ```go
-w := wirefmt.NewWriter(conn)   // writes one byte at a time through Write
-r := wirefmt.NewReader(conn)   // never reads past the bytes it was asked for
+w := stream.NewWriter(conn)   // writes one byte at a time through Write
+r := stream.NewReader(conn)   // never reads past the bytes it was asked for
 ```
 
 The adapters are correct but slow; prefer `bufio` at the call site. The helpers
 do the buffering for you:
 
 ```go
-n, err := wirefmt.Encode(wcomposite.String, w, "hello")
-v, n, err := wirefmt.Decode(wcomposite.String, r)
+n, err := stream.Encode(wcomposite.String, w, "hello")
+v, n, err := stream.Decode(wcomposite.String, r)
 
 // Reuse one buffer for a whole stream.
-enc := wirefmt.NewEncoder(w)
-dec := wirefmt.NewDecoder(r)
-n, err = wirefmt.EncodeTo(enc, wcomposite.String, "hello")
-v, n, err = wirefmt.DecodeFrom(dec, wcomposite.String)
+enc := stream.NewEncoder(w)
+dec := stream.NewDecoder(r)
+n, err = stream.EncodeTo(enc, wcomposite.String, "hello")
+v, n, err = stream.DecodeFrom(dec, wcomposite.String)
 ```
 
 `Decode` never buffers a reader it cannot read one byte from, because it cannot
@@ -5492,7 +5492,7 @@ call used to swallow the next message of a shared stream. `NewDecoder` owns one
 option. `Encode` reuses a pooled `bufio.Writer`.
 
 Truncation is `io.ErrUnexpectedEOF`; only a stream that ends before the first
-byte of a value returns `io.EOF`. `wirefmt.SliceWriter` adapts a `[]byte` to a
+byte of a value returns `io.EOF`. `stream.SliceWriter` adapts a `[]byte` to a
 `Writer`, which is useful for testing and for embedding a streaming codec.
 
 Marshalling and helper packages:
@@ -5509,10 +5509,10 @@ type MarshallerTyped interface {
 }
 ```
 
-Subpackages: `wirefmt/varnum`, `wirefmt/scalar`, `wirefmt/composite`, `wirefmt/zerocopy`,
-`wirefmt/ptrmap`, `wirefmt/typeid`, `wirefmt/config/*`. `wirefmt/zerocopy` has no byte slice
+Subpackages: `stream/varnum`, `stream/scalar`, `stream/composite`, `stream/zerocopy`,
+`stream/ptrmap`, `stream/typeid`, `stream/config/*`. `stream/zerocopy` has no byte slice
 codec: a wire cannot hand out a view of bytes it has not read yet, so byte slices
-go through `wirefmt/composite`.
+go through `stream/composite`.
 
 
 ## 9. Cheat sheet
@@ -5555,9 +5555,9 @@ zerocopy.ByteSlice.Unmarshal(bs)   // aliases bs
 strings.Clone(s) / bytes.Clone(b) // make it independent
 
 // Streaming
-wirefmt.Encode(wcomposite.String, w, "hi")
-wirefmt.Decode(wcomposite.String, r)
-wirefmt.NewWriter(w) / wirefmt.NewReader(r)
+stream.Encode(wcomposite.String, w, "hi")
+stream.Decode(wcomposite.String, r)
+stream.NewWriter(w) / stream.NewReader(r)
 
 // Generator
 g, err := emitter.NewGenerator(genopts.WithPath(path))
@@ -6049,7 +6049,7 @@ identical. You cannot hand a `[]byte` to a stream codec without a
 consumes one value. Check the returned `n` if you require the payload to be
 fully consumed.
 
-**Does `ptrmap` work with the streaming API?** Yes: `wirefmt/ptrmap` mirrors `ptrmap`; the
+**Does `ptrmap` work with the streaming API?** Yes: `stream/ptrmap` mirrors `ptrmap`; the
 same rules apply.
 
 **Is the generated code stable across versions?** The format is; the generated

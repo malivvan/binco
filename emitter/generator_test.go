@@ -210,11 +210,11 @@ func TestGenerateStream(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"github.com/malivvan/binco/wirefmt",
-		"func (s simpleStructBinco) Marshal(v SimpleStruct, w wirefmt.Writer) (n int, err error)",
-		"func (s simpleStructBinco) Unmarshal(r wirefmt.Reader) (v SimpleStruct, n int, err error)",
-		"func (s simpleStructBinco) Skip(r wirefmt.Reader) (n int, err error)",
-		`"github.com/malivvan/binco/wirefmt/composite"`,
+		"github.com/malivvan/binco/stream",
+		"func (s simpleStructBinco) Marshal(v SimpleStruct, w stream.Writer) (n int, err error)",
+		"func (s simpleStructBinco) Unmarshal(r stream.Reader) (v SimpleStruct, n int, err error)",
+		"func (s simpleStructBinco) Skip(r stream.Reader) (n int, err error)",
+		`"github.com/malivvan/binco/stream/composite"`,
 	)
 	if strings.Contains(src, `"github.com/malivvan/binco"`) {
 		t.Fatal("stream code must not import the buffer root package unless it needs it")
@@ -616,10 +616,10 @@ func TestGenerateStreamMarshallerInterface(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"if m, ok := v.(wirefmt.MarshallerTyped); ok {",
+		"if m, ok := v.(stream.MarshallerTyped); ok {",
 		"return m.MarshalTypedBinco(w)",
 		"return m.SizeTypedBinco()",
-		"doesn't implement the wirefmt.MarshallerTyped interface",
+		"doesn't implement the stream.MarshallerTyped interface",
 	)
 }
 

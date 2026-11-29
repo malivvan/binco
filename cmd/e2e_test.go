@@ -168,7 +168,7 @@ func TestEndToEnd(t *testing.T) {
 	for _, want := range []string{
 		"PersonBinco", "PersonTypedBinco", "PersonDTM",
 		"CountBinco", "KindBinco",
-		"wirefmt", // stream mode
+		"stream", // stream mode
 	} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("generated source does not contain %q", want)

@@ -157,11 +157,11 @@ func TestGenerateStreamAny(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"func (s anyBincoImpl) Marshal(v any, w wirefmt.Writer) (n int, err error)",
-		"func (s anyBincoImpl) Unmarshal(r wirefmt.Reader) (v any, n int, err error)",
+		"func (s anyBincoImpl) Marshal(v any, w stream.Writer) (n int, err error)",
+		"func (s anyBincoImpl) Unmarshal(r stream.Reader) (v any, n int, err error)",
 		"return typeid.OptionalDTMSerializer.Marshal(0, w)",
 		"anyBinco.Marshal(v.Payload, w)",
-		"\"github.com/malivvan/binco/wirefmt/typeid\"",
+		"\"github.com/malivvan/binco/stream/typeid\"",
 	)
 }
 
