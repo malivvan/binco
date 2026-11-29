@@ -17,8 +17,8 @@ type ignoredMiddleField struct {
 func TestIgnoredFieldKeepsOptionsAligned(t *testing.T) {
 	f := newTestSerializerFns(t)
 
-	sops := StructOptions{}
-	ApplyStructOptions([]StructOption{
+	sops := StructConfig{}
+	ApplyStructConfig([]StructOption{
 		WithField(WithFieldType(WithTypeValidator("ValidateA"))),
 		WithField(WithFieldIgnore(), WithFieldType(WithTypeValidator("ValidateB"))),
 		WithField(WithFieldType(WithTypeValidator("ValidateC"))),

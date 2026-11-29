@@ -32,7 +32,7 @@ var stdlibDefinedTypes = map[string]string{
 }
 
 // portableRules maps a Go type to the package that encodes it in safe mode.
-func portableRules(tops TypeOptions) map[string]codecRef {
+func portableRules(tops TypeConfig) map[string]codecRef {
 	var (
 		m              = make(map[string]codecRef)
 		numPkg         = varintPkg
@@ -76,7 +76,7 @@ func portableRules(tops TypeOptions) map[string]codecRef {
 // The buffer tree has a zero-copy codec for strings and byte slices, so the
 // unsafe mode names StringView and ByteSliceView. A stream cannot hand out bytes
 // it has not read yet, so the stream rules keep the copying codec of stream/values.
-func nativeRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
+func nativeRules(tops TypeConfig, opts GeneratorConfig) map[string]codecRef {
 	var (
 		m              = make(map[string]codecRef)
 		numPkg         = scalarPkg
@@ -122,7 +122,7 @@ func nativeRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
 }
 
 // hybridRules is nativeRules, except that strings keep the portable codec.
-func hybridRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
+func hybridRules(tops TypeConfig, opts GeneratorConfig) map[string]codecRef {
 	m := nativeRules(tops, opts)
 	m["string"] = codecRef{pkg: valuesPkg}
 	return m

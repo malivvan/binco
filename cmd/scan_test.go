@@ -98,7 +98,7 @@ type Generated struct{}
 	if person.Fields[1].TypeOpts.Validator != "validateBorn" || person.Fields[1].TypeOpts.TimeUnit == nil {
 		t.Errorf("field 1 = %#v", person.Fields[1])
 	}
-	if person.Fields[2].Ignore || person.Fields[2].TypeOpts != (TypeOptions{}) {
+	if person.Fields[2].Ignore || person.Fields[2].TypeOpts != (TypeConfig{}) {
 		t.Errorf("field 2 = %#v", person.Fields[2])
 	}
 

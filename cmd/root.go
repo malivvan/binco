@@ -29,8 +29,8 @@ func moduleVersion(info *debug.BuildInfo, fallback string) string {
 	return info.Main.Version
 }
 
-// cliOptions holds the parsed command line.
-type cliOptions struct {
+// cliConfig holds the parsed command line.
+type cliConfig struct {
 	debug    bool
 	dryRun   bool
 	check    bool
@@ -225,7 +225,7 @@ without writing any file.
 // newFlagSet registers the flags on opts. The standard flag package accepts
 // both -flag and --flag, so the documented single-dash spellings need no
 // normalization.
-func newFlagSet(opts *cliOptions) *flag.FlagSet {
+func newFlagSet(opts *cliConfig) *flag.FlagSet {
 	fs := flag.NewFlagSet("binco", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.Usage = func() {}
@@ -247,10 +247,10 @@ func newFlagSet(opts *cliOptions) *flag.FlagSet {
 	return fs
 }
 
-// parseOptions parses args (without the program name). "-h" and "--help" return
+// parseFlags parses args (without the program name). "-h" and "--help" return
 // flag.ErrHelp.
-func parseOptions(args []string) (*cliOptions, error) {
-	opts := &cliOptions{outName: "binco.gen.go", selector: "."}
+func parseFlags(args []string) (*cliConfig, error) {
+	opts := &cliConfig{outName: "binco.gen.go", selector: "."}
 	fs := newFlagSet(opts)
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -269,7 +269,7 @@ func parseOptions(args []string) (*cliOptions, error) {
 func printUsage(w io.Writer) {
 	_, _ = fmt.Fprint(w, usageText)
 	_, _ = fmt.Fprintln(w)
-	fs := newFlagSet(&cliOptions{})
+	fs := newFlagSet(&cliConfig{})
 	fs.SetOutput(w)
 	fs.PrintDefaults()
 }

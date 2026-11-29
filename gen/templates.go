@@ -12,7 +12,7 @@ type TemplateFns struct {
 }
 
 // ModImportName is the package name of the API a template targets: binco or stream.
-func (f TemplateFns) ModImportName(opts GeneratorOptions) string {
+func (f TemplateFns) ModImportName(opts GeneratorConfig) string {
 	if opts.Stream {
 		return "stream"
 	}
@@ -20,7 +20,7 @@ func (f TemplateFns) ModImportName(opts GeneratorOptions) string {
 }
 
 // SkipLastParam is the argument a Skip call passes on.
-func (f TemplateFns) SkipLastParam(opts GeneratorOptions) string {
+func (f TemplateFns) SkipLastParam(opts GeneratorConfig) string {
 	if opts.Stream {
 		return "r"
 	}
@@ -28,7 +28,7 @@ func (f TemplateFns) SkipLastParam(opts GeneratorOptions) string {
 }
 
 // SkipSignatureLastParam is the last parameter of a Skip signature.
-func (f TemplateFns) SkipSignatureLastParam(opts GeneratorOptions) string {
+func (f TemplateFns) SkipSignatureLastParam(opts GeneratorConfig) string {
 	if opts.Stream {
 		return "r stream.Reader"
 	}
@@ -36,7 +36,7 @@ func (f TemplateFns) SkipSignatureLastParam(opts GeneratorOptions) string {
 }
 
 // UnmarshalLastParam is the argument an Unmarshal call passes on.
-func (f TemplateFns) UnmarshalLastParam(first bool, opts GeneratorOptions) string {
+func (f TemplateFns) UnmarshalLastParam(first bool, opts GeneratorConfig) string {
 	if opts.Stream {
 		return "r"
 	}
@@ -47,7 +47,7 @@ func (f TemplateFns) UnmarshalLastParam(first bool, opts GeneratorOptions) strin
 }
 
 // UnmarshalSignatureLastParam is the last parameter of an Unmarshal signature.
-func (f TemplateFns) UnmarshalSignatureLastParam(opts GeneratorOptions) string {
+func (f TemplateFns) UnmarshalSignatureLastParam(opts GeneratorConfig) string {
 	if opts.Stream {
 		return "r stream.Reader"
 	}
@@ -55,7 +55,7 @@ func (f TemplateFns) UnmarshalSignatureLastParam(opts GeneratorOptions) string {
 }
 
 // MarshalLastParam is the argument a Marshal call passes on.
-func (f TemplateFns) MarshalLastParam(first bool, opts GeneratorOptions) string {
+func (f TemplateFns) MarshalLastParam(first bool, opts GeneratorConfig) string {
 	if opts.Stream {
 		return "w"
 	}
@@ -66,7 +66,7 @@ func (f TemplateFns) MarshalLastParam(first bool, opts GeneratorOptions) string 
 }
 
 // MarshalSignatureLastParam is the last parameter of a Marshal signature.
-func (f TemplateFns) MarshalSignatureLastParam(opts GeneratorOptions) string {
+func (f TemplateFns) MarshalSignatureLastParam(opts GeneratorConfig) string {
 	if opts.Stream {
 		return "w stream.Writer"
 	}
@@ -87,7 +87,7 @@ func (f TemplateFns) Include(name string, pipeline any) (str string, err error) 
 //
 // An undefined unit means the default codec, the same rule the mode tables
 // apply; calling the unit's own Serializer with the zero value would panic.
-func (f TemplateFns) TimeSerializer(topts TypeOptions) string {
+func (f TemplateFns) TimeSerializer(topts TypeConfig) string {
 	if topts.TimeUnit == TimeUnitUndefined {
 		return defaultTimeSerializer
 	}
@@ -96,7 +96,7 @@ func (f TemplateFns) TimeSerializer(topts TypeOptions) string {
 
 // ByteSliceStream reports whether byte slices need the stream codec.
 func (f TemplateFns) ByteSliceStream(name FullName,
-	gopts GeneratorOptions) bool {
+	gopts GeneratorConfig) bool {
 	return gopts.Stream && (name == "[]byte" || name == "[]uint8")
 }
 
@@ -121,7 +121,7 @@ func (f TemplateFns) PtrType(name FullName) (ok bool) {
 // The write goes through OptionalTypeSerializer so that the writer and the
 // reader of the marker cannot drift, and so that a short buffer panics with
 // binco.ErrBufferTooSmall instead of a runtime index error.
-func (f TemplateFns) NilInterfaceMarshal(opts GeneratorOptions) string {
+func (f TemplateFns) NilInterfaceMarshal(opts GeneratorConfig) string {
 	return "return values.OptionalTypeID.Marshal(0, " +
 		f.MarshalLastParam(true, opts) + ")"
 }
@@ -137,8 +137,8 @@ type FieldTemplateData struct {
 	FieldsCount int
 	Field       FieldType
 	Index       int
-	Tops        TypeOptions
-	Gops        GeneratorOptions
+	Tops        TypeConfig
+	Gops        GeneratorConfig
 }
 
 // The patterns used to recognize pointer and array type names inside the templates.

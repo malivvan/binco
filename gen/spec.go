@@ -14,7 +14,7 @@ import (
 // Type is the common part of every specification: the full name of the Go type and the generator options.
 type Type struct {
 	FullName FullName
-	Gops     GeneratorOptions
+	Gops     GeneratorConfig
 }
 
 // DefinedType describes a type whose underlying type is a number, string, container or pointer.
@@ -22,16 +22,16 @@ type DefinedType struct {
 	FullName           FullName
 	UnderlyingTypeName FullName // e.g., 'int' for 'type Int int'
 
-	Tops TypeOptions
-	Gops GeneratorOptions
+	Tops TypeConfig
+	Gops GeneratorConfig
 }
 
 // StructType describes a struct, its fields and its field options.
 type StructType struct {
 	FullName FullName
 	Fields   []FieldType
-	Sops     StructOptions
-	Gops     GeneratorOptions
+	Sops     StructConfig
+	Gops     GeneratorConfig
 	// Fingerprint identifies the stream layout: a hash of the field names and
 	// types in declaration order. The format is positional, so reordering two
 	// fields of the same type silently changes the meaning of every stored
@@ -60,16 +60,16 @@ func (d StructType) SerializedFields() (sl []FieldType) {
 type InterfaceType struct {
 	FullName FullName
 	Impls    []FullName
-	Iops     InterfaceOptions
-	Gops     GeneratorOptions
+	Iops     InterfaceConfig
+	Gops     GeneratorConfig
 }
 
 // VersionedType describes a type with several versions.
 type VersionedType struct {
 	FullName FullName
 	Versions []FullName
-	Vops     VersionOptions
-	Gops     GeneratorOptions
+	Vops     VersionConfig
+	Gops     GeneratorConfig
 }
 
 // FieldType describes one struct field.
@@ -82,7 +82,7 @@ type FieldType struct {
 	// indexing the options with the shifted position used to apply field C's
 	// encoding to field B when B was ignored.
 	Index int
-	Gops  GeneratorOptions
+	Gops  GeneratorConfig
 }
 
 // AnonType describes an anonymous serializer that the generator has to declare for a container or pointer type.

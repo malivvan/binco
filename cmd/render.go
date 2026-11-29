@@ -285,7 +285,7 @@ func (r *renderer) typeCalls(ty *Type) []string {
 
 // structCall renders AddStruct with one positional WithField per field.
 func (r *renderer) structCall(ty *Type, expr string) string {
-	base := mergeOptions(r.pkg.Gen.TypeOpts, ty.TypeOpts)
+	base := mergeTypeConfig(r.pkg.Gen.TypeOpts, ty.TypeOpts)
 	var opts []string
 	if base.Validator != "" {
 		opts = append(opts, "gen.WithStructValidator("+quote(base.Validator)+")")
@@ -293,11 +293,11 @@ func (r *renderer) structCall(ty *Type, expr string) string {
 	fieldDefaults := base
 	fieldDefaults.Validator = ""
 	for _, f := range ty.Fields {
-		fieldOpts := mergeOptions(fieldDefaults, f.TypeOpts)
+		fieldOpts := mergeTypeConfig(fieldDefaults, f.TypeOpts)
 		switch {
 		case f.Ignore:
 			opts = append(opts, "gen.WithField(gen.WithFieldIgnore())")
-		case fieldOpts != (TypeOptions{}):
+		case fieldOpts != (TypeConfig{}):
 			opts = append(opts, "gen.WithField(gen.WithFieldType("+
 				strings.Join(r.typeOptionCalls(fieldOpts), ", ")+"))")
 		default:
@@ -321,7 +321,7 @@ func (r *renderer) structCall(ty *Type, expr string) string {
 
 // definedCall renders AddDefinedType with the type options.
 func (r *renderer) definedCall(ty *Type, expr string) string {
-	base := mergeOptions(r.pkg.Gen.TypeOpts, ty.TypeOpts)
+	base := mergeTypeConfig(r.pkg.Gen.TypeOpts, ty.TypeOpts)
 	return r.call("AddDefinedType", expr, r.typeOptionCalls(base))
 }
 
@@ -367,8 +367,8 @@ func (r *renderer) versionedCall(ty *Type, expr string) string {
 }
 
 // typeOptionCalls renders the type options of a type or field.
-func (r *renderer) typeOptionCalls(o TypeOptions) []string {
-	if o == (TypeOptions{}) {
+func (r *renderer) typeOptionCalls(o TypeConfig) []string {
+	if o == (TypeConfig{}) {
 		return nil
 	}
 	var out []string

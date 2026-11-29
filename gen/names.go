@@ -20,7 +20,7 @@ type SerializerFns struct {
 	serializerNames map[FullName]string
 	usedNames       map[string]FullName
 	utilFns         TemplateFns
-	gopts           GeneratorOptions
+	gopts           GeneratorConfig
 }
 
 func (f SerializerFns) lowerFirst(str string) string {
@@ -172,7 +172,7 @@ func (f SerializerFns) StringOpts(anonData AnonType) (string, error) {
 
 // FieldData builds the data one field template renders.
 func (f SerializerFns) FieldData(structType StructType,
-	fieldType FieldType, index int, opts GeneratorOptions) FieldTemplateData {
+	fieldType FieldType, index int, opts GeneratorConfig) FieldTemplateData {
 	pipe := FieldTemplateData{
 		Val:         f.Val(structType),
 		FieldsCount: len(structType.SerializedFields()),
@@ -198,18 +198,18 @@ func (f SerializerFns) RelativeName(name FullName) (string, error) {
 }
 
 // Elem returns the serializer expression for the element type of a container.
-func (f SerializerFns) Elem(anonType AnonType, opts GeneratorOptions) (string, error) {
-	return f.SerializerOf(anonType.ElemType, TypeOptions{}, opts)
+func (f SerializerFns) Elem(anonType AnonType, opts GeneratorConfig) (string, error) {
+	return f.SerializerOf(anonType.ElemType, TypeConfig{}, opts)
 }
 
 // Key returns the serializer expression for the key type of a map.
-func (f SerializerFns) Key(anonType AnonType, opts GeneratorOptions) (string, error) {
-	return f.SerializerOf(anonType.KeyType, TypeOptions{}, opts)
+func (f SerializerFns) Key(anonType AnonType, opts GeneratorConfig) (string, error) {
+	return f.SerializerOf(anonType.KeyType, TypeConfig{}, opts)
 }
 
 // Of returns the expression that usedNames the serializer of a type.
-func (f SerializerFns) SerializerOf(fullName FullName, tops TypeOptions,
-	opts GeneratorOptions,
+func (f SerializerFns) SerializerOf(fullName FullName, tops TypeConfig,
+	opts GeneratorConfig,
 ) (string, error) {
 	anonType, ok, err := f.builder.BuildAnonType(fullName, tops)
 	if err != nil {
@@ -266,19 +266,19 @@ func (f SerializerFns) SerializerOf(fullName FullName, tops TypeOptions,
 // Add* methods (or named with WithSerializer); a foreign type keeps the
 // <pkg>.<Type>Binco convention, except for standard-library types that cannot
 // contain generated code.
-func (f SerializerFns) Validate(fullName FullName, tops TypeOptions) error {
+func (f SerializerFns) Validate(fullName FullName, tops TypeConfig) error {
 	anonType, ok, err := f.builder.BuildAnonType(fullName, tops)
 	if err != nil {
 		return fmt.Errorf("cannot get a serializer for %v: %w", fullName, err)
 	}
 	if ok {
 		if anonType.KeyType != "" {
-			if err = f.Validate(anonType.KeyType, TypeOptions{}); err != nil {
+			if err = f.Validate(anonType.KeyType, TypeConfig{}); err != nil {
 				return err
 			}
 		}
 		if anonType.ElemType != "" {
-			if err = f.Validate(anonType.ElemType, TypeOptions{}); err != nil {
+			if err = f.Validate(anonType.ElemType, TypeConfig{}); err != nil {
 				return err
 			}
 		}
@@ -408,7 +408,7 @@ func NewSerializerFns(converter TypeNameConverter,
 	builder TypeBuilder,
 	foreignTypes map[FullName]struct{},
 	utilFns TemplateFns,
-	gopts GeneratorOptions,
+	gopts GeneratorConfig,
 ) (SerializerFns, error) {
 	return newSerializerFns(converter, builder, foreignTypes, nil, utilFns, gopts)
 }
@@ -420,7 +420,7 @@ func newSerializerFns(converter TypeNameConverter,
 	foreignTypes map[FullName]struct{},
 	registered map[FullName]struct{},
 	utilFns TemplateFns,
-	gopts GeneratorOptions,
+	gopts GeneratorConfig,
 ) (SerializerFns, error) {
 	if registered == nil {
 		registered = map[FullName]struct{}{}
@@ -453,8 +453,8 @@ func newSerializerFns(converter TypeNameConverter,
 
 // TypeBuilder turns reflect types into the specifications the templates consume.
 type TypeBuilder interface {
-	BuildDefinedType(t reflect.Type, tops TypeOptions) (DefinedType, error)
-	BuildAnonType(name FullName, topts TypeOptions) (
+	BuildDefinedType(t reflect.Type, tops TypeConfig) (DefinedType, error)
+	BuildAnonType(name FullName, topts TypeConfig) (
 		AnonType, bool, error)
 }
 

@@ -9,10 +9,10 @@ import (
 // TestSkipSignatureParameter checks the byte-slice spelling used by the
 // non-stream templates.
 func TestSkipSignatureParameter(t *testing.T) {
-	if got := (gen.TemplateFns{}).SkipSignatureLastParam(gen.GeneratorOptions{}); got != "bs []byte" {
+	if got := (gen.TemplateFns{}).SkipSignatureLastParam(gen.GeneratorConfig{}); got != "bs []byte" {
 		t.Fatalf("SkipSignatureLastParam = %q, want %q", got, "bs []byte")
 	}
-	if got := (gen.TemplateFns{}).SkipSignatureLastParam(gen.GeneratorOptions{Stream: true}); got != "r stream.Reader" {
+	if got := (gen.TemplateFns{}).SkipSignatureLastParam(gen.GeneratorConfig{Stream: true}); got != "r stream.Reader" {
 		t.Fatalf("SkipSignatureLastParam(stream) = %q", got)
 	}
 }

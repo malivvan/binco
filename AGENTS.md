@@ -198,7 +198,7 @@ type-identifier dispatcher over the implementations registered with
 templates, with the reserved identifier `0` for nil. That is why `AddStruct` needs
 the union before it can render a type that holds `any`.
 
-### 4.4 Options
+### 4.4 Config
 
 `values` holds the config structs of its container codecs - `SliceConfig`,
 `ArrayConfig`, `BytesConfig`, `MapConfig` and `StringConfig`. A constructor takes
@@ -331,7 +331,7 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
 | `res/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `type_ids`, `anon_serializers` for the parts of the file itself |
-| `options.go` | the six option groups and the types they set (`GeneratorOptions`, `TypeOptions`, ...) |
+| `options.go` | the six option groups and the types they set (`GeneratorConfig`, `TypeConfig`, ...) |
 | `spec.go` | the specifications the templates render |
 | `build.go` | reflect type → specification, registration errors, validators, anonymous collections, keyword encoding |
 | `convert.go` | complete name ⇄ full name ⇄ relative name; records referenced packages |
@@ -392,8 +392,8 @@ first (`gen.ErrNoAnySerializer`).
 ### A new validator or option
 
 Generator options live in `gen`, one group per thing they configure
-(`GeneratorOptions`, `TypeOptions`, `FieldOptions`, `StructOptions`,
-`InterfaceOptions`, `VersionOptions`); the runtime configuration of a container
+(`GeneratorConfig`, `TypeConfig`, `FieldConfig`, `StructConfig`,
+`InterfaceConfig`, `VersionConfig`); the runtime configuration of a container
 codec lives in `values` as the matching `…Config` struct. A constructor reads its
 config in one place and the stream twin does the same. Never silently ignore a
 field: honour it or reject it.

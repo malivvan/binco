@@ -10,8 +10,8 @@ import (
 	"strings"
 )
 
-// generateOptions controls one generation run.
-type generateOptions struct {
+// generateConfig controls one generation run.
+type generateConfig struct {
 	// Debug keeps the temporary generator and continues after an error.
 	Debug bool
 	// Dry reports what would be written without changing the filesystem.
@@ -34,7 +34,7 @@ type packageResult struct {
 //
 // A failing package is reported with its import path. Processing stops at the
 // first error unless debug is set, where continuing gives more context.
-func runGenerate(ctx context.Context, selector, outName string, opts generateOptions) error {
+func runGenerate(ctx context.Context, selector, outName string, opts generateConfig) error {
 	if opts.Dry && opts.Debug {
 		log.Warn().Msg("--debug is ignored in dry-run mode: the temporary generator is not kept")
 		opts.Debug = false
@@ -83,7 +83,7 @@ func runGenerate(ctx context.Context, selector, outName string, opts generateOpt
 
 // generatePackage scans and generates one package.
 func generatePackage(ctx context.Context, info pkgInfo, outName string,
-	opts generateOptions,
+	opts generateConfig,
 ) (result packageResult, err error) {
 	result.Package = info.ImportPath
 	pkg, err := scanPackage(info.Dir)
@@ -159,7 +159,7 @@ func generatePackage(ctx context.Context, info pkgInfo, outName string,
 }
 
 // reportGenerate pretty-prints the per-package outcome of a run.
-func reportGenerate(w io.Writer, selector string, results []packageResult, opts generateOptions) {
+func reportGenerate(w io.Writer, selector string, results []packageResult, opts generateConfig) {
 	p := newPretty(w)
 	p.title("binco %s", version)
 	p.hint("selector %s · %d package(s)", selector, len(results))

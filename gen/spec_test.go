@@ -23,7 +23,7 @@ func TestStructTypeSerializedFields(t *testing.T) {
 	t.Run("one ignored", func(t *testing.T) {
 		st := gen.StructType{
 			Fields: fields,
-			Sops: gen.StructOptions{Fields: []gen.FieldOptions{
+			Sops: gen.StructConfig{Fields: []gen.FieldConfig{
 				{}, {Ignore: true}, {},
 			}},
 		}
@@ -36,7 +36,7 @@ func TestStructTypeSerializedFields(t *testing.T) {
 	t.Run("all ignored", func(t *testing.T) {
 		st := gen.StructType{
 			Fields: fields,
-			Sops: gen.StructOptions{Fields: []gen.FieldOptions{
+			Sops: gen.StructConfig{Fields: []gen.FieldConfig{
 				{Ignore: true}, {Ignore: true}, {Ignore: true},
 			}},
 		}

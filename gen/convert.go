@@ -22,7 +22,7 @@ import (
 type TypeNameConverter struct {
 	knownPkgs map[Package]PkgPath
 	mu        *sync.Mutex
-	gopts     GeneratorOptions
+	gopts     GeneratorConfig
 }
 
 // Import is a package the generated file has to import because a type it
@@ -60,7 +60,7 @@ func (c TypeNameConverter) Imports() []Import {
 func (c TypeNameConverter) ConvertToRelativeName(fname FullName) (
 	rname RelativeName, err error) {
 	op := newRelativeNameOp(c.gopts)
-	if err = Scan(ScanConfig{}, fname, op, TypeOptions{}); err != nil {
+	if err = Scan(ScanConfig{}, fname, op, TypeConfig{}); err != nil {
 		return "", fmt.Errorf("cannot convert %v to a relative name: %w", fname, err)
 	}
 	return op.RelativeName(), nil
@@ -70,14 +70,14 @@ func (c TypeNameConverter) ConvertToRelativeName(fname FullName) (
 func (c TypeNameConverter) ConvertToFullName(cname CompleteName) (
 	fname FullName, err error) {
 	op := newFullNameOp(c.knownPkgs, c.mu, c.gopts)
-	if err = Scan(ScanConfig{}, cname, op, TypeOptions{}); err != nil {
+	if err = Scan(ScanConfig{}, cname, op, TypeConfig{}); err != nil {
 		return "", fmt.Errorf("cannot convert %v to a full name: %w", cname, err)
 	}
 	return op.FullName(), nil
 }
 
 // NewTypeNameConverter returns a converter that knows the package of the generated file.
-func NewTypeNameConverter(gopts GeneratorOptions) TypeNameConverter {
+func NewTypeNameConverter(gopts GeneratorConfig) TypeNameConverter {
 	return TypeNameConverter{
 		knownPkgs: map[Package]PkgPath{gopts.Package: gopts.PkgPath},
 		mu:        new(sync.Mutex),
@@ -90,7 +90,7 @@ type fullNameOp struct {
 	b         *strings.Builder
 	knownPkgs map[Package]PkgPath
 	mu        *sync.Mutex
-	gopts     GeneratorOptions
+	gopts     GeneratorConfig
 }
 
 func (o *fullNameOp) checkPkg(pkg Package,
@@ -146,7 +146,7 @@ func (o *fullNameOp) ProcessLeftSquare() {
 }
 
 func (o *fullNameOp) ProcessType(t TypeInfo[CompleteName],
-	tops TypeOptions,
+	tops TypeConfig,
 ) (err error) {
 	var pkg Package
 	o.b.WriteString(t.Stars)
@@ -178,14 +178,14 @@ func (o *fullNameOp) ProcessType(t TypeInfo[CompleteName],
 
 // newFullNameOp returns a full-name rewriter.
 func newFullNameOp(knownPkgs map[Package]PkgPath,
-	mu *sync.Mutex, gopts GeneratorOptions) *fullNameOp {
+	mu *sync.Mutex, gopts GeneratorConfig) *fullNameOp {
 	return &fullNameOp{&strings.Builder{}, knownPkgs, mu, gopts}
 }
 
 // relativeNameOp drops the package of the generated file from a full name.
 type relativeNameOp struct {
 	b     *strings.Builder
-	gopts GeneratorOptions
+	gopts GeneratorConfig
 }
 
 func (o *relativeNameOp) choosePkg(t TypeInfo[FullName]) Package {
@@ -212,7 +212,7 @@ func (o *relativeNameOp) ProcessLeftSquare() {
 }
 
 func (o *relativeNameOp) ProcessType(t TypeInfo[FullName],
-	tops TypeOptions,
+	tops TypeConfig,
 ) (err error) {
 	var pkg Package
 	o.b.WriteString(t.Stars)
@@ -243,7 +243,7 @@ func (o *relativeNameOp) ProcessType(t TypeInfo[FullName],
 }
 
 // newRelativeNameOp returns a relative-name rewriter.
-func newRelativeNameOp(gopts GeneratorOptions) *relativeNameOp {
+func newRelativeNameOp(gopts GeneratorConfig) *relativeNameOp {
 	return &relativeNameOp{&strings.Builder{}, gopts}
 }
 

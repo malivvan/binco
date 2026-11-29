@@ -11,15 +11,15 @@ import (
 	"testing"
 )
 
-func TestNewGeneratorOptions(t *testing.T) {
-	o := gen.NewGeneratorOptions()
+func TestNewGeneratorConfig(t *testing.T) {
+	o := gen.NewGeneratorConfig()
 	if o.SerializerNames == nil || o.ImportAliases() == nil {
 		t.Fatal("New did not initialize the internal maps")
 	}
 }
 
-func TestGeneratorOptions(t *testing.T) {
-	o := gen.NewGeneratorOptions()
+func TestGeneratorConfig(t *testing.T) {
+	o := gen.NewGeneratorConfig()
 	if err := gen.WithPath("github.com/user/project")(&o); err != nil {
 		t.Fatalf("WithPath: %v", err)
 	}
@@ -39,7 +39,7 @@ func TestGeneratorOptions(t *testing.T) {
 		t.Fatal("WithPackage accepted an invalid name")
 	}
 
-	o = gen.NewGeneratorOptions()
+	o = gen.NewGeneratorConfig()
 	if err := gen.WithImport("fmt")(&o); err != nil {
 		t.Fatalf("WithImport: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestGeneratorOptions(t *testing.T) {
 }
 
 func TestGeneratorOptionsValidate(t *testing.T) {
-	o := gen.NewGeneratorOptions()
+	o := gen.NewGeneratorConfig()
 	if err := o.Validate(); err != gen.ErrEmptyPkgPath {
 		t.Fatalf("Validate = %v, want ErrEmptyPkgPath", err)
 	}
@@ -92,14 +92,14 @@ func TestGeneratorOptionsValidate(t *testing.T) {
 	}
 }
 
-func TestApplyGeneratorOptions(t *testing.T) {
-	o := gen.NewGeneratorOptions()
+func TestApplyGeneratorConfig(t *testing.T) {
+	o := gen.NewGeneratorConfig()
 	ops := []gen.GeneratorOption{
 		gen.WithPath("github.com/user/project"),
 		gen.WithStream(),
 		nil,
 	}
-	if err := gen.ApplyGeneratorOptions(ops, &o); err != nil {
+	if err := gen.ApplyGeneratorConfig(ops, &o); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	if o.PkgPath != "github.com/user/project" || !o.Stream {
@@ -110,17 +110,17 @@ func TestApplyGeneratorOptions(t *testing.T) {
 		t.Fatalf("alias = %q", got)
 	}
 
-	o = gen.NewGeneratorOptions()
+	o = gen.NewGeneratorConfig()
 	ops = []gen.GeneratorOption{
 		gen.WithPath("github.com/user/project"),
 		gen.WithImportAlias("fmt", "project"),
 	}
-	if err := gen.ApplyGeneratorOptions(ops, &o); err == nil {
+	if err := gen.ApplyGeneratorConfig(ops, &o); err == nil {
 		t.Fatal("Apply accepted a duplicate alias")
 	}
 
-	o = gen.NewGeneratorOptions()
-	if err := gen.ApplyGeneratorOptions([]gen.GeneratorOption{
+	o = gen.NewGeneratorConfig()
+	if err := gen.ApplyGeneratorConfig([]gen.GeneratorOption{
 		gen.WithPath("github.com/user/project"),
 		gen.WithImport("a b"),
 	}, &o); err == nil {
@@ -146,7 +146,7 @@ func TestErrors(t *testing.T) {
 // TestWithTypeRejectsAny checks that the empty interface cannot be pinned: the
 // union has no identifier of its own, only its implementations do.
 func TestWithTypeRejectsAny(t *testing.T) {
-	o := gen.NewGeneratorOptions()
+	o := gen.NewGeneratorConfig()
 	err := gen.WithType(reflect.TypeFor[any](), 1)(&o)
 	if err == nil {
 		t.Fatal("WithType accepted the empty interface")
@@ -158,7 +158,7 @@ func TestWithTypeRejectsAny(t *testing.T) {
 
 // TestWithImportAliasErrors checks the two ways an alias can be rejected.
 func TestWithImportAliasErrors(t *testing.T) {
-	o := gen.NewGeneratorOptions()
+	o := gen.NewGeneratorConfig()
 	if err := gen.WithImportAlias("not a path", "x")(&o); err == nil {
 		t.Fatal("WithImportAlias accepted an invalid import path")
 	}
@@ -170,7 +170,7 @@ func TestWithImportAliasErrors(t *testing.T) {
 // TestWithImportAlias checks that a valid path and alias are recorded in both
 // the import block and the alias map.
 func TestWithImportAlias(t *testing.T) {
-	o := gen.NewGeneratorOptions()
+	o := gen.NewGeneratorConfig()
 	if err := gen.WithImportAlias("example.com/other", "oth")(&o); err != nil {
 		t.Fatalf("WithImportAlias: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestWithImportAlias(t *testing.T) {
 
 // TestWithLogger checks the default logger and an explicit one.
 func TestWithLogger(t *testing.T) {
-	o := gen.NewGeneratorOptions()
+	o := gen.NewGeneratorConfig()
 	o.Logger = nil
 	if err := gen.WithLogger(nil)(&o); err != nil {
 		t.Fatalf("WithLogger(nil): %v", err)
@@ -206,7 +206,7 @@ func TestWithLogger(t *testing.T) {
 // TestWithType checks the positive-identifier rule and the stored value.
 func TestWithType(t *testing.T) {
 	tp := reflect.TypeFor[int]()
-	o := gen.NewGeneratorOptions()
+	o := gen.NewGeneratorConfig()
 	if err := gen.WithType(tp, 0)(&o); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("WithType(0) = %v, want ErrOverflow", err)
 	}
@@ -224,29 +224,29 @@ func TestWithType(t *testing.T) {
 // TestApplyInitializesDefaults checks that Apply fills in the maps and the
 // logger, and that a failing option stops the run.
 func TestApplyInitializesDefaults(t *testing.T) {
-	o := gen.NewGeneratorOptions()
+	o := gen.NewGeneratorConfig()
 	o.Types = nil
 	o.Logger = nil
 	if err := gen.WithPath("example.com/x")(&o); err != nil {
 		t.Fatalf("WithPath: %v", err)
 	}
-	if err := gen.ApplyGeneratorOptions(nil, &o); err != nil {
+	if err := gen.ApplyGeneratorConfig(nil, &o); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	if o.Types == nil || o.Logger == nil {
 		t.Fatalf("Apply left the defaults nil: %+v", o)
 	}
 
-	o = gen.NewGeneratorOptions()
-	if err := gen.ApplyGeneratorOptions([]gen.GeneratorOption{gen.WithType(reflect.TypeFor[int](), 0)}, &o); !errors.Is(err, binco.ErrOverflow) {
+	o = gen.NewGeneratorConfig()
+	if err := gen.ApplyGeneratorConfig([]gen.GeneratorOption{gen.WithType(reflect.TypeFor[int](), 0)}, &o); !errors.Is(err, binco.ErrOverflow) {
 		t.Fatalf("Apply with a failing option = %v, want ErrOverflow", err)
 	}
 }
 
 // TestApplyRejectsDuplicateAliases checks the validation step.
 func TestApplyRejectsDuplicateAliases(t *testing.T) {
-	o := gen.NewGeneratorOptions()
-	err := gen.ApplyGeneratorOptions([]gen.GeneratorOption{
+	o := gen.NewGeneratorConfig()
+	err := gen.ApplyGeneratorConfig([]gen.GeneratorOption{
 		gen.WithPath("example.com/x"),
 		gen.WithImportAlias("fmt", "a"),
 		gen.WithImportAlias("io", "a"),
@@ -257,19 +257,19 @@ func TestApplyRejectsDuplicateAliases(t *testing.T) {
 }
 
 func TestFieldOptionsIgnore(t *testing.T) {
-	o := gen.FieldOptions{}
-	gen.ApplyFieldOptions(&o, gen.WithFieldIgnore(), nil)
+	o := gen.FieldConfig{}
+	gen.ApplyFieldConfig(&o, gen.WithFieldIgnore(), nil)
 	if !o.Ignore {
 		t.Fatal("WithIgnore was not applied")
 	}
-	if o.Type != (gen.TypeOptions{}) {
+	if o.Type != (gen.TypeConfig{}) {
 		t.Fatalf("WithIgnore changed the type options: %+v", o.Type)
 	}
 }
 
 func TestWithFieldType(t *testing.T) {
-	o := gen.FieldOptions{}
-	gen.ApplyFieldOptions(&o,
+	o := gen.FieldConfig{}
+	gen.ApplyFieldConfig(&o,
 		gen.WithFieldType(
 			gen.WithNumEncoding(gen.NumEncodingFixed),
 			gen.WithLenValidator("ValidateLength"),
@@ -290,17 +290,17 @@ func TestWithFieldType(t *testing.T) {
 }
 
 func TestApplyFieldOptionsEmpty(t *testing.T) {
-	o := gen.FieldOptions{}
-	gen.ApplyFieldOptions(&o)
-	if o.Ignore || o.Type != (gen.TypeOptions{}) {
+	o := gen.FieldConfig{}
+	gen.ApplyFieldConfig(&o)
+	if o.Ignore || o.Type != (gen.TypeConfig{}) {
 		t.Fatalf("empty Apply changed the options: %+v", o)
 	}
 }
 
-func TestInterfaceOptions(t *testing.T) {
+func TestInterfaceConfig(t *testing.T) {
 	a, b := reflect.TypeFor[int](), reflect.TypeFor[string]()
-	o := gen.InterfaceOptions{}
-	gen.ApplyInterfaceOptions(&o,
+	o := gen.InterfaceConfig{}
+	gen.ApplyInterfaceConfig(&o,
 		gen.WithInterfaceImpl(a),
 		gen.WithInterfaceImpls(b),
 		gen.WithMarshaller(),
@@ -314,11 +314,11 @@ func TestInterfaceOptions(t *testing.T) {
 	}
 }
 
-func TestRegisterOptions(t *testing.T) {
+func TestRegisterConfig(t *testing.T) {
 	structImpl := reflect.TypeFor[struct{ A int }]()
 	definedImpl := reflect.TypeFor[int]()
-	o := gen.NewInterfaceRegisterOptions()
-	gen.ApplyInterfaceRegisterOptions(&o,
+	o := gen.NewInterfaceRegisterConfig()
+	gen.ApplyInterfaceRegisterConfig(&o,
 		gen.WithStructImpl(structImpl, gen.WithStructValidator("Validate")),
 		gen.WithDefinedTypeImpl(definedImpl, gen.WithNumEncoding(gen.NumEncodingFixed)),
 		gen.WithRegisterMarshaller(),
@@ -341,9 +341,9 @@ func TestRegisterOptions(t *testing.T) {
 	}
 }
 
-func TestStructOptions(t *testing.T) {
-	o := gen.StructOptions{}
-	gen.ApplyStructOptions([]gen.StructOption{
+func TestStructConfig(t *testing.T) {
+	o := gen.StructConfig{}
+	gen.ApplyStructConfig([]gen.StructOption{
 		gen.WithStructValidator("Validate"),
 		gen.WithField(),
 		gen.WithField(gen.WithFieldIgnore()),
@@ -363,14 +363,14 @@ func TestStructOptions(t *testing.T) {
 	if len(o.UnderlyingTime) != 1 {
 		t.Fatalf("UnderlyingTime = %d", len(o.UnderlyingTime))
 	}
-	uops := gen.UnderlyingTimeOptions{}
-	gen.ApplyUnderlyingTimeOptions(o.UnderlyingTime, &uops)
+	uops := gen.UnderlyingTimeConfig{}
+	gen.ApplyUnderlyingTimeConfig(o.UnderlyingTime, &uops)
 	if uops.TimeUnit != gen.TimeUnitMilli {
 		t.Fatalf("TimeUnit = %v", uops.TimeUnit)
 	}
 
-	timeOnly := gen.StructOptions{}
-	gen.ApplyStructOptions([]gen.StructOption{gen.WithUnderlyingTime()}, &timeOnly)
+	timeOnly := gen.StructConfig{}
+	gen.ApplyStructConfig([]gen.StructOption{gen.WithUnderlyingTime()}, &timeOnly)
 	if timeOnly.UnderlyingTime == nil {
 		t.Fatal("WithUnderlyingTime() did not enable the underlying time mode")
 	}
@@ -424,9 +424,9 @@ func TestTimeUnit(t *testing.T) {
 	checkPanics(t, func() { gen.TimeUnit(99).Serializer() })
 }
 
-func TestTypeOptions(t *testing.T) {
-	o := gen.TypeOptions{}
-	gen.ApplyTypeOptions(&o,
+func TestTypeConfig(t *testing.T) {
+	o := gen.TypeConfig{}
+	gen.ApplyTypeConfig(&o,
 		gen.WithNumEncoding(gen.NumEncodingFixed),
 		gen.WithTimeUnit(gen.TimeUnitNano),
 		gen.WithTypeValidator("Validate"),
@@ -454,11 +454,11 @@ func checkPanics(t *testing.T, fn func()) {
 	fn()
 }
 
-func TestVersionOptions(t *testing.T) {
+func TestVersionConfig(t *testing.T) {
 	v1 := reflect.TypeFor[int]()
 	v2 := reflect.TypeFor[string]()
-	o := gen.VersionOptions{}
-	if err := gen.ApplyVersionOptions(&o,
+	o := gen.VersionConfig{}
+	if err := gen.ApplyVersionConfig(&o,
 		gen.WithVersion(v1, "Migrate"),
 		gen.WithCurrentVersion(v2),
 		nil,
@@ -476,17 +476,17 @@ func TestVersionOptions(t *testing.T) {
 	}
 }
 
-func TestApplyVersionOptions(t *testing.T) {
-	o := gen.VersionOptions{}
-	if err := gen.ApplyVersionOptions(&o,
+func TestApplyVersionConfig(t *testing.T) {
+	o := gen.VersionConfig{}
+	if err := gen.ApplyVersionConfig(&o,
 		gen.WithCurrentVersion(reflect.TypeFor[int]()),
 		gen.WithCurrentVersion(reflect.TypeFor[string]()),
 	); err == nil {
 		t.Fatal("Apply accepted two current versions")
 	}
 
-	o = gen.VersionOptions{}
-	if err := gen.ApplyVersionOptions(&o,
+	o = gen.VersionConfig{}
+	if err := gen.ApplyVersionConfig(&o,
 		gen.WithVersion(reflect.TypeFor[int](), "Migrate"),
 		gen.WithCurrentVersion(reflect.TypeFor[string]()),
 	); err != nil {
@@ -495,10 +495,10 @@ func TestApplyVersionOptions(t *testing.T) {
 
 	// A versioned type without a current version cannot be generated: the
 	// writer needs one version to write.
-	if err := gen.ApplyVersionOptions(&gen.VersionOptions{}); err == nil {
+	if err := gen.ApplyVersionConfig(&gen.VersionConfig{}); err == nil {
 		t.Fatal("Apply accepted no versions")
 	}
-	if err := gen.ApplyVersionOptions(&gen.VersionOptions{},
+	if err := gen.ApplyVersionConfig(&gen.VersionConfig{},
 		gen.WithVersion(reflect.TypeFor[int](), "Migrate")); err == nil {
 		t.Fatal("Apply accepted only older versions")
 	}

@@ -8,29 +8,29 @@ import (
 
 func TestParseOptionsDefaults(t *testing.T) {
 	t.Parallel()
-	got, err := parseOptions(nil)
+	got, err := parseFlags(nil)
 	if err != nil {
-		t.Fatalf("parseOptions: %v", err)
+		t.Fatalf("parseFlags: %v", err)
 	}
-	want := cliOptions{outName: "binco.gen.go", selector: "."}
+	want := cliConfig{outName: "binco.gen.go", selector: "."}
 	if *got != want {
 		t.Fatalf("options = %+v; want %+v", *got, want)
 	}
 }
 
-func TestParseOptions(t *testing.T) {
+func TestParseFlags(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name string
 		args []string
-		want cliOptions
+		want cliConfig
 	}{
 		{
 			name: "single dash long flags",
 			args: []string{
 				"-debug", "-dry-run", "-check", "-scan", "-verbose", "-o=out.go", "./...",
 			},
-			want: cliOptions{
+			want: cliConfig{
 				debug: true, dryRun: true, check: true, scan: true, verbose: true,
 				outName: "out.go", selector: "./...",
 			},
@@ -41,7 +41,7 @@ func TestParseOptions(t *testing.T) {
 				"--debug", "--dry-run", "--check", "--scan", "--verbose",
 				"--output", "out.go", ".",
 			},
-			want: cliOptions{
+			want: cliConfig{
 				debug: true, dryRun: true, check: true, scan: true, verbose: true,
 				outName: "out.go", selector: ".",
 			},
@@ -49,29 +49,29 @@ func TestParseOptions(t *testing.T) {
 		{
 			name: "output long name",
 			args: []string{"-output=generated.go"},
-			want: cliOptions{outName: "generated.go", selector: "."},
+			want: cliConfig{outName: "generated.go", selector: "."},
 		},
 		{
 			name: "version",
 			args: []string{"-version"},
-			want: cliOptions{outName: "binco.gen.go", selector: ".", version: true},
+			want: cliConfig{outName: "binco.gen.go", selector: ".", version: true},
 		},
 		{
 			name: "double dash terminator",
 			args: []string{"--", "./..."},
-			want: cliOptions{outName: "binco.gen.go", selector: "./..."},
+			want: cliConfig{outName: "binco.gen.go", selector: "./..."},
 		},
 	}
 	for _, tt := range tests {
 		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := parseOptions(tt.args)
+			got, err := parseFlags(tt.args)
 			if err != nil {
-				t.Fatalf("parseOptions(%v): %v", tt.args, err)
+				t.Fatalf("parseFlags(%v): %v", tt.args, err)
 			}
 			if *got != tt.want {
-				t.Errorf("parseOptions(%v) = %+v; want %+v", tt.args, *got, tt.want)
+				t.Errorf("parseFlags(%v) = %+v; want %+v", tt.args, *got, tt.want)
 			}
 		})
 	}
@@ -84,8 +84,8 @@ func TestParseOptionsErrors(t *testing.T) {
 		{"a", "b"},
 		{"-o"},
 	} {
-		if _, err := parseOptions(args); err == nil {
-			t.Errorf("parseOptions(%v) = nil error", args)
+		if _, err := parseFlags(args); err == nil {
+			t.Errorf("parseFlags(%v) = nil error", args)
 		}
 	}
 }
@@ -93,8 +93,8 @@ func TestParseOptionsErrors(t *testing.T) {
 func TestParseOptionsHelp(t *testing.T) {
 	t.Parallel()
 	for _, arg := range []string{"-h", "-help", "--help"} {
-		if _, err := parseOptions([]string{arg}); !errors.Is(err, flag.ErrHelp) {
-			t.Errorf("parseOptions(%q) = %v; want flag.ErrHelp", arg, err)
+		if _, err := parseFlags([]string{arg}); !errors.Is(err, flag.ErrHelp) {
+			t.Errorf("parseFlags(%q) = %v; want flag.ErrHelp", arg, err)
 		}
 	}
 }

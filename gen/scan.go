@@ -20,7 +20,7 @@ type ScanConfig struct {
 }
 
 // Scan walks name and reports every type it contains to op.
-func Scan[T QualifiedName](cfg ScanConfig, name T, op Op[T], tops TypeOptions) (
+func Scan[T QualifiedName](cfg ScanConfig, name T, op Op[T], tops TypeConfig) (
 	err error) {
 	return NewScanner(cfg, op, tops).Scan(name)
 }
@@ -29,7 +29,7 @@ func Scan[T QualifiedName](cfg ScanConfig, name T, op Op[T], tops TypeOptions) (
 type Scanner[T QualifiedName] struct {
 	cfg  ScanConfig
 	op   Op[T]
-	tops TypeOptions
+	tops TypeConfig
 }
 
 func (s Scanner[T]) scanPrimitive(t TypeInfo[T], position Position) (err error) {
@@ -54,14 +54,14 @@ func (s Scanner[T]) scanContainer(t TypeInfo[T], keyType, elemType T,
 	if keyType != "" {
 		s.op.ProcessLeftSquare()
 		keyScanner := s
-		keyScanner.tops = TypeOptions{}
+		keyScanner.tops = TypeConfig{}
 		if err = keyScanner.scan(keyType, PositionKey); err != nil {
 			return
 		}
 		s.op.ProcessRightSquare()
 	}
 	elemScanner := s
-	elemScanner.tops = TypeOptions{}
+	elemScanner.tops = TypeConfig{}
 	return elemScanner.scan(elemType, PositionElem)
 }
 
@@ -80,7 +80,7 @@ func (s Scanner[T]) scanDefined(t TypeInfo[T], position Position) (err error) {
 	if s.cfg.WithoutParams {
 		pS.op = noopOp[T]{}
 	}
-	pS.tops = TypeOptions{}
+	pS.tops = TypeConfig{}
 	for i := range t.Params {
 		if i == 0 {
 			pS.op.ProcessLeftSquare()
@@ -120,7 +120,7 @@ func (s Scanner[T]) Scan(name T) error {
 }
 
 // NewScanner returns a Scanner for one call.
-func NewScanner[T QualifiedName](cfg ScanConfig, op Op[T], opts TypeOptions) Scanner[T] {
+func NewScanner[T QualifiedName](cfg ScanConfig, op Op[T], opts TypeConfig) Scanner[T] {
 	return Scanner[T]{cfg, op, opts}
 }
 
@@ -132,7 +132,7 @@ func joinParamPath[T QualifiedName](t TypeInfo[T]) TypeInfo[T] {
 
 // Op receives the pieces of a scanned name: a type, a left square, a comma or a right square.
 type Op[T QualifiedName] interface {
-	ProcessType(t TypeInfo[T], tops TypeOptions) error
+	ProcessType(t TypeInfo[T], tops TypeConfig) error
 	ProcessLeftSquare()
 	ProcessComma()
 	ProcessRightSquare()
@@ -152,7 +152,7 @@ func (o noopOp[T]) ProcessComma() {}
 
 func (o noopOp[T]) ProcessLeftSquare() {}
 
-func (o noopOp[T]) ProcessType(t TypeInfo[T], tops TypeOptions) (err error) {
+func (o noopOp[T]) ProcessType(t TypeInfo[T], tops TypeConfig) (err error) {
 	return
 }
 

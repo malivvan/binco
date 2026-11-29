@@ -14,8 +14,8 @@ const targetPkg = "example.com/target"
 func newTestSerializerFns(t *testing.T, opts ...GeneratorOption) SerializerFns {
 	t.Helper()
 	opts = append([]GeneratorOption{WithPath(targetPkg)}, opts...)
-	gopts := NewGeneratorOptions()
-	if err := ApplyGeneratorOptions(opts, &gopts); err != nil {
+	gopts := NewGeneratorConfig()
+	if err := ApplyGeneratorConfig(opts, &gopts); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	conv := NewTypeNameConverter(gopts)
@@ -94,29 +94,29 @@ func TestSerializerFnsOf(t *testing.T) {
 	safe := newTestSerializerFns(t)
 	tests := []struct {
 		name string
-		tops TypeOptions
+		tops TypeConfig
 		want string
 	}{
-		{"int", TypeOptions{}, "varint.Int"},
-		{"int64", TypeOptions{}, "varint.Int64"},
-		{"int32", TypeOptions{}, "varint.Int32"},
-		{"int16", TypeOptions{}, "varint.Int16"},
-		{"int", TypeOptions{NumEncoding: NumEncodingFixed}, "scalar.Int"},
-		{"int", TypeOptions{NumEncoding: NumEncodingVarintPositive},
+		{"int", TypeConfig{}, "varint.Int"},
+		{"int64", TypeConfig{}, "varint.Int64"},
+		{"int32", TypeConfig{}, "varint.Int32"},
+		{"int16", TypeConfig{}, "varint.Int16"},
+		{"int", TypeConfig{NumEncoding: NumEncodingFixed}, "scalar.Int"},
+		{"int", TypeConfig{NumEncoding: NumEncodingVarintPositive},
 			"varint.PositiveInt"},
-		{"int8", TypeOptions{}, "scalar.Int8"},
-		{"uint8", TypeOptions{}, "scalar.Uint8"},
-		{"uint", TypeOptions{}, "varint.Uint"},
-		{"byte", TypeOptions{}, "scalar.Byte"},
-		{"float64", TypeOptions{}, "scalar.Float64"},
-		{"float32", TypeOptions{}, "scalar.Float32"},
-		{"bool", TypeOptions{}, "values.Bool"},
-		{"string", TypeOptions{}, "values.String"},
-		{"[]byte", TypeOptions{}, "values.ByteSlice"},
-		{"[]uint8", TypeOptions{}, "values.ByteSlice"},
-		{"time.Time", TypeOptions{}, "scalar.TimeUnixUTC"},
-		{"time.Time", TypeOptions{TimeUnit: TimeUnitNano}, "scalar.TimeUnixNano"},
-		{"target.Foo", TypeOptions{}, "FooBinco"},
+		{"int8", TypeConfig{}, "scalar.Int8"},
+		{"uint8", TypeConfig{}, "scalar.Uint8"},
+		{"uint", TypeConfig{}, "varint.Uint"},
+		{"byte", TypeConfig{}, "scalar.Byte"},
+		{"float64", TypeConfig{}, "scalar.Float64"},
+		{"float32", TypeConfig{}, "scalar.Float32"},
+		{"bool", TypeConfig{}, "values.Bool"},
+		{"string", TypeConfig{}, "values.String"},
+		{"[]byte", TypeConfig{}, "values.ByteSlice"},
+		{"[]uint8", TypeConfig{}, "values.ByteSlice"},
+		{"time.Time", TypeConfig{}, "scalar.TimeUnixUTC"},
+		{"time.Time", TypeConfig{TimeUnit: TimeUnitNano}, "scalar.TimeUnixNano"},
+		{"target.Foo", TypeConfig{}, "FooBinco"},
 	}
 	for _, tc := range tests {
 		value, err := safe.SerializerOf(FullName(tc.name), tc.tops, safe.gopts)
@@ -139,7 +139,7 @@ func TestSerializerFnsOf(t *testing.T) {
 		{"[]byte", "values.ByteSliceView"},
 		{"time.Time", "scalar.TimeUnixUTC"},
 	} {
-		value, err := unsafeFns.SerializerOf(FullName(tc.name), TypeOptions{}, unsafeFns.gopts)
+		value, err := unsafeFns.SerializerOf(FullName(tc.name), TypeConfig{}, unsafeFns.gopts)
 		if err != nil {
 			t.Fatalf("unsafe Of(%q): %v", tc.name, err)
 		}
@@ -149,20 +149,20 @@ func TestSerializerFnsOf(t *testing.T) {
 	}
 
 	notUnsafe := newTestSerializerFns(t, WithHybrid())
-	if value, err := notUnsafe.SerializerOf("int", TypeOptions{}, notUnsafe.gopts); err != nil || value != "scalar.Int" {
+	if value, err := notUnsafe.SerializerOf("int", TypeConfig{}, notUnsafe.gopts); err != nil || value != "scalar.Int" {
 		t.Fatalf("not-unsafe Of(int) = (%q, %v)", value, err)
 	}
-	if value, err := notUnsafe.SerializerOf("string", TypeOptions{}, notUnsafe.gopts); err != nil || value != "values.String" {
+	if value, err := notUnsafe.SerializerOf("string", TypeConfig{}, notUnsafe.gopts); err != nil || value != "values.String" {
 		t.Fatalf("not-unsafe Of(string) = (%q, %v)", value, err)
 	}
-	if value, err := notUnsafe.SerializerOf("[]byte", TypeOptions{}, notUnsafe.gopts); err != nil || value != "values.ByteSliceView" {
+	if value, err := notUnsafe.SerializerOf("[]byte", TypeConfig{}, notUnsafe.gopts); err != nil || value != "values.ByteSliceView" {
 		t.Fatalf("not-unsafe Of([]byte) = (%q, %v)", value, err)
 	}
 }
 
 func TestSerializerFnsOfReturnsError(t *testing.T) {
 	f := newTestSerializerFns(t)
-	if _, err := f.SerializerOf("struct{}", TypeOptions{}, f.gopts); err == nil {
+	if _, err := f.SerializerOf("struct{}", TypeConfig{}, f.gopts); err == nil {
 		t.Fatal("Of of an unsupported type returned no error")
 	}
 }
@@ -232,9 +232,9 @@ func TestSerializerFnsFieldData(t *testing.T) {
 			{FullName: "int", FieldName: "A", Index: 0, Gops: f.gopts},
 			{FullName: "string", FieldName: "B", Index: 1, Gops: f.gopts},
 		},
-		Sops: StructOptions{Fields: []FieldOptions{
+		Sops: StructConfig{Fields: []FieldConfig{
 			{},
-			{Type: TypeOptions{Validator: "ValidateB"}},
+			{Type: TypeConfig{Validator: "ValidateB"}},
 		}},
 		Gops: f.gopts,
 	}
@@ -251,8 +251,8 @@ func TestSerializerFnsFieldData(t *testing.T) {
 	}
 
 	noOpts := structType
-	noOpts.Sops = StructOptions{}
-	if got := f.FieldData(noOpts, noOpts.Fields[0], 0, f.gopts); got.Tops != (TypeOptions{}) {
+	noOpts.Sops = StructConfig{}
+	if got := f.FieldData(noOpts, noOpts.Fields[0], 0, f.gopts); got.Tops != (TypeConfig{}) {
 		t.Fatalf("Tops = %+v, want zero", got.Tops)
 	}
 }
@@ -305,7 +305,7 @@ func TestSerializerFnsNameCollision(t *testing.T) {
 func TestSerializerFnsAny(t *testing.T) {
 	must := mustName(t)
 	f := newTestSerializerFns(t)
-	if got := must(f.SerializerOf("any", TypeOptions{}, f.gopts)); got != "anyBinco" {
+	if got := must(f.SerializerOf("any", TypeConfig{}, f.gopts)); got != "anyBinco" {
 		t.Fatalf("Of(any) = %q", got)
 	}
 	if got := must(f.SerializerVar("any")); got != "anyBinco" {
@@ -336,7 +336,7 @@ func TestSerializerFnsCustomNames(t *testing.T) {
 
 func TestTemplateFns(t *testing.T) {
 	f := TemplateFns{}
-	stream := GeneratorOptions{Stream: true}
+	stream := GeneratorConfig{Stream: true}
 
 	if !f.PtrType("*int") || f.PtrType("int") {
 		t.Fatal("PtrType misclassified a name")
@@ -350,23 +350,23 @@ func TestTemplateFns(t *testing.T) {
 	if !f.ByteSliceStream("[]byte", stream) || !f.ByteSliceStream("[]uint8", stream) {
 		t.Fatal("ByteSliceStream should be true for byte slices in stream mode")
 	}
-	if f.ByteSliceStream("[]int", stream) || f.ByteSliceStream("[]byte", GeneratorOptions{}) {
+	if f.ByteSliceStream("[]int", stream) || f.ByteSliceStream("[]byte", GeneratorConfig{}) {
 		t.Fatal("ByteSliceStream should be false otherwise")
 	}
-	if got := f.TimeSerializer(TypeOptions{TimeUnit: TimeUnitNano}); got != "TimeUnixNano" {
+	if got := f.TimeSerializer(TypeConfig{TimeUnit: TimeUnitNano}); got != "TimeUnixNano" {
 		t.Fatalf("TimeSerializer = %q", got)
 	}
-	if got := f.TimeSerializer(TypeOptions{}); got != "TimeUnixUTC" {
+	if got := f.TimeSerializer(TypeConfig{}); got != "TimeUnixUTC" {
 		t.Fatalf("TimeSerializer(undefined) = %q", got)
 	}
 
-	if got := f.MarshalSignatureLastParam(GeneratorOptions{}); got != "bs []byte" {
+	if got := f.MarshalSignatureLastParam(GeneratorConfig{}); got != "bs []byte" {
 		t.Fatalf("MarshalSignatureLastParam = %q", got)
 	}
 	if got := f.MarshalSignatureLastParam(stream); got != "w stream.Writer" {
 		t.Fatalf("MarshalSignatureLastParam = %q", got)
 	}
-	if got := f.UnmarshalSignatureLastParam(GeneratorOptions{}); got != "bs []byte" {
+	if got := f.UnmarshalSignatureLastParam(GeneratorConfig{}); got != "bs []byte" {
 		t.Fatalf("UnmarshalSignatureLastParam = %q", got)
 	}
 	if got := f.UnmarshalSignatureLastParam(stream); got != "r stream.Reader" {
@@ -375,25 +375,25 @@ func TestTemplateFns(t *testing.T) {
 	if got := f.SkipSignatureLastParam(stream); got != "r stream.Reader" {
 		t.Fatalf("SkipSignatureLastParam = %q", got)
 	}
-	if got := f.MarshalLastParam(true, GeneratorOptions{}); got != "bs" {
+	if got := f.MarshalLastParam(true, GeneratorConfig{}); got != "bs" {
 		t.Fatalf("MarshalLastParam = %q", got)
 	}
-	if got := f.MarshalLastParam(false, GeneratorOptions{}); got != "bs[n:]" {
+	if got := f.MarshalLastParam(false, GeneratorConfig{}); got != "bs[n:]" {
 		t.Fatalf("MarshalLastParam = %q", got)
 	}
 	if got := f.MarshalLastParam(true, stream); got != "w" {
 		t.Fatalf("MarshalLastParam = %q", got)
 	}
-	if got := f.UnmarshalLastParam(true, GeneratorOptions{}); got != "bs" {
+	if got := f.UnmarshalLastParam(true, GeneratorConfig{}); got != "bs" {
 		t.Fatalf("UnmarshalLastParam = %q", got)
 	}
-	if got := f.UnmarshalLastParam(false, GeneratorOptions{}); got != "bs[n:]" {
+	if got := f.UnmarshalLastParam(false, GeneratorConfig{}); got != "bs[n:]" {
 		t.Fatalf("UnmarshalLastParam = %q", got)
 	}
 	if got := f.UnmarshalLastParam(false, stream); got != "r" {
 		t.Fatalf("UnmarshalLastParam = %q", got)
 	}
-	if got := f.SkipLastParam(GeneratorOptions{}); got != "bs[n:]" {
+	if got := f.SkipLastParam(GeneratorConfig{}); got != "bs[n:]" {
 		t.Fatalf("SkipLastParam = %q", got)
 	}
 	if got := f.SkipLastParam(stream); got != "r" {
@@ -402,7 +402,7 @@ func TestTemplateFns(t *testing.T) {
 	if got := f.ModImportName(stream); got != "stream" {
 		t.Fatalf("ModImportName = %q", got)
 	}
-	if got := f.ModImportName(GeneratorOptions{}); got != "binco" {
+	if got := f.ModImportName(GeneratorConfig{}); got != "binco" {
 		t.Fatalf("ModImportName = %q", got)
 	}
 }
@@ -513,17 +513,17 @@ func TestOfNamesTheDocumentedTypes(t *testing.T) {
 	f := newTestSerializerFns(t)
 	for _, tc := range []struct {
 		name string
-		tops TypeOptions
+		tops TypeConfig
 		want string
 	}{
-		{"int64", TypeOptions{}, "varint.Int64"},
-		{"int64", TypeOptions{NumEncoding: NumEncodingVarintPositive}, "varint.PositiveInt64"},
-		{"uint32", TypeOptions{}, "varint.Uint32"},
-		{"string", TypeOptions{}, "values.String"},
-		{"[]byte", TypeOptions{}, "values.ByteSlice"},
-		{"time.Time", TypeOptions{}, "scalar.TimeUnixUTC"},
+		{"int64", TypeConfig{}, "varint.Int64"},
+		{"int64", TypeConfig{NumEncoding: NumEncodingVarintPositive}, "varint.PositiveInt64"},
+		{"uint32", TypeConfig{}, "varint.Uint32"},
+		{"string", TypeConfig{}, "values.String"},
+		{"[]byte", TypeConfig{}, "values.ByteSlice"},
+		{"time.Time", TypeConfig{}, "scalar.TimeUnixUTC"},
 	} {
-		got, err := f.SerializerOf(FullName(tc.name), tc.tops, GeneratorOptions{})
+		got, err := f.SerializerOf(FullName(tc.name), tc.tops, GeneratorConfig{})
 		if err != nil || got != tc.want {
 			t.Fatalf("Of(%q) = (%q, %v), want %q", tc.name, got, err, tc.want)
 		}
@@ -534,8 +534,8 @@ func TestOfNamesTheDocumentedTypes(t *testing.T) {
 // per-type serializer names.
 func TestNewSerializerFnsErrors(t *testing.T) {
 	// A type that has no name at all.
-	_, err := NewSerializerFns(NewTypeNameConverter(NewGeneratorOptions()), nil, nil, TemplateFns{},
-		GeneratorOptions{SerializerNames: map[reflect.Type]string{
+	_, err := NewSerializerFns(NewTypeNameConverter(NewGeneratorConfig()), nil, nil, TemplateFns{},
+		GeneratorConfig{SerializerNames: map[reflect.Type]string{
 			reflect.TypeFor[struct{ X int }](): "X",
 		}})
 	if err == nil {
@@ -544,7 +544,7 @@ func TestNewSerializerFnsErrors(t *testing.T) {
 
 	// A conversion that fails: two packages mapped to one alias cannot both be
 	// imported, so whichever is converted second is reported.
-	opts := NewGeneratorOptions()
+	opts := NewGeneratorConfig()
 	if err = WithImportAlias("github.com/malivvan/binco/gen/test", "dup")(&opts); err != nil {
 		t.Fatalf("WithImportAlias: %v", err)
 	}
@@ -595,7 +595,7 @@ func TestValidateBranches(t *testing.T) {
 		{"map[string]target.Foo", ErrNoSerializer},
 	}
 	for _, tc := range cases {
-		err := f.Validate(FullName(tc.name), TypeOptions{})
+		err := f.Validate(FullName(tc.name), TypeConfig{})
 		if tc.want == nil {
 			if err != nil {
 				t.Fatalf("Validate(%q) = %v", tc.name, err)
@@ -610,11 +610,11 @@ func TestValidateBranches(t *testing.T) {
 
 func TestOfUnsupportedAndRegisteredAny(t *testing.T) {
 	f := newTestSerializerFns(t)
-	if _, err := f.SerializerOf("struct{}", TypeOptions{}, f.gopts); err == nil {
+	if _, err := f.SerializerOf("struct{}", TypeConfig{}, f.gopts); err == nil {
 		t.Fatal("Of accepted an unsupported type")
 	}
 	f.registered["any"] = struct{}{}
-	if err := f.Validate("any", TypeOptions{}); err != nil {
+	if err := f.Validate("any", TypeConfig{}); err != nil {
 		t.Fatalf("Validate(any) = %v", err)
 	}
 }

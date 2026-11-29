@@ -22,7 +22,7 @@ func main() {
 // run executes the command with the given arguments (without the program name)
 // and returns the process exit code.
 func run(args []string) int {
-	opts, err := parseOptions(args)
+	opts, err := parseFlags(args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			printUsage(os.Stdout)
@@ -46,7 +46,7 @@ func run(args []string) int {
 	if opts.scan {
 		err = runScan(ctx, opts.selector)
 	} else {
-		err = runGenerate(ctx, opts.selector, opts.outName, generateOptions{
+		err = runGenerate(ctx, opts.selector, opts.outName, generateConfig{
 			Debug: opts.debug,
 			Dry:   opts.dryRun,
 			Check: opts.check,

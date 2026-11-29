@@ -13,12 +13,12 @@ import (
 	"text/template"
 )
 
-// conflictingAliasOptions maps two import paths to one alias, which the
+// conflictingAliasConfig maps two import paths to one alias, which the
 // validation of the public options rejects but which makes the converter report
 // a conflict.
-func conflictingAliasOptions(t *testing.T) GeneratorOptions {
+func conflictingAliasConfig(t *testing.T) GeneratorConfig {
 	t.Helper()
-	settings := NewGeneratorOptions()
+	settings := NewGeneratorConfig()
 	if err := WithPath("github.com/malivvan/binco/gen/test")(&settings); err != nil {
 		t.Fatalf("WithPath: %v", err)
 	}
@@ -116,7 +116,7 @@ func TestTypeTypeEntryReportsConversionErrors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
-	settings := conflictingAliasOptions(t)
+	settings := conflictingAliasConfig(t)
 	g.converter = NewTypeNameConverter(settings)
 
 	if _, err := g.entryFor(reflect.TypeFor[testdata.SameName]()); err != nil {
@@ -129,7 +129,7 @@ func TestTypeTypeEntryReportsConversionErrors(t *testing.T) {
 
 // TestTypeIDsForReportsConversionErrors checks the pinned-identifier resolution.
 func TestTypeIDsForReportsConversionErrors(t *testing.T) {
-	settings := conflictingAliasOptions(t)
+	settings := conflictingAliasConfig(t)
 	settings.Types = map[reflect.Type]binco.Type{
 		reflect.TypeFor[testdata.SameName](): 1,
 		reflect.TypeFor[other.SameName]():    2,
@@ -143,14 +143,14 @@ func TestTypeIDsForReportsConversionErrors(t *testing.T) {
 // a type the scanner should never produce is reported instead of rendered.
 func TestProcessTypeRejectsAnUnknownKind(t *testing.T) {
 	unknown := TypeInfo[CompleteName]{Kind: KindUndefined}
-	full := newFullNameOp(map[Package]PkgPath{}, new(sync.Mutex), NewGeneratorOptions())
-	if err := full.ProcessType(unknown, TypeOptions{}); err == nil || !strings.Contains(err.Error(), "unexpected") {
+	full := newFullNameOp(map[Package]PkgPath{}, new(sync.Mutex), NewGeneratorConfig())
+	if err := full.ProcessType(unknown, TypeConfig{}); err == nil || !strings.Contains(err.Error(), "unexpected") {
 		t.Fatalf("fullNameOp.ProcessType = %v, want an unexpected-kind error", err)
 	}
 
-	relative := newRelativeNameOp(NewGeneratorOptions())
+	relative := newRelativeNameOp(NewGeneratorConfig())
 	unknownRel := TypeInfo[FullName]{Kind: KindUndefined}
-	if err := relative.ProcessType(unknownRel, TypeOptions{}); err == nil || !strings.Contains(err.Error(), "unexpected") {
+	if err := relative.ProcessType(unknownRel, TypeConfig{}); err == nil || !strings.Contains(err.Error(), "unexpected") {
 		t.Fatalf("relativeNameOp.ProcessType = %v, want an unexpected-kind error", err)
 	}
 }

@@ -14,7 +14,7 @@ func TestReportGenerate(t *testing.T) {
 		{Package: "example.com/app/a", Status: "written", Bytes: 1234, Output: "a/binco.gen.go"},
 		{Package: "example.com/app/b", Status: "skipped"},
 		{Package: "example.com/app/c", Status: "failed"},
-	}, generateOptions{})
+	}, generateConfig{})
 	out := buf.String()
 	for _, want := range []string{
 		"binco " + version,
@@ -36,7 +36,7 @@ func TestReportGenerateDry(t *testing.T) {
 	var buf bytes.Buffer
 	reportGenerate(&buf, ".", []packageResult{
 		{Package: "example.com/app/a", Status: "would write", Bytes: 10, Output: "a/binco.gen.go"},
-	}, generateOptions{Dry: true})
+	}, generateConfig{Dry: true})
 	out := buf.String()
 	for _, want := range []string{"would write", "would be written", "dry run: no files were changed"} {
 		if !strings.Contains(out, want) {
@@ -51,7 +51,7 @@ func TestReportGenerateDry(t *testing.T) {
 func TestReportGenerateEmpty(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	reportGenerate(&buf, "./nothing", nil, generateOptions{})
+	reportGenerate(&buf, "./nothing", nil, generateConfig{})
 	if !strings.Contains(buf.String(), "no packages matched the selector") {
 		t.Errorf("empty report = %q", buf.String())
 	}

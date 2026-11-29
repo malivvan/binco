@@ -254,12 +254,12 @@ func TestApplyFieldParams(t *testing.T) {
 	}
 }
 
-func TestMergeOptions(t *testing.T) {
+func TestMergeTypeConfig(t *testing.T) {
 	t.Parallel()
 	num := gen.NumEncodingFixed
 	unit := gen.TimeUnitMilli
-	base := TypeOptions{NumEncoding: &num, Validator: "base"}
-	got := mergeOptions(base, TypeOptions{TimeUnit: &unit})
+	base := TypeConfig{NumEncoding: &num, Validator: "base"}
+	got := mergeTypeConfig(base, TypeConfig{TimeUnit: &unit})
 	if got.NumEncoding == nil || *got.NumEncoding != num {
 		t.Errorf("num encoding not inherited: %v", got.NumEncoding)
 	}

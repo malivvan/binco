@@ -59,7 +59,7 @@ func TestRenderProgramHeader(t *testing.T) {
 	wantAbsent(t, src, "gen/config/")
 }
 
-func TestRenderStructOptions(t *testing.T) {
+func TestRenderStructConfig(t *testing.T) {
 	t.Parallel()
 	unit := genTimeUnit(t, "milli")
 	src := renderString(t, &Package{
@@ -68,12 +68,12 @@ func TestRenderStructOptions(t *testing.T) {
 			Name: "Person",
 			Kind: KindStruct,
 			Ref:  TypeRef{Name: "Person"},
-			TypeOpts: TypeOptions{
+			TypeOpts: TypeConfig{
 				Validator: "validatePerson",
 			},
 			Fields: []*Field{
 				{Name: "internalID", Ignore: true},
-				{Name: "Born", TypeOpts: TypeOptions{
+				{Name: "Born", TypeOpts: TypeConfig{
 					Validator: "validateBorn",
 					TimeUnit:  &unit,
 				}},
@@ -113,14 +113,14 @@ func TestRenderStructFieldDefaults(t *testing.T) {
 	unit := genTimeUnit(t, "nano")
 	src := renderString(t, &Package{
 		ImportPath: "example.com/app",
-		Gen:        GenConfig{TypeOpts: TypeOptions{TimeUnit: &unit}},
+		Gen:        GenConfig{TypeOpts: TypeConfig{TimeUnit: &unit}},
 		Types: []*Type{{
 			Name: "S",
 			Kind: KindStruct,
 			Ref:  TypeRef{Name: "S"},
 			Fields: []*Field{
 				{Name: "At"},
-				{Name: "Raw", TypeOpts: TypeOptions{}},
+				{Name: "Raw", TypeOpts: TypeConfig{}},
 			},
 		}},
 	})
@@ -138,7 +138,7 @@ func TestRenderDefinedType(t *testing.T) {
 			Name: "Count",
 			Kind: KindDefined,
 			Ref:  TypeRef{Name: "Count"},
-			TypeOpts: TypeOptions{
+			TypeOpts: TypeConfig{
 				NumEncoding: &fixed,
 				Validator:   "validateCount",
 			},
@@ -249,7 +249,7 @@ func TestRenderAny(t *testing.T) {
 	}
 }
 
-func TestRenderGeneratorOptions(t *testing.T) {
+func TestRenderGeneratorConfig(t *testing.T) {
 	t.Parallel()
 	src := renderString(t, &Package{
 		ImportPath: "example.com/app",

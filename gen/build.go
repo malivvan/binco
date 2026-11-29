@@ -24,7 +24,7 @@ import (
 // Builder converts reflect types into the specifications the templates render.
 type Builder struct {
 	converter NameConverter
-	gopts     GeneratorOptions
+	gopts     GeneratorConfig
 }
 
 func (b Builder) notInterfaceError(t reflect.Type) error {
@@ -60,7 +60,7 @@ func (b Builder) notDefinedTypeError(t reflect.Type) error {
 	}
 }
 
-func (b Builder) parseVersions(vops VersionOptions) ([]FullName, error) {
+func (b Builder) parseVersions(vops VersionConfig) ([]FullName, error) {
 	versions := make([]FullName, len(vops.Versions))
 	for i, version := range vops.Versions {
 		name, err := b.parseTypeName(version.Type)
@@ -72,7 +72,7 @@ func (b Builder) parseVersions(vops VersionOptions) ([]FullName, error) {
 	return versions, nil
 }
 
-func (b Builder) parseImpls(iops InterfaceOptions) ([]FullName, error) {
+func (b Builder) parseImpls(iops InterfaceConfig) ([]FullName, error) {
 	impls := make([]FullName, len(iops.Impls))
 	for i, impl := range iops.Impls {
 		name, err := b.parseTypeName(impl)
@@ -124,7 +124,7 @@ func (b Builder) makeFields(t reflect.Type, fieldNames []FullName) []FieldType {
 	return fields
 }
 
-func (b Builder) checkFields(t reflect.Type, sops StructOptions) (
+func (b Builder) checkFields(t reflect.Type, sops StructConfig) (
 	err error,
 ) {
 	if len(sops.Fields) == 0 {
@@ -143,9 +143,9 @@ func (b Builder) checkFields(t reflect.Type, sops StructOptions) (
 // CollectAnonTypes records the anonymous serializers a type name needs.
 func (b Builder) CollectAnonTypes(name FullName,
 	m map[AnonSerializerName]AnonType,
-	tops TypeOptions,
+	tops TypeConfig,
 ) (err error) {
-	if err = validateTypeOptions(tops); err != nil {
+	if err = validateTypeConfig(tops); err != nil {
 		return
 	}
 	op := NewCollectAnonOp(m, b.converter)
@@ -162,9 +162,9 @@ func (b Builder) UsesAny(name FullName) bool {
 }
 
 // BuildAnonType returns the anonymous serializer a type name needs, if any.
-func (b Builder) BuildAnonType(name FullName, tops TypeOptions) (
+func (b Builder) BuildAnonType(name FullName, tops TypeConfig) (
 	anonType AnonType, ok bool, err error) {
-	if err = validateTypeOptions(tops); err != nil {
+	if err = validateTypeConfig(tops); err != nil {
 		return
 	}
 	op := NewMakeAnonOp(b.converter)
@@ -180,7 +180,7 @@ func (b Builder) BuildAnonType(name FullName, tops TypeOptions) (
 }
 
 // BuildTimeType describes a defined type that wraps time.Time.
-func (b Builder) BuildTimeType(t reflect.Type, uops UnderlyingTimeOptions,
+func (b Builder) BuildTimeType(t reflect.Type, uops UnderlyingTimeConfig,
 	validator string,
 ) (definedType DefinedType, err error) {
 	if !IsDefinedStruct(t) {
@@ -192,12 +192,12 @@ func (b Builder) BuildTimeType(t reflect.Type, uops UnderlyingTimeOptions,
 		err = NewNotTimeUnderlyingError(t)
 		return
 	}
-	var tops TypeOptions
-	ApplyTypeOptions(&tops,
+	var tops TypeConfig
+	ApplyTypeConfig(&tops,
 		WithTimeUnit(uops.TimeUnit),
 		WithTypeValidator(validator),
 	)
-	if err = validateTypeOptions(tops); err != nil {
+	if err = validateTypeConfig(tops); err != nil {
 		return
 	}
 
@@ -213,7 +213,7 @@ func (b Builder) BuildTimeType(t reflect.Type, uops UnderlyingTimeOptions,
 }
 
 // BuildVersionedType describes a type with several versions.
-func (b Builder) BuildVersionedType(t reflect.Type, vops VersionOptions) (
+func (b Builder) BuildVersionedType(t reflect.Type, vops VersionConfig) (
 	versionedType VersionedType, err error,
 ) {
 	if !IsDefined(t) {
@@ -241,7 +241,7 @@ func (b Builder) BuildVersionedType(t reflect.Type, vops VersionOptions) (
 }
 
 // BuildInterfaceType describes an interface and its implementations.
-func (b Builder) BuildInterfaceType(t reflect.Type, iops InterfaceOptions) (
+func (b Builder) BuildInterfaceType(t reflect.Type, iops InterfaceConfig) (
 	interfaceType InterfaceType, err error,
 ) {
 	if !IsDefinedInterface(t) && !IsAny(t) {
@@ -282,7 +282,7 @@ func (b Builder) BuildTyped(t reflect.Type) (
 }
 
 // BuildStructType describes a struct, its fields and its schema fingerprint.
-func (b Builder) BuildStructType(t reflect.Type, sops StructOptions) (
+func (b Builder) BuildStructType(t reflect.Type, sops StructConfig) (
 	structType StructType, err error,
 ) {
 	if !IsDefinedStruct(t) {
@@ -296,7 +296,7 @@ func (b Builder) BuildStructType(t reflect.Type, sops StructOptions) (
 		return
 	}
 	for i := range sops.Fields {
-		if err = validateTypeOptions(sops.Fields[i].Type); err != nil {
+		if err = validateTypeConfig(sops.Fields[i].Type); err != nil {
 			return
 		}
 	}
@@ -351,13 +351,13 @@ func schemaFingerprint(fields []FieldType) string {
 }
 
 // BuildDefinedType describes a defined type and its underlying type.
-func (b Builder) BuildDefinedType(t reflect.Type, tops TypeOptions) (
+func (b Builder) BuildDefinedType(t reflect.Type, tops TypeConfig) (
 	definedTime DefinedType, err error) {
 	if !IsDefinedBasic(t) {
 		err = b.notDefinedTypeError(t)
 		return
 	}
-	if err = validateTypeOptions(tops); err != nil {
+	if err = validateTypeConfig(tops); err != nil {
 		return
 	}
 	typeName, err := b.parseTypeName(t)
@@ -376,7 +376,7 @@ func (b Builder) BuildDefinedType(t reflect.Type, tops TypeOptions) (
 }
 
 // NewBuilder returns a builder that names types through converter.
-func NewBuilder(converter NameConverter, gopts GeneratorOptions) Builder {
+func NewBuilder(converter NameConverter, gopts GeneratorConfig) Builder {
 	return Builder{converter, gopts}
 }
 
@@ -386,11 +386,11 @@ type NameConverter interface {
 	ConvertToRelativeName(fname FullName) (rname RelativeName, err error)
 }
 
-// validateTypeOptions rejects validator expressions that are not Go expressions.
+// validateTypeConfig rejects validator expressions that are not Go expressions.
 //
 // The expressions are copied into generated source, so checking them here keeps
 // the failure next to the option that caused it.
-func validateTypeOptions(tops TypeOptions) (err error) {
+func validateTypeConfig(tops TypeConfig) (err error) {
 	for _, item := range []struct {
 		option string
 		expr   string
@@ -430,7 +430,7 @@ func (o *CollectAnonOp) putToMap(anonType AnonType) {
 }
 
 func (o *CollectAnonOp) makeMapType(t TypeInfo[FullName],
-	tops TypeOptions,
+	tops TypeConfig,
 ) (d AnonType, ok bool, err error) {
 	if usesAnyName(t.KeyType) {
 		return d, false, NewAnyMapKeyError()
@@ -472,7 +472,7 @@ func (o *CollectAnonOp) makeMapType(t TypeInfo[FullName],
 }
 
 func (o *CollectAnonOp) makeSliceType(t TypeInfo[FullName],
-	tops TypeOptions) (d AnonType, ok bool, err error) {
+	tops TypeConfig) (d AnonType, ok bool, err error) {
 	var (
 		lenSerializer = "nil"
 		lenVl         = "nil"
@@ -502,7 +502,7 @@ func (o *CollectAnonOp) makeSliceType(t TypeInfo[FullName],
 }
 
 func (o *CollectAnonOp) makeByteSliceType(t TypeInfo[FullName],
-	tops TypeOptions,
+	tops TypeConfig,
 ) (d AnonType, ok bool, err error) {
 	if tops.LenEnc != NumEncodingUndefined ||
 		tops.LenValidator != "" {
@@ -529,7 +529,7 @@ func (o *CollectAnonOp) makeByteSliceType(t TypeInfo[FullName],
 }
 
 func (o *CollectAnonOp) makeArrayType(t TypeInfo[FullName],
-	tops TypeOptions,
+	tops TypeConfig,
 ) (d AnonType, ok bool, err error) {
 	var (
 		lenSerializer = "nil"
@@ -555,7 +555,7 @@ func (o *CollectAnonOp) makeArrayType(t TypeInfo[FullName],
 }
 
 func (o *CollectAnonOp) makePrimType(t TypeInfo[FullName],
-	tops TypeOptions,
+	tops TypeConfig,
 ) (d AnonType, ok bool, err error) {
 	if string(t.Name) == "string" {
 		lenSerializer := "nil"
@@ -584,7 +584,7 @@ func (o *CollectAnonOp) makePrimType(t TypeInfo[FullName],
 }
 
 func (o *CollectAnonOp) makePtrType(t TypeInfo[FullName],
-	tops TypeOptions,
+	tops TypeConfig,
 ) (d AnonType, ok bool, err error) {
 	str := t.Stars + string(MakeFullName(t.Package, t.Name))
 	return AnonType{
@@ -595,11 +595,11 @@ func (o *CollectAnonOp) makePtrType(t TypeInfo[FullName],
 }
 
 func (o *CollectAnonOp) processPtrType(typeInfo TypeInfo[FullName],
-	tops TypeOptions) (err error) {
+	tops TypeConfig) (err error) {
 	d, _, _ := o.makePtrType(typeInfo, tops)
 	o.putToMap(d)
 	typeInfo.Stars = stripStar(typeInfo.Stars)
-	return o.ProcessType(typeInfo, TypeOptions{})
+	return o.ProcessType(typeInfo, TypeConfig{})
 }
 
 // FirstAnonType returns the first anonymous serializer the collector met.
@@ -618,7 +618,7 @@ func (o *CollectAnonOp) ProcessLeftSquare() {}
 
 // ProcessType records the anonymous serializer a type needs.
 func (o *CollectAnonOp) ProcessType(typeInfo TypeInfo[FullName],
-	tops TypeOptions) (err error) {
+	tops TypeConfig) (err error) {
 	var (
 		anonType AnonType
 		ok       bool
@@ -671,7 +671,7 @@ func (o *MakeAnonDataOp) AnonType() (anonType AnonType, ok bool) {
 
 // ProcessType stops the scan once the first anonymous serializer is known.
 func (o *MakeAnonDataOp) ProcessType(t TypeInfo[FullName],
-	tops TypeOptions) (err error) {
+	tops TypeConfig) (err error) {
 	if err = o.CollectAnonOp.ProcessType(t, tops); err != nil {
 		return
 	}
@@ -698,7 +698,7 @@ func NewMakeAnonOp(converter NameConverter) *MakeAnonDataOp {
 // of the name at all, so [3]int and [4]int collapsed into one serializer and the
 // generated code did not compile.
 func hashedName(kind AnonKind, t TypeInfo[FullName],
-	tops TypeOptions) AnonSerializerName {
+	tops TypeConfig) AnonSerializerName {
 	var b strings.Builder
 	for _, part := range []string{
 		kind.String(),
@@ -735,7 +735,7 @@ var ErrStop = errors.New("stop")
 type anyProbe struct{ saw bool }
 
 func (p *anyProbe) ProcessType(t TypeInfo[FullName],
-	tops TypeOptions,
+	tops TypeConfig,
 ) error {
 	if t.Kind == KindAny {
 		p.saw = true
@@ -750,7 +750,7 @@ func (p *anyProbe) ProcessRightSquare() {}
 // usesAnyName reports whether name mentions the empty interface anywhere.
 func usesAnyName(name FullName) bool {
 	p := &anyProbe{}
-	_ = Scan(ScanConfig{}, name, p, TypeOptions{})
+	_ = Scan(ScanConfig{}, name, p, TypeConfig{})
 	return p.saw
 }
 

@@ -17,7 +17,7 @@ import (
 //
 //	GeneratorOption  NewGenerator: WithPath, WithPackage, WithImport, WithStream, ...
 //	TypeOption       AddDefinedType, AddTyped: WithNumEncoding, WithTimeUnit, ...
-//	FieldOption      one entry of StructOptions.Fields: WithFieldIgnore, WithFieldType
+//	FieldOption      one entry of StructConfig.Fields: WithFieldIgnore, WithFieldType
 //	StructOption     AddStruct: WithStructValidator, WithField, WithUnderlyingTime
 //	InterfaceOption  AddInterface: WithInterfaceImpl, WithInterfaceImpls, WithMarshaller
 //	VersionOption    AddVersioned: WithVersion, WithCurrentVersion
@@ -31,8 +31,8 @@ type ImportPath string
 // Alias is the identifier a generated file uses for an import path.
 type Alias string
 
-// GeneratorOptions holds the configuration of one generator run.
-type GeneratorOptions struct {
+// GeneratorConfig holds the configuration of one generator run.
+type GeneratorConfig struct {
 	PkgPath PkgPath
 	Package Package
 
@@ -55,9 +55,9 @@ type GeneratorOptions struct {
 	importAliases map[ImportPath]Alias
 }
 
-// NewGeneratorOptions returns GeneratorOptions with their maps initialized.
-func NewGeneratorOptions() GeneratorOptions {
-	return GeneratorOptions{
+// NewGeneratorConfig returns GeneratorConfig with their maps initialized.
+func NewGeneratorConfig() GeneratorConfig {
+	return GeneratorConfig{
 		SerializerNames: make(map[reflect.Type]string),
 		Types:           make(map[reflect.Type]binco.Type),
 		Logger:          log.New(io.Discard, "", 0),
@@ -66,16 +66,16 @@ func NewGeneratorOptions() GeneratorOptions {
 }
 
 // ImportAliases returns the alias of every configured import path.
-func (o GeneratorOptions) ImportAliases() map[ImportPath]Alias {
+func (o GeneratorConfig) ImportAliases() map[ImportPath]Alias {
 	return o.importAliases
 }
 
-// GeneratorOption changes one field of GeneratorOptions and may fail validation.
-type GeneratorOption func(o *GeneratorOptions) error
+// GeneratorOption changes one field of GeneratorConfig and may fail validation.
+type GeneratorOption func(o *GeneratorConfig) error
 
 // WithPath sets the import path of the package the generated file belongs to, and derives its name.
 func WithPath(str string) GeneratorOption {
-	return func(o *GeneratorOptions) (err error) {
+	return func(o *GeneratorConfig) (err error) {
 		o.PkgPath, err = StrToPkgPath(str)
 		if err != nil {
 			return
@@ -89,7 +89,7 @@ func WithPath(str string) GeneratorOption {
 
 // WithPackage overrides the name of the generated package.
 func WithPackage(str string) GeneratorOption {
-	return func(o *GeneratorOptions) (err error) {
+	return func(o *GeneratorConfig) (err error) {
 		o.Package, err = StrToPackage(str)
 		return
 	}
@@ -97,7 +97,7 @@ func WithPackage(str string) GeneratorOption {
 
 // WithImport adds an import path to the generated file.
 func WithImport(importPath string) GeneratorOption {
-	return func(o *GeneratorOptions) (err error) {
+	return func(o *GeneratorConfig) (err error) {
 		if err = checkImportPath(importPath); err != nil {
 			err = NewInvalidImportPathError(importPath)
 			return
@@ -109,7 +109,7 @@ func WithImport(importPath string) GeneratorOption {
 
 // WithImportAlias adds an import path together with the alias used to refer to it.
 func WithImportAlias(importPath, alias string) GeneratorOption {
-	return func(o *GeneratorOptions) (err error) {
+	return func(o *GeneratorConfig) (err error) {
 		if err = checkImportPath(importPath); err != nil {
 			err = NewInvalidImportPathError(importPath)
 			return
@@ -126,7 +126,7 @@ func WithImportAlias(importPath, alias string) GeneratorOption {
 
 // WithSerializer overrides the name of the serializer generated for a type.
 func WithSerializer(t reflect.Type, serializerName string) GeneratorOption {
-	return func(o *GeneratorOptions) (err error) {
+	return func(o *GeneratorConfig) (err error) {
 		o.SerializerNames[t] = serializerName
 		return
 	}
@@ -135,7 +135,7 @@ func WithSerializer(t reflect.Type, serializerName string) GeneratorOption {
 // WithLogger sets the destination of the generator's warnings. The default
 // discards them.
 func WithLogger(logger *log.Logger) GeneratorOption {
-	return func(o *GeneratorOptions) (err error) {
+	return func(o *GeneratorConfig) (err error) {
 		if logger == nil {
 			logger = log.New(io.Discard, "", 0)
 		}
@@ -151,7 +151,7 @@ func WithLogger(logger *log.Logger) GeneratorOption {
 // stored data, so pin them instead of relying on registration order. If any
 // type is pinned, every type that receives an identifier must be pinned.
 func WithType(t reflect.Type, typ binco.Type) GeneratorOption {
-	return func(o *GeneratorOptions) (err error) {
+	return func(o *GeneratorConfig) (err error) {
 		if IsAny(t) {
 			return NewUnsupportedTypeTypeError(t)
 		}
@@ -165,7 +165,7 @@ func WithType(t reflect.Type, typ binco.Type) GeneratorOption {
 
 // WithUnsafe switches generation to the zero-copy codecs.
 func WithUnsafe() GeneratorOption {
-	return func(o *GeneratorOptions) (err error) {
+	return func(o *GeneratorConfig) (err error) {
 		o.Mode = ModeUnsafe
 		return
 	}
@@ -173,7 +173,7 @@ func WithUnsafe() GeneratorOption {
 
 // WithHybrid switches to the zero-copy codecs but keeps the copying string codec.
 func WithHybrid() GeneratorOption {
-	return func(o *GeneratorOptions) (err error) {
+	return func(o *GeneratorConfig) (err error) {
 		o.Mode = ModeHybrid
 		return
 	}
@@ -181,14 +181,14 @@ func WithHybrid() GeneratorOption {
 
 // WithStream generates codecs for readers and writers instead of byte slices.
 func WithStream() GeneratorOption {
-	return func(o *GeneratorOptions) (err error) {
+	return func(o *GeneratorConfig) (err error) {
 		o.Stream = true
 		return
 	}
 }
 
 // Validate reports options that cannot produce a working generator.
-func (o GeneratorOptions) Validate() (err error) {
+func (o GeneratorConfig) Validate() (err error) {
 	if o.PkgPath == "" {
 		return ErrEmptyPkgPath
 	}
@@ -202,8 +202,8 @@ func (o GeneratorOptions) Validate() (err error) {
 	return
 }
 
-// ApplyGeneratorOptions runs opts in order and validates the result.
-func ApplyGeneratorOptions(ops []GeneratorOption, o *GeneratorOptions) (err error) {
+// ApplyGeneratorConfig runs opts in order and validates the result.
+func ApplyGeneratorConfig(ops []GeneratorOption, o *GeneratorConfig) (err error) {
 	for i := range ops {
 		if ops[i] != nil {
 			err = ops[i](o)
@@ -222,7 +222,7 @@ func ApplyGeneratorOptions(ops []GeneratorOption, o *GeneratorOptions) (err erro
 	return o.Validate()
 }
 
-func addImportAlias(o *GeneratorOptions) {
+func addImportAlias(o *GeneratorConfig) {
 	o.importAliases[ImportPath(o.PkgPath)] = Alias(o.Package)
 }
 
@@ -302,31 +302,31 @@ func NewUnsupportedTypeTypeError(t reflect.Type) error {
 	return fmt.Errorf("cannot pin a type identifier for %v: pin the identifiers of its implementations instead", t)
 }
 
-// FieldOptions holds the codec options and the ignore flag of a field.
-type FieldOptions struct {
-	Type   TypeOptions
+// FieldConfig holds the codec options and the ignore flag of a field.
+type FieldConfig struct {
+	Type   TypeConfig
 	Ignore bool
 }
 
-// FieldOption changes one field of FieldOptions.
-type FieldOption func(o *FieldOptions)
+// FieldOption changes one field of FieldConfig.
+type FieldOption func(o *FieldConfig)
 
 // WithFieldIgnore keeps the field out of the payload.
 func WithFieldIgnore() FieldOption {
-	return func(o *FieldOptions) {
+	return func(o *FieldConfig) {
 		o.Ignore = true
 	}
 }
 
 // WithFieldType applies type options to the field.
 func WithFieldType(opts ...TypeOption) FieldOption {
-	return func(o *FieldOptions) {
-		ApplyTypeOptions(&o.Type, opts...)
+	return func(o *FieldConfig) {
+		ApplyTypeConfig(&o.Type, opts...)
 	}
 }
 
-// ApplyFieldOptions runs opts in order, skipping nil entries.
-func ApplyFieldOptions(o *FieldOptions, opts ...FieldOption) {
+// ApplyFieldConfig runs opts in order, skipping nil entries.
+func ApplyFieldConfig(o *FieldConfig, opts ...FieldOption) {
 	for _, opt := range opts {
 		if opt != nil {
 			opt(o)
@@ -334,14 +334,14 @@ func ApplyFieldOptions(o *FieldOptions, opts ...FieldOption) {
 	}
 }
 
-// InterfaceOptions lists the implementations of an interface.
-type InterfaceOptions struct {
+// InterfaceConfig lists the implementations of an interface.
+type InterfaceConfig struct {
 	Impls      []reflect.Type
 	Marshaller bool
 }
 
-// InterfaceOption changes one field of InterfaceOptions.
-type InterfaceOption func(o *InterfaceOptions)
+// InterfaceOption changes one field of InterfaceConfig.
+type InterfaceOption func(o *InterfaceConfig)
 
 // WithInterfaceImpl registers one implementation type.
 func WithInterfaceImpl(impl reflect.Type) InterfaceOption {
@@ -350,20 +350,20 @@ func WithInterfaceImpl(impl reflect.Type) InterfaceOption {
 
 // WithMarshaller delegates marshalling to the value instead of switching over the implementations.
 func WithMarshaller() InterfaceOption {
-	return func(o *InterfaceOptions) {
+	return func(o *InterfaceConfig) {
 		o.Marshaller = true
 	}
 }
 
 // WithInterfaceImpls registers several implementation types.
 func WithInterfaceImpls(impls ...reflect.Type) InterfaceOption {
-	return func(o *InterfaceOptions) {
+	return func(o *InterfaceConfig) {
 		o.Impls = append(o.Impls, impls...)
 	}
 }
 
-// ApplyInterfaceOptions runs opts in order, skipping nil entries.
-func ApplyInterfaceOptions(o *InterfaceOptions, opts ...InterfaceOption) {
+// ApplyInterfaceConfig runs opts in order, skipping nil entries.
+func ApplyInterfaceConfig(o *InterfaceConfig, opts ...InterfaceOption) {
 	for _, opt := range opts {
 		if opt != nil {
 			opt(o)
@@ -371,16 +371,16 @@ func ApplyInterfaceOptions(o *InterfaceOptions, opts ...InterfaceOption) {
 	}
 }
 
-// InterfaceRegisterOptions collects the implementations passed to RegisterInterface.
-type InterfaceRegisterOptions struct {
+// InterfaceRegisterConfig collects the implementations passed to RegisterInterface.
+type InterfaceRegisterConfig struct {
 	StructImpls      []StructImpl
 	DefinedTypeImpls []DefinedTypeImpl
 	Marshaller       bool
 }
 
-// NewInterfaceRegisterOptions returns empty InterfaceRegisterOptions.
-func NewInterfaceRegisterOptions() InterfaceRegisterOptions {
-	return InterfaceRegisterOptions{
+// NewInterfaceRegisterConfig returns empty InterfaceRegisterConfig.
+func NewInterfaceRegisterConfig() InterfaceRegisterConfig {
+	return InterfaceRegisterConfig{
 		StructImpls:      []StructImpl{},
 		DefinedTypeImpls: []DefinedTypeImpl{},
 	}
@@ -398,13 +398,13 @@ type DefinedTypeImpl struct {
 	Opts []TypeOption
 }
 
-// InterfaceRegisterOption changes one field of InterfaceRegisterOptions.
-type InterfaceRegisterOption func(o *InterfaceRegisterOptions)
+// InterfaceRegisterOption changes one field of InterfaceRegisterConfig.
+type InterfaceRegisterOption func(o *InterfaceRegisterConfig)
 
 // WithStructImpl registers a struct implementation.
 func WithStructImpl(t reflect.Type, opts ...StructOption) InterfaceRegisterOption {
 	impl := StructImpl{Type: t, Opts: opts}
-	return func(o *InterfaceRegisterOptions) {
+	return func(o *InterfaceRegisterConfig) {
 		o.StructImpls = append(o.StructImpls, impl)
 	}
 }
@@ -412,20 +412,20 @@ func WithStructImpl(t reflect.Type, opts ...StructOption) InterfaceRegisterOptio
 // WithDefinedTypeImpl registers a defined-type implementation.
 func WithDefinedTypeImpl(t reflect.Type, opts ...TypeOption) InterfaceRegisterOption {
 	impl := DefinedTypeImpl{Type: t, Opts: opts}
-	return func(o *InterfaceRegisterOptions) {
+	return func(o *InterfaceRegisterConfig) {
 		o.DefinedTypeImpls = append(o.DefinedTypeImpls, impl)
 	}
 }
 
 // WithRegisterMarshaller delegates marshalling to the value instead of switching over the implementations.
 func WithRegisterMarshaller() InterfaceRegisterOption {
-	return func(o *InterfaceRegisterOptions) {
+	return func(o *InterfaceRegisterConfig) {
 		o.Marshaller = true
 	}
 }
 
-// ApplyInterfaceRegisterOptions runs opts in order, skipping nil entries.
-func ApplyInterfaceRegisterOptions(o *InterfaceRegisterOptions, opts ...InterfaceRegisterOption) {
+// ApplyInterfaceRegisterConfig runs opts in order, skipping nil entries.
+func ApplyInterfaceRegisterConfig(o *InterfaceRegisterConfig, opts ...InterfaceRegisterOption) {
 	for i := range opts {
 		if opts[i] != nil {
 			opts[i](o)
@@ -433,36 +433,36 @@ func ApplyInterfaceRegisterOptions(o *InterfaceRegisterOptions, opts ...Interfac
 	}
 }
 
-// StructOptions holds the validator, the per-field options and the underlying
+// StructConfig holds the validator, the per-field options and the underlying
 // time options of a struct.
-type StructOptions struct {
+type StructConfig struct {
 	Validator      string
-	Fields         []FieldOptions
+	Fields         []FieldConfig
 	UnderlyingTime []UnderlyingTimeOption
 }
 
-// StructOption changes one field of StructOptions.
-type StructOption func(o *StructOptions)
+// StructOption changes one field of StructConfig.
+type StructOption func(o *StructConfig)
 
 // WithStructValidator names a function called with the decoded struct.
 func WithStructValidator(validator string) StructOption {
-	return func(o *StructOptions) {
+	return func(o *StructConfig) {
 		o.Validator = validator
 	}
 }
 
 // WithField appends the options of the next field; pass one call per field.
 func WithField(opts ...FieldOption) StructOption {
-	return func(o *StructOptions) {
-		fopts := FieldOptions{}
-		ApplyFieldOptions(&fopts, opts...)
+	return func(o *StructConfig) {
+		fopts := FieldConfig{}
+		ApplyFieldConfig(&fopts, opts...)
 		o.Fields = append(o.Fields, fopts)
 	}
 }
 
 // WithUnderlyingTime treats the struct as a wrapper around time.Time.
 func WithUnderlyingTime(opts ...UnderlyingTimeOption) StructOption {
-	return func(o *StructOptions) {
+	return func(o *StructConfig) {
 		if o.UnderlyingTime == nil {
 			o.UnderlyingTime = make([]UnderlyingTimeOption, 0)
 		}
@@ -470,8 +470,8 @@ func WithUnderlyingTime(opts ...UnderlyingTimeOption) StructOption {
 	}
 }
 
-// ApplyStructOptions runs opts in order, skipping nil entries.
-func ApplyStructOptions(opts []StructOption, o *StructOptions) {
+// ApplyStructConfig runs opts in order, skipping nil entries.
+func ApplyStructConfig(opts []StructOption, o *StructConfig) {
 	for _, opt := range opts {
 		if opt != nil {
 			opt(o)
@@ -479,23 +479,23 @@ func ApplyStructOptions(opts []StructOption, o *StructOptions) {
 	}
 }
 
-// UnderlyingTimeOptions holds the unit used by a time.Time wrapper.
-type UnderlyingTimeOptions struct {
+// UnderlyingTimeConfig holds the unit used by a time.Time wrapper.
+type UnderlyingTimeConfig struct {
 	TimeUnit TimeUnit
 }
 
-// UnderlyingTimeOption changes one field of UnderlyingTimeOptions.
-type UnderlyingTimeOption func(o *UnderlyingTimeOptions)
+// UnderlyingTimeOption changes one field of UnderlyingTimeConfig.
+type UnderlyingTimeOption func(o *UnderlyingTimeConfig)
 
 // WithUnderlyingTimeUnit chooses the unit of a time.Time wrapper.
 func WithUnderlyingTimeUnit(timeUnit TimeUnit) UnderlyingTimeOption {
-	return func(o *UnderlyingTimeOptions) {
+	return func(o *UnderlyingTimeConfig) {
 		o.TimeUnit = timeUnit
 	}
 }
 
-// ApplyUnderlyingTimeOptions runs opts in order, skipping nil entries.
-func ApplyUnderlyingTimeOptions(opts []UnderlyingTimeOption, o *UnderlyingTimeOptions) {
+// ApplyUnderlyingTimeConfig runs opts in order, skipping nil entries.
+func ApplyUnderlyingTimeConfig(opts []UnderlyingTimeOption, o *UnderlyingTimeConfig) {
 	for _, opt := range opts {
 		if opt != nil {
 			opt(o)
@@ -551,11 +551,11 @@ func (u TimeUnit) Serializer() string {
 	}
 }
 
-// TypeOptions holds the codec choices of one type.
+// TypeConfig holds the codec choices of one type.
 //
 // Every option is ignored by the types it does not apply to, so a value can be
 // passed to any Add* method.
-type TypeOptions struct {
+type TypeConfig struct {
 	TimeUnit TimeUnit
 
 	NumEncoding   NumEncoding
@@ -566,60 +566,60 @@ type TypeOptions struct {
 	KeyValidator  string
 }
 
-// TypeOption changes one field of TypeOptions.
-type TypeOption func(o *TypeOptions)
+// TypeOption changes one field of TypeConfig.
+type TypeOption func(o *TypeConfig)
 
 // WithNumEncoding chooses the encoding of a number.
 func WithNumEncoding(numEnc NumEncoding) TypeOption {
-	return func(o *TypeOptions) {
+	return func(o *TypeConfig) {
 		o.NumEncoding = numEnc
 	}
 }
 
 // WithTimeUnit chooses the unit a time.Time is stored in.
 func WithTimeUnit(timeUnit TimeUnit) TypeOption {
-	return func(o *TypeOptions) {
+	return func(o *TypeConfig) {
 		o.TimeUnit = timeUnit
 	}
 }
 
 // WithTypeValidator names a function called with the decoded value.
 func WithTypeValidator(vl string) TypeOption {
-	return func(o *TypeOptions) {
+	return func(o *TypeConfig) {
 		o.Validator = vl
 	}
 }
 
 // WithLenEncoding chooses the encoding of a length.
 func WithLenEncoding(lenEnc NumEncoding) TypeOption {
-	return func(o *TypeOptions) {
+	return func(o *TypeConfig) {
 		o.LenEnc = lenEnc
 	}
 }
 
 // WithLenValidator names a function called with the decoded length.
 func WithLenValidator(vl string) TypeOption {
-	return func(o *TypeOptions) {
+	return func(o *TypeConfig) {
 		o.LenValidator = vl
 	}
 }
 
 // WithElemValidator names a function called with every decoded element.
 func WithElemValidator(vl string) TypeOption {
-	return func(o *TypeOptions) {
+	return func(o *TypeConfig) {
 		o.ElemValidator = vl
 	}
 }
 
 // WithKeyValidator names a function called with every decoded key.
 func WithKeyValidator(v string) TypeOption {
-	return func(o *TypeOptions) {
+	return func(o *TypeConfig) {
 		o.KeyValidator = v
 	}
 }
 
-// ApplyTypeOptions runs opts in order, skipping nil entries.
-func ApplyTypeOptions(o *TypeOptions, opts ...TypeOption) {
+// ApplyTypeConfig runs opts in order, skipping nil entries.
+func ApplyTypeConfig(o *TypeConfig, opts ...TypeOption) {
 	for _, opt := range opts {
 		if opt != nil {
 			opt(o)
@@ -627,16 +627,16 @@ func ApplyTypeOptions(o *TypeOptions, opts ...TypeOption) {
 	}
 }
 
-// VersionOptions lists the versions of a type.
+// VersionConfig lists the versions of a type.
 //
 // Exactly one version must be the current one; every other version needs a
 // migration function with the same name.
-type VersionOptions struct {
+type VersionConfig struct {
 	Versions []Version
 }
 
-// ValidateVersionOptions reports a missing or duplicated current version.
-func ValidateVersionOptions(o *VersionOptions) error {
+// ValidateVersionConfig reports a missing or duplicated current version.
+func ValidateVersionConfig(o *VersionConfig) error {
 	current := 0
 	for _, v := range o.Versions {
 		if v.Migration == "" {
@@ -658,12 +658,12 @@ type Version struct {
 	Migration string
 }
 
-// VersionOption changes one field of VersionOptions.
-type VersionOption func(o *VersionOptions)
+// VersionOption changes one field of VersionConfig.
+type VersionOption func(o *VersionConfig)
 
 // WithVersion adds an older version and the name of its migration function.
 func WithVersion(t reflect.Type, migration string) VersionOption {
-	return func(o *VersionOptions) {
+	return func(o *VersionConfig) {
 		o.Versions = append(o.Versions, Version{
 			Type:      t,
 			Migration: migration,
@@ -673,7 +673,7 @@ func WithVersion(t reflect.Type, migration string) VersionOption {
 
 // WithCurrentVersion adds the version the serializer writes.
 func WithCurrentVersion(t reflect.Type) VersionOption {
-	return func(o *VersionOptions) {
+	return func(o *VersionConfig) {
 		o.Versions = append(o.Versions, Version{
 			Type:      t,
 			Migration: "",
@@ -681,12 +681,12 @@ func WithCurrentVersion(t reflect.Type) VersionOption {
 	}
 }
 
-// ApplyVersionOptions runs opts in order and validates the result.
-func ApplyVersionOptions(o *VersionOptions, opts ...VersionOption) error {
+// ApplyVersionConfig runs opts in order and validates the result.
+func ApplyVersionConfig(o *VersionConfig, opts ...VersionOption) error {
 	for _, opt := range opts {
 		if opt != nil {
 			opt(o)
 		}
 	}
-	return ValidateVersionOptions(o)
+	return ValidateVersionConfig(o)
 }

@@ -99,7 +99,7 @@ func TestString(t *testing.T) {
 	}
 }
 
-func TestStringOptions(t *testing.T) {
+func TestStringConfig(t *testing.T) {
 
 	serializer := values.NewStringSerializer(values.StringConfig{LenSerializer: scalar.Int})
 	bs := binco.Encode(serializer, "abc")

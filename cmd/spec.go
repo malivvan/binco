@@ -34,7 +34,7 @@ type GenConfig struct {
 	// AnyDefined lists the defined-type implementations of the empty interface.
 	AnyDefined []TypeRef
 	// TypeOpts are the defaults every directed type inherits.
-	TypeOpts TypeOptions
+	TypeOpts TypeConfig
 }
 
 // Import is one WithImport or WithImportAlias entry.
@@ -84,7 +84,7 @@ type Type struct {
 
 	// TypeOpts holds the options of a defined type; for a struct they are the
 	// defaults of its fields.
-	TypeOpts TypeOptions
+	TypeOpts TypeConfig
 	// UnderlyingTime marks a struct that wraps time.Time; the bool says whether
 	// the directive named a unit in UnderlyingTimeUnit.
 	UnderlyingTime     bool
@@ -115,8 +115,8 @@ type Instance struct {
 	Serializer string
 }
 
-// TypeOptions is the subset of type options a directive can set.
-type TypeOptions struct {
+// TypeConfig is the subset of type options a directive can set.
+type TypeConfig struct {
 	NumEncoding   *gen.NumEncoding
 	TimeUnit      *gen.TimeUnit
 	Validator     string
@@ -129,7 +129,7 @@ type TypeOptions struct {
 // Field is one struct field.
 type Field struct {
 	Name     string
-	TypeOpts TypeOptions
+	TypeOpts TypeConfig
 	Ignore   bool
 }
 
@@ -352,8 +352,8 @@ func parseTimeUnit(s string) (gen.TimeUnit, error) {
 	}
 }
 
-// parseTypeOptions reads the type-option keys shared by every scope.
-func parseTypeOptions(ps params, o *TypeOptions) error {
+// parseTypeConfig reads the type-option keys shared by every scope.
+func parseTypeConfig(ps params, o *TypeConfig) error {
 	if v, ok := ps.get("num"); ok {
 		enc, err := parseNumEncoding(v)
 		if err != nil {
@@ -390,8 +390,8 @@ func parseTypeOptions(ps params, o *TypeOptions) error {
 	return nil
 }
 
-// mergeOptions returns base overlaid with every value set in over.
-func mergeOptions(base, over TypeOptions) TypeOptions {
+// mergeTypeConfig returns base overlaid with every value set in over.
+func mergeTypeConfig(base, over TypeConfig) TypeConfig {
 	out := base
 	if over.NumEncoding != nil {
 		out.NumEncoding = over.NumEncoding
@@ -462,7 +462,7 @@ func applyGenParams(gc *GenConfig, ps params) error {
 			gc.AnyDefined = append(gc.AnyDefined, ref)
 		}
 	}
-	return parseTypeOptions(ps, &gc.TypeOpts)
+	return parseTypeConfig(ps, &gc.TypeOpts)
 }
 
 // applyTypeParams fills one type declaration. The mode flags are returned so the
@@ -509,7 +509,7 @@ func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err er
 		t.UnderlyingTime = true
 		t.UnderlyingTimeUnit = &unit
 	}
-	if err = parseTypeOptions(ps, &t.TypeOpts); err != nil {
+	if err = parseTypeConfig(ps, &t.TypeOpts); err != nil {
 		return false, false, false, err
 	}
 
@@ -594,5 +594,5 @@ func applyFieldParams(f *Field, ps params) error {
 	if f.Ignore && len(ps) > 1 {
 		return fmt.Errorf("ignore cannot be combined with other field options")
 	}
-	return parseTypeOptions(ps, &f.TypeOpts)
+	return parseTypeConfig(ps, &f.TypeOpts)
 }

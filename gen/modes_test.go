@@ -4,14 +4,14 @@ import (
 	"testing"
 )
 
-// TestNativeRulesHonoursPerTypeOptions checks the unsafe-mode table: a pinned
+// TestNativeRulesHonoursPerTypeConfig checks the unsafe-mode table: a pinned
 // number encoding, a pinned time unit, and the stream byte-slice codec.
-func TestNativeRulesHonoursPerTypeOptions(t *testing.T) {
-	tops := TypeOptions{
+func TestNativeRulesHonoursPerTypeConfig(t *testing.T) {
+	tops := TypeConfig{
 		NumEncoding: NumEncodingFixed,
 		TimeUnit:    TimeUnitNano,
 	}
-	rules := nativeRules(tops, GeneratorOptions{Stream: true})
+	rules := nativeRules(tops, GeneratorConfig{Stream: true})
 	if got := rules["int64"].pkg; got != NumEncodingFixed.Package() {
 		t.Fatalf("int64 rule = %q, want %q", got, NumEncodingFixed.Package())
 	}

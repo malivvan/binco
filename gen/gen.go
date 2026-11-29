@@ -23,9 +23,9 @@
 // type to derive it from, so that one still has to be named with
 // gen.WithImport.
 //
-// Every option is a name of this package. NewGenerator takes GeneratorOptions;
-// AddDefinedType and AddTyped take TypeOptions, AddStruct takes StructOptions,
-// AddInterface takes InterfaceOptions and AddVersioned takes VersionOptions.
+// Every option is a name of this package. NewGenerator takes GeneratorConfig;
+// AddDefinedType and AddTyped take TypeConfig, AddStruct takes StructConfig,
+// AddInterface takes InterfaceConfig and AddVersioned takes VersionConfig.
 // Each group has its own option type, so the compiler rejects an option passed
 // to the wrong call.
 //
@@ -70,7 +70,7 @@ type Generator struct {
 	typedOrder    []string
 	typeIDs       map[string]binco.Type
 	resolvedTypes map[string]binco.Type
-	opts          GeneratorOptions
+	opts          GeneratorConfig
 	// anyRegistered is set once the empty interface has a generated serializer.
 	// AddStruct and AddDefinedType refuse a type that holds any until then.
 	anyRegistered bool
@@ -193,7 +193,7 @@ func (g *Generator) renderAll(buf *bytes.Buffer) (err error) {
 	}
 	if err = g.rootTmpl.ExecuteTemplate(buf, anonSerializersTmpl, struct {
 		Map map[AnonSerializerName]AnonType
-		Ops GeneratorOptions
+		Ops GeneratorConfig
 	}{
 		Map: g.anonTypes,
 		Ops: g.opts,
@@ -208,11 +208,11 @@ func (g *Generator) renderAll(buf *bytes.Buffer) (err error) {
 	return nil
 }
 
-func (g *Generator) addStructUnderlyingTime(t reflect.Type, sops StructOptions) (
+func (g *Generator) addStructUnderlyingTime(t reflect.Type, sops StructConfig) (
 	err error,
 ) {
-	uops := UnderlyingTimeOptions{}
-	ApplyUnderlyingTimeOptions(sops.UnderlyingTime, &uops)
+	uops := UnderlyingTimeConfig{}
+	ApplyUnderlyingTimeConfig(sops.UnderlyingTime, &uops)
 	definedType, err := g.builder.BuildTimeType(t, uops, sops.Validator)
 	if err != nil {
 		return
@@ -296,8 +296,8 @@ func (g *Generator) entryFor(t reflect.Type) (entry typeEntry, err error) {
 func (g *Generator) RegisterVersioned(t reflect.Type,
 	opts ...VersionOption,
 ) (err error) {
-	vops := VersionOptions{}
-	if err = ApplyVersionOptions(&vops, opts...); err != nil {
+	vops := VersionConfig{}
+	if err = ApplyVersionConfig(&vops, opts...); err != nil {
 		return
 	}
 	var (
@@ -336,9 +336,9 @@ func (g *Generator) RegisterVersioned(t reflect.Type,
 func (g *Generator) RegisterInterface(t reflect.Type,
 	opts ...InterfaceRegisterOption,
 ) (err error) {
-	rops := InterfaceRegisterOptions{}
+	rops := InterfaceRegisterConfig{}
 	if opts != nil {
-		ApplyInterfaceRegisterOptions(&rops, opts...)
+		ApplyInterfaceRegisterConfig(&rops, opts...)
 	}
 	if IsAny(t) {
 		if len(rops.StructImpls)+len(rops.DefinedTypeImpls) == 0 {
@@ -401,8 +401,8 @@ func (g *Generator) RegisterInterface(t reflect.Type,
 func (g *Generator) AddVersioned(t reflect.Type, opts ...VersionOption) (
 	err error,
 ) {
-	vops := VersionOptions{}
-	if err = ApplyVersionOptions(&vops, opts...); err != nil {
+	vops := VersionConfig{}
+	if err = ApplyVersionConfig(&vops, opts...); err != nil {
 		return
 	}
 	versionedType, err := g.builder.BuildVersionedType(t, vops)
@@ -423,8 +423,8 @@ func (g *Generator) AddVersioned(t reflect.Type, opts ...VersionOption) (
 func (g *Generator) AddInterface(t reflect.Type, opts ...InterfaceOption) (
 	err error,
 ) {
-	iops := InterfaceOptions{}
-	ApplyInterfaceOptions(&iops, opts...)
+	iops := InterfaceConfig{}
+	ApplyInterfaceConfig(&iops, opts...)
 	interfaceType, err := g.builder.BuildInterfaceType(t, iops)
 	if err != nil {
 		return
@@ -445,8 +445,8 @@ func (g *Generator) AddInterface(t reflect.Type, opts ...InterfaceOption) (
 func (g *Generator) AddTyped(t reflect.Type, opts ...TypeOption) (
 	err error,
 ) {
-	tops := TypeOptions{}
-	ApplyTypeOptions(&tops, opts...)
+	tops := TypeConfig{}
+	ApplyTypeConfig(&tops, opts...)
 	tp, err := g.builder.BuildTyped(t)
 	if err != nil {
 		return
@@ -475,8 +475,8 @@ func (g *Generator) AddTyped(t reflect.Type, opts ...TypeOption) (
 func (g *Generator) AddStruct(t reflect.Type, opts ...StructOption) (
 	err error,
 ) {
-	sops := StructOptions{}
-	ApplyStructOptions(opts, &sops)
+	sops := StructConfig{}
+	ApplyStructConfig(opts, &sops)
 	if sops.UnderlyingTime != nil {
 		return g.addStructUnderlyingTime(t, sops)
 	}
@@ -485,7 +485,7 @@ func (g *Generator) AddStruct(t reflect.Type, opts ...StructOption) (
 		return
 	}
 	for _, fd := range structType.SerializedFields() {
-		var tops TypeOptions
+		var tops TypeConfig
 		if len(sops.Fields) > 0 && fd.Index < len(sops.Fields) {
 			tops = sops.Fields[fd.Index].Type
 		}
@@ -530,8 +530,8 @@ func (g *Generator) ensureStdlibDefined(name FullName, ft reflect.Type) error {
 func (g *Generator) AddDefinedType(t reflect.Type, opts ...TypeOption) (
 	err error,
 ) {
-	tops := TypeOptions{}
-	ApplyTypeOptions(&tops, opts...)
+	tops := TypeConfig{}
+	ApplyTypeConfig(&tops, opts...)
 	definedType, err := g.builder.BuildDefinedType(t, tops)
 	if err != nil {
 		return
@@ -555,8 +555,8 @@ func (g *Generator) AddDefinedType(t reflect.Type, opts ...TypeOption) (
 
 // NewGenerator returns a Generator configured by opts. Only WithPath is required.
 func NewGenerator(opts ...GeneratorOption) (g *Generator, err error) {
-	settings := NewGeneratorOptions()
-	if err = ApplyGeneratorOptions(opts, &settings); err != nil {
+	settings := NewGeneratorConfig()
+	if err = ApplyGeneratorConfig(opts, &settings); err != nil {
 		return
 	}
 	var (
@@ -595,7 +595,7 @@ func NewGenerator(opts ...GeneratorOption) (g *Generator, err error) {
 }
 
 // typeIDsFor resolves the pinned identifiers to the full names the templates use.
-func typeIDsFor(settings GeneratorOptions, converter TypeNameConverter) (
+func typeIDsFor(settings GeneratorConfig, converter TypeNameConverter) (
 	typeIDs map[string]binco.Type, err error,
 ) {
 	typeIDs = make(map[string]binco.Type, len(settings.Types))
@@ -641,7 +641,7 @@ func registerFns(builder Builder, converter TypeNameConverter,
 	foreignTypes map[FullName]struct{},
 	registered map[FullName]struct{},
 	tmpl *template.Template,
-	gopts GeneratorOptions,
+	gopts GeneratorConfig,
 ) (SerializerFns, error) {
 	tmplFns := TemplateFns{tmpl: tmpl}
 	serializerFns, err := newSerializerFns(converter, builder, foreignTypes, registered, tmplFns, gopts)

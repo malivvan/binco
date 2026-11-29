@@ -51,7 +51,7 @@ func FuzzScan(f *testing.F) {
 			op := &limitedOp{limit: 256}
 			// A limit error is expected for deeply nested or very long names;
 			// the target only asserts that scanning never panics.
-			_ = gen.Scan(cfg, gen.FullName(name), op, gen.TypeOptions{})
+			_ = gen.Scan(cfg, gen.FullName(name), op, gen.TypeConfig{})
 		}
 	})
 }
@@ -93,7 +93,7 @@ type limitedOp struct {
 }
 
 func (o *limitedOp) ProcessType(gen.TypeInfo[gen.FullName],
-	gen.TypeOptions,
+	gen.TypeConfig,
 ) error {
 	o.events++
 	if o.events > o.limit {

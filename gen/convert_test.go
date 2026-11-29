@@ -9,8 +9,8 @@ import (
 
 func newConverter(t *testing.T, opts ...gen.GeneratorOption) gen.TypeNameConverter {
 	t.Helper()
-	o := gen.NewGeneratorOptions()
-	if err := gen.ApplyGeneratorOptions(opts, &o); err != nil {
+	o := gen.NewGeneratorConfig()
+	if err := gen.ApplyGeneratorConfig(opts, &o); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	return gen.NewTypeNameConverter(o)

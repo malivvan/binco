@@ -10,10 +10,10 @@ import (
 type recorder[T gen.QualifiedName] struct {
 	events []string
 	infos  []gen.TypeInfo[T]
-	tops   []gen.TypeOptions
+	tops   []gen.TypeConfig
 }
 
-func (r *recorder[T]) ProcessType(t gen.TypeInfo[T], tops gen.TypeOptions) error {
+func (r *recorder[T]) ProcessType(t gen.TypeInfo[T], tops gen.TypeConfig) error {
 	r.events = append(r.events, "type:"+string(t.Name))
 	r.infos = append(r.infos, t)
 	r.tops = append(r.tops, tops)
@@ -59,7 +59,7 @@ func TestScan(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			r := &recorder[gen.FullName]{}
-			if err := gen.Scan(gen.ScanConfig{}, tc.scan, r, gen.TypeOptions{}); err != nil {
+			if err := gen.Scan(gen.ScanConfig{}, tc.scan, r, gen.TypeConfig{}); err != nil {
 				t.Fatalf("Scan: %v", err)
 			}
 			if got := events(r.events); got != tc.wantEvents {
@@ -72,7 +72,7 @@ func TestScan(t *testing.T) {
 func TestScanTypeInfo(t *testing.T) {
 	r := &recorder[gen.FullName]{}
 	if err := gen.Scan(gen.ScanConfig{},
-		"*github.com/user/project/types.Foo", r, gen.TypeOptions{}); err != nil {
+		"*github.com/user/project/types.Foo", r, gen.TypeConfig{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	info := r.infos[0]
@@ -98,7 +98,7 @@ func TestScanTypeInfo(t *testing.T) {
 
 func TestScanContainerInfo(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	if err := gen.Scan(gen.ScanConfig{}, "map[string][]int", r, gen.TypeOptions{}); err != nil {
+	if err := gen.Scan(gen.ScanConfig{}, "map[string][]int", r, gen.TypeConfig{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	m := r.infos[0]
@@ -118,7 +118,7 @@ func TestScanContainerInfo(t *testing.T) {
 
 func TestScanArrayInfo(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	if err := gen.Scan(gen.ScanConfig{}, "*[4][]byte", r, gen.TypeOptions{}); err != nil {
+	if err := gen.Scan(gen.ScanConfig{}, "*[4][]byte", r, gen.TypeConfig{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	a := r.infos[0]
@@ -130,7 +130,7 @@ func TestScanArrayInfo(t *testing.T) {
 func TestScanWithoutParams(t *testing.T) {
 	r := &recorder[gen.FullName]{}
 	if err := gen.Scan(gen.ScanConfig{WithoutParams: true}, "pkg.Type[pkg.A]", r,
-		gen.TypeOptions{}); err != nil {
+		gen.TypeConfig{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	if got, want := events(r.events), "type:Type"; got != want {
@@ -140,7 +140,7 @@ func TestScanWithoutParams(t *testing.T) {
 
 func TestScanErrors(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	err := gen.Scan(gen.ScanConfig{}, "struct{}", r, gen.TypeOptions{})
+	err := gen.Scan(gen.ScanConfig{}, "struct{}", r, gen.TypeConfig{})
 	if err == nil {
 		t.Fatal("Scan of an unsupported name returned no error")
 	}
@@ -151,7 +151,7 @@ func TestScanErrors(t *testing.T) {
 
 func TestScanToptsPropagation(t *testing.T) {
 	r := &recorder[gen.FullName]{}
-	tops := gen.TypeOptions{LenValidator: "Validate"}
+	tops := gen.TypeConfig{LenValidator: "Validate"}
 	if err := gen.Scan(gen.ScanConfig{}, "[]int", r, tops); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
@@ -187,7 +187,7 @@ type failingOp struct {
 	err    error
 }
 
-func (o *failingOp) ProcessType(t gen.TypeInfo[gen.CompleteName], tops gen.TypeOptions) error {
+func (o *failingOp) ProcessType(t gen.TypeInfo[gen.CompleteName], tops gen.TypeConfig) error {
 	o.calls++
 	if o.callAt > 0 && o.calls == o.callAt {
 		return o.err
@@ -222,7 +222,7 @@ func TestScanPropagatesOpErrors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			op := &failingOp{failOn: tc.failOn, callAt: tc.callAt, err: boom}
-			if err := gen.Scan(tc.cfg, tc.scan, op, gen.TypeOptions{}); !errors.Is(err, boom) {
+			if err := gen.Scan(tc.cfg, tc.scan, op, gen.TypeConfig{}); !errors.Is(err, boom) {
 				t.Fatalf("Scan(%q) = %v, want %v", tc.scan, err, boom)
 			}
 		})
@@ -232,7 +232,7 @@ func TestScanPropagatesOpErrors(t *testing.T) {
 // countingOp records how many types it saw.
 type countingOp struct{ types int }
 
-func (o *countingOp) ProcessType(t gen.TypeInfo[gen.CompleteName], tops gen.TypeOptions) error {
+func (o *countingOp) ProcessType(t gen.TypeInfo[gen.CompleteName], tops gen.TypeConfig) error {
 	o.types++
 	return nil
 }
@@ -244,11 +244,11 @@ func (o *countingOp) ProcessRightSquare() {}
 // parameters of a generic name.
 func TestWithoutParamsSkipsTypeParameters(t *testing.T) {
 	with := &countingOp{}
-	if err := gen.Scan(gen.ScanConfig{}, "example.com/p.Gen[example.com/p.Param]", with, gen.TypeOptions{}); err != nil {
+	if err := gen.Scan(gen.ScanConfig{}, "example.com/p.Gen[example.com/p.Param]", with, gen.TypeConfig{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	without := &countingOp{}
-	if err := gen.Scan(gen.ScanConfig{WithoutParams: true}, "example.com/p.Gen[example.com/p.Param]", without, gen.TypeOptions{}); err != nil {
+	if err := gen.Scan(gen.ScanConfig{WithoutParams: true}, "example.com/p.Gen[example.com/p.Param]", without, gen.TypeConfig{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	if without.types >= with.types {
@@ -294,7 +294,7 @@ func TestParseMap(t *testing.T) {
 func TestScanNestedParams(t *testing.T) {
 	r := &recorder[gen.FullName]{}
 	if err := gen.Scan(gen.ScanConfig{}, "pkg.Type[[]int, map[string]int]", r,
-		gen.TypeOptions{}); err != nil {
+		gen.TypeConfig{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	if r.events[0] != "type:Type" {
@@ -308,7 +308,7 @@ func TestScanNestedParams(t *testing.T) {
 func TestScanWithoutParamsSkipsNestedParams(t *testing.T) {
 	r := &recorder[gen.FullName]{}
 	if err := gen.Scan(gen.ScanConfig{WithoutParams: true},
-		"pkg.Type[[]int, map[string]int]", r, gen.TypeOptions{}); err != nil {
+		"pkg.Type[[]int, map[string]int]", r, gen.TypeConfig{}); err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	if got, want := events(r.events), "type:Type"; got != want {
