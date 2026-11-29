@@ -1,22 +1,25 @@
-// Package cli implements the binco code-generation command.
+// Command binco generates binco serializers from //binco: comments.
 //
 // The command scans the selected Go packages for //binco: directives attached
 // to the package clause, type declarations and struct fields, renders the usual
 // codegen.Generator program, runs it, and writes the generated source to
 // binco.gen.go in each package. See the repository README for the directive
-// language.
-//
-// The repository root holds the main package that calls Run, behind a
-// build-ignore tag so the root package stays the library.
-package cli
+// language and "binco --help" for the complete comment format.
+package main
 
 import (
+	"os"
+
 	"github.com/rs/zerolog/log"
 )
 
-// Run executes the command with the given arguments (without the program name)
+func main() {
+	os.Exit(run(os.Args[1:]))
+}
+
+// run executes the command with the given arguments (without the program name)
 // and returns the process exit code.
-func Run(args []string) int {
+func run(args []string) int {
 	root := newRootCmd()
 	root.SetArgs(normalizeFlagSpelling(args, root))
 	code := 0

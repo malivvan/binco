@@ -243,12 +243,11 @@ jobs:
           path: ${{ matrix.package }}/testdata/fuzz
           if-no-files-found: ignore
 
-  # The CLI is a normal package in the module, but the main entry point lives
-  # behind a build-ignore tag, so this job builds it explicitly and runs its
-  # vet and test targets; the end-to-end test compiles a throwaway module
-  # against the working tree.
+  # The CLI is the main package ./cmd. This job builds it with an explicit
+  # output name, then vets and tests it through the Makefile; the end-to-end
+  # test compiles a throwaway module against the working tree.
   test-cli:
-    name: Test CLI (cli)
+    name: Test CLI (cmd)
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
@@ -322,7 +321,7 @@ jobs:
             [ "$goos" = "windows" ] && ext=".exe"
             name="binco_${goos}_${goarch}${ext}"
             GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 \
-              go build -trimpath -ldflags='-s -w' -o "dist/${name}" main.go
+              go build -trimpath -ldflags='-s -w' -o "dist/${name}" ./cmd/
             if [ "$goos" = "windows" ]; then
               (cd dist && zip -q "${name%.exe}.zip" "$name" && rm -f "$name")
             else
