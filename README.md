@@ -1330,7 +1330,8 @@ The wiring rules:
    every operation (including `Size`, which assigns ids). A wrapped codec is
    stateful: give each goroutine its own maps.
 3. Ids start at zero in encounter order and remember the type they were defined
-   as; a mismatched reference is `binco.ErrWrongType`, never a reinterpreted
+   as; a mismatched reference is `binco.ErrPointerTypeMismatch`, never a
+   reinterpreted
    pointer.
 
 **When not to use it.** For a tree without shared references, the plain
@@ -5442,7 +5443,8 @@ Wiring rules:
 An identifier is stored together with the type it was decoded as, and the encoder
 keys its table by `(address, type)`. Two pointers that share an address (a struct
 and its first field, or any two zero-size values) therefore get different ids, and
-a reference read as a different type fails with `binco.ErrWrongType` instead of
+a reference read as a different type fails with `binco.ErrPointerTypeMismatch`
+instead of
 being cast with `unsafe.Pointer`. Recursive references stop at
 `binco.MaxDepth` with `binco.ErrTooDeep`.
 
@@ -5637,7 +5639,7 @@ bs, err := g.Generate()
 | `binco.ErrTooLargeLength` | a length exceeds a fixed maximum (zero-size elements, array overflow) |
 | `binco.ErrWrongLength` | a length does not match the type (array shorter or longer than its type) |
 | `binco.ErrTooDeep` | a value nests deeper than `binco.MaxDepth` / `binco.MaxPointerDepth` |
-| `binco.ErrWrongType` | a pointer identifier was defined by another type |
+| `binco.ErrPointerTypeMismatch` | a pointer identifier was defined by another type |
 | `binco.ErrTrailingBytes` | `binco.DecodeExact` read a complete value followed by more bytes |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` was built with mismatched type parameters |
 | `binco.ErrNilInterface` | reserved for custom codecs; generated codecs encode nil as identifier 0 |
@@ -5693,7 +5695,8 @@ if errors.As(err, &wrong) {
 * A payload can legitimately be empty; distinguish "empty message" from
   "connection closed" by protocol design, not by guessing.
 * Pointer identifiers are typed: a payload cannot reinterpret one type as another
-  (`ErrWrongType`), and two values that share an address get different ids.
+  (`ErrPointerTypeMismatch`), and two values that share an address get different
+  ids.
 * Nested pointers stop at `binco.MaxDepth` / `binco.MaxPointerDepth` with
   `ErrTooDeep` instead of exhausting the stack. Containers whose elements consume
   no bytes are capped by `binco.MaxZeroSizeElements`.
@@ -5934,7 +5937,7 @@ list               ->  [3 2 0 20 2 0 2 1 40]
 Ids start at zero in encounter order and are shared by every `pointer` codec of one
 values. An id remembers the type it was decoded as, and a reference is only
 resolved when that type matches: a payload cannot make a `*string` out of an
-`*int`, and the mismatch is reported as `binco.ErrWrongType`.
+`*int`, and the mismatch is reported as `binco.ErrPointerTypeMismatch`.
 
 Both pointer codecs bound their recursion. `pointer` counts depth per decoded
 value and stops at `binco.MaxDepth` (1000); the plain pointer codec shares one

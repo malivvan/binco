@@ -94,7 +94,7 @@ func (s ptrCodec[T]) Unmarshal(r stream.Reader) (v *T, n int, err error) {
 			return
 		}
 		if typ != s.typ {
-			return nil, n, binco.ErrWrongType
+			return nil, n, binco.ErrPointerTypeMismatch
 		}
 		v = (*T)(ptr)
 		return

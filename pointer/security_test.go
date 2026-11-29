@@ -29,8 +29,8 @@ func TestTypeConfusionIsRejected(t *testing.T) {
 	}
 
 	// Read the same identifier back as a *string.
-	if _, _, err = stringSerializer.Unmarshal([]byte{byte(binco.PointerMapping), 0}); !errors.Is(err, binco.ErrWrongType) {
-		t.Fatalf("Unmarshal of a cross-typed reference returned %v, want ErrWrongType", err)
+	if _, _, err = stringSerializer.Unmarshal([]byte{byte(binco.PointerMapping), 0}); !errors.Is(err, binco.ErrPointerTypeMismatch) {
+		t.Fatalf("Unmarshal of a cross-typed reference returned %v, want ErrPointerTypeMismatch", err)
 	}
 }
 

@@ -17,7 +17,7 @@ import (
 // Every identifier remembers the type it was decoded as, and a reference is
 // only resolved when that type matches the field that reads it. A payload can
 // therefore not make a *string out of an *int: the mismatch is reported as
-// binco.ErrWrongType instead of being cast with unsafe.Pointer.
+// binco.ErrPointerTypeMismatch instead of being cast with unsafe.Pointer.
 func NewPtrSerializer[T any](ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap,
 	baseSerializer binco.Serializer[T],
 ) ptrCodec[T] {
@@ -79,7 +79,7 @@ func (s ptrCodec[T]) Unmarshal(bs []byte) (v *T, n int, err error) {
 			return
 		}
 		if typ != s.typ {
-			return nil, n, binco.ErrWrongType
+			return nil, n, binco.ErrPointerTypeMismatch
 		}
 		v = (*T)(ptr)
 		return

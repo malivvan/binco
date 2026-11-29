@@ -73,8 +73,8 @@ func TestTypeConfusionOnTheStream(t *testing.T) {
 	}
 
 	// Identifier 0 was defined as *int; reading it as *string is a mismatch.
-	if _, _, err := strs.Unmarshal(bytes.NewReader([]byte{byte(binco.PointerMapping), 0})); !errors.Is(err, binco.ErrWrongType) {
-		t.Fatalf("type confusion = %v, want ErrWrongType", err)
+	if _, _, err := strs.Unmarshal(bytes.NewReader([]byte{byte(binco.PointerMapping), 0})); !errors.Is(err, binco.ErrPointerTypeMismatch) {
+		t.Fatalf("type confusion = %v, want ErrPointerTypeMismatch", err)
 	}
 }
 

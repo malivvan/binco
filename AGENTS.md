@@ -211,7 +211,7 @@ hand-written code. Keep those spellings.
 | `binco.Budget` / `DecodeBudget` | nested containers and generated structs | opt-in byte/element budget, `ErrBudgetExceeded` |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
 | canonical varints | `varint` | `ErrNonCanonical` for a non-shortest encoding |
-| typed pointer ids | `binco.PointerMap` / `ReversePointerMap` | keyed by `(address, reflect.Type)`, mismatch is `ErrWrongType` |
+| typed pointer ids | `binco.PointerMap` / `ReversePointerMap` | keyed by `(address, reflect.Type)`, mismatch is `ErrPointerTypeMismatch` |
 
 Call `binco.CheckWrite` before writing, or panic with `binco.ErrBufferTooSmall`
 where a length is already known; never index the slice and let the runtime panic.
@@ -238,7 +238,7 @@ import it.
 | `binco.ErrNegativeLength`, `ErrTooLargeLength`, `ErrWrongLength` | length rules |
 | `binco.ErrWrongFormat` | an invalid flag byte or shape |
 | `binco.ErrTooDeep` | nesting beyond `MaxDepth`/`MaxPointerDepth` |
-| `binco.ErrWrongType` | a pointer id defined by another type |
+| `binco.ErrPointerTypeMismatch` | a pointer id defined by another type |
 | `binco.ErrSchemaMismatch` | `NewSchemaSerializer` saw a different fingerprint |
 | `binco.ErrBudgetExceeded` | a decode exceeded its byte/element budget |
 | `binco.ErrTrailingBytes` | `DecodeExact` found data after the value |

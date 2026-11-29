@@ -36,9 +36,11 @@ var ErrWrongSize = errors.New(ErrorPrefix + "size mismatch")
 // ErrTrailingBytes reports input that continues after a complete value.
 var ErrTrailingBytes = errors.New(ErrorPrefix + "trailing bytes")
 
-// ErrWrongType reports a value that was encoded under one type and is read
-// back as another, such as a pointer identifier that referred to an int.
-var ErrWrongType = errors.New(ErrorPrefix + "wrong type")
+// ErrPointerTypeMismatch reports a pointer identifier that was defined by a
+// different type than the field reading it, such as an identifier that referred
+// to an int being read back as a *string. It is not the payload-level mistake
+// that WrongTypeError reports.
+var ErrPointerTypeMismatch = errors.New(ErrorPrefix + "pointer type mismatch")
 
 // ErrNilInterface reports a nil interface value where a concrete
 // implementation was required. It is reserved for custom codecs; generated

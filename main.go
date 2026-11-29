@@ -75,6 +75,7 @@ var retiredNames = map[string]string{
 	"UnexpectedDTMError":    "the error is binco.UnexpectedTypeError",
 	"WrongDTMError":         "the error is binco.WrongTypeError",
 	"DTMRegistry":           "the generator method is TypeRegistry",
+	"ErrWrongType":          "the pointer sentinel is binco.ErrPointerTypeMismatch; WrongTypeError covers payload identifiers",
 }
 
 var (
