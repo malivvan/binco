@@ -29,17 +29,17 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/malivvan/binco/varint"
-	"github.com/malivvan/binco/scalar"
+	"github.com/malivvan/binco/pkg/varint"
+	"github.com/malivvan/binco/pkg/scalar"
 )
 
 func f(v int, bs []byte) int { return varint.Int.Marshal(v, bs) }
 `
 	got := process(t, src)
-	if !strings.Contains(got, `"github.com/malivvan/binco/varint"`) {
+	if !strings.Contains(got, `"github.com/malivvan/binco/pkg/varint"`) {
 		t.Fatalf("the used import was removed:\n%s", got)
 	}
-	for _, unused := range []string{`"fmt"`, `"strings"`, `"github.com/malivvan/binco/scalar"`} {
+	for _, unused := range []string{`"fmt"`, `"strings"`, `"github.com/malivvan/binco/pkg/scalar"`} {
 		if strings.Contains(got, unused) {
 			t.Fatalf("the unused import %s was kept:\n%s", unused, got)
 		}
@@ -76,8 +76,8 @@ func TestKeepsAliasedBlankAndDotImports(t *testing.T) {
 import (
 	_ "embed"
 	. "strings"
-	sc "github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/varint"
+	sc "github.com/malivvan/binco/pkg/scalar"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 func f(bs []byte) int {
@@ -86,7 +86,7 @@ func f(bs []byte) int {
 }
 `
 	got := process(t, src)
-	for _, want := range []string{`_ "embed"`, `. "strings"`, `sc "github.com/malivvan/binco/scalar"`, `"github.com/malivvan/binco/varint"`} {
+	for _, want := range []string{`_ "embed"`, `. "strings"`, `sc "github.com/malivvan/binco/pkg/scalar"`, `"github.com/malivvan/binco/pkg/varint"`} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("import %s was removed:\n%s", want, got)
 		}
@@ -121,7 +121,7 @@ func TestGroupsStandardLibraryFirst(t *testing.T) {
 	src := `package p
 
 import (
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/varint"
 	"time"
 	"fmt"
 )
@@ -135,7 +135,7 @@ func f(bs []byte) int {
 	got := process(t, src)
 	fmtIndex := strings.Index(got, `"fmt"`)
 	timeIndex := strings.Index(got, `"time"`)
-	bincoIndex := strings.Index(got, `"github.com/malivvan/binco/varint"`)
+	bincoIndex := strings.Index(got, `"github.com/malivvan/binco/pkg/varint"`)
 	if fmtIndex < 0 || timeIndex < 0 || bincoIndex < 0 {
 		t.Fatalf("an import is missing:\n%s", got)
 	}

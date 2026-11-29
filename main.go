@@ -26,13 +26,13 @@ import (
 // aliases maps the import aliases the documentation uses to package directories.
 var aliases = map[string]string{
 	"binco":   ".",
-	"varint":  "varint",
-	"scalar":  "scalar",
-	"values":  "values",
-	"stream":  "stream",
-	"svalues": "stream/values",
-	"sscalar": "stream/scalar",
-	"svarint": "stream/varint",
+	"varint":  "pkg/varint",
+	"scalar":  "pkg/scalar",
+	"values":  "pkg/values",
+	"stream":  "pkg/stream",
+	"svalues": "pkg/stream/values",
+	"sscalar": "pkg/stream/scalar",
+	"svarint": "pkg/stream/varint",
 	"gen":     "gen",
 	"rpc":     "rpc",
 }

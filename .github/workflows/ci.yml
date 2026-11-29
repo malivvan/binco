@@ -224,69 +224,69 @@ jobs:
       matrix:
         include:
           # values
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzString
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzBytes
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzStringView
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzBytesView
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzSlice
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzArray
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzMap
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzPtr
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzPointer
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzPointerSlice
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzType
-          - package: ./values
+          - package: ./pkg/values
             target: FuzzTyped
           # scalar
-          - package: ./scalar
+          - package: ./pkg/scalar
             target: FuzzFixedWidth
-          - package: ./scalar
+          - package: ./pkg/scalar
             target: FuzzTime
           # varint
-          - package: ./varint
+          - package: ./pkg/varint
             target: FuzzUnmarshal
           # stream
-          - package: ./stream
+          - package: ./pkg/stream
             target: FuzzStreamDecode
           # stream/varint
-          - package: ./stream/varint
+          - package: ./pkg/stream/varint
             target: FuzzUnmarshal
-          - package: ./stream/varint
+          - package: ./pkg/stream/varint
             target: FuzzSkip
           # stream/scalar
-          - package: ./stream/scalar
+          - package: ./pkg/stream/scalar
             target: FuzzFixedWidth
-          - package: ./stream/scalar
+          - package: ./pkg/stream/scalar
             target: FuzzTime
           # stream/values
-          - package: ./stream/values
+          - package: ./pkg/stream/values
             target: FuzzString
-          - package: ./stream/values
+          - package: ./pkg/stream/values
             target: FuzzBytes
-          - package: ./stream/values
+          - package: ./pkg/stream/values
             target: FuzzSlice
-          - package: ./stream/values
+          - package: ./pkg/stream/values
             target: FuzzArray
-          - package: ./stream/values
+          - package: ./pkg/stream/values
             target: FuzzMap
-          - package: ./stream/values
+          - package: ./pkg/stream/values
             target: FuzzPointer
-          - package: ./stream/values
+          - package: ./pkg/stream/values
             target: FuzzPointerSlice
-          - package: ./stream/values
+          - package: ./pkg/stream/values
             target: FuzzType
-          - package: ./stream/values
+          - package: ./pkg/stream/values
             target: FuzzTyped
           # gen
           - package: ./gen

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/malivvan/binco/stream"
-	svarint "github.com/malivvan/binco/stream/varint"
+	"github.com/malivvan/binco/pkg/stream"
+	svarint "github.com/malivvan/binco/pkg/stream/varint"
 )
 
 func TestNewHandler(t *testing.T) {

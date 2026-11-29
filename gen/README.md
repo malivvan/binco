@@ -97,8 +97,8 @@ func main() {
 package pkg
 
 import (
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 var IntBinco = intBinco{}
@@ -266,7 +266,7 @@ g, err := gen.NewGenerator(&cfg)
   No `unsafe` package at all.
 * *Unsafe*: fixed-width `scalar` codecs for numbers and time, `values.StringView`
   and `values.ByteSliceView` for strings and byte slices. A stream has no view
-  codec, so generated stream code stays with `stream/values`.
+  codec, so generated stream code stays with `pkg/stream/values`.
 * *Hybrid* (`Mode: gen.ModeHybrid`): like unsafe, but strings use the copying
   `values` codec, which removes the zero-copy side effects.
 
@@ -478,8 +478,8 @@ package pkg
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/pkg/scalar"
+	"github.com/malivvan/binco/pkg/values"
 )
 
 var (
@@ -631,8 +631,8 @@ func (s orderBinco) Size(v Order) (size int)
 func (s orderBinco) Skip(r stream.Reader) (n int, err error)
 ```
 
-and the imports become `binco/stream/...`. Byte slices are encoded with
-`binco/stream/values` (a stream cannot hand out a view of unread bytes); everything
+and the imports become `binco/pkg/stream/...`. Byte slices are encoded with
+`binco/pkg/stream/values` (a stream cannot hand out a view of unread bytes); everything
 else mirrors the buffer codecs. A stream codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per
 package.

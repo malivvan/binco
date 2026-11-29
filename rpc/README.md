@@ -69,7 +69,7 @@ fallback. Every message body is one binco stream value.
 
 * `[]byte`, `string`, `error` and pointers to them are sent as the raw body.
 * Booleans, numbers, complex numbers and `time.Time` use the matching codec of
-  `github.com/malivvan/binco/stream`.
+  `github.com/malivvan/binco/pkg/stream`.
 * Any other value writes itself with `MarshalBinco`/`SizeBinco`
   (`stream.Marshaller`) and reads itself with `UnmarshalBinco`
   (`rpc.Unmarshaler`).

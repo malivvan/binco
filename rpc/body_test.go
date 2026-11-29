@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/malivvan/binco/stream"
-	svalues "github.com/malivvan/binco/stream/values"
-	svarint "github.com/malivvan/binco/stream/varint"
+	"github.com/malivvan/binco/pkg/stream"
+	svalues "github.com/malivvan/binco/pkg/stream/values"
+	svarint "github.com/malivvan/binco/pkg/stream/varint"
 )
 
 func init() {

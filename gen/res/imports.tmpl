@@ -4,15 +4,15 @@ import (
 	"reflect"
 	{{- if .Stream }}
 		"github.com/malivvan/binco"
-		"github.com/malivvan/binco/stream"
-		"github.com/malivvan/binco/stream/scalar"
-		"github.com/malivvan/binco/stream/values"
-		"github.com/malivvan/binco/stream/varint"
+		"github.com/malivvan/binco/pkg/stream"
+		"github.com/malivvan/binco/pkg/stream/scalar"
+		"github.com/malivvan/binco/pkg/stream/values"
+		"github.com/malivvan/binco/pkg/stream/varint"
 	{{- else }}
 		"github.com/malivvan/binco"
-		"github.com/malivvan/binco/scalar"
-		"github.com/malivvan/binco/values"
-		"github.com/malivvan/binco/varint"
+		"github.com/malivvan/binco/pkg/scalar"
+		"github.com/malivvan/binco/pkg/values"
+		"github.com/malivvan/binco/pkg/varint"
 	{{- end }}
 	{{- if .Imports }}
 		{{- range $i, $imp := .Imports }}

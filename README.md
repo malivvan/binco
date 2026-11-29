@@ -203,10 +203,10 @@ Add the import you need:
 ```go
 import (
 	"github.com/malivvan/binco"         // core: interfaces, helpers, errors
-	"github.com/malivvan/binco/varint" // variable-length numbers
-	"github.com/malivvan/binco/scalar" // fixed-width numbers and time
-	"github.com/malivvan/binco/values" // bool, string, []byte, pointers, containers, arrays
-	"github.com/malivvan/binco/stream"   // stream API
+	"github.com/malivvan/binco/pkg/varint" // variable-length numbers
+	"github.com/malivvan/binco/pkg/scalar" // fixed-width numbers and time
+	"github.com/malivvan/binco/pkg/values" // bool, string, []byte, pointers, containers, arrays
+	"github.com/malivvan/binco/pkg/stream"   // stream API
 )
 ```
 
@@ -221,7 +221,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 func main() {
@@ -248,7 +248,7 @@ func main() {
 ### 3.2 A string
 
 ```go
-import "github.com/malivvan/binco/values"
+import "github.com/malivvan/binco/pkg/values"
 
 bs := binco.Encode(values.String, "hello world")   // [11 104 101 ... 100]
 text, err := binco.Decode(values.String, bs)        // "hello world"
@@ -344,8 +344,8 @@ generator, generated file and the code that uses it - is in
 
 ```go
 import (
-	"github.com/malivvan/binco/stream"
-	svalues "github.com/malivvan/binco/stream/values"
+	"github.com/malivvan/binco/pkg/stream"
+	svalues "github.com/malivvan/binco/pkg/stream/values"
 )
 
 // Writing.
@@ -416,7 +416,7 @@ The module ships two parallel APIs with the same stream format:
 
 | | Buffer API | Stream API |
 |---|---|---|
-| package | `binco` and its subpackages | `binco/stream` and its subpackages |
+| package | `binco` and its subpackages | `binco/pkg/stream` and its subpackages |
 | destination | `[]byte` you own | `io.Writer` |
 | source | `[]byte` | `io.Reader` |
 | interface | `Serializer[T]` | `stream.Serializer[T]` |
@@ -691,8 +691,8 @@ type Foo struct {
 package main
 
 import (
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 var (
@@ -857,8 +857,8 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 func main() {
@@ -915,9 +915,9 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/scalar"
+	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 func main() {
@@ -982,8 +982,8 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 func main() {
@@ -1133,7 +1133,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/pkg/values"
 )
 
 func MakeTwoPtrsSerializer() binco.Serializer[TwoPtrs] {
@@ -1449,8 +1449,8 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 func MakeLinkedListSerializer[T any](valSerializer binco.Serializer[T]) binco.Serializer[LinkedList[T]] {
@@ -1577,7 +1577,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 func main() {
@@ -1748,8 +1748,8 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 func MakeGraphSerializer[T comparable, V any](keySerializer binco.Serializer[T],
@@ -1882,8 +1882,8 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 func main() {
@@ -2014,7 +2014,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/pkg/values"
 )
 
 const maxLen = 10
@@ -2084,7 +2084,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/pkg/values"
 )
 
 var (
@@ -2165,8 +2165,8 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 var (
@@ -2264,9 +2264,9 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/values"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/scalar"
+	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 var (
@@ -2376,8 +2376,8 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/values"
+	"github.com/malivvan/binco/pkg/scalar"
+	"github.com/malivvan/binco/pkg/values"
 )
 
 func main() {
@@ -2515,7 +2515,7 @@ func (uuidCodec) Skip(bs []byte) (n int, err error) {
 ```
 
 `Size` must be exact, `Skip` must agree with `Unmarshal`, and decoding must not
-read past the value. A stream twin lives in the matching `stream/` package.
+read past the value. A stream twin lives in the matching `pkg/stream/` package.
 
 ### 6.16 Composition recursion and generics
 
@@ -3020,7 +3020,7 @@ Rules:
 * Copy it when it must outlive the buffer: `strings.Clone`, `bytes.Clone`, or the
   copying codec.
 * The stream tree has no view codec: a stream cannot hand out bytes it has not read,
-  so `stream/values` always copies.
+  so `pkg/stream/values` always copies.
 
 **Arrays.** `values.NewArraySerializer` encodes an array as its length followed
 by its elements, exactly like a slice:
@@ -3113,8 +3113,8 @@ byte of a value returns `io.EOF`. `stream.SliceWriter` adapts a `[]byte` to a
 `Writer`, which is useful for testing and for embedding a stream codec.
 
 Byte-slice building blocks and the scalar skip helpers mirror the buffer API:
-`stream/values.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
-`stream.Marshal`, and `stream/scalar.SkipInteger8/16/32/64`.
+`svalues.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
+`stream.Marshal`, and `sscalar.SkipInteger8/16/32/64`.
 
 The bounded reads every stream codec uses are `stream.ReadFull` (exactly len(buf)
 bytes), `stream.CopyN` (exactly n bytes into a writer), `stream.ReadFixed` (a
@@ -3131,8 +3131,8 @@ type Marshaller interface {
 }
 ```
 
-Subpackages: `stream/varint`, `stream/scalar` and `stream/values`.
-`stream/values` has no view codec: a stream cannot hand out a view of bytes it has not
+Subpackages: `pkg/stream/varint`, `pkg/stream/scalar` and `pkg/stream/values`.
+`pkg/stream/values` has no view codec: a stream cannot hand out a view of bytes it has not
 read, so every string and byte slice is copied while decoding.
 
 ### 8.6 rpc
@@ -3144,7 +3144,7 @@ or de-duplicated, and the writer can send one message at a time, batch, or use
 
 The body format is not configurable: there is no codec option and no JSON or
 gob fallback. A body is one binco stream value. `[]byte`, `string` and `error`
-are raw; scalars and `time.Time` use `stream/scalar` or `stream/varint`; any
+are raw; scalars and `time.Time` use `pkg/stream/scalar` or `pkg/stream/varint`; any
 other type implements `MarshalBinco`/`SizeBinco` (`stream.Marshaller`) and
 `rpc.Unmarshaler`, or is adapted from a generated serializer with
 `rpc.NewMarshaler` and `rpc.NewUnmarshaler`.
@@ -3650,7 +3650,7 @@ identical. You cannot hand a `[]byte` to a stream codec without a
 consumes one value. Check the returned `n` if you require the payload to be
 fully consumed.
 
-**Does pointer identity work with the stream API?** Yes: `stream/values` has the same
+**Does pointer identity work with the stream API?** Yes: `pkg/stream/values` has the same
 `NewPointerSerializer` and `WrapPointer`, and the same rules apply.
 
 **Is the generated code stable across versions?** The format is; the generated

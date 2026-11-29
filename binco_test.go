@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 func BenchmarkAppendEncodeReuse(b *testing.B) {

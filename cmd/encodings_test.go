@@ -23,7 +23,7 @@ func TestMatchEncoding(t *testing.T) {
 		{"github.com/vmihailenco/msgpack/v5", "MessagePack"},
 		{"github.com/fxamacker/cbor/v2", "CBOR"},
 		{"google.golang.org/protobuf/proto", "Protobuf"},
-		{"github.com/malivvan/binco/varint", ""},
+		{"github.com/malivvan/binco/pkg/varint", ""},
 		{"fmt", ""},
 	}
 	for _, tt := range tests {
@@ -48,7 +48,7 @@ import (
 	gob "encoding/gob"
 	_ "gopkg.in/yaml.v3"
 
-	"github.com/malivvan/binco/varint"
+	"github.com/malivvan/binco/pkg/varint"
 )
 
 var _ = json.Marshal

@@ -149,11 +149,11 @@ func TestGenerateStream(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"github.com/malivvan/binco/stream",
+		"github.com/malivvan/binco/pkg/stream",
 		"func (s simpleStructBinco) Marshal(v SimpleStruct, w stream.Writer) (n int, err error)",
 		"func (s simpleStructBinco) Unmarshal(r stream.Reader) (v SimpleStruct, n int, err error)",
 		"func (s simpleStructBinco) Skip(r stream.Reader) (n int, err error)",
-		`"github.com/malivvan/binco/stream/values"`,
+		`"github.com/malivvan/binco/pkg/stream/values"`,
 	)
 	if strings.Contains(src, `"github.com/malivvan/binco"`) {
 		t.Fatal("stream code must not import the buffer root package")
@@ -167,7 +167,7 @@ func TestGenerateUnsafeModes(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		`"github.com/malivvan/binco/scalar"`,
+		`"github.com/malivvan/binco/pkg/scalar"`,
 		"scalar.Int.Marshal(v.Num, bs)",
 		"values.StringView.Marshal(v.Str, bs[n:])",
 	)

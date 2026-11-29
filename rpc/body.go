@@ -9,10 +9,10 @@ import (
 	"unsafe"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/stream"
-	sscalar "github.com/malivvan/binco/stream/scalar"
-	svalues "github.com/malivvan/binco/stream/values"
-	svarint "github.com/malivvan/binco/stream/varint"
+	"github.com/malivvan/binco/pkg/stream"
+	sscalar "github.com/malivvan/binco/pkg/stream/scalar"
+	svalues "github.com/malivvan/binco/pkg/stream/values"
+	svarint "github.com/malivvan/binco/pkg/stream/varint"
 )
 
 // Empty is a zero-size type, mainly used as a signal channel element.
