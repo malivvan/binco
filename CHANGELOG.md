@@ -9,6 +9,14 @@ from it.
 
 ### Changed
 
+- The runtime option packages moved from `conf/` to `config/` (and
+  `stream/conf/` to `stream/config/`): import
+  `github.com/malivvan/binco/config/{array,byte_slice,map,slice,string}`. The
+  package aliases (`arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`) are
+  unchanged.
+
+### Changed
+
 - Releases are created as drafts, checksummed (`checksums.txt`), uploaded, and
   published only after every CLI archive exists, so a failed build cannot leave
   a public release without binaries.
@@ -144,8 +152,8 @@ from it.
   It accepts the same single- and double-dash flags, `-h`/`--help` and
   `-version`, and no longer needs the pflag-specific spelling normalization.
 - The runtime option packages moved from `config/` to `conf/` (and
-  `stream/config/` to `stream/conf/`): import
-  `github.com/malivvan/binco/conf/{array,byte_slice,map,slice,string}`. The
+  `stream/config/` to `stream/config/`): import
+  `github.com/malivvan/binco/config/{array,byte_slice,map,slice,string}`. The
   package aliases (`arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`) are
   unchanged. The generator's option packages stay under `emitter/config/`.
 - The internal stream helper package moved from `internal/wireio` to

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	mapopts "github.com/malivvan/binco/conf/map"
+	mapopts "github.com/malivvan/binco/config/map"
 	"github.com/malivvan/binco/scalar"
 )
 

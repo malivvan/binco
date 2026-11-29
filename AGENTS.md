@@ -136,7 +136,7 @@ it, and delete it if a stray copy is left behind.
 ├── direct/             zero-copy strings/blobs, array codec, fast scalars
 ├── ptrmap/             shared pointers, cycles, Wrap
 ├── typeid/             DTM meta-codec and typed serializers
-├── conf/               option types: array, byte_slice, map, slice, string
+├── config/             option types: array, byte_slice, map, slice, string
 ├── stream/             the streaming mirror of everything above, package by package
 ├── emitter/            the generator: API, spec model, builder, templates, scanner
 ├── cmd/                the binco CLI: a nested module (cmd/go.mod)
@@ -170,7 +170,7 @@ or download a release binary.
 | `binco/direct` | `binco/stream/direct` | identical |
 | `binco/ptrmap` | `binco/stream/ptrmap` | identical |
 | `binco/typeid` | `binco/stream/typeid` | identical |
-| `binco/conf/*` | `binco/stream/conf/*` | n/a (options) |
+| `binco/config/*` | `binco/stream/config/*` | n/a (options) |
 
 The stream tree is a separate implementation, not a wrapper: a buffer codec knows
 the whole input, a stream codec must cope with what has arrived. That costs
@@ -226,12 +226,12 @@ emitter ──► templates ──► internal/importfix
    └─► spec/converter
 user code ──► ptrmap, typeid ──► value, direct ──► varnum, scalar ──► binco
                                     │
-                              conf/* options
+                              config/* options
 ```
 
 * `binco` knows nothing about the codec packages. It defines the contract, the
   error values and the safety helpers.
-* `varnum`/`scalar`/`value`/`direct` depend only on `binco`, `conf/*` and
+* `varnum`/`scalar`/`value`/`direct` depend only on `binco`, `config/*` and
   each other where a container needs an element codec.
 * `ptrmap` and `typeid` combine codecs; they do not add wire types of their own.
 * `stream/*` mirrors the same layering for streams.
@@ -260,7 +260,7 @@ needs the union before it can render a type that holds `any`.
 
 ### 4.4 Options
 
-`conf/{array,byte_slice,map,slice,string}` hold the option structs. The plain
+`config/{array,byte_slice,map,slice,string}` hold the option structs. The plain
 `New*` constructors honour every validator, so there is no second constructor
 family: validators are options. Constructors return `binco.Serializer[T]` (a
 stream constructor returns `stream.Serializer[T]`), which is all a caller needs.
@@ -446,7 +446,7 @@ first (`emitter.ErrNoAnySerializer`).
 
 ### A new validator or option
 
-Options live in `emitter/config` for the generator and in `conf/…` for the
+Options live in `emitter/config` for the generator and in `config/…` for the
 runtime. A runtime option is a field on the option struct plus a `With…`
 function; the constructor reads it in one place and the streaming twin does the
 same. Never silently ignore an option: either honour it or reject it.

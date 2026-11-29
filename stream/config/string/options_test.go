@@ -1,12 +1,12 @@
-// Package stropts provides options for the string serializer.
+// Package stropts provides options for the streaming string serializer.
 package stropts_test
 
 import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	stropts "github.com/malivvan/binco/conf/string"
-	"github.com/malivvan/binco/scalar"
+	stropts "github.com/malivvan/binco/stream/config/string"
+	wscalar "github.com/malivvan/binco/stream/scalar"
 )
 
 func TestApply(t *testing.T) {
@@ -19,22 +19,22 @@ func TestApply(t *testing.T) {
 	)
 	o := stropts.Options{}
 	stropts.Apply([]stropts.SetOption{
-		stropts.WithLenSerializer(scalar.Int),
+		stropts.WithLenSerializer(wscalar.Int),
 		stropts.WithLenValidator(vl),
 		nil,
 	}, &o)
 
-	if o.LenSerializer != scalar.Int {
+	if o.LenSerializer != wscalar.Int {
 		t.Fatal("WithLenSerializer was not applied")
 	}
 	if o.LenVl == nil {
 		t.Fatal("WithLenValidator was not applied")
 	}
-	if err := o.LenVl.Validate(6); err != nil {
+	if err := o.LenVl.Validate(9); err != nil {
 		t.Fatalf("validator returned %v", err)
 	}
-	if validated != 6 {
-		t.Fatalf("validator received %d, want 6", validated)
+	if validated != 9 {
+		t.Fatalf("validator received %d, want 9", validated)
 	}
 }
 

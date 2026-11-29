@@ -7,7 +7,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	arropts "github.com/malivvan/binco/stream/conf/array"
+	arropts "github.com/malivvan/binco/stream/config/array"
 	"github.com/malivvan/binco/stream/value"
 	"github.com/malivvan/binco/stream/varnum"
 )

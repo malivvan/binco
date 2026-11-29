@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	slopts "github.com/malivvan/binco/stream/conf/slice"
+	slopts "github.com/malivvan/binco/stream/config/slice"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
 )
 

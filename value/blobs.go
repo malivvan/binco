@@ -2,8 +2,8 @@ package value
 
 import (
 	"github.com/malivvan/binco"
-	bslopts "github.com/malivvan/binco/conf/byte_slice"
-	stropts "github.com/malivvan/binco/conf/string"
+	bslopts "github.com/malivvan/binco/config/byte_slice"
+	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/varnum"
 )
 

@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	arropts "github.com/malivvan/binco/conf/array"
-	bsopts "github.com/malivvan/binco/conf/byte_slice"
-	stropts "github.com/malivvan/binco/conf/string"
+	arropts "github.com/malivvan/binco/config/array"
+	bsopts "github.com/malivvan/binco/config/byte_slice"
+	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"

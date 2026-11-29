@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	slopts "github.com/malivvan/binco/conf/slice"
+	slopts "github.com/malivvan/binco/config/slice"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varnum"

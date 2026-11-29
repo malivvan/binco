@@ -6,7 +6,7 @@ import (
 	unsafe_mod "unsafe"
 
 	"github.com/malivvan/binco"
-	arropts "github.com/malivvan/binco/conf/array"
+	arropts "github.com/malivvan/binco/config/array"
 	"github.com/malivvan/binco/value"
 	"github.com/malivvan/binco/varnum"
 )

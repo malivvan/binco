@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	mapopts "github.com/malivvan/binco/stream/conf/map"
+	mapopts "github.com/malivvan/binco/stream/config/map"
 	"github.com/malivvan/binco/stream/varnum"
 )
 

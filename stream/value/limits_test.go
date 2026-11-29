@@ -7,10 +7,10 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	bslopts "github.com/malivvan/binco/stream/conf/byte_slice"
-	mapopts "github.com/malivvan/binco/stream/conf/map"
-	slopts "github.com/malivvan/binco/stream/conf/slice"
-	stropts "github.com/malivvan/binco/stream/conf/string"
+	bslopts "github.com/malivvan/binco/stream/config/byte_slice"
+	mapopts "github.com/malivvan/binco/stream/config/map"
+	slopts "github.com/malivvan/binco/stream/config/slice"
+	stropts "github.com/malivvan/binco/stream/config/string"
 	"github.com/malivvan/binco/stream/value"
 	"github.com/malivvan/binco/stream/varnum"
 )

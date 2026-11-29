@@ -12,7 +12,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/stream"
-	sstropts "github.com/malivvan/binco/stream/conf/string"
+	sstropts "github.com/malivvan/binco/stream/config/string"
 	snative "github.com/malivvan/binco/stream/direct"
 	wptrmap "github.com/malivvan/binco/stream/ptrmap"
 	wscalar "github.com/malivvan/binco/stream/scalar"
