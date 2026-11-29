@@ -9,6 +9,11 @@ from it.
 
 ### Added
 
+- `make offline` and `make deps-check`, plus a CI job, enforce the documented
+  no-network/no-third-party-dependency guarantee for the library and the CLI.
+
+### Added
+
 - `make examples` and `internal/docexamples` compile and run every complete
   README program and compare its documented output; non-standalone snippets are
   allowlisted with a reason.

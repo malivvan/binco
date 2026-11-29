@@ -101,6 +101,9 @@ go test -tags=fuzz -run='^$' -fuzz=FuzzUnmarshal -fuzztime=30s ./varnum
 # Offline check: the library must need no network.
 GOPROXY=off go build ./... && GOPROXY=off go test ./...
 (cd cmd && GOPROXY=off go build ./... && GOPROXY=off go test ./...)
+
+# The same check and the structural no-dependency guard:
+make offline deps-check
 ```
 
 `golangci-lint run --build-tags=fuzz` is what the lint job uses (`make lint`).
@@ -591,7 +594,8 @@ README does not exist, so it cannot drift.
 | `Test` | gofmt check, `go vet`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `go build ./...`, Codecov upload |
 | `Test (GOARCH=386)` | `GOARCH=386 go test ./...` on 32-bit |
 | `Portability` | `make portable`: build every Go target, test-compile the cross-section |
-| `Docs` | `make doc-check`: links, documented symbols, numbering, retired names |
+| `Docs` | `make doc-check`: links, documented symbols, numbering, retired names; `make examples` runs the README programs |
+| `Offline` | `make deps-check` and `make offline`: no third-party module, no `go.sum`/`vendor/`, builds and tests with `GOPROXY=off` |
 | `Lint` | `make lint` and `make cli-lint`: `golangci-lint` over the library and the CLI |
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
 | `Test CLI (cmd)` | `make cli-build cli-vet cli-test cli-race` for the nested `cmd` module |

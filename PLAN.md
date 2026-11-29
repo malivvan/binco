@@ -2368,3 +2368,5 @@ steps in each task.
 - [x] REL-13 — `internal/docexamples` compiles/runs complete README programs,
   compares annotated output, allowlists non-standalone blocks, and is wired into
   `make examples` and the Docs job.
+- [x] REL-14 — `make offline`/`make deps-check`, CI job, and AGENTS/README
+  documentation.

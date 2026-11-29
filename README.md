@@ -195,7 +195,8 @@ Release notes live in [CHANGELOG.md](./CHANGELOG.md).
 
 * Go 1.27.3 or newer.
 * The **library has no third-party dependencies**: `go.mod` requires nothing,
-  and there is no `go.sum` or `vendor` directory. The CLI is a separate module
+  and there is no `go.sum` or `vendor` directory. `make offline deps-check`
+  enforces the offline build and the absence of a dependency in CI. The CLI is a separate module
   (`cmd/go.mod`) and has no third-party dependencies either. The generator's
   import fixing and path validation live in `internal/` as small local
   implementations that replace `golang.org/x/tools` and `golang.org/x/mod` (see
