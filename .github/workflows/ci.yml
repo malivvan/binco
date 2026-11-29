@@ -246,10 +246,39 @@ jobs:
           path: ${{ matrix.package }}/testdata/fuzz
           if-no-files-found: ignore
 
+  # The CLI is a nested module, so the root `go test ./...` does not see it.
+  # This job builds, vets and tests it on its own; the end-to-end test compiles
+  # a throwaway module against the working tree.
+  test-cli:
+    name: Test CLI (cmd)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: cmd/go.mod
+          cache: true
+          cache-dependency-path: cmd/go.mod
+
+      - name: Build
+        working-directory: cmd
+        run: go build ./...
+
+      - name: Vet
+        working-directory: cmd
+        run: go vet ./...
+
+      - name: Test
+        working-directory: cmd
+        run: go test ./...
+
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, test-386, portability, lint, docs]
+    needs: [test, test-386, portability, lint, docs, test-cli]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -263,3 +292,65 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
+
+  # The CLI is published as static binaries for every target the library
+  # supports. It runs after the release exists, and only when every test job
+  # passed.
+  release-cli:
+    name: Publish binco CLI
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, test-386, portability, lint, docs, test-cli, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: cmd/go.mod
+          cache: true
+          cache-dependency-path: cmd/go.mod
+
+      - name: Build every supported target
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          while read -r goos goarch; do
+            [ -z "$goos" ] && continue
+            ext=""
+            [ "$goos" = "windows" ] && ext=".exe"
+            name="binco_${goos}_${goarch}${ext}"
+            (cd cmd && GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 \
+              go build -trimpath -ldflags='-s -w' -o "../dist/${name}" .)
+            if [ "$goos" = "windows" ]; then
+              (cd dist && zip -q "${name%.exe}.zip" "$name" && rm -f "$name")
+            else
+              (cd dist && tar czf "${name}.tar.gz" "$name" && rm -f "$name")
+            fi
+          done <<'TARGETS'
+          linux amd64
+          linux arm64
+          linux 386
+          linux arm
+          linux loong64
+          linux riscv64
+          linux s390x
+          darwin amd64
+          darwin arm64
+          windows amd64
+          windows arm64
+          windows 386
+          freebsd amd64
+          openbsd amd64
+          TARGETS
+
+      - name: Upload binaries to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber

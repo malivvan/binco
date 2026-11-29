@@ -19,7 +19,7 @@ Executed in order; each line is committed on its own.
 - [x] 7. `selector.go` + tests
 - [x] 8. `run.go`, `log.go`, `root.go`, `main.go`
 - [x] 9. `e2e_test.go`, CLI test suite
-- [ ] 10. CI workflow
+- [x] 10. CI workflow
 - [ ] 11. Makefile, `.gitignore`
 - [ ] 12. README, AGENTS.md, CHANGELOG, doc-check
 - [ ] 13. full verification matrix
