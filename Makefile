@@ -4,7 +4,7 @@ GO        ?= go
 PKGS      := $(shell $(GO) list ./...)
 COVEROUT  ?= coverage.out
 
-.PHONY: build test race vet fmt lint cover doc-check portable portable-quick
+.PHONY: build test race vet fmt lint cover doc-check portable portable-quick cli-build cli-test cli-vet
 
 build:
 	$(GO) build ./...
@@ -42,3 +42,13 @@ portable-quick:
 # documented symbols, numbering and table of contents.
 doc-check:
 	python3 scripts/doccheck.py
+
+# The CLI is a nested module (cmd/go.mod), so the targets above do not see it.
+cli-build:
+	cd cmd && $(GO) build -o ../binco .
+
+cli-test:
+	cd cmd && $(GO) test ./...
+
+cli-vet:
+	cd cmd && $(GO) vet ./...

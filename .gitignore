@@ -2,3 +2,7 @@
 coverage.out
 coverage.html
 *.test
+
+# The CLI binary built locally (make cli-build) and the release archives.
+binco
+dist/
