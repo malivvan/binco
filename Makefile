@@ -93,12 +93,12 @@ portable-quick:
 	$(call run-portable,1)
 
 # The CLI entry point is main.go behind a build-ignore tag, so build it by name;
-# the implementation is the normal package ./cmd, which ./... already sees.
+# the implementation is the internal package ./internal/cli, which ./... sees.
 cli-build:
 	$(GO) build -o binco main.go
 
 cli-test:
-	$(GO) test ./cmd/
+	$(GO) test ./internal/cli/
 
 cli-vet:
-	$(GO) vet ./cmd/
+	$(GO) vet ./internal/cli/

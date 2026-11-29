@@ -1,4 +1,4 @@
-package cmd
+package cli
 
 import (
 	"context"
@@ -12,14 +12,24 @@ import (
 	"testing"
 )
 
-// repoRoot returns the root of the library module, the parent of cmd/.
+// repoRoot walks up from the test file to the module root.
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("cannot locate the test file")
 	}
-	return filepath.Dir(filepath.Dir(file))
+	dir := filepath.Dir(file)
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal("cannot find the repository root")
+		}
+		dir = parent
+	}
 }
 
 // newTestModule writes a throwaway module that requires the library through a
@@ -31,6 +41,15 @@ func newTestModule(t *testing.T) string {
 		"require github.com/malivvan/binco v1.0.0\n\n" +
 		"replace github.com/malivvan/binco => " + repoRoot(t) + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The library now has dependencies of its own (cmd uses cobra and zerolog),
+	// so the throwaway module needs the sums to resolve the graph read-only.
+	sums, err := os.ReadFile(filepath.Join(repoRoot(t), "go.sum"))
+	if err != nil {
+		t.Fatalf("read go.sum: %v", err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, "go.sum"), sums, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return dir

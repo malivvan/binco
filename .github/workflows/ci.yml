@@ -248,7 +248,7 @@ jobs:
   # vet and test targets; the end-to-end test compiles a throwaway module
   # against the working tree.
   test-cli:
-    name: Test CLI (cmd)
+    name: Test CLI (cli)
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository

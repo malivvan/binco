@@ -1,4 +1,4 @@
-// Package cmd implements the binco code-generation command.
+// Package cli implements the binco code-generation command.
 //
 // The command scans the selected Go packages for //binco: directives attached
 // to the package clause, type declarations and struct fields, renders the usual
@@ -8,7 +8,7 @@
 //
 // The repository root holds the main package that calls Run, behind a
 // build-ignore tag so the root package stays the library.
-package cmd
+package cli
 
 import (
 	"github.com/rs/zerolog/log"

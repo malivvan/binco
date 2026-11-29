@@ -28,7 +28,8 @@ documentation, tests and generated files are updated with it.
 
 1. **No third-party dependencies in the library.** The library packages import
    only the standard library and each other. `go.mod` requires cobra and zerolog
-   for the `cmd` package alone, and there is no `vendor/` directory. The few
+   for the `internal/cli` package alone, and there is no `vendor/` directory.
+   The few
    helpers the generator used to take from `golang.org/x/{mod,tools}` live in
    `internal/`. `GOPROXY=off go build ./...` and `go test ./...` must pass when
    the module cache holds those two dependencies.
@@ -83,9 +84,9 @@ make portable-quick              # the cross-section only, for iteration
 # Every Go command above has a Makefile entry:
 make build test race vet fmt lint cover doc-check portable portable-quick
 
-# The CLI implementation is the normal package ./cmd; main.go at the root is
-# its entry point, behind a build-ignore tag and therefore built by name.
-go test ./cmd/
+# The CLI implementation is the internal package ./internal/cli; main.go at
+# the root is its entry point, behind a build-ignore tag, so build it by name.
+go test ./internal/cli/
 make cli-build                    # build the binary as ./binco from main.go
 make cli-test cli-vet             # the same checks the test-cli CI job runs
 
@@ -129,20 +130,20 @@ it, and delete it if a stray copy is left behind.
 ├── config/             option types: array, byte_slice, map, slice, string
 ├── wirefmt/            the streaming mirror of everything above, package by package
 ├── codegen/            the generator: API, spec model, builder, templates, scanner
-├── cmd/                package cmd: the binco CLI implementation
 ├── main.go             build-ignore entry point of the CLI (cmd.Run)
-├── internal/           shared implementation details (see §4.6)
+├── internal/           implementation details (see §4.6); internal/cli is the CLI
 ├── Makefile            build/test/cover/lint entry points
 └── .github/workflows/  CI
 ```
 
-`cmd/` is a normal package in the module and holds the command implementation;
-the root `main.go` calls `cmd.Run` and carries a `//go:build ignore` tag so it
-does not join the root `binco` package. `cmd` imports cobra and zerolog, the
-module's only dependencies, which is why `go.mod`/`go.sum` list them; the
-library packages import neither. The root `./...` patterns include `cmd`, so
-`go test ./...`, `go vet ./...` and `make lint` cover it; `main.go` is built by
-name (`make cli-build`, the release job).
+`internal/cli/` is a normal package in the module and holds the command
+implementation; the root `main.go` calls `cli.Run` and carries a
+`//go:build ignore` tag so it does not join the root `binco` package. `cli`
+imports cobra and zerolog, the module's only dependencies, which is why
+`go.mod`/`go.sum` list them; the library packages import neither. The root
+`./...` patterns include `internal/cli`, so `go test ./...`, `go vet ./...` and
+`make lint` cover it; `main.go` is built by name (`make cli-build`, the release
+job).
 
 ### The two trees
 
@@ -283,6 +284,7 @@ import it.
 | `wireio` | bounded read/skip of N stream bytes: `ErrUnexpectedEOF` on truncation, `io.ErrNoProgress` on a stalled reader; `CopyN` also backs the stream adapter and `lew` | the streaming tree |
 | `importfix` | prunes unused imports, dedupes, groups, gofmts | `codegen` |
 | `modpath` | module and import path validation | `codegen/typename`, `codegen/config/gen` |
+| `cli` | the binco command implementation | the root `main.go` entry point |
 | `doccheck` | the README/AGENTS consistency checks behind `make doc-check` | the docs test |
 | `testdata` | fixture types used by the generator and codec tests | `codegen` tests |
 
@@ -578,7 +580,7 @@ README does not exist, so it cannot drift.
 | `Docs` | `make doc-check`: links, documented symbols, numbering, retired names |
 | `Lint` | `make lint`: `golangci-lint run --timeout=5m --build-tags=fuzz` |
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
-| `Test CLI (cmd)` | `make cli-build cli-vet cli-test` for the `cmd` package |
+| `Test CLI (cmd)` | `make cli-build cli-vet cli-test` for `internal/cli` |
 | `Publish release` | on a `v*` tag: creates the GitHub release |
 | `Publish binco CLI` | on a `v*` tag: cross-builds the CLI for every supported target and uploads the archives |
 
@@ -642,7 +644,7 @@ Release checklist:
 * **CLI entry point.** `main.go` at the root is behind `//go:build ignore`, so
   `go build ./...` does not produce a binary; build it by name with
   `make cli-build` or `go build -o binco main.go`. The implementation in
-  `cmd` is a normal package and is part of `./...`.
+  `internal/cli` is a normal package and is part of `./...`.
 * **Directive field options are positional.** The CLI emits one
   `stopts.WithField` per struct field, in declaration order, including ignored
   fields; a blank line between a `//binco:` comment and its declaration means

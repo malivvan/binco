@@ -195,7 +195,7 @@ Release notes live in [CHANGELOG.md](./CHANGELOG.md).
 
 * Go 1.27.3 or newer.
 * The **library packages have no third-party dependencies**: they import only
-  the standard library. `go.mod` requires cobra and zerolog for the `cmd` package
+  the standard library. `go.mod` requires cobra and zerolog for the `internal/cli` package
   (the code-generation command) and nothing else; there is no `vendor`
   directory. The generator's import fixing and path validation live in
   `internal/` as small local implementations that replace `golang.org/x/tools`
@@ -4949,7 +4949,7 @@ package.
 `binco` is a command line front end for the generator: it reads `//binco:`
 comments out of your types, renders the usual `codegen.Generator` program,
 runs it, and writes `binco.gen.go` next to the package. The implementation is
-the `cmd` package; the repository root's `main.go` is the entry point, kept
+the `internal/cli` package; the repository root's `main.go` is the entry point, kept
 behind a `//go:build ignore` tag so the root package stays the library.
 
 ```bash
