@@ -3,6 +3,8 @@ package rpc
 import (
 	"context"
 	"io"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -233,5 +235,71 @@ func TestStream_ClearedOnStop(t *testing.T) {
 	var v string
 	if err := s.Recv(&v); err != ErrClientStopped && err != io.EOF {
 		t.Fatalf("Recv = %v", err)
+	}
+}
+
+func TestStream_NewStreamInvalidMethod(t *testing.T) {
+	c, _, _ := pipeClient(t, NewHandler())
+	mustPanic(t, "empty stream method", func() { c.NewStream("") })
+	mustPanic(t, "long stream method", func() { c.NewStream(strings.Repeat("m", MaxMethodLen+1)) })
+}
+
+// TestStream_SendCloseSerialized checks that a concurrent Send can never be
+// queued after SendAndClose: the send mutex decides the order once.
+func TestStream_SendCloseSerialized(t *testing.T) {
+	h := NewHandler()
+	c := &Client{
+		Handler:         h,
+		chSend:          make(chan *Message, 256),
+		chClose:         make(chan Empty),
+		streamLocalMap:  map[uint64]*Stream{},
+		streamRemoteMap: map[uint64]*Stream{},
+	}
+	c.running.Store(true)
+	s := c.newStream("/s", 0, true)
+
+	const senders = 32
+	errs := make(chan error, senders+1)
+	var wg sync.WaitGroup
+	wg.Add(senders + 1)
+	for i := 0; i < senders; i++ {
+		go func() {
+			defer wg.Done()
+			errs <- s.Send("x")
+		}()
+	}
+	go func() {
+		defer wg.Done()
+		errs <- s.SendAndClose("last")
+	}()
+	wg.Wait()
+	close(errs)
+
+	var sent int
+	for err := range errs {
+		if err == nil {
+			sent++
+			continue
+		}
+		if err != ErrStreamClosedSend {
+			t.Fatalf("Send = %v, want nil or ErrStreamClosedSend", err)
+		}
+	}
+
+	var msgs []*Message
+	for len(c.chSend) > 0 {
+		msgs = append(msgs, <-c.chSend)
+	}
+	if len(msgs) != sent {
+		t.Fatalf("queued %d messages for %d successful sends", len(msgs), sent)
+	}
+	if len(msgs) == 0 || !msgs[len(msgs)-1].IsStreamEOF() {
+		t.Fatal("the last queued stream message must be the EOF")
+	}
+	for i, msg := range msgs {
+		if msg.IsStreamEOF() && i != len(msgs)-1 {
+			t.Fatal("a message was queued after the EOF")
+		}
+		msg.Release()
 	}
 }

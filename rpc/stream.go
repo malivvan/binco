@@ -3,6 +3,7 @@ package rpc
 import (
 	"context"
 	"io"
+	"sync"
 	"sync/atomic"
 )
 
@@ -16,6 +17,7 @@ type Stream struct {
 	local         bool
 	chData        chan *Message
 	chRecvClosed  chan struct{}
+	sendMux       sync.Mutex
 	stateRecv     int32
 	stateSend     int32
 	stateCloseCnt int32
@@ -69,11 +71,15 @@ func (s *Stream) CloseSend() {
 // Only the first call has effect; ctx bounds the time waiting for the send
 // queue.
 func (s *Stream) CloseSendContext(ctx context.Context) {
-	if atomic.CompareAndSwapInt32(&s.stateSend, 0, 1) {
-		eof := true
-		_ = s.send(ctx, []byte{}, eof)
-		s.halfClose()
+	s.sendMux.Lock()
+	if !atomic.CompareAndSwapInt32(&s.stateSend, 0, 1) {
+		s.sendMux.Unlock()
+		return
 	}
+	err := s.send(ctx, []byte{}, true)
+	s.sendMux.Unlock()
+	_ = err
+	s.halfClose()
 }
 
 // Recv waits for the next message and decodes it into v, see
@@ -175,15 +181,25 @@ func (s *Stream) SendAndCloseWith(ctx context.Context, v interface{}, args ...in
 }
 
 func (s *Stream) checkStateAndSend(ctx context.Context, v interface{}, eof bool, args ...interface{}) error {
+	s.sendMux.Lock()
 	if atomic.LoadInt32(&s.stateSend) == 1 {
+		s.sendMux.Unlock()
 		return ErrStreamClosedSend
 	}
-	return s.send(ctx, v, eof, args...)
+	if eof {
+		atomic.StoreInt32(&s.stateSend, 1)
+	}
+	err := s.send(ctx, v, eof, args...)
+	s.sendMux.Unlock()
+	if eof {
+		s.halfClose()
+	}
+	return err
 }
 
 // send encodes v into a stream message and sends it in the Client's write
-// mode: the writev queue, the send queue, or directly on the conn. An EOF
-// message also closes the send half.
+// mode: the writev queue, the send queue, or directly on the conn. The caller
+// holds sendMux and has already settled the send state.
 func (s *Stream) send(ctx context.Context, v interface{}, eof bool, args ...interface{}) error {
 	c := s.cli
 	err := c.CheckState()
@@ -195,10 +211,6 @@ func (s *Stream) send(ctx context.Context, v interface{}, eof bool, args ...inte
 	msg := s.newMessage(data, args...)
 	msg.SetStreamLocal(s.local)
 	msg.SetStreamEOF(eof)
-
-	if eof && atomic.CompareAndSwapInt32(&s.stateSend, 0, 1) {
-		s.halfClose()
-	}
 
 	if c.Handler.AsyncWritev() {
 		return c.pushWritev(msg)
@@ -239,8 +251,12 @@ func (s *Stream) halfClose() {
 }
 
 // NewStream creates a local Stream for method. The peer's handler for method,
-// registered by Handler.HandleStream, is called on its first message.
+// registered by Handler.HandleStream, is called on its first message. It
+// panics if method is empty or longer than MaxMethodLen.
 func (client *Client) NewStream(method string) *Stream {
+	if err := checkMethod(method); err != nil {
+		panic(err)
+	}
 	return client.newStream(method, 0, true)
 }
 
