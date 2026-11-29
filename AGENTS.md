@@ -84,13 +84,13 @@ exclude the nested `cmd/` module - use the `cli-*` targets.
 
 ```
 .
-├── codec.go, errors.go, length.go, numbers.go
-├── budget.go, schema.go, pointer.go
+├── binco.go, codec.go, length.go, numbers.go
+├── schema.go, pointer.go
 ├── varint/, scalar/, values/
 ├── stream/              stream counterparts and stream helpers
 ├── gen/                 generator API, options, pipeline stages, templates, fixtures
 ├── cmd/                 CLI in a nested Go module
-├── binco.go             build-ignored docs/example tooling
+├── main.go              build-ignored docs/example tooling
 ├── Makefile             build, test and release entry points
 └── .github/workflows/   CI
 ```
@@ -474,10 +474,10 @@ when you add a codec family.
 
 `make examples` compiles and runs every complete `package main` program in the
 README, compares the output where the README states it, and skips - through an
-explicit allowlist in `binco.go` - the blocks that are one file of a multi-file
+explicit allowlist in `main.go` - the blocks that are one file of a multi-file
 example or a snippet.
 
-`make doc-check` (the build-ignored `binco.go`; the `Docs` CI job and the normal
+`make doc-check` (the build-ignored `main.go`; the `Docs` CI job and the normal
 test suite) verifies that the two documents match the code:
 
 * every internal link in README.md resolves to a heading;
@@ -486,7 +486,7 @@ test suite) verifies that the two documents match the code:
 * README.md numbers its sections and subsections sequentially, and its table of
   contents lists exactly those headings in order;
 * every `README §N` reference in AGENTS.md names an existing section;
-* none of the retired names pinned in `binco.go` survives.
+* none of the retired names pinned in `main.go` survives.
 
 A new documentation rule belongs in the script, not in a reviewer's memory.
 
@@ -518,7 +518,7 @@ drift.
 
 * **Doc comments** start with the identifier's name and say what the thing is
   *for*, not how it works.
-* **Errors** are values from `errors.go` or `fmt.Errorf("...: %w", err)`; the
+* **Errors** are values from `binco.go` or `fmt.Errorf("...: %w", err)`; the
   message is lower case and has no punctuation.
 * **No hidden state.** A codec is a value; the only stateful types are
   `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per
