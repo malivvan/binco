@@ -13,7 +13,7 @@ Executed in order; each line is committed on its own.
 - [x] 1. `cmd/go.mod` + `cmd/go.sum`, module builds
 - [x] 2. `directive.go` + parser tests
 - [x] 3. `spec.go` (model, enums, TypeRef)
-- [ ] 4. `scan.go` + scanner tests
+- [x] 4. `scan.go` + scanner tests
 - [ ] 5. `render.go` + renderer tests
 - [ ] 6. `program.go`
 - [ ] 7. `selector.go` + tests

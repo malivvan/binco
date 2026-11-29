@@ -305,6 +305,20 @@ func (p *refParser) ident() string {
 	return p.s[start:p.i]
 }
 
+// checkModeFlags rejects a directive that selects more than one mode.
+func checkModeFlags(ps params) error {
+	n := 0
+	for _, flag := range []string{"stream", "unsafe", "notunsafe"} {
+		if ps.has(flag) {
+			n++
+		}
+	}
+	if n > 1 {
+		return fmt.Errorf("stream, unsafe and notunsafe are mutually exclusive")
+	}
+	return nil
+}
+
 // parseNumEncoding resolves a directive spelling to a tpopts encoding.
 func parseNumEncoding(s string) (tpopts.NumEncoding, error) {
 	switch s {
@@ -412,6 +426,9 @@ func mergeOptions(base, over TypeOptions) TypeOptions {
 
 // applyGenParams fills the package-scope configuration.
 func applyGenParams(gen *GenConfig, ps params) error {
+	if err := checkModeFlags(ps); err != nil {
+		return err
+	}
 	if v, ok := ps.get("path"); ok {
 		gen.Path = v
 	}
@@ -458,6 +475,9 @@ func applyGenParams(gen *GenConfig, ps params) error {
 // applyTypeParams fills one type declaration. The mode flags are returned so the
 // package can hoist and reconcile them.
 func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err error) {
+	if err = checkModeFlags(ps); err != nil {
+		return false, false, false, err
+	}
 	stream, unsafe, notUnsafe = ps.has("stream"), ps.has("unsafe"), ps.has("notunsafe")
 	t.Interface = ps.has("interface")
 	t.Versioned = ps.has("versioned")
