@@ -22,7 +22,7 @@ Executed in order; each line is committed on its own.
 - [x] 10. CI workflow
 - [x] 11. Makefile, `.gitignore`
 - [x] 12. README, AGENTS.md, CHANGELOG, doc-check
-- [ ] 13. full verification matrix
+- [x] 13. full verification matrix
 
 ---
 
