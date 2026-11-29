@@ -89,7 +89,7 @@ func (f TmplFns) Include(name string, pipeline any) (str string, err error) {
 // apply; calling the unit's own Serializer with the zero value would panic.
 func (f TmplFns) TimeSerializer(topts TypeOptions) string {
 	if topts.TimeUnit == TimeUnitUndefined {
-		return DefTimeSerializer
+		return defaultTimeSerializer
 	}
 	return topts.TimeUnit.Serializer()
 }

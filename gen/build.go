@@ -720,7 +720,7 @@ func hashedName(kind AnonKind, t TypeInfo[FullName],
 	// SHA-256 truncated to 128 bits: the name only has to be unique and stable,
 	// but md5 is flagged by every linter and offers no collision guarantee.
 	sum := sha256.Sum256([]byte(b.String()))
-	return AnonSerializerName(kind.String() + Base64KeywordEncoding.EncodeToString(sum[:16]))
+	return AnonSerializerName(kind.String() + IdentifierEncoding.EncodeToString(sum[:16]))
 }
 
 // stripStar removes one leading star.
@@ -754,8 +754,8 @@ func usesAnyName(name FullName) bool {
 	return p.saw
 }
 
-// Base64KeywordEncoding replaces the characters that base64 shares with Go syntax, so a hash can be used in an identifier.
-var Base64KeywordEncoding = keywordEncoding{
+// IdentifierEncoding replaces the characters that base64 shares with Go syntax, so a hash can be used in an identifier.
+var IdentifierEncoding = keywordEncoding{
 	PlusSign:  "Σ",
 	SlashSign: "Δ",
 	EqualSign: "Ξ",

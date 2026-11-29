@@ -222,8 +222,8 @@ func MakeFullName(pkg Package, name TypeName) FullName {
 // RelativeName is a full name that omits the package of the generated file.
 type RelativeName FullName
 
-// WithoutSquares drops the type parameters of a generic name.
-func (n RelativeName) WithoutSquares() (str string) {
+// WithoutTypeParams drops the type parameters of a generic name.
+func (n RelativeName) WithoutTypeParams() (str string) {
 	str = string(n)
 	before, _, ok := strings.Cut(str, "[")
 	if !ok {

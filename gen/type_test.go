@@ -272,11 +272,11 @@ func TestFullName(t *testing.T) {
 }
 
 func TestRelativeName(t *testing.T) {
-	if got := gen.RelativeName("pkg.Type").WithoutSquares(); got != "pkg.Type" {
-		t.Fatalf("WithoutSquares = %q", got)
+	if got := gen.RelativeName("pkg.Type").WithoutTypeParams(); got != "pkg.Type" {
+		t.Fatalf("WithoutTypeParams = %q", got)
 	}
-	if got := gen.RelativeName("pkg.Type[Param1, Param2]").WithoutSquares(); got != "pkg.Type" {
-		t.Fatalf("WithoutSquares = %q", got)
+	if got := gen.RelativeName("pkg.Type[Param1, Param2]").WithoutTypeParams(); got != "pkg.Type" {
+		t.Fatalf("WithoutTypeParams = %q", got)
 	}
 }
 

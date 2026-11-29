@@ -256,7 +256,7 @@ func TestCollectAnonTypes(t *testing.T) {
 
 func TestBase64KeywordEncoding(t *testing.T) {
 
-	got := gen.Base64KeywordEncoding.EncodeToString([]byte{0xFB, 0xFF})
+	got := gen.IdentifierEncoding.EncodeToString([]byte{0xFB, 0xFF})
 	if strings.ContainsAny(got, "+/=") {
 		t.Fatalf("encoded %q still contains a base64 keyword", got)
 	}

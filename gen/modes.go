@@ -2,11 +2,11 @@ package gen
 
 // The package names the generated code refers to.
 const (
-	VarintPkg          = "varint"
-	ScalarPkg          = "scalar"
-	ValuePkg           = "values"
-	DefTimeSerializer  = "TimeUnixUTC"
-	TimeSerializerRule = "time_serializer"
+	varintPkg             = "varint"
+	scalarPkg             = "scalar"
+	valuesPkg             = "values"
+	defaultTimeSerializer = "TimeUnixUTC"
+	timeSerializerRule    = "time_serializer"
 )
 
 // codecRef names the codec of one Go type in one generator mode: the package
@@ -35,8 +35,8 @@ var stdlibDefinedTypes = map[string]string{
 func portableRules(tops TypeOptions) map[string]codecRef {
 	var (
 		m              = make(map[string]codecRef)
-		numPkg         = VarintPkg
-		timeSerializer = DefTimeSerializer
+		numPkg         = varintPkg
+		timeSerializer = defaultTimeSerializer
 	)
 	if tops.NumEncoding != NumEncodingUndefined {
 		numPkg = tops.NumEncoding.Package()
@@ -53,21 +53,21 @@ func portableRules(tops TypeOptions) map[string]codecRef {
 	m["uint32"] = codecRef{pkg: numPkg}
 	m["uint16"] = codecRef{pkg: numPkg}
 
-	m["int8"] = codecRef{pkg: ScalarPkg}
-	m["uint8"] = codecRef{pkg: ScalarPkg}
-	m["float64"] = codecRef{pkg: ScalarPkg}
-	m["float32"] = codecRef{pkg: ScalarPkg}
-	m["complex64"] = codecRef{pkg: ScalarPkg}
-	m["complex128"] = codecRef{pkg: ScalarPkg}
-	m["byte"] = codecRef{pkg: ScalarPkg}
-	m["time.Time"] = codecRef{pkg: ScalarPkg, name: timeSerializer}
+	m["int8"] = codecRef{pkg: scalarPkg}
+	m["uint8"] = codecRef{pkg: scalarPkg}
+	m["float64"] = codecRef{pkg: scalarPkg}
+	m["float32"] = codecRef{pkg: scalarPkg}
+	m["complex64"] = codecRef{pkg: scalarPkg}
+	m["complex128"] = codecRef{pkg: scalarPkg}
+	m["byte"] = codecRef{pkg: scalarPkg}
+	m["time.Time"] = codecRef{pkg: scalarPkg, name: timeSerializer}
 
-	m["bool"] = codecRef{pkg: ValuePkg}
-	m["string"] = codecRef{pkg: ValuePkg}
-	m["[]byte"] = codecRef{pkg: ValuePkg}
-	m["[]uint8"] = codecRef{pkg: ValuePkg}
+	m["bool"] = codecRef{pkg: valuesPkg}
+	m["string"] = codecRef{pkg: valuesPkg}
+	m["[]byte"] = codecRef{pkg: valuesPkg}
+	m["[]uint8"] = codecRef{pkg: valuesPkg}
 
-	m[TimeSerializerRule] = codecRef{pkg: ScalarPkg, name: timeSerializer}
+	m[timeSerializerRule] = codecRef{pkg: scalarPkg, name: timeSerializer}
 	return m
 }
 
@@ -79,10 +79,10 @@ func portableRules(tops TypeOptions) map[string]codecRef {
 func nativeRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
 	var (
 		m              = make(map[string]codecRef)
-		numPkg         = ScalarPkg
-		timeSerializer = DefTimeSerializer
-		stringRef      = codecRef{pkg: ValuePkg, name: "StringView"}
-		byteSliceRef   = codecRef{pkg: ValuePkg, name: "ByteSliceView"}
+		numPkg         = scalarPkg
+		timeSerializer = defaultTimeSerializer
+		stringRef      = codecRef{pkg: valuesPkg, name: "StringView"}
+		byteSliceRef   = codecRef{pkg: valuesPkg, name: "ByteSliceView"}
 	)
 	if tops.NumEncoding != NumEncodingUndefined {
 		numPkg = tops.NumEncoding.Package()
@@ -91,8 +91,8 @@ func nativeRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
 		timeSerializer = tops.TimeUnit.Serializer()
 	}
 	if opts.Wire {
-		stringRef = codecRef{pkg: ValuePkg}
-		byteSliceRef = codecRef{pkg: ValuePkg}
+		stringRef = codecRef{pkg: valuesPkg}
+		byteSliceRef = codecRef{pkg: valuesPkg}
 	}
 	m["int"] = codecRef{pkg: numPkg}
 	m["int64"] = codecRef{pkg: numPkg}
@@ -103,27 +103,27 @@ func nativeRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
 	m["uint32"] = codecRef{pkg: numPkg}
 	m["uint16"] = codecRef{pkg: numPkg}
 
-	m["int8"] = codecRef{pkg: ScalarPkg}
-	m["uint8"] = codecRef{pkg: ScalarPkg}
-	m["float64"] = codecRef{pkg: ScalarPkg}
-	m["float32"] = codecRef{pkg: ScalarPkg}
-	m["complex64"] = codecRef{pkg: ScalarPkg}
-	m["complex128"] = codecRef{pkg: ScalarPkg}
-	m["time.Time"] = codecRef{pkg: ScalarPkg, name: timeSerializer}
-	m["byte"] = codecRef{pkg: ScalarPkg}
-	m["bool"] = codecRef{pkg: ValuePkg}
+	m["int8"] = codecRef{pkg: scalarPkg}
+	m["uint8"] = codecRef{pkg: scalarPkg}
+	m["float64"] = codecRef{pkg: scalarPkg}
+	m["float32"] = codecRef{pkg: scalarPkg}
+	m["complex64"] = codecRef{pkg: scalarPkg}
+	m["complex128"] = codecRef{pkg: scalarPkg}
+	m["time.Time"] = codecRef{pkg: scalarPkg, name: timeSerializer}
+	m["byte"] = codecRef{pkg: scalarPkg}
+	m["bool"] = codecRef{pkg: valuesPkg}
 	m["string"] = stringRef
 
 	m["[]byte"] = byteSliceRef
 	m["[]uint8"] = byteSliceRef
 
-	m[TimeSerializerRule] = codecRef{pkg: ScalarPkg, name: timeSerializer}
+	m[timeSerializerRule] = codecRef{pkg: scalarPkg, name: timeSerializer}
 	return m
 }
 
 // hybridRules is nativeRules, except that strings keep the portable codec.
 func hybridRules(tops TypeOptions, opts GeneratorOptions) map[string]codecRef {
 	m := nativeRules(tops, opts)
-	m["string"] = codecRef{pkg: ValuePkg}
+	m["string"] = codecRef{pkg: valuesPkg}
 	return m
 }

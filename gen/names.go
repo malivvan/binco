@@ -56,14 +56,14 @@ func (f SerializerFns) codecName(name FullName) (string, error) {
 		err   error
 	)
 	if _, pst := f.foreignTypes[name]; pst {
-		rname = string(RelativeName(name.TypeName()).WithoutSquares())
+		rname = string(RelativeName(name.TypeName()).WithoutTypeParams())
 	} else {
 		var rel RelativeName
 		rel, err = f.converter.ConvertToRelativeName(name)
 		if err != nil {
 			return "", err
 		}
-		rname = rel.WithoutSquares()
+		rname = rel.WithoutTypeParams()
 	}
 	if f.names != nil {
 		if other, dup := f.names[rname]; dup && other != name {
@@ -274,7 +274,7 @@ func (f SerializerFns) Of(fullName FullName, tops TypeOptions,
 	case "[]byte", "[]uint8":
 		serializerName = "ByteSlice"
 	case "time.Time":
-		serializerName = rules[TimeSerializerRule].name
+		serializerName = rules[timeSerializerRule].name
 	default:
 		return "", fmt.Errorf("internal bug: unpredicted case %v", fullName)
 	}
