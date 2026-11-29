@@ -336,10 +336,55 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.mod
+
+      - name: Run benchmarks and build the release section
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -run='^$' -bench=. -benchmem -count=1 ./... > bench.txt 2>&1
+          {
+            echo '## Benchmarks'
+            echo
+            echo '<details><summary>Click to expand the benchmark results</summary>'
+            echo
+            echo '| Package | Benchmark | ns/op | B/op | allocs/op |'
+            echo '|:--|:--|--:|--:|--:|'
+            awk '
+              /^pkg:/ { pkg=$2; next }
+              /^Benchmark/ {
+                name=$1
+                sub(/-[0-9]+$/, "", name)
+                printf "| `%s` | `%s` | %s | %s | %s |\n", pkg, name, $(NF-5), $(NF-3), $(NF-1)
+              }
+            ' bench.txt
+            echo
+            echo '</details>'
+          } > bench.md
+          cat bench.md
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --draft --generate-notes --verify-tag
+
+      - name: Append benchmark results to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            gh release view "$GITHUB_REF_NAME" --json body -q .body
+            echo
+            cat bench.md
+          } > release-body.md
+          gh release edit "$GITHUB_REF_NAME" --notes-file release-body.md
 
   # The CLI is published as static binaries for every target the library
   # supports. It runs after the release exists, and only when every test job

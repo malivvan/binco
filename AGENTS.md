@@ -601,7 +601,7 @@ README does not exist, so it cannot drift.
 | `Lint` | `make lint` and `make cli-lint`: `golangci-lint` over the library and the CLI |
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
 | `Test CLI (cmd)` | `make cli-build cli-vet cli-test cli-race` for the nested `cmd` module |
-| `Publish release` | on a `v*` tag: creates the GitHub release |
+| `Publish release` | on a `v*` tag: runs `go test -bench`, appends a styled benchmark table to the release notes, and creates the draft release |
 | `Publish binco CLI` | on a `v*` tag: builds every target in `cmd/targets.txt`, writes `checksums.txt`, uploads the archives and publishes the draft release |
 | `CLI portability` | `make cli-portable`: builds exactly the `cmd/targets.txt` matrix |
 
@@ -624,9 +624,10 @@ Release checklist:
 2. Bump the library `require` in `cmd/go.mod` to the new version.
 3. `gofmt -l .`, `go vet ./...`, `go test ./...`, `go test -race ./...`,
    `GOARCH=386 go test ./...`, and `make cli-vet cli-test cli-race cli-lint`.
-4. Tag `vX.Y.Z` and push the tag. CI creates a draft release, builds every
-   target in `cmd/targets.txt`, writes and uploads `checksums.txt`, uploads the
-   archives, and only then publishes the draft.
+4. Tag `vX.Y.Z` and push the tag. CI runs the benchmarks, adds the styled
+   results to the draft release body, builds every target in `cmd/targets.txt`,
+   writes and uploads `checksums.txt`, uploads the archives, and only then
+   publishes the draft.
 5. Verify the published release is no longer a draft, that it contains every
    archive, and that `sha256sum -c checksums.txt` succeeds.
 

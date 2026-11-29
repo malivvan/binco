@@ -7,6 +7,11 @@ from it.
 
 ## Unreleased
 
+### Added
+
+- The release workflow runs `go test -bench` before creating the draft release
+  and appends a styled, collapsible benchmark table to the release body.
+
 ### Changed
 
 - The `internal` helper subpackages (`le`, `lew`, `fixedwidth`, `streamio`,
