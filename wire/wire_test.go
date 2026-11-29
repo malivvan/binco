@@ -15,7 +15,6 @@ import (
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	sstropts "github.com/malivvan/binco/wire/config/string"
 	snative "github.com/malivvan/binco/wire/direct"
 	wpointer "github.com/malivvan/binco/wire/pointer"
 	wscalar "github.com/malivvan/binco/wire/scalar"
@@ -262,7 +261,7 @@ func TestReaderErrors(t *testing.T) {
 		t.Fatalf("Unmarshal of a truncated string returned %v", err)
 	}
 
-	if _, _, err := wvalues.NewStringSerializer(sstropts.WithLenSerializer(wireStringLenSerializer{})).Unmarshal(
+	if _, _, err := wvalues.NewStringSerializer(wvalues.WithStringLenSerializer(wireStringLenSerializer{})).Unmarshal(
 		wire.NewReader(bytes.NewReader([]byte{0}))); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}

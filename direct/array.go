@@ -18,7 +18,6 @@ import (
 	unsafe_mod "unsafe"
 
 	"github.com/malivvan/binco"
-	arropts "github.com/malivvan/binco/config/array"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
@@ -33,16 +32,16 @@ import (
 // A WithElemValidator option is honoured; a WithLenSerializer option replaces
 // the length codec.
 func NewArraySerializer[T, V any](elemSerializer binco.Serializer[V],
-	opts ...arropts.SetOption[V],
+	opts ...values.ArraySetOption[V],
 ) binco.Serializer[T] {
-	o := arropts.Options[V]{}
-	arropts.Apply(opts, &o)
+	o := values.ArrayOptions[V]{}
+	values.ApplyArrayOptions(opts, &o)
 
 	return newArrayView[T, V](elemSerializer, o)
 }
 
 func newArrayView[T, V any](elemSerializer binco.Serializer[V],
-	o arropts.Options[V],
+	o values.ArrayOptions[V],
 ) arrayView[T, V] {
 	length := validateArrayType[T, V]()
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
@@ -54,7 +53,7 @@ func newArrayView[T, V any](elemSerializer binco.Serializer[V],
 		elemSerializer: elemSerializer,
 		lenSerializer:  lenSerializer,
 		lenVl:          lengthLimit(length),
-		elemVl:         o.ElemVl,
+		elemVl:         o.ElemValidator,
 	}
 }
 

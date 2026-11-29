@@ -10,10 +10,6 @@ import (
 	"github.com/malivvan/binco"
 	bvarint "github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	bslopts "github.com/malivvan/binco/wire/config/bytes"
-	mapopts "github.com/malivvan/binco/wire/config/map"
-	slopts "github.com/malivvan/binco/wire/config/slice"
-	stropts "github.com/malivvan/binco/wire/config/string"
 	"github.com/malivvan/binco/wire/scalar"
 	wvalues "github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
@@ -54,8 +50,8 @@ func (w *oneByteWriter) WriteString(s string) (int, error) { return w.Write([]by
 // wire string and byte slice codecs.
 func TestBlobDecoderErrors(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checkedText := wvalues.NewStringSerializer(stropts.WithLenValidator(never))
-	checkedBlob := wvalues.NewByteSliceSerializer(bslopts.WithLenValidator(never))
+	checkedText := wvalues.NewStringSerializer(wvalues.WithStringLenValidator(never))
+	checkedBlob := wvalues.NewByteSliceSerializer(wvalues.WithBytesLenValidator(never))
 
 	// An empty wire fails at the length.
 	for _, tc := range []struct {
@@ -94,13 +90,13 @@ func TestBlobDecoderErrors(t *testing.T) {
 	}
 
 	// A signed length codec lets a negative length through to the codec.
-	negativeText := wvalues.NewStringSerializer(stropts.WithLenSerializer(wvarint.Int),
-		stropts.WithLenValidator(never))
+	negativeText := wvalues.NewStringSerializer(wvalues.WithStringLenSerializer(wvarint.Int),
+		wvalues.WithStringLenValidator(never))
 	if _, _, err := negativeText.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("text with a negative length = %v, want ErrNegativeLength", err)
 	}
-	negativeBlob := wvalues.NewByteSliceSerializer(bslopts.WithLenSerializer(wvarint.Int),
-		bslopts.WithLenValidator(never))
+	negativeBlob := wvalues.NewByteSliceSerializer(wvalues.WithBytesLenSerializer(wvarint.Int),
+		wvalues.WithBytesLenValidator(never))
 	if _, _, err := negativeBlob.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("blob with a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -182,13 +178,13 @@ func TestPointerCodecPropagatesBaseErrors(t *testing.T) {
 	boom := errors.New("boom")
 	value := 1
 
-	// failingCodec fails to write the pointed-to values.
+	// failingCodec fails to write the pointed-to wvalues.
 	marshalling := wvalues.NewPtrSerializer(failingCodec{err: boom})
 	if _, err := marshalling.Marshal(&value, &bytes.Buffer{}); !errors.Is(err, boom) {
 		t.Fatalf("Marshal = %v, want %v", err, boom)
 	}
 
-	// failingElemSerializer fails to read and to skip the pointed-to values.
+	// failingElemSerializer fails to read and to skip the pointed-to wvalues.
 	reading := wvalues.NewPtrSerializer(failingElemSerializer{err: boom})
 	if _, _, err := reading.Unmarshal(reader(byte(binco.PointerNotNil))); !errors.Is(err, boom) {
 		t.Fatalf("Unmarshal = %v, want %v", err, boom)
@@ -257,14 +253,14 @@ func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
 func TestMapLengthAndValueErrors(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
 	checked := wvalues.NewMapSerializer(wvarint.Int, wvarint.Int,
-		mapopts.WithLenValidator[int, int](never))
+		wvalues.WithMapLenValidator[int, int](never))
 	if _, _, err := checked.Unmarshal(reader()); !errors.Is(err, io.EOF) {
 		t.Fatalf("Unmarshal of an empty wire = %v, want io.EOF", err)
 	}
 
 	negative := wvalues.NewMapSerializer(wvarint.Int, wvarint.Int,
-		mapopts.WithLenSerializer[int, int](wvarint.Int),
-		mapopts.WithLenValidator[int, int](never))
+		wvalues.WithMapLenSerializer[int, int](wvarint.Int),
+		wvalues.WithMapLenValidator[int, int](never))
 	if _, _, err := negative.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -352,7 +348,7 @@ func TestSliceWireBranches(t *testing.T) {
 	}
 
 	// A signed length codec reaches the negative-length checks.
-	negative := wvalues.NewSliceSerializer(wvarint.Int, slopts.WithLenSerializer[int](wvarint.Int))
+	negative := wvalues.NewSliceSerializer(wvarint.Int, wvalues.WithSliceLenSerializer[int](wvarint.Int))
 	if _, _, err := negative.Unmarshal(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -473,12 +469,12 @@ func TestSortedMapWriteErrors(t *testing.T) {
 
 	// A failing length codec is reported by the first write.
 	badLen := wvalues.NewSortedMapSerializer(wvarint.Int, wvalues.String,
-		mapopts.WithLenSerializer[int, string](failingLenWire{err: boom}))
+		wvalues.WithMapLenSerializer[int, string](failingLenWire{err: boom}))
 	if _, err := badLen.Marshal(value, &bytes.Buffer{}); !errors.Is(err, boom) {
 		t.Fatalf("failing length codec = %v, want %v", err, boom)
 	}
 
-	// The length byte is followed by the key, then the values.
+	// The length byte is followed by the key, then the wvalues.
 	sorted := wvalues.NewSortedMapSerializer(wvarint.Int, wvalues.String)
 	if _, err := sorted.Marshal(value, &failAfterWriter{limit: 1, err: boom}); !errors.Is(err, boom) {
 		t.Fatalf("failing key write = %v, want %v", err, boom)
@@ -491,7 +487,7 @@ func TestSortedMapWriteErrors(t *testing.T) {
 // TestMapSkipNegativeLength checks the skipper's negative-length rule.
 func TestMapSkipNegativeLength(t *testing.T) {
 	m := wvalues.NewMapSerializer(wvarint.Int, wvarint.Int,
-		mapopts.WithLenSerializer[int, int](wvarint.Int))
+		wvalues.WithMapLenSerializer[int, int](wvarint.Int))
 	if _, err := m.Skip(reader(1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Skip of a negative length = %v, want ErrNegativeLength", err)
 	}

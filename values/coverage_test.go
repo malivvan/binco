@@ -5,10 +5,6 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	bslopts "github.com/malivvan/binco/config/bytes"
-	mapopts "github.com/malivvan/binco/config/map"
-	slopts "github.com/malivvan/binco/config/slice"
-	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
@@ -18,8 +14,8 @@ import (
 // length-prefixed decoder has for input that ends before its length.
 func TestBlobDecodersReportATruncatedLength(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
-	checkedBlob := values.NewByteSliceSerializer(bslopts.WithLenValidator(never))
-	checkedText := values.NewStringSerializer(stropts.WithLenValidator(never))
+	checkedBlob := values.NewByteSliceSerializer(values.WithBytesLenValidator(never))
+	checkedText := values.NewStringSerializer(values.WithStringLenValidator(never))
 	tests := []struct {
 		name string
 		call func() error
@@ -125,14 +121,14 @@ func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
 func TestCheckedMapLengthErrors(t *testing.T) {
 	never := binco.ValidatorFn[int](func(int) error { return nil })
 	checked := values.NewMapSerializer(varint.Int, varint.Int,
-		mapopts.WithLenValidator[int, int](never))
+		values.WithMapLenValidator[int, int](never))
 	if _, _, err := checked.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("Unmarshal of an empty input = %v, want ErrTruncated", err)
 	}
 
 	negative := values.NewMapSerializer(varint.Int, varint.Int,
-		mapopts.WithLenSerializer[int, int](varint.Int),
-		mapopts.WithLenValidator[int, int](never))
+		values.WithMapLenSerializer[int, int](varint.Int),
+		values.WithMapLenValidator[int, int](never))
 	if _, _, err := negative.Unmarshal(binco.Encode(varint.Int, -1)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}
@@ -145,7 +141,7 @@ func TestSliceLengthErrors(t *testing.T) {
 		t.Fatalf("empty fixed-width slice = %v, want just the length", bs)
 	}
 
-	negative := values.NewSliceSerializer(varint.Int, slopts.WithLenSerializer[int](varint.Int))
+	negative := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](varint.Int))
 	if _, _, err := negative.Unmarshal([]byte{0x01}); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("Unmarshal of a negative length = %v, want ErrNegativeLength", err)
 	}

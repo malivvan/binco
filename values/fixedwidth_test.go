@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	slopts "github.com/malivvan/binco/config/slice"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
@@ -59,7 +58,7 @@ func TestFixedWidthPathStillValidates(t *testing.T) {
 		return nil
 	})
 	serializer := values.NewSliceSerializer(scalar.Int32,
-		slopts.WithElemValidator[int32](notNegative))
+		values.WithSliceElemValidator[int32](notNegative))
 	bs := binco.Encode(values.NewSliceSerializer(scalar.Int32), []int32{1, -1})
 	if _, _, err := serializer.Unmarshal(bs); err == nil {
 		t.Fatal("the element validator was not called")

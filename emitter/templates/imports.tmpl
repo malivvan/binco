@@ -10,11 +10,6 @@ import (
 		"github.com/malivvan/binco/wire/direct"
 		"github.com/malivvan/binco/wire/varint"
 		"github.com/malivvan/binco/wire/typeid"
-		arropts "github.com/malivvan/binco/wire/config/array"
-		bslopts "github.com/malivvan/binco/wire/config/bytes"
-		mapopts "github.com/malivvan/binco/wire/config/map"
-		slopts "github.com/malivvan/binco/wire/config/slice"
-		stropts "github.com/malivvan/binco/wire/config/string"
 	{{- else }}
 		"github.com/malivvan/binco"
 		"github.com/malivvan/binco/values"
@@ -22,11 +17,6 @@ import (
 		"github.com/malivvan/binco/direct"
 		"github.com/malivvan/binco/varint"
 		"github.com/malivvan/binco/typeid"
-		arropts "github.com/malivvan/binco/config/array"
-		bslopts "github.com/malivvan/binco/config/bytes"
-		mapopts "github.com/malivvan/binco/config/map"
-		slopts "github.com/malivvan/binco/config/slice"
-		stropts "github.com/malivvan/binco/config/string"
 	{{- end }}
 	{{- if .Imports }}
 		{{- range $i, $imp := .Imports }}

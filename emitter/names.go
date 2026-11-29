@@ -96,28 +96,28 @@ func (f SerializerFns) MapOpts(anonType spec.AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "mapopts.WithLenSerializer[%v, %v](%v)", keyType, elemType,
+		fmt.Fprintf(&b, "values.WithMapLenSerializer[%v, %v](%v)", keyType, elemType,
 			anonType.LenSerializer)
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "mapopts.WithLenValidator[%v, %v](%v)", keyType, elemType,
+		fmt.Fprintf(&b, "values.WithMapLenValidator[%v, %v](%v)", keyType, elemType,
 			anonType.LenVl)
 	}
 	if anonType.KeyVl != "" && anonType.KeyVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "mapopts.WithKeyValidator[%v, %v](%v)", keyType, elemType,
+		fmt.Fprintf(&b, "values.WithMapKeyValidator[%v, %v](%v)", keyType, elemType,
 			anonType.KeyVl)
 	}
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "mapopts.WithValueValidator[%v, %v](%v)", keyType, elemType, anonType.ElemVl)
+		fmt.Fprintf(&b, "values.WithMapValueValidator[%v, %v](%v)", keyType, elemType, anonType.ElemVl)
 	}
 	return b.String(), nil
 }
@@ -133,19 +133,19 @@ func (f SerializerFns) SliceOpts(anonType spec.AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "slopts.WithLenSerializer[%v](%v)", elemType, anonType.LenSerializer)
+		fmt.Fprintf(&b, "values.WithSliceLenSerializer[%v](%v)", elemType, anonType.LenSerializer)
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "slopts.WithLenValidator[%v](%v)", elemType, anonType.LenVl)
+		fmt.Fprintf(&b, "values.WithSliceLenValidator[%v](%v)", elemType, anonType.LenVl)
 	}
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "slopts.WithElemValidator[%v](%v)", elemType, anonType.ElemVl)
+		fmt.Fprintf(&b, "values.WithSliceElemValidator[%v](%v)", elemType, anonType.ElemVl)
 	}
 	return b.String(), nil
 }
@@ -154,13 +154,13 @@ func (f SerializerFns) SliceOpts(anonType spec.AnonType) (string, error) {
 func (f SerializerFns) ByteSliceOpts(anonType spec.AnonType) (string, error) {
 	b := strings.Builder{}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "bslopts.WithLenSerializer(%v)", anonType.LenSerializer)
+		fmt.Fprintf(&b, "values.WithBytesLenSerializer(%v)", anonType.LenSerializer)
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "bslopts.WithLenValidator(%v)", anonType.LenVl)
+		fmt.Fprintf(&b, "values.WithBytesLenValidator(%v)", anonType.LenVl)
 	}
 	return b.String(), nil
 }
@@ -176,13 +176,13 @@ func (f SerializerFns) ArrayOpts(anonType spec.AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "arropts.WithLenSerializer[%v](%v)", elemType, anonType.LenSerializer)
+		fmt.Fprintf(&b, "values.WithArrayLenSerializer[%v](%v)", elemType, anonType.LenSerializer)
 	}
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "arropts.WithElemValidator[%v](%v)", elemType, anonType.ElemVl)
+		fmt.Fprintf(&b, "values.WithArrayElemValidator[%v](%v)", elemType, anonType.ElemVl)
 	}
 	return b.String(), nil
 }
@@ -191,13 +191,13 @@ func (f SerializerFns) ArrayOpts(anonType spec.AnonType) (string, error) {
 func (f SerializerFns) StringOpts(anonData spec.AnonType) (string, error) {
 	b := strings.Builder{}
 	if anonData.LenSerializer != "" && anonData.LenSerializer != "nil" {
-		fmt.Fprintf(&b, "stropts.WithLenSerializer(%v)", anonData.LenSerializer)
+		fmt.Fprintf(&b, "values.WithStringLenSerializer(%v)", anonData.LenSerializer)
 	}
 	if anonData.LenVl != "" && anonData.LenVl != "nil" {
 		if b.Len() > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "stropts.WithLenValidator(%v)", anonData.LenVl)
+		fmt.Fprintf(&b, "values.WithStringLenValidator(%v)", anonData.LenVl)
 	}
 	return b.String(), nil
 }

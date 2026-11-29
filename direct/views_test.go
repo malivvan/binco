@@ -9,9 +9,6 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	arropts "github.com/malivvan/binco/config/array"
-	bsopts "github.com/malivvan/binco/config/bytes"
-	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/values"
@@ -161,7 +158,7 @@ func TestArray(t *testing.T) {
 func TestValidArray(t *testing.T) {
 	wantErr := errors.New("elem")
 	serializer := direct.NewArraySerializer[[2]int, int](varint.Int,
-		arropts.WithElemValidator[int](binco.ValidatorFn[int](func(v int) error {
+		values.WithArrayElemValidator[int](binco.ValidatorFn[int](func(v int) error {
 			if v < 0 {
 				return wantErr
 			}
@@ -175,7 +172,7 @@ func TestValidArray(t *testing.T) {
 	}
 
 	rawSerializer := direct.NewArraySerializer[[2]int, int](varint.Int,
-		arropts.WithLenSerializer[int](scalar.Int))
+		values.WithArrayLenSerializer[int](scalar.Int))
 	bs := binco.Encode(rawSerializer, [2]int{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -254,7 +251,7 @@ func TestStringSerializers(t *testing.T) {
 		}
 	}
 
-	rawLen := direct.NewStringSerializer(stropts.WithLenSerializer(scalar.Int))
+	rawLen := direct.NewStringSerializer(values.WithStringLenSerializer(scalar.Int))
 	bs := binco.Encode(rawLen, "abc")
 	if len(bs) != 11 || bs[0] != 3 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -264,7 +261,7 @@ func TestStringSerializers(t *testing.T) {
 	}
 
 	wantErr := errors.New("too long")
-	valid := direct.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](
+	valid := direct.NewStringSerializer(values.WithStringLenValidator(binco.ValidatorFn[int](
 		func(n int) error {
 			if n > 2 {
 				return wantErr
@@ -284,7 +281,7 @@ func TestStringSerializers(t *testing.T) {
 	if _, err := direct.String.Skip([]byte{5, 'a'}); err != binco.ErrTruncated {
 		t.Fatalf("Skip of a truncated string returned %v", err)
 	}
-	neg := direct.NewStringSerializer(stropts.WithLenSerializer(negativeLenSerializer{}))
+	neg := direct.NewStringSerializer(values.WithStringLenSerializer(negativeLenSerializer{}))
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
@@ -308,14 +305,14 @@ func TestByteSliceSerializers(t *testing.T) {
 		}
 	}
 
-	rawLen := direct.NewByteSliceSerializer(bsopts.WithLenSerializer(scalar.Int))
+	rawLen := direct.NewByteSliceSerializer(values.WithBytesLenSerializer(scalar.Int))
 	bs := binco.Encode(rawLen, []byte{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
 
 	wantErr := errors.New("too long")
-	valid := direct.NewByteSliceSerializer(bsopts.WithLenValidator(binco.ValidatorFn[int](
+	valid := direct.NewByteSliceSerializer(values.WithBytesLenValidator(binco.ValidatorFn[int](
 		func(n int) error {
 			if n > 2 {
 				return wantErr
@@ -338,7 +335,7 @@ func TestByteSliceSerializers(t *testing.T) {
 	if _, err := direct.ByteSlice.Skip([]byte{3, 1}); err != binco.ErrTruncated {
 		t.Fatalf("Skip of a truncated slice returned %v", err)
 	}
-	neg := direct.NewByteSliceSerializer(bsopts.WithLenSerializer(negativeLenSerializer{}))
+	neg := direct.NewByteSliceSerializer(values.WithBytesLenSerializer(negativeLenSerializer{}))
 	if _, _, err := neg.Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
@@ -488,7 +485,7 @@ func TestValidStringErrors(t *testing.T) {
 	}
 
 	if _, _, err = direct.NewStringSerializer(
-		stropts.WithLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+		values.WithStringLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
 }
@@ -504,7 +501,7 @@ func TestValidByteSliceErrors(t *testing.T) {
 		t.Fatalf("Unmarshal of a truncated slice returned %v", err)
 	}
 	if _, _, err = direct.NewByteSliceSerializer(
-		bsopts.WithLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
+		values.WithBytesLenSerializer(negativeLenSerializer{})).Unmarshal([]byte{0}); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
 }
@@ -550,7 +547,7 @@ func TestMoreScalarErrors(t *testing.T) {
 
 func TestArrayWithLengthSerializer(t *testing.T) {
 
-	serializer := direct.NewArraySerializer[[2]int, int](varint.Int, arropts.WithLenSerializer[int](scalar.Int))
+	serializer := direct.NewArraySerializer[[2]int, int](varint.Int, values.WithArrayLenSerializer[int](scalar.Int))
 	bs := binco.Encode(serializer, [2]int{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)

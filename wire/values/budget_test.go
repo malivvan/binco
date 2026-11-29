@@ -7,10 +7,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	bslopts "github.com/malivvan/binco/wire/config/bytes"
-	mapopts "github.com/malivvan/binco/wire/config/map"
-	slopts "github.com/malivvan/binco/wire/config/slice"
-	stropts "github.com/malivvan/binco/wire/config/string"
 	wscalar "github.com/malivvan/binco/wire/scalar"
 	"github.com/malivvan/binco/wire/values"
 )
@@ -41,7 +37,7 @@ func TestWireBudgetBlobs(t *testing.T) {
 		serializer wire.Serializer[string]
 	}{
 		{"plain", values.String},
-		{"checked", values.NewStringSerializer(stropts.WithLenValidator(valid))},
+		{"checked", values.NewStringSerializer(values.WithStringLenValidator(valid))},
 	} {
 		var buf bytes.Buffer
 		if _, err := wire.Encode(tc.serializer, &buf, "hello"); err != nil {
@@ -79,9 +75,9 @@ func TestWireBudgetMapsAndSlices(t *testing.T) {
 	}{
 		{"plain", values.NewMapSerializer(values.String, values.String)},
 		{"checked", values.NewMapSerializer(values.String, values.String,
-			mapopts.WithLenValidator[string, string](valid),
-			mapopts.WithKeyValidator[string, string](validStr),
-			mapopts.WithValueValidator[string, string](validStr))},
+			values.WithMapLenValidator[string, string](valid),
+			values.WithMapKeyValidator[string, string](validStr),
+			values.WithMapValueValidator[string, string](validStr))},
 		{"sorted", values.NewSortedMapSerializer(values.String, values.String)},
 	}
 	m := map[string]string{"a": "one", "b": "two"}
@@ -100,7 +96,7 @@ func TestWireBudgetMapsAndSlices(t *testing.T) {
 			t.Fatalf("%s over budget = %v", tc.name, err)
 		}
 	}
-	checked := values.NewSliceSerializer(values.String, slopts.WithElemValidator[string](validStr))
+	checked := values.NewSliceSerializer(values.String, values.WithSliceElemValidator[string](validStr))
 	var buf bytes.Buffer
 	if _, err := wire.Encode(checked, &buf, []string{"a", "b"}); err != nil {
 		t.Fatal(err)
@@ -126,7 +122,7 @@ func TestWireBudgetMapsAndSlices(t *testing.T) {
 
 func TestWireBudgetCheckedBlob(t *testing.T) {
 	valid := binco.ValidatorFn[int](func(int) error { return nil })
-	blob := values.NewByteSliceSerializer(bslopts.WithLenValidator(valid))
+	blob := values.NewByteSliceSerializer(values.WithBytesLenValidator(valid))
 	var buf bytes.Buffer
 	if _, err := wire.Encode(blob, &buf, []byte("hello")); err != nil {
 		t.Fatal(err)
@@ -186,7 +182,7 @@ func TestWireBudgetZeroAndErrorBranches(t *testing.T) {
 	if _, err := wire.SkipBudget(errList, wire.NewReader(bytes.NewReader(ebuf.Bytes())), binco.NewBudget(0, 1)); err == nil {
 		t.Fatal("skip element error not returned")
 	}
-	negList := values.NewSliceSerializer(values.String, slopts.WithLenSerializer[string](negWireCodec{}))
+	negList := values.NewSliceSerializer(values.String, values.WithSliceLenSerializer[string](negWireCodec{}))
 	if _, _, err := wire.UnmarshalBudget(negList, wire.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative slice = %v", err)
 	}
@@ -204,7 +200,7 @@ func TestWireBudgetZeroAndErrorBranches(t *testing.T) {
 	if _, err := wire.SkipBudget(noProgress, wire.NewReader(bytes.NewReader(mbuf.Bytes())), binco.NewBudget(0, 1)); err != nil {
 		t.Fatalf("zero map skip: %v", err)
 	}
-	negMap := values.NewMapSerializer(values.String, values.String, mapopts.WithLenSerializer[string, string](negWireCodec{}))
+	negMap := values.NewMapSerializer(values.String, values.String, values.WithMapLenSerializer[string, string](negWireCodec{}))
 	if _, _, err := wire.UnmarshalBudget(negMap, wire.NewReader(bytes.NewReader([]byte{0})), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrNegativeLength) {
 		t.Fatalf("negative map = %v", err)
 	}

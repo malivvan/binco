@@ -10,10 +10,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	bslopts "github.com/malivvan/binco/wire/config/bytes"
-	mapopts "github.com/malivvan/binco/wire/config/map"
-	slopts "github.com/malivvan/binco/wire/config/slice"
-	stropts "github.com/malivvan/binco/wire/config/string"
 	"github.com/malivvan/binco/wire/values"
 	"github.com/malivvan/binco/wire/varint"
 )
@@ -23,10 +19,10 @@ import (
 const maxFuzzLength = 1 << 12
 
 var (
-	fuzzString    wire.Serializer[string]      = values.NewStringSerializer(stropts.WithLenValidator(lengthLimit()))
-	fuzzByteSlice wire.Serializer[[]byte]      = values.NewByteSliceSerializer(bslopts.WithLenValidator(lengthLimit()))
-	fuzzSlice     wire.Serializer[[]int]       = values.NewSliceSerializer(varint.Int, slopts.WithLenValidator[int](lengthLimit()))
-	fuzzMap       wire.Serializer[map[int]int] = values.NewMapSerializer(varint.Int, varint.Int, mapopts.WithLenValidator[int, int](lengthLimit()))
+	fuzzString    wire.Serializer[string]      = values.NewStringSerializer(values.WithStringLenValidator(lengthLimit()))
+	fuzzByteSlice wire.Serializer[[]byte]      = values.NewByteSliceSerializer(values.WithBytesLenValidator(lengthLimit()))
+	fuzzSlice     wire.Serializer[[]int]       = values.NewSliceSerializer(varint.Int, values.WithSliceLenValidator[int](lengthLimit()))
+	fuzzMap       wire.Serializer[map[int]int] = values.NewMapSerializer(varint.Int, varint.Int, values.WithMapLenValidator[int, int](lengthLimit()))
 )
 
 func lengthLimit() binco.Validator[int] {

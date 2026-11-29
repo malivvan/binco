@@ -7,7 +7,6 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/wire"
-	slopts "github.com/malivvan/binco/wire/config/slice"
 	"github.com/malivvan/binco/wire/varint"
 )
 
@@ -15,18 +14,18 @@ import (
 //
 // Length and element validators passed through opts are honoured; there is no
 // separate constructor to remember.
-func NewSliceSerializer[T any](elemSerializer wire.Serializer[T], opts ...slopts.SetOption[T]) wire.Serializer[[]T] {
-	o := slopts.Options[T]{}
-	slopts.Apply(opts, &o)
+func NewSliceSerializer[T any](elemSerializer wire.Serializer[T], opts ...SliceSetOption[T]) wire.Serializer[[]T] {
+	o := SliceOptions[T]{}
+	ApplySliceOptions(opts, &o)
 
 	s := newListCodec(elemSerializer, o)
-	if o.LenVl != nil || o.ElemVl != nil {
-		return checkedList[T]{listCodec: s, lenVl: o.LenVl, elemVl: o.ElemVl}
+	if o.LenValidator != nil || o.ElemValidator != nil {
+		return checkedList[T]{listCodec: s, lenVl: o.LenValidator, elemVl: o.ElemValidator}
 	}
 	return s
 }
 
-func newListCodec[T any](elemSerializer wire.Serializer[T], o slopts.Options[T]) (
+func newListCodec[T any](elemSerializer wire.Serializer[T], o SliceOptions[T]) (
 	s listCodec[T],
 ) {
 	var lenSerializer wire.Serializer[int] = varint.PositiveInt

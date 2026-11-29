@@ -4,8 +4,6 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/wire"
-	bslopts "github.com/malivvan/binco/wire/config/bytes"
-	stropts "github.com/malivvan/binco/wire/config/string"
 	"github.com/malivvan/binco/wire/varint"
 )
 
@@ -16,18 +14,18 @@ var String = NewStringSerializer()
 //
 // A WithLenValidator option is honoured, so a length can be bounded before it
 // is used.
-func NewStringSerializer(opts ...stropts.SetOption) wire.Serializer[string] {
-	o := stropts.Options{}
-	stropts.Apply(opts, &o)
+func NewStringSerializer(opts ...StringSetOption) wire.Serializer[string] {
+	o := StringOptions{}
+	ApplyStringOptions(opts, &o)
 
 	s := newTextCodec(o)
-	if o.LenVl != nil {
-		return checkedText{s, o.LenVl}
+	if o.LenValidator != nil {
+		return checkedText{s, o.LenValidator}
 	}
 	return s
 }
 
-func newTextCodec(o stropts.Options) textCodec {
+func newTextCodec(o StringOptions) textCodec {
 	var lenSerializer wire.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
@@ -134,18 +132,18 @@ func SkipString(r wire.Reader, lenSerializer wire.Serializer[int]) (n int, err e
 var ByteSlice = NewByteSliceSerializer()
 
 // NewByteSliceSerializer returns a byte slice serializer whose length codec can be replaced.
-func NewByteSliceSerializer(opts ...bslopts.SetOption) wire.Serializer[[]byte] {
-	o := bslopts.Options{}
-	bslopts.Apply(opts, &o)
+func NewByteSliceSerializer(opts ...BytesSetOption) wire.Serializer[[]byte] {
+	o := BytesOptions{}
+	ApplyBytesOptions(opts, &o)
 
 	s := newBlobCodec(o)
-	if o.LenVl != nil {
-		return checkedBlob{s, o.LenVl}
+	if o.LenValidator != nil {
+		return checkedBlob{s, o.LenValidator}
 	}
 	return s
 }
 
-func newBlobCodec(o bslopts.Options) blobCodec {
+func newBlobCodec(o BytesOptions) blobCodec {
 	var lenSerializer wire.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer

@@ -206,25 +206,25 @@ func TestSerializerFnsOpts(t *testing.T) {
 	}{
 		{"string empty", must(f.StringOpts(spec.AnonType{})), ""},
 		{"string len serializer", must(f.StringOpts(spec.AnonType{LenSerializer: "scalar.Int"})),
-			"stropts.WithLenSerializer(scalar.Int)"},
+			"values.WithStringLenSerializer(scalar.Int)"},
 		{"string all", must(f.StringOpts(spec.AnonType{LenSerializer: "scalar.Int", LenVl: "vl"})),
-			"stropts.WithLenSerializer(scalar.Int), stropts.WithLenValidator(vl)"},
+			"values.WithStringLenSerializer(scalar.Int), values.WithStringLenValidator(vl)"},
 		{"string nil", must(f.StringOpts(spec.AnonType{LenSerializer: "nil", LenVl: "nil"})), ""},
 		{"byte slice all", must(f.ByteSliceOpts(spec.AnonType{LenSerializer: "scalar.Int", LenVl: "vl"})),
-			"bslopts.WithLenSerializer(scalar.Int), bslopts.WithLenValidator(vl)"},
+			"values.WithBytesLenSerializer(scalar.Int), values.WithBytesLenValidator(vl)"},
 		{"array all",
 			must(f.ArrayOpts(spec.AnonType{ElemType: "int", LenSerializer: "scalar.Int", ElemVl: "ev"})),
-			"arropts.WithLenSerializer[int](scalar.Int), arropts.WithElemValidator[int](ev)"},
+			"values.WithArrayLenSerializer[int](scalar.Int), values.WithArrayElemValidator[int](ev)"},
 		{"slice all", must(f.SliceOpts(spec.AnonType{ElemType: "int", LenSerializer: "scalar.Int",
 			LenVl: "lv", ElemVl: "ev"})),
-			"slopts.WithLenSerializer[int](scalar.Int), slopts.WithLenValidator[int](lv), " +
-				"slopts.WithElemValidator[int](ev)"},
+			"values.WithSliceLenSerializer[int](scalar.Int), values.WithSliceLenValidator[int](lv), " +
+				"values.WithSliceElemValidator[int](ev)"},
 		{"map all", must(f.MapOpts(spec.AnonType{KeyType: "int", ElemType: "string",
 			LenSerializer: "scalar.Int", LenVl: "lv", KeyVl: "kv", ElemVl: "ev"})),
-			"mapopts.WithLenSerializer[int, string](scalar.Int), " +
-				"mapopts.WithLenValidator[int, string](lv), " +
-				"mapopts.WithKeyValidator[int, string](kv), " +
-				"mapopts.WithValueValidator[int, string](ev)"},
+			"values.WithMapLenSerializer[int, string](scalar.Int), " +
+				"values.WithMapLenValidator[int, string](lv), " +
+				"values.WithMapKeyValidator[int, string](kv), " +
+				"values.WithMapValueValidator[int, string](ev)"},
 	}
 	for _, tc := range tests {
 		if tc.got != tc.want {

@@ -639,7 +639,7 @@ after a validator accepted it.
 
 ```go
 boundedText := values.NewStringSerializer(
-	stropts.WithLenValidator(binco.ValidatorFn[int](func(n int) error {
+	values.WithStringLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<16 {
 			return errors.New("string too long")
 		}
@@ -648,7 +648,7 @@ boundedText := values.NewStringSerializer(
 )
 
 boundedBlob := values.NewByteSliceSerializer(
-	bslopts.WithLenValidator(binco.ValidatorFn[int](func(n int) error {
+	values.WithBytesLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<20 {
 			return errors.New("blob too large")
 		}
@@ -921,7 +921,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	slopts "github.com/malivvan/binco/config/slice"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/varint"
 )
@@ -932,7 +931,7 @@ func main() {
 
 		serializer = values.NewSliceSerializer(varint.Int)
 
-		rawLenSerializer = values.NewSliceSerializer(varint.Int, slopts.WithLenSerializer[int](scalar.Int))
+		rawLenSerializer = values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](scalar.Int))
 	)
 
 	bs := binco.Encode(serializer, value)
@@ -1054,7 +1053,7 @@ empty:    len=0, nil=false
 fixed-size record matters:
 
 ```go
-seekable := values.NewSliceSerializer(varint.Int, slopts.WithLenSerializer[int](scalar.Int))
+seekable := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](scalar.Int))
 ```
 
 **Canonical maps.** Use the sorted map codec when the bytes must be reproducible
@@ -3070,7 +3069,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	stropts "github.com/malivvan/binco/config/string"
 )
 
 const maxLen = 10
@@ -3088,7 +3086,7 @@ func (l lengthLimit) Validate(n int) error {
 
 func main() {
 
-	serializer := values.NewStringSerializer(stropts.WithLenValidator(lengthLimit{max: maxLen}))
+	serializer := values.NewStringSerializer(values.WithStringLenValidator(lengthLimit{max: maxLen}))
 
 	for _, value := range []string{"hello", strings.Repeat("a", maxLen+1)} {
 		bs := binco.Encode(serializer, value)
@@ -3141,7 +3139,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	slopts "github.com/malivvan/binco/config/slice"
 )
 
 var (
@@ -3168,8 +3165,8 @@ func main() {
 
 	serializer := values.NewSliceSerializer(
 		values.String,
-		slopts.WithLenValidator[string](lenVl),
-		slopts.WithElemValidator[string](elemVl),
+		values.WithSliceLenValidator[string](lenVl),
+		values.WithSliceElemValidator[string](elemVl),
 	)
 
 	values := [][]string{
@@ -3226,7 +3223,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	mapopts "github.com/malivvan/binco/config/map"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -3263,9 +3259,9 @@ func main() {
 	serializer := values.NewMapSerializer(
 		varint.Int,
 		values.String,
-		mapopts.WithLenValidator[int, string](lenVl),
-		mapopts.WithKeyValidator[int, string](keyVl),
-		mapopts.WithValueValidator[int, string](valueVl),
+		values.WithMapLenValidator[int, string](lenVl),
+		values.WithMapKeyValidator[int, string](keyVl),
+		values.WithMapValueValidator[int, string](valueVl),
 	)
 
 	values := []map[int]string{
@@ -4684,12 +4680,11 @@ package pkg
 import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/values"
-	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/scalar"
 )
 
 var (
-	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](ValidateLength)))
+	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(values.WithStringLenValidator(binco.ValidatorFn[int](ValidateLength)))
 )
 
 // CustomFooSchemaFingerprint identifies the wire layout of Foo: a hash
@@ -5358,13 +5353,13 @@ values.Bool
 values.String
 values.ByteSlice
 
-values.NewStringSerializer(opts ...stropts.SetOption)         // string
-values.NewByteSliceSerializer(opts ...bslopts.SetOption)      // []byte
+values.NewStringSerializer(opts ...values.StringSetOption)         // string
+values.NewByteSliceSerializer(opts ...values.BytesSetOption)      // []byte
 values.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
 
-values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...slopts.SetOption[T])
+values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...values.SliceSetOption[T])
 values.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
-	valueSerializer binco.Serializer[V], opts ...mapopts.SetOption[T, V])
+	valueSerializer binco.Serializer[V], opts ...values.MapSetOption[T, V])
 ```
 
 Every constructor honours the validators it is given, so there is one way to
@@ -5399,9 +5394,9 @@ direct.Float32, direct.Float64
 direct.Complex64, direct.Complex128
 direct.TimeUnix ... direct.TimeUnixNanoUTC
 
-direct.NewStringSerializer(opts ...stropts.SetOption)
-direct.NewByteSliceSerializer(opts ...bslopts.SetOption)
-direct.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V], opts ...arropts.SetOption[V])
+direct.NewStringSerializer(opts ...values.StringSetOption)
+direct.NewByteSliceSerializer(opts ...values.BytesSetOption)
+direct.NewArraySerializer[T, V any](elemSerializer binco.Serializer[V], opts ...values.ArraySetOption[V])
 ```
 
 Rules:
@@ -5486,7 +5481,7 @@ own helpers can build option slices.
 
 ```go
 bounded := values.NewStringSerializer(
-	stropts.WithLenValidator(binco.ValidatorFn[int](func(n int) error {
+	values.WithStringLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 64 {
 			return errors.New("string too long")
 		}
@@ -5494,7 +5489,7 @@ bounded := values.NewStringSerializer(
 	})),
 )
 
-fixedLengths := values.NewSliceSerializer(varint.Int, slopts.WithLenSerializer[int](scalar.Int))
+fixedLengths := values.NewSliceSerializer(varint.Int, values.WithSliceLenSerializer[int](scalar.Int))
 ```
 
 The wire tree has the same options under `binco/wire/config/*`. In both
@@ -5593,9 +5588,9 @@ values.NewPtrSerializer(values.String)
 direct.NewArraySerializer[[3]int, int](varint.Int)
 
 // Validation
-values.NewStringSerializer(stropts.WithLenValidator(vl))
-values.NewSliceSerializer(elem, slopts.WithLenValidator[int](vl), slopts.WithElemValidator[int](evl))
-values.NewMapSerializer(k, v, mapopts.WithLenValidator[K, V](vl), mapopts.WithKeyValidator[K, V](kvl))
+values.NewStringSerializer(values.WithStringLenValidator(vl))
+values.NewSliceSerializer(elem, values.WithSliceLenValidator[int](vl), values.WithSliceElemValidator[int](evl))
+values.NewMapSerializer(k, v, values.WithMapLenValidator[K, V](vl), values.WithMapKeyValidator[K, V](kvl))
 
 // Type identifiers
 typeid.NewSerializer(MyType, myCodec)

@@ -7,7 +7,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	arropts "github.com/malivvan/binco/wire/config/array"
 	"github.com/malivvan/binco/wire/values"
 	"github.com/malivvan/binco/wire/varint"
 )
@@ -19,15 +18,15 @@ import (
 // read or write out of bounds through unsafe. A WithElemValidator option is
 // honoured.
 func NewArraySerializer[T, V any](elemSerializer wire.Serializer[V],
-	opts ...arropts.SetOption[V],
+	opts ...values.ArraySetOption[V],
 ) wire.Serializer[T] {
-	o := arropts.Options[V]{}
-	arropts.Apply(opts, &o)
+	o := values.ArrayOptions[V]{}
+	values.ApplyArrayOptions(opts, &o)
 	return newArrayView[T, V](elemSerializer, o)
 }
 
 func newArrayView[T, V any](elemSerializer wire.Serializer[V],
-	o arropts.Options[V],
+	o values.ArrayOptions[V],
 ) arrayView[T, V] {
 	length := validateArrayType[T, V]()
 	var lenSerializer wire.Serializer[int] = varint.PositiveInt
@@ -39,7 +38,7 @@ func newArrayView[T, V any](elemSerializer wire.Serializer[V],
 		elemSerializer: elemSerializer,
 		lenSerializer:  lenSerializer,
 		lenVl:          lengthLimit(length),
-		elemVl:         o.ElemVl,
+		elemVl:         o.ElemValidator,
 	}
 }
 

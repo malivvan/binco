@@ -7,10 +7,6 @@ import (
 	"time"
 
 	"github.com/malivvan/binco"
-	bslopts "github.com/malivvan/binco/config/bytes"
-	mapopts "github.com/malivvan/binco/config/map"
-	slopts "github.com/malivvan/binco/config/slice"
-	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
@@ -109,20 +105,20 @@ func TestValidatorsAreHonoured(t *testing.T) {
 	})
 	long := binco.Encode(values.String, "abcd")
 
-	if _, _, err := values.NewStringSerializer(stropts.WithLenValidator(tooLong)).
+	if _, _, err := values.NewStringSerializer(values.WithStringLenValidator(tooLong)).
 		Unmarshal(long); err == nil {
 		t.Fatal("NewStringSerializer ignored its length validator")
 	}
 	if _, _, err := values.NewByteSliceSerializer(
-		bslopts.WithLenValidator(tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
+		values.WithBytesLenValidator(tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewByteSliceSerializer ignored its length validator")
 	}
 	if _, _, err := values.NewSliceSerializer(varint.Int,
-		slopts.WithLenValidator[int](tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
+		values.WithSliceLenValidator[int](tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewSliceSerializer ignored its length validator")
 	}
 	if _, _, err := values.NewMapSerializer(varint.Int, varint.Int,
-		mapopts.WithLenValidator[int, int](tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
+		values.WithMapLenValidator[int, int](tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewMapSerializer ignored its length validator")
 	}
 }

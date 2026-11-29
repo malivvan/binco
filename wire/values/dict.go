@@ -6,7 +6,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	mapopts "github.com/malivvan/binco/wire/config/map"
 	"github.com/malivvan/binco/wire/varint"
 )
 
@@ -19,25 +18,25 @@ import (
 // assignment. The generator rejects map[any]T for that reason; a hand-written
 // union key codec has to make the same choice.
 func NewMapSerializer[T comparable, V any](keySerializer wire.Serializer[T],
-	valueSerializer wire.Serializer[V], opts ...mapopts.SetOption[T, V],
+	valueSerializer wire.Serializer[V], opts ...MapSetOption[T, V],
 ) wire.Serializer[map[T]V] {
-	o := mapopts.Options[T, V]{}
-	mapopts.Apply(opts, &o)
+	o := MapOptions[T, V]{}
+	ApplyMapOptions(opts, &o)
 	return newMapSerializer(newDictCodec(keySerializer, valueSerializer, o), o)
 }
 
 // newMapSerializer wraps the plain codec when any validator is set.
 func newMapSerializer[T comparable, V any](dict dictCodec[T, V],
-	o mapopts.Options[T, V],
+	o MapOptions[T, V],
 ) wire.Serializer[map[T]V] {
-	if o.LenVl == nil && o.KeyVl == nil && o.ValueVl == nil {
+	if o.LenValidator == nil && o.KeyValidator == nil && o.ValueValidator == nil {
 		return dict
 	}
 	return checkedDict[T, V]{
 		dictCodec: dict,
-		lenVl:     o.LenVl,
-		keyVl:     o.KeyVl,
-		valueVl:   o.ValueVl,
+		lenVl:     o.LenValidator,
+		keyVl:     o.KeyValidator,
+		valueVl:   o.ValueValidator,
 	}
 }
 
@@ -48,10 +47,10 @@ func newMapSerializer[T comparable, V any](dict dictCodec[T, V],
 // entries by their encoded key bytes before writing them; the wire format is
 // otherwise identical and decodes with any map codec.
 func NewSortedMapSerializer[T comparable, V any](keySerializer wire.Serializer[T],
-	valueSerializer wire.Serializer[V], opts ...mapopts.SetOption[T, V],
+	valueSerializer wire.Serializer[V], opts ...MapSetOption[T, V],
 ) wire.Serializer[map[T]V] {
-	o := mapopts.Options[T, V]{}
-	mapopts.Apply(opts, &o)
+	o := MapOptions[T, V]{}
+	ApplyMapOptions(opts, &o)
 
 	dict := newDictCodec(keySerializer, valueSerializer, o)
 	return sortedDictCodec[T, V]{
@@ -146,7 +145,7 @@ func (s sortedDictCodec[T, V]) Skip(r wire.Reader) (int, error) {
 }
 
 func newDictCodec[T comparable, V any](keySerializer wire.Serializer[T],
-	valueSerializer wire.Serializer[V], o mapopts.Options[T, V],
+	valueSerializer wire.Serializer[V], o MapOptions[T, V],
 ) dictCodec[T, V] {
 	var lenSerializer wire.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {

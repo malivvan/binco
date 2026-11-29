@@ -12,8 +12,6 @@ import (
 	"github.com/malivvan/binco/direct"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/wire"
-	sarropts "github.com/malivvan/binco/wire/config/array"
-	sstropts "github.com/malivvan/binco/wire/config/string"
 	snative "github.com/malivvan/binco/wire/direct"
 	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvalues "github.com/malivvan/binco/wire/values"
@@ -184,7 +182,7 @@ func TestStringSerializers(t *testing.T) {
 		}
 	}
 
-	rawLen := snative.NewStringSerializer(sstropts.WithLenSerializer(wscalar.Int))
+	rawLen := snative.NewStringSerializer(wvalues.WithStringLenSerializer(wscalar.Int))
 	bs := encodeWire(t, rawLen, "abc")
 	if len(bs) != 11 || bs[0] != 3 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -192,7 +190,7 @@ func TestStringSerializers(t *testing.T) {
 
 	wantErr := errors.New("too long")
 	valid := snative.NewStringSerializer(
-		sstropts.WithLenValidator(binco.ValidatorFn[int](func(n int) error {
+		wvalues.WithStringLenValidator(binco.ValidatorFn[int](func(n int) error {
 			if n > 2 {
 				return wantErr
 			}
@@ -283,7 +281,7 @@ func TestTimeAllUnits(t *testing.T) {
 func TestValidArray(t *testing.T) {
 	wantErr := errors.New("elem")
 	serializer := snative.NewArraySerializer[[2]int, int](wvarint.Int,
-		sarropts.WithElemValidator[int](binco.ValidatorFn[int](func(v int) error {
+		wvalues.WithArrayElemValidator[int](binco.ValidatorFn[int](func(v int) error {
 			if v < 0 {
 				return wantErr
 			}
@@ -299,7 +297,7 @@ func TestValidArray(t *testing.T) {
 	}
 
 	rawLen := snative.NewArraySerializer[[2]int, int](wvarint.Int,
-		sarropts.WithLenSerializer[int](wscalar.Int))
+		wvalues.WithArrayLenSerializer[int](wscalar.Int))
 	bs := encodeWire(t, rawLen, [2]int{1, 2})
 	if len(bs) != 10 || bs[0] != 2 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -386,7 +384,7 @@ func TestScalarErrors(t *testing.T) {
 		}},
 		{"negative length", binco.ErrNegativeLength, func() error {
 			_, _, err := snative.NewStringSerializer(
-				sstropts.WithLenSerializer(negativeLenSerializer{})).Unmarshal(bytesReader(0))
+				wvalues.WithStringLenSerializer(negativeLenSerializer{})).Unmarshal(bytesReader(0))
 			return err
 		}},
 	}
@@ -443,7 +441,7 @@ func TestValidStringErrors(t *testing.T) {
 	}
 
 	if _, _, err = snative.NewStringSerializer(
-		sstropts.WithLenSerializer(negativeLenSerializer{})).Unmarshal(reader(0)); err != binco.ErrNegativeLength {
+		wvalues.WithStringLenSerializer(negativeLenSerializer{})).Unmarshal(reader(0)); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
 }

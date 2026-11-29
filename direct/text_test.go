@@ -4,9 +4,8 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	bsopts "github.com/malivvan/binco/config/bytes"
-	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/direct"
+	"github.com/malivvan/binco/values"
 )
 
 func TestEmptyText(t *testing.T) {
@@ -20,11 +19,11 @@ func TestEmptyText(t *testing.T) {
 
 	// The validating codecs take the same path after the validator ran.
 	noop := binco.ValidatorFn[int](func(int) error { return nil })
-	validText := direct.NewStringSerializer(stropts.WithLenValidator(noop))
+	validText := direct.NewStringSerializer(values.WithStringLenValidator(noop))
 	if v, n, err := validText.Unmarshal([]byte{0}); err != nil || v != "" || n != 1 {
 		t.Fatalf("validated String.Unmarshal = (%q, %d, %v)", v, n, err)
 	}
-	validBlob := direct.NewByteSliceSerializer(bsopts.WithLenValidator(noop))
+	validBlob := direct.NewByteSliceSerializer(values.WithBytesLenValidator(noop))
 	if v, n, err := validBlob.Unmarshal([]byte{0}); err != nil || len(v) != 0 || n != 1 {
 		t.Fatalf("validated ByteSlice.Unmarshal = (%v, %d, %v)", v, n, err)
 	}
@@ -40,13 +39,13 @@ func TestTruncatedText(t *testing.T) {
 		{"byte slice data", func() error { _, _, err := direct.ByteSlice.Unmarshal([]byte{2, 1}); return err }},
 		{"validated string data", func() error {
 			noop := binco.ValidatorFn[int](func(int) error { return nil })
-			_, _, err := direct.NewStringSerializer(stropts.WithLenValidator(noop)).
+			_, _, err := direct.NewStringSerializer(values.WithStringLenValidator(noop)).
 				Unmarshal([]byte{3, 'a'})
 			return err
 		}},
 		{"validated byte slice data", func() error {
 			noop := binco.ValidatorFn[int](func(int) error { return nil })
-			_, _, err := direct.NewByteSliceSerializer(bsopts.WithLenValidator(noop)).
+			_, _, err := direct.NewByteSliceSerializer(values.WithBytesLenValidator(noop)).
 				Unmarshal([]byte{2, 1})
 			return err
 		}},

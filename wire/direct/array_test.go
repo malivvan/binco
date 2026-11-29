@@ -8,8 +8,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	sarropts "github.com/malivvan/binco/wire/config/array"
-	sstropts "github.com/malivvan/binco/wire/config/string"
+	wvalues "github.com/malivvan/binco/wire/values"
 	snative "github.com/malivvan/binco/wire/direct"
 	wscalar "github.com/malivvan/binco/wire/scalar"
 	wvarint "github.com/malivvan/binco/wire/varint"
@@ -17,7 +16,7 @@ import (
 
 func TestArrayEdgeCases(t *testing.T) {
 	// A custom length codec replaces the default positive varint.
-	rawLen := snative.NewArraySerializer[[2]int, int](wvarint.Int, sarropts.WithLenSerializer[int](wscalar.Int))
+	rawLen := snative.NewArraySerializer[[2]int, int](wvarint.Int, wvalues.WithArrayLenSerializer[int](wscalar.Int))
 	bs := encodeWire(t, rawLen, [2]int{1, 2})
 	if len(bs) != wscalar.Int.Size(0)+2 || bs[0] != 2 {
 		t.Fatalf("Marshal with a length codec = %v", bs)
@@ -64,7 +63,7 @@ func TestEmptyWireText(t *testing.T) {
 	}
 
 	noop := binco.ValidatorFn[int](func(int) error { return nil })
-	valid := snative.NewStringSerializer(sstropts.WithLenValidator(noop))
+	valid := snative.NewStringSerializer(wvalues.WithStringLenValidator(noop))
 	if v, n, err := valid.Unmarshal(wire.NewReader(bytes.NewReader([]byte{0}))); err != nil || v != "" || n != 1 {
 		t.Fatalf("validated String.Unmarshal = (%q, %d, %v)", v, n, err)
 	}

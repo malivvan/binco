@@ -11,10 +11,6 @@ import (
 	bord "github.com/malivvan/binco/values"
 	bvarint "github.com/malivvan/binco/varint"
 	"github.com/malivvan/binco/wire"
-	bslopts "github.com/malivvan/binco/wire/config/bytes"
-	mapopts "github.com/malivvan/binco/wire/config/map"
-	slopts "github.com/malivvan/binco/wire/config/slice"
-	stropts "github.com/malivvan/binco/wire/config/string"
 	wscalar "github.com/malivvan/binco/wire/scalar"
 	"github.com/malivvan/binco/wire/values"
 	wvarint "github.com/malivvan/binco/wire/varint"
@@ -123,7 +119,7 @@ func TestString(t *testing.T) {
 		t.Fatalf("Skip of a truncated string returned %v", err)
 	}
 
-	serializer := values.NewStringSerializer(stropts.WithLenSerializer(wscalar.Int))
+	serializer := values.NewStringSerializer(values.WithStringLenSerializer(wscalar.Int))
 	bs := encode(t, serializer, "abc")
 	if len(bs) != 11 || bs[0] != 3 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
@@ -133,7 +129,7 @@ func TestString(t *testing.T) {
 	}
 
 	wantErr := errors.New("too long")
-	valid := values.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](
+	valid := values.NewStringSerializer(values.WithStringLenValidator(binco.ValidatorFn[int](
 		func(n int) error {
 			if n > 2 {
 				return wantErr
@@ -173,7 +169,7 @@ func TestByteSlice(t *testing.T) {
 	}
 
 	wantErr := errors.New("too long")
-	valid := values.NewByteSliceSerializer(bslopts.WithLenValidator(binco.ValidatorFn[int](
+	valid := values.NewByteSliceSerializer(values.WithBytesLenValidator(binco.ValidatorFn[int](
 		func(n int) error {
 			if n > 2 {
 				return wantErr
@@ -257,13 +253,13 @@ func TestSlice(t *testing.T) {
 
 	lenErr, elemErr := errors.New("len"), errors.New("elem")
 	valid := values.NewSliceSerializer(wvarint.Int,
-		slopts.WithLenValidator[int](binco.ValidatorFn[int](func(n int) error {
+		values.WithSliceLenValidator[int](binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
 			}
 			return nil
 		})),
-		slopts.WithElemValidator[int](binco.ValidatorFn[int](func(v int) error {
+		values.WithSliceElemValidator[int](binco.ValidatorFn[int](func(v int) error {
 			if v < 0 {
 				return elemErr
 			}
@@ -276,7 +272,7 @@ func TestSlice(t *testing.T) {
 		t.Fatalf("element validator returned %v", err)
 	}
 
-	rawLen := values.NewSliceSerializer(wvarint.Int, slopts.WithLenSerializer[int](wscalar.Int))
+	rawLen := values.NewSliceSerializer(wvarint.Int, values.WithSliceLenSerializer[int](wscalar.Int))
 	if bs := encode(t, rawLen, []int{7}); len(bs) != 9 || bs[0] != 1 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
@@ -316,19 +312,19 @@ func TestMap(t *testing.T) {
 
 	lenErr := errors.New("len")
 	valid := values.NewMapSerializer(wvarint.Int, wvarint.Int,
-		mapopts.WithLenValidator[int, int](binco.ValidatorFn[int](func(n int) error {
+		values.WithMapLenValidator[int, int](binco.ValidatorFn[int](func(n int) error {
 			if n > 1 {
 				return lenErr
 			}
 			return nil
 		})),
-		mapopts.WithKeyValidator[int, int](binco.ValidatorFn[int](func(k int) error {
+		values.WithMapKeyValidator[int, int](binco.ValidatorFn[int](func(k int) error {
 			if k < 0 {
 				return keyErr
 			}
 			return nil
 		})),
-		mapopts.WithValueValidator[int, int](binco.ValidatorFn[int](func(v int) error {
+		values.WithMapValueValidator[int, int](binco.ValidatorFn[int](func(v int) error {
 			if v < 0 {
 				return valErr
 			}
@@ -346,7 +342,7 @@ func TestMap(t *testing.T) {
 		t.Fatalf("value validator returned %v", err)
 	}
 
-	rawLen := values.NewMapSerializer(wvarint.Int, wvarint.Int, mapopts.WithLenSerializer[int, int](wscalar.Int))
+	rawLen := values.NewMapSerializer(wvarint.Int, wvarint.Int, values.WithMapLenSerializer[int, int](wscalar.Int))
 	if bs := encode(t, rawLen, map[int]int{1: 2}); len(bs) < 9 || bs[0] != 1 {
 		t.Fatalf("Marshal with a scalar.Int length = %v", bs)
 	}
@@ -358,24 +354,24 @@ func TestNegativeLength(t *testing.T) {
 		fn   func() error
 	}{
 		{"string", func() error {
-			_, _, err := values.NewStringSerializer(stropts.WithLenSerializer(failingLenSerializer{})).Unmarshal(reader(0))
+			_, _, err := values.NewStringSerializer(values.WithStringLenSerializer(failingLenSerializer{})).Unmarshal(reader(0))
 			return err
 		}},
 		{"byte slice", func() error {
-			_, _, err := values.NewByteSliceSerializer(bslopts.WithLenSerializer(failingLenSerializer{})).Unmarshal(reader(0))
+			_, _, err := values.NewByteSliceSerializer(values.WithBytesLenSerializer(failingLenSerializer{})).Unmarshal(reader(0))
 			return err
 		}},
 		{"slice", func() error {
-			_, _, err := values.NewSliceSerializer(wvarint.Int, slopts.WithLenSerializer[int](failingLenSerializer{})).Unmarshal(reader(0))
+			_, _, err := values.NewSliceSerializer(wvarint.Int, values.WithSliceLenSerializer[int](failingLenSerializer{})).Unmarshal(reader(0))
 			return err
 		}},
 		{"map", func() error {
 			_, _, err := values.NewMapSerializer(wvarint.Int, wvarint.Int,
-				mapopts.WithLenSerializer[int, int](failingLenSerializer{})).Unmarshal(reader(0))
+				values.WithMapLenSerializer[int, int](failingLenSerializer{})).Unmarshal(reader(0))
 			return err
 		}},
 		{"skip string", func() error {
-			_, err := values.NewStringSerializer(stropts.WithLenSerializer(failingLenSerializer{})).Skip(reader(0))
+			_, err := values.NewStringSerializer(values.WithStringLenSerializer(failingLenSerializer{})).Skip(reader(0))
 			return err
 		}},
 	}

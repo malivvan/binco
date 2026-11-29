@@ -5,10 +5,6 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	bsopts "github.com/malivvan/binco/config/bytes"
-	mapopts "github.com/malivvan/binco/config/map"
-	slopts "github.com/malivvan/binco/config/slice"
-	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
@@ -27,13 +23,13 @@ func TestStringEdgeCases(t *testing.T) {
 	}
 
 	// The validating codec reports a rejected length and a short payload.
-	valid := values.NewStringSerializer(stropts.WithLenValidator(
+	valid := values.NewStringSerializer(values.WithStringLenValidator(
 		binco.ValidatorFn[int](func(int) error { return errTooLong })))
 	if _, _, err := valid.Unmarshal([]byte{3, 'a', 'b', 'c'}); !errors.Is(err, errTooLong) {
 		t.Fatalf("validated Unmarshal returned %v, want %v", err, errTooLong)
 	}
 
-	short := values.NewStringSerializer(stropts.WithLenValidator(
+	short := values.NewStringSerializer(values.WithStringLenValidator(
 		binco.ValidatorFn[int](func(int) error { return nil })))
 	if _, _, err := short.Unmarshal([]byte{3, 'a'}); err != binco.ErrTruncated {
 		t.Fatalf("validated Unmarshal of a short payload returned %v", err)
@@ -45,13 +41,13 @@ func TestByteSliceEdgeCases(t *testing.T) {
 		t.Fatalf("SkipByteSlice returned %v, want ErrTruncated", err)
 	}
 
-	valid := values.NewByteSliceSerializer(bsopts.WithLenValidator(
+	valid := values.NewByteSliceSerializer(values.WithBytesLenValidator(
 		binco.ValidatorFn[int](func(int) error { return errTooLong })))
 	if _, _, err := valid.Unmarshal([]byte{3, 1, 2, 3}); !errors.Is(err, errTooLong) {
 		t.Fatalf("validated Unmarshal returned %v, want %v", err, errTooLong)
 	}
 
-	short := values.NewByteSliceSerializer(bsopts.WithLenValidator(
+	short := values.NewByteSliceSerializer(values.WithBytesLenValidator(
 		binco.ValidatorFn[int](func(int) error { return nil })))
 	if _, _, err := short.Unmarshal([]byte{3, 1}); err != binco.ErrTruncated {
 		t.Fatalf("validated Unmarshal of a short payload returned %v", err)
@@ -69,13 +65,13 @@ func TestValidContainersRejectBadData(t *testing.T) {
 	reject := binco.ValidatorFn[int](func(int) error { return errTooLong })
 
 	validSlice := values.NewSliceSerializer(varint.Int,
-		slopts.WithElemValidator[int](reject))
+		values.WithSliceElemValidator[int](reject))
 	if _, _, err := validSlice.Unmarshal([]byte{2, 2, 4}); !errors.Is(err, errTooLong) {
 		t.Fatalf("element validator returned %v, want %v", err, errTooLong)
 	}
 
 	validMap := values.NewMapSerializer(varint.Int, varint.Int,
-		mapopts.WithKeyValidator[int, int](reject))
+		values.WithMapKeyValidator[int, int](reject))
 	if _, _, err := validMap.Unmarshal([]byte{1, 2, 4}); !errors.Is(err, errTooLong) {
 		t.Fatalf("key validator returned %v, want %v", err, errTooLong)
 	}

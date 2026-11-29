@@ -7,10 +7,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/wire"
-	bslopts "github.com/malivvan/binco/wire/config/bytes"
-	mapopts "github.com/malivvan/binco/wire/config/map"
-	slopts "github.com/malivvan/binco/wire/config/slice"
-	stropts "github.com/malivvan/binco/wire/config/string"
 	"github.com/malivvan/binco/wire/values"
 	"github.com/malivvan/binco/wire/varint"
 )
@@ -37,25 +33,25 @@ func TestValidatedLengthsRejectBeforeReading(t *testing.T) {
 
 	t.Run("string", func(t *testing.T) {
 		ser := values.NewStringSerializer(
-			stropts.WithLenValidator(validator))
+			values.WithStringLenValidator(validator))
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 
 	t.Run("byte slice", func(t *testing.T) {
 		ser := values.NewByteSliceSerializer(
-			bslopts.WithLenValidator(validator))
+			values.WithBytesLenValidator(validator))
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 
 	t.Run("slice", func(t *testing.T) {
 		ser := values.NewSliceSerializer(varint.Int,
-			slopts.WithLenValidator[int](validator))
+			values.WithSliceLenValidator[int](validator))
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 
 	t.Run("map", func(t *testing.T) {
 		ser := values.NewMapSerializer(varint.Int, varint.Int,
-			mapopts.WithLenValidator[int, int](validator))
+			values.WithMapLenValidator[int, int](validator))
 		assertRejected(t, ser, lengthPrefix(t, limit+1))
 	})
 }

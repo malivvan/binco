@@ -4,8 +4,6 @@ import (
 	unsafe_mod "unsafe"
 
 	"github.com/malivvan/binco"
-	bslopts "github.com/malivvan/binco/config/bytes"
-	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varint"
 )
@@ -18,18 +16,18 @@ var String = NewStringSerializer()
 // A WithLenValidator option is honoured. The decoded string aliases the input
 // buffer: it is only valid while that buffer is, and the buffer must not be
 // reused or modified. Use values.String when the value outlives the buffer.
-func NewStringSerializer(opts ...stropts.SetOption) binco.Serializer[string] {
-	o := stropts.Options{}
-	stropts.Apply(opts, &o)
+func NewStringSerializer(opts ...values.StringSetOption) binco.Serializer[string] {
+	o := values.StringOptions{}
+	values.ApplyStringOptions(opts, &o)
 
 	s := newTextView(o)
-	if o.LenVl != nil {
-		return checkedText{s, o.LenVl}
+	if o.LenValidator != nil {
+		return checkedText{s, o.LenValidator}
 	}
 	return s
 }
 
-func newTextView(o stropts.Options) textView {
+func newTextView(o values.StringOptions) textView {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
@@ -111,18 +109,18 @@ var ByteSlice = NewByteSliceSerializer()
 //
 // The decoded slice aliases the input buffer; do not modify it and do not reuse
 // the buffer while the slice is alive.
-func NewByteSliceSerializer(opts ...bslopts.SetOption) binco.Serializer[[]byte] {
-	o := bslopts.Options{}
-	bslopts.Apply(opts, &o)
+func NewByteSliceSerializer(opts ...values.BytesSetOption) binco.Serializer[[]byte] {
+	o := values.BytesOptions{}
+	values.ApplyBytesOptions(opts, &o)
 
 	s := newBlobView(o)
-	if o.LenVl != nil {
-		return checkedBlob{s, o.LenVl}
+	if o.LenValidator != nil {
+		return checkedBlob{s, o.LenValidator}
 	}
 	return s
 }
 
-func newBlobView(o bslopts.Options) blobView {
+func newBlobView(o values.BytesOptions) blobView {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer

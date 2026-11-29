@@ -2,8 +2,6 @@ package values
 
 import (
 	"github.com/malivvan/binco"
-	bslopts "github.com/malivvan/binco/config/bytes"
-	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/varint"
 )
 
@@ -15,18 +13,18 @@ var String = NewStringSerializer()
 //
 // A WithLenValidator option is honoured, so a length can be bounded before it
 // is used.
-func NewStringSerializer(opts ...stropts.SetOption) binco.Serializer[string] {
-	o := stropts.Options{}
-	stropts.Apply(opts, &o)
+func NewStringSerializer(opts ...StringSetOption) binco.Serializer[string] {
+	o := StringOptions{}
+	ApplyStringOptions(opts, &o)
 
 	s := newTextCodec(o)
-	if o.LenVl != nil {
-		return checkedText{s, o.LenVl}
+	if o.LenValidator != nil {
+		return checkedText{s, o.LenValidator}
 	}
 	return s
 }
 
-func newTextCodec(o stropts.Options) textCodec {
+func newTextCodec(o StringOptions) textCodec {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
@@ -130,18 +128,18 @@ var ByteSlice = NewByteSliceSerializer()
 
 // NewByteSliceSerializer returns a byte slice serializer whose length codec can
 // be replaced. A WithLenValidator option is honoured.
-func NewByteSliceSerializer(opts ...bslopts.SetOption) binco.Serializer[[]byte] {
-	o := bslopts.Options{}
-	bslopts.Apply(opts, &o)
+func NewByteSliceSerializer(opts ...BytesSetOption) binco.Serializer[[]byte] {
+	o := BytesOptions{}
+	ApplyBytesOptions(opts, &o)
 
 	s := newBlobCodec(o)
-	if o.LenVl != nil {
-		return checkedBlob{s, o.LenVl}
+	if o.LenValidator != nil {
+		return checkedBlob{s, o.LenValidator}
 	}
 	return s
 }
 
-func newBlobCodec(o bslopts.Options) blobCodec {
+func newBlobCodec(o BytesOptions) blobCodec {
 	var lenSerializer binco.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer

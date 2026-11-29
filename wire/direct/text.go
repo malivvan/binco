@@ -4,7 +4,6 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/internal"
 	"github.com/malivvan/binco/wire"
-	stropts "github.com/malivvan/binco/wire/config/string"
 	"github.com/malivvan/binco/wire/values"
 	"github.com/malivvan/binco/wire/varint"
 )
@@ -15,18 +14,18 @@ var String = NewStringSerializer()
 // NewStringSerializer returns a string serializer whose length codec can be replaced through opts.
 //
 // A WithLenValidator option is honoured.
-func NewStringSerializer(opts ...stropts.SetOption) wire.Serializer[string] {
-	o := stropts.Options{}
-	stropts.Apply(opts, &o)
+func NewStringSerializer(opts ...values.StringSetOption) wire.Serializer[string] {
+	o := values.StringOptions{}
+	values.ApplyStringOptions(opts, &o)
 
 	s := newTextView(o)
-	if o.LenVl != nil {
-		return checkedText{s, o.LenVl}
+	if o.LenValidator != nil {
+		return checkedText{s, o.LenValidator}
 	}
 	return s
 }
 
-func newTextView(o stropts.Options) textView {
+func newTextView(o values.StringOptions) textView {
 	var lenSerializer wire.Serializer[int] = varint.PositiveInt
 	if o.LenSerializer != nil {
 		lenSerializer = o.LenSerializer
