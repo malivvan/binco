@@ -35,13 +35,13 @@ func (s c64Codec) Unmarshal(r wire.Reader) (v complex64, n int, err error) {
 	return complex(math.Float32frombits(re), math.Float32frombits(im)), n, nil
 }
 
-func (s c64Codec) Size(v complex64) (size int) { return 2 * binco.Num32RawSize }
+func (s c64Codec) Size(v complex64) (size int) { return 2 * binco.Num32Size }
 
 func (s c64Codec) Skip(r wire.Reader) (n int, err error) {
 	if _, err = SkipInteger32(r); err != nil {
 		return
 	}
-	n = binco.Num32RawSize
+	n = binco.Num32Size
 	var n1 int
 	n1, err = SkipInteger32(r)
 	return n + n1, err
@@ -75,13 +75,13 @@ func (s c128Codec) Unmarshal(r wire.Reader) (v complex128, n int, err error) {
 	return complex(math.Float64frombits(re), math.Float64frombits(im)), n, nil
 }
 
-func (s c128Codec) Size(v complex128) (size int) { return 2 * binco.Num64RawSize }
+func (s c128Codec) Size(v complex128) (size int) { return 2 * binco.Num64Size }
 
 func (s c128Codec) Skip(r wire.Reader) (n int, err error) {
 	if _, err = SkipInteger64(r); err != nil {
 		return
 	}
-	n = binco.Num64RawSize
+	n = binco.Num64Size
 	var n1 int
 	n1, err = SkipInteger64(r)
 	return n + n1, err

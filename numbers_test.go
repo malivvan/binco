@@ -24,22 +24,22 @@ func TestWordLimits(t *testing.T) {
 func TestWordNarrowing(t *testing.T) {
 	checkInt := func(t *testing.T, raw int64, width int, want int64, wantErr error) {
 		t.Helper()
-		got, err := WordInt(raw, width)
+		got, err := IntFromWord(raw, width)
 		if !errors.Is(err, wantErr) {
-			t.Fatalf("WordInt(%d, %d) error = %v, want %v", raw, width, err, wantErr)
+			t.Fatalf("IntFromWord(%d, %d) error = %v, want %v", raw, width, err, wantErr)
 		}
 		if err == nil && int64(got) != want {
-			t.Fatalf("WordInt = %d, want %d", got, want)
+			t.Fatalf("IntFromWord = %d, want %d", got, want)
 		}
 	}
 	checkUint := func(t *testing.T, raw uint64, width int, want uint64, wantErr error) {
 		t.Helper()
-		got, err := WordUint(raw, width)
+		got, err := UintFromWord(raw, width)
 		if !errors.Is(err, wantErr) {
-			t.Fatalf("WordUint(%d, %d) error = %v, want %v", raw, width, err, wantErr)
+			t.Fatalf("UintFromWord(%d, %d) error = %v, want %v", raw, width, err, wantErr)
 		}
 		if err == nil && uint64(got) != want {
-			t.Fatalf("WordUint = %d, want %d", got, want)
+			t.Fatalf("UintFromWord = %d, want %d", got, want)
 		}
 	}
 

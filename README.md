@@ -5274,7 +5274,7 @@ revPointerMap := binco.NewReversePointerMap() // Put(int, unsafe.Pointer, reflec
 **Limits and widths**
 
 ```go
-binco.Num8RawSize, binco.Num16RawSize, binco.Num32RawSize, binco.Num64RawSize
+binco.Num8Size, binco.Num16Size, binco.Num32Size, binco.Num64Size
 binco.Uint8MaxVarintLen ... binco.Uint64MaxVarintLen
 binco.Uint8MaxLastByte  ... binco.Uint64MaxLastByte
 ```

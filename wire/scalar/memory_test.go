@@ -39,7 +39,7 @@ func TestWordWire(t *testing.T) {
 	}
 
 	// The wire value 2^63 does not fit a 32-bit host; readWord converts through
-	// binco.WordInt, which reports ErrOverflow there, and skipWord reads so that
+	// binco.IntFromWord, which reports ErrOverflow there, and skipWord reads so that
 	// it reports the same error.
 	big := make([]byte, 8)
 	binary.LittleEndian.PutUint64(big, uint64(1)<<63)

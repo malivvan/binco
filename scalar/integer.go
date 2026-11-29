@@ -13,75 +13,75 @@ import (
 
 // putLE64 writes t as eight little-endian bytes.
 func putLE64[T binco.Integer64](t T, bs []byte) int {
-	binco.CheckWrite(bs, 0, binco.Num64RawSize)
+	binco.CheckWrite(bs, 0, binco.Num64Size)
 	binary.LittleEndian.PutUint64(bs, uint64(t))
-	return binco.Num64RawSize
+	return binco.Num64Size
 }
 
 // putLE32 writes t as four little-endian bytes.
 func putLE32[T binco.Integer32](t T, bs []byte) int {
-	binco.CheckWrite(bs, 0, binco.Num32RawSize)
+	binco.CheckWrite(bs, 0, binco.Num32Size)
 	binary.LittleEndian.PutUint32(bs, uint32(t))
-	return binco.Num32RawSize
+	return binco.Num32Size
 }
 
 // putLE16 writes t as two little-endian bytes.
 func putLE16[T binco.Integer16](t T, bs []byte) int {
-	binco.CheckWrite(bs, 0, binco.Num16RawSize)
+	binco.CheckWrite(bs, 0, binco.Num16Size)
 	binary.LittleEndian.PutUint16(bs, uint16(t))
-	return binco.Num16RawSize
+	return binco.Num16Size
 }
 
 // putLE8 writes t as a single byte.
 func putLE8[T binco.Integer8](t T, bs []byte) int {
-	binco.CheckWrite(bs, 0, binco.Num8RawSize)
+	binco.CheckWrite(bs, 0, binco.Num8Size)
 	bs[0] = byte(t)
-	return binco.Num8RawSize
+	return binco.Num8Size
 }
 
 // readLE64 reads eight little-endian bytes.
 func readLE64[T binco.Integer64](bs []byte) (t T, n int, err error) {
-	if len(bs) < binco.Num64RawSize {
+	if len(bs) < binco.Num64Size {
 		return t, 0, binco.ErrTruncated
 	}
-	return T(binary.LittleEndian.Uint64(bs)), binco.Num64RawSize, nil
+	return T(binary.LittleEndian.Uint64(bs)), binco.Num64Size, nil
 }
 
 // readLE32 reads four little-endian bytes.
 func readLE32[T binco.Integer32](bs []byte) (t T, n int, err error) {
-	if len(bs) < binco.Num32RawSize {
+	if len(bs) < binco.Num32Size {
 		return t, 0, binco.ErrTruncated
 	}
-	return T(binary.LittleEndian.Uint32(bs)), binco.Num32RawSize, nil
+	return T(binary.LittleEndian.Uint32(bs)), binco.Num32Size, nil
 }
 
 // readLE16 reads two little-endian bytes.
 func readLE16[T binco.Integer16](bs []byte) (t T, n int, err error) {
-	if len(bs) < binco.Num16RawSize {
+	if len(bs) < binco.Num16Size {
 		return t, 0, binco.ErrTruncated
 	}
-	return T(binary.LittleEndian.Uint16(bs)), binco.Num16RawSize, nil
+	return T(binary.LittleEndian.Uint16(bs)), binco.Num16Size, nil
 }
 
 // readLE8 reads a single byte.
 func readLE8[T binco.Integer8](bs []byte) (t T, n int, err error) {
-	if len(bs) < binco.Num8RawSize {
+	if len(bs) < binco.Num8Size {
 		return t, 0, binco.ErrTruncated
 	}
-	return T(bs[0]), binco.Num8RawSize, nil
+	return T(bs[0]), binco.Num8Size, nil
 }
 
 // SkipInteger64 advances over an eight-byte integer.
-func SkipInteger64(bs []byte) (int, error) { return skipBytes(bs, binco.Num64RawSize) }
+func SkipInteger64(bs []byte) (int, error) { return skipBytes(bs, binco.Num64Size) }
 
 // SkipInteger32 advances over a four-byte integer.
-func SkipInteger32(bs []byte) (int, error) { return skipBytes(bs, binco.Num32RawSize) }
+func SkipInteger32(bs []byte) (int, error) { return skipBytes(bs, binco.Num32Size) }
 
 // SkipInteger16 advances over a two-byte integer.
-func SkipInteger16(bs []byte) (int, error) { return skipBytes(bs, binco.Num16RawSize) }
+func SkipInteger16(bs []byte) (int, error) { return skipBytes(bs, binco.Num16Size) }
 
 // SkipInteger8 advances over a one-byte integer.
-func SkipInteger8(bs []byte) (int, error) { return skipBytes(bs, binco.Num8RawSize) }
+func SkipInteger8(bs []byte) (int, error) { return skipBytes(bs, binco.Num8Size) }
 
 // skipBytes advances over size bytes, or reports ErrTruncated when they are not
 // there.
@@ -109,7 +109,7 @@ func readWord(bs []byte) (int, int, error) {
 	if err != nil {
 		return 0, n, err
 	}
-	v, err := binco.WordInt(raw, strconv.IntSize)
+	v, err := binco.IntFromWord(raw, strconv.IntSize)
 	return v, n, err
 }
 
@@ -132,7 +132,7 @@ func readWordUnsigned(bs []byte) (uint, int, error) {
 	if err != nil {
 		return 0, n, err
 	}
-	v, err := binco.WordUint(raw, strconv.IntSize)
+	v, err := binco.UintFromWord(raw, strconv.IntSize)
 	return v, n, err
 }
 

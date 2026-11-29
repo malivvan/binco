@@ -13,7 +13,7 @@ type unixCodec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s unixCodec) FixedWidth() int { return binco.Num64RawSize }
+func (s unixCodec) FixedWidth() int { return binco.Num64Size }
 
 func (s unixCodec) Marshal(v time.Time, bs []byte) (n int) {
 	return Int64.Marshal(v.Unix(), bs)
@@ -29,7 +29,7 @@ func (s unixCodec) Unmarshal(bs []byte) (v time.Time, n int, err error) {
 }
 
 func (s unixCodec) Size(v time.Time) (size int) {
-	return binco.Num64RawSize
+	return binco.Num64Size
 }
 
 func (s unixCodec) Skip(bs []byte) (n int, err error) {
@@ -43,7 +43,7 @@ type milliCodec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s milliCodec) FixedWidth() int { return binco.Num64RawSize }
+func (s milliCodec) FixedWidth() int { return binco.Num64Size }
 
 func (s milliCodec) Marshal(v time.Time, bs []byte) (n int) {
 	return Int64.Marshal(v.UnixMilli(), bs)
@@ -59,7 +59,7 @@ func (s milliCodec) Unmarshal(bs []byte) (v time.Time, n int, err error) {
 }
 
 func (s milliCodec) Size(v time.Time) (size int) {
-	return binco.Num64RawSize
+	return binco.Num64Size
 }
 
 func (s milliCodec) Skip(bs []byte) (n int, err error) {
@@ -73,7 +73,7 @@ type microCodec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s microCodec) FixedWidth() int { return binco.Num64RawSize }
+func (s microCodec) FixedWidth() int { return binco.Num64Size }
 
 func (s microCodec) Marshal(v time.Time, bs []byte) (n int) {
 	return Int64.Marshal(v.UnixMicro(), bs)
@@ -89,7 +89,7 @@ func (s microCodec) Unmarshal(bs []byte) (v time.Time, n int, err error) {
 }
 
 func (s microCodec) Size(v time.Time) (size int) {
-	return binco.Num64RawSize
+	return binco.Num64Size
 }
 
 func (s microCodec) Skip(bs []byte) (n int, err error) {
@@ -103,7 +103,7 @@ type nanoCodec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s nanoCodec) FixedWidth() int { return binco.Num64RawSize }
+func (s nanoCodec) FixedWidth() int { return binco.Num64Size }
 
 func (s nanoCodec) Marshal(v time.Time, bs []byte) (n int) {
 	return Int64.Marshal(v.UnixNano(), bs)
@@ -119,7 +119,7 @@ func (s nanoCodec) Unmarshal(bs []byte) (v time.Time, n int, err error) {
 }
 
 func (s nanoCodec) Size(v time.Time) (size int) {
-	return binco.Num64RawSize
+	return binco.Num64Size
 }
 
 func (s nanoCodec) Skip(bs []byte) (n int, err error) {

@@ -141,7 +141,7 @@ func (wordIntCodec) Unmarshal(r wire.Reader) (v int, n int, err error) {
 		return
 	}
 	iv := int64(DecodeZigZag(uv))
-	v, err = binco.WordInt(iv, strconv.IntSize)
+	v, err = binco.IntFromWord(iv, strconv.IntSize)
 	return v, n, err
 }
 

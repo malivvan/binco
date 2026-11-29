@@ -9,7 +9,7 @@ type byteCodec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s byteCodec) FixedWidth() int { return binco.Num8RawSize }
+func (s byteCodec) FixedWidth() int { return binco.Num8Size }
 
 func (s byteCodec) Marshal(v byte, bs []byte) (n int) {
 	return putLE8(v, bs)
@@ -20,7 +20,7 @@ func (s byteCodec) Unmarshal(bs []byte) (v byte, n int, err error) {
 }
 
 func (s byteCodec) Size(v byte) (size int) {
-	return binco.Num8RawSize
+	return binco.Num8Size
 }
 
 func (s byteCodec) Skip(bs []byte) (n int, err error) {
@@ -34,7 +34,7 @@ type u8Codec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s u8Codec) FixedWidth() int { return binco.Num8RawSize }
+func (s u8Codec) FixedWidth() int { return binco.Num8Size }
 
 func (s u8Codec) Marshal(v uint8, bs []byte) (n int) {
 	return putLE8(v, bs)
@@ -45,7 +45,7 @@ func (s u8Codec) Unmarshal(bs []byte) (v uint8, n int, err error) {
 }
 
 func (s u8Codec) Size(v uint8) (size int) {
-	return binco.Num8RawSize
+	return binco.Num8Size
 }
 
 func (s u8Codec) Skip(bs []byte) (n int, err error) {
@@ -59,7 +59,7 @@ type u16Codec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s u16Codec) FixedWidth() int { return binco.Num16RawSize }
+func (s u16Codec) FixedWidth() int { return binco.Num16Size }
 
 func (s u16Codec) Marshal(v uint16, bs []byte) (n int) {
 	return putLE16(v, bs)
@@ -70,7 +70,7 @@ func (s u16Codec) Unmarshal(bs []byte) (v uint16, n int, err error) {
 }
 
 func (s u16Codec) Size(v uint16) (size int) {
-	return binco.Num16RawSize
+	return binco.Num16Size
 }
 
 func (s u16Codec) Skip(bs []byte) (n int, err error) {
@@ -84,7 +84,7 @@ type u32Codec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s u32Codec) FixedWidth() int { return binco.Num32RawSize }
+func (s u32Codec) FixedWidth() int { return binco.Num32Size }
 
 func (s u32Codec) Marshal(v uint32, bs []byte) (n int) {
 	return putLE32(v, bs)
@@ -95,7 +95,7 @@ func (s u32Codec) Unmarshal(bs []byte) (v uint32, n int, err error) {
 }
 
 func (s u32Codec) Size(v uint32) (size int) {
-	return binco.Num32RawSize
+	return binco.Num32Size
 }
 
 func (s u32Codec) Skip(bs []byte) (n int, err error) {
@@ -109,7 +109,7 @@ type u64Codec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s u64Codec) FixedWidth() int { return binco.Num64RawSize }
+func (s u64Codec) FixedWidth() int { return binco.Num64Size }
 
 func (s u64Codec) Marshal(v uint64, bs []byte) (n int) {
 	return putLE64(v, bs)
@@ -120,7 +120,7 @@ func (s u64Codec) Unmarshal(bs []byte) (v uint64, n int, err error) {
 }
 
 func (s u64Codec) Size(v uint64) (size int) {
-	return binco.Num64RawSize
+	return binco.Num64Size
 }
 
 func (s u64Codec) Skip(bs []byte) (n int, err error) {
@@ -135,7 +135,7 @@ type wordUnsignedCodec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s wordUnsignedCodec) FixedWidth() int { return binco.Num64RawSize }
+func (s wordUnsignedCodec) FixedWidth() int { return binco.Num64Size }
 
 func (s wordUnsignedCodec) Marshal(v uint, bs []byte) (n int) {
 	return putWordUnsigned(v, bs)
@@ -160,7 +160,7 @@ type i8Codec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s i8Codec) FixedWidth() int { return binco.Num8RawSize }
+func (s i8Codec) FixedWidth() int { return binco.Num8Size }
 
 func (s i8Codec) Marshal(v int8, bs []byte) (n int) {
 	return putLE8[int8](v, bs)
@@ -171,7 +171,7 @@ func (s i8Codec) Unmarshal(bs []byte) (v int8, n int, err error) {
 }
 
 func (s i8Codec) Size(v int8) (size int) {
-	return binco.Num8RawSize
+	return binco.Num8Size
 }
 
 func (s i8Codec) Skip(bs []byte) (n int, err error) {
@@ -185,7 +185,7 @@ type i16Codec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s i16Codec) FixedWidth() int { return binco.Num16RawSize }
+func (s i16Codec) FixedWidth() int { return binco.Num16Size }
 
 func (s i16Codec) Marshal(v int16, bs []byte) (n int) {
 	return putLE16[int16](v, bs)
@@ -196,7 +196,7 @@ func (s i16Codec) Unmarshal(bs []byte) (v int16, n int, err error) {
 }
 
 func (s i16Codec) Size(v int16) (size int) {
-	return binco.Num16RawSize
+	return binco.Num16Size
 }
 
 func (s i16Codec) Skip(bs []byte) (n int, err error) {
@@ -210,7 +210,7 @@ type i32Codec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s i32Codec) FixedWidth() int { return binco.Num32RawSize }
+func (s i32Codec) FixedWidth() int { return binco.Num32Size }
 
 func (s i32Codec) Marshal(v int32, bs []byte) (n int) {
 	return putLE32[int32](v, bs)
@@ -221,7 +221,7 @@ func (s i32Codec) Unmarshal(bs []byte) (v int32, n int, err error) {
 }
 
 func (s i32Codec) Size(v int32) (size int) {
-	return binco.Num32RawSize
+	return binco.Num32Size
 }
 
 func (s i32Codec) Skip(bs []byte) (n int, err error) {
@@ -235,7 +235,7 @@ type i64Codec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s i64Codec) FixedWidth() int { return binco.Num64RawSize }
+func (s i64Codec) FixedWidth() int { return binco.Num64Size }
 
 func (s i64Codec) Marshal(v int64, bs []byte) (n int) {
 	return putLE64(v, bs)
@@ -246,7 +246,7 @@ func (s i64Codec) Unmarshal(bs []byte) (v int64, n int, err error) {
 }
 
 func (s i64Codec) Size(v int64) (size int) {
-	return binco.Num64RawSize
+	return binco.Num64Size
 }
 
 func (s i64Codec) Skip(bs []byte) (n int, err error) {
@@ -261,7 +261,7 @@ type wordIntCodec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s wordIntCodec) FixedWidth() int { return binco.Num64RawSize }
+func (s wordIntCodec) FixedWidth() int { return binco.Num64Size }
 
 func (s wordIntCodec) Marshal(v int, bs []byte) (n int) {
 	return putWord(v, bs)

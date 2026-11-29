@@ -18,9 +18,9 @@ func FuzzFixedWidth(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		check(t, "Uint64", scalar.Uint64, bs, binco.Num64RawSize)
-		check(t, "Int32", scalar.Int32, bs, binco.Num32RawSize)
-		check(t, "Float64", scalar.Float64, bs, binco.Num64RawSize)
+		check(t, "Uint64", scalar.Uint64, bs, binco.Num64Size)
+		check(t, "Int32", scalar.Int32, bs, binco.Num32Size)
+		check(t, "Float64", scalar.Float64, bs, binco.Num64Size)
 	})
 }
 
@@ -47,7 +47,7 @@ func FuzzTime(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		check(t, "TimeUnix", scalar.TimeUnix, bs, binco.Num64RawSize)
-		check(t, "TimeUnixNano", scalar.TimeUnixNano, bs, binco.Num64RawSize)
+		check(t, "TimeUnix", scalar.TimeUnix, bs, binco.Num64Size)
+		check(t, "TimeUnixNano", scalar.TimeUnixNano, bs, binco.Num64Size)
 	})
 }

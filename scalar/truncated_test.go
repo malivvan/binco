@@ -13,7 +13,7 @@ func TestTruncatedInputs(t *testing.T) {
 		fn   func() error
 	}{
 		{"float64.Unmarshal", func() error {
-			for i := 0; i < binco.Num64RawSize; i++ {
+			for i := 0; i < binco.Num64Size; i++ {
 				if _, _, err := scalar.Float64.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
 					return err
 				}
@@ -21,7 +21,7 @@ func TestTruncatedInputs(t *testing.T) {
 			return nil
 		}},
 		{"float32.Unmarshal", func() error {
-			for i := 0; i < binco.Num32RawSize; i++ {
+			for i := 0; i < binco.Num32Size; i++ {
 				if _, _, err := scalar.Float32.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
 					return err
 				}
@@ -29,7 +29,7 @@ func TestTruncatedInputs(t *testing.T) {
 			return nil
 		}},
 		{"time.Unmarshal", func() error {
-			for i := 0; i < binco.Num64RawSize; i++ {
+			for i := 0; i < binco.Num64Size; i++ {
 				if _, _, err := scalar.TimeUnix.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
 					return err
 				}

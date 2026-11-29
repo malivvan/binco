@@ -14,35 +14,35 @@ import (
 
 // writeLE64 writes a 64-bit value in little-endian order.
 func writeLE64[T binco.Integer64](t T, w wire.Writer) (int, error) {
-	var buf [binco.Num64RawSize]byte
+	var buf [binco.Num64Size]byte
 	binary.LittleEndian.PutUint64(buf[:], uint64(t))
 	return w.Write(buf[:])
 }
 
 // writeLE32 writes a 32-bit value in little-endian order.
 func writeLE32[T binco.Integer32](t T, w wire.Writer) (int, error) {
-	var buf [binco.Num32RawSize]byte
+	var buf [binco.Num32Size]byte
 	binary.LittleEndian.PutUint32(buf[:], uint32(t))
 	return w.Write(buf[:])
 }
 
 // writeLE16 writes a 16-bit value in little-endian order.
 func writeLE16[T binco.Integer16](t T, w wire.Writer) (int, error) {
-	var buf [binco.Num16RawSize]byte
+	var buf [binco.Num16Size]byte
 	binary.LittleEndian.PutUint16(buf[:], uint16(t))
 	return w.Write(buf[:])
 }
 
 // writeLE8 writes an 8-bit value.
 func writeLE8[T binco.Integer8](t T, w wire.Writer) (int, error) {
-	var buf [binco.Num8RawSize]byte
+	var buf [binco.Num8Size]byte
 	buf[0] = byte(t)
 	return w.Write(buf[:])
 }
 
 // readLE64 reads a 64-bit value from little-endian bytes.
 func readLE64[T binco.Integer64](r wire.Reader) (t T, n int, err error) {
-	var buf [binco.Num64RawSize]byte
+	var buf [binco.Num64Size]byte
 	n, err = wire.ReadFull(r, buf[:])
 	if err != nil {
 		return
@@ -52,7 +52,7 @@ func readLE64[T binco.Integer64](r wire.Reader) (t T, n int, err error) {
 
 // readLE32 reads a 32-bit value from little-endian bytes.
 func readLE32[T binco.Integer32](r wire.Reader) (t T, n int, err error) {
-	var buf [binco.Num32RawSize]byte
+	var buf [binco.Num32Size]byte
 	n, err = wire.ReadFull(r, buf[:])
 	if err != nil {
 		return
@@ -62,7 +62,7 @@ func readLE32[T binco.Integer32](r wire.Reader) (t T, n int, err error) {
 
 // readLE16 reads a 16-bit value from little-endian bytes.
 func readLE16[T binco.Integer16](r wire.Reader) (t T, n int, err error) {
-	var buf [binco.Num16RawSize]byte
+	var buf [binco.Num16Size]byte
 	n, err = wire.ReadFull(r, buf[:])
 	if err != nil {
 		return
@@ -72,7 +72,7 @@ func readLE16[T binco.Integer16](r wire.Reader) (t T, n int, err error) {
 
 // readLE8 reads an 8-bit value.
 func readLE8[T binco.Integer8](r wire.Reader) (t T, n int, err error) {
-	var buf [binco.Num8RawSize]byte
+	var buf [binco.Num8Size]byte
 	n, err = wire.ReadFull(r, buf[:])
 	if err != nil {
 		return
@@ -85,30 +85,30 @@ func readLE8[T binco.Integer8](r wire.Reader) (t T, n int, err error) {
 // It reads the bytes, so an empty wire reports io.EOF and a partial value
 // io.ErrUnexpectedEOF, the same distinction Unmarshal makes.
 func skipFixed(r wire.Reader, size int) (int, error) {
-	var buf [binco.Num64RawSize]byte
+	var buf [binco.Num64Size]byte
 	return wire.ReadFull(r, buf[:size])
 }
 
 // skipLE64 advances over eight bytes.
-func skipLE64(r wire.Reader) (int, error) { return skipFixed(r, binco.Num64RawSize) }
+func skipLE64(r wire.Reader) (int, error) { return skipFixed(r, binco.Num64Size) }
 
 // skipLE32 advances over four bytes.
-func skipLE32(r wire.Reader) (int, error) { return skipFixed(r, binco.Num32RawSize) }
+func skipLE32(r wire.Reader) (int, error) { return skipFixed(r, binco.Num32Size) }
 
 // skipLE16 advances over two bytes.
-func skipLE16(r wire.Reader) (int, error) { return skipFixed(r, binco.Num16RawSize) }
+func skipLE16(r wire.Reader) (int, error) { return skipFixed(r, binco.Num16Size) }
 
 // skipLE8 advances over one byte.
-func skipLE8(r wire.Reader) (int, error) { return skipFixed(r, binco.Num8RawSize) }
+func skipLE8(r wire.Reader) (int, error) { return skipFixed(r, binco.Num8Size) }
 
 // widthOf64 is the encoded width of a 64-bit value.
 func widthOf64[T binco.Num64](t T) int {
-	return binco.Num64RawSize
+	return binco.Num64Size
 }
 
 // widthOf32 is the encoded width of a 32-bit value.
 func widthOf32[T binco.Num32](t T) int {
-	return binco.Num32RawSize
+	return binco.Num32Size
 }
 
 // writeWord writes an int in the wire word width.
@@ -121,7 +121,7 @@ func readWord(r wire.Reader) (int, int, error) {
 	if err != nil {
 		return 0, n, err
 	}
-	v, err := binco.WordInt(raw, strconv.IntSize)
+	v, err := binco.IntFromWord(raw, strconv.IntSize)
 	return v, n, err
 }
 
@@ -147,7 +147,7 @@ func readWordUnsigned(r wire.Reader) (uint, int, error) {
 	if err != nil {
 		return 0, n, err
 	}
-	v, err := binco.WordUint(raw, strconv.IntSize)
+	v, err := binco.UintFromWord(raw, strconv.IntSize)
 	return v, n, err
 }
 

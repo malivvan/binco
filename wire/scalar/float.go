@@ -14,7 +14,7 @@ type f64Codec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s f64Codec) FixedWidth() int { return binco.Num64RawSize }
+func (s f64Codec) FixedWidth() int { return binco.Num64Size }
 
 func (f64Codec) Marshal(v float64, w wire.Writer) (n int, err error) {
 	return writeLE64(math.Float64bits(v), w)
@@ -43,7 +43,7 @@ type f32Codec struct{}
 
 // FixedWidth reports the encoded size of one value, which is the width of
 // the little-endian value itself.
-func (s f32Codec) FixedWidth() int { return binco.Num32RawSize }
+func (s f32Codec) FixedWidth() int { return binco.Num32Size }
 
 func (f32Codec) Marshal(v float32, w wire.Writer) (n int, err error) {
 	return writeLE32(math.Float32bits(v), w)

@@ -6,17 +6,17 @@ import (
 	"unsafe"
 )
 
-// Num64RawSize is the width of a 64-bit value in bytes.
-const Num64RawSize = 8
+// Num64Size is the width of a 64-bit value in bytes.
+const Num64Size = 8
 
-// Num32RawSize is the width of a 32-bit value in bytes.
-const Num32RawSize = 4
+// Num32Size is the width of a 32-bit value in bytes.
+const Num32Size = 4
 
-// Num16RawSize is the width of a 16-bit value in bytes.
-const Num16RawSize = 2
+// Num16Size is the width of a 16-bit value in bytes.
+const Num16Size = 2
 
-// Num8RawSize is the width of an 8-bit value in bytes.
-const Num8RawSize = 1
+// Num8Size is the width of an 8-bit value in bytes.
+const Num8Size = 1
 
 // Signed constrains a type parameter to the signed integer types.
 type Signed interface {
@@ -93,22 +93,22 @@ const IntWordBits = 64
 // IntWordBytes is the wire width of int and uint in bytes.
 const IntWordBytes = IntWordBits / 8
 
-// WordInt narrows a 64-bit wire value to the host int, reporting ErrOverflow
+// IntFromWord narrows a 64-bit wire value to the host int, reporting ErrOverflow
 // when it does not fit.
 //
 // width is the bit size of the destination int; callers pass strconv.IntSize.
 // Making the width an argument keeps the 32-bit rule testable on a 64-bit
 // host, where it would otherwise be unreachable code.
-func WordInt(raw int64, width int) (int, error) {
+func IntFromWord(raw int64, width int) (int, error) {
 	if width <= 32 && (raw < math.MinInt32 || raw > math.MaxInt32) {
 		return 0, ErrOverflow
 	}
 	return int(raw), nil
 }
 
-// WordUint narrows a 64-bit wire value to the host uint, reporting ErrOverflow
-// when it does not fit. It is the unsigned counterpart of WordInt.
-func WordUint(raw uint64, width int) (uint, error) {
+// UintFromWord narrows a 64-bit wire value to the host uint, reporting ErrOverflow
+// when it does not fit. It is the unsigned counterpart of IntFromWord.
+func UintFromWord(raw uint64, width int) (uint, error) {
 	if width <= 32 && raw > math.MaxUint32 {
 		return 0, ErrOverflow
 	}

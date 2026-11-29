@@ -235,7 +235,7 @@ func (wordCodec) Unmarshal(r wire.Reader) (v uint, n int, err error) {
 	if err != nil {
 		return
 	}
-	v, err = binco.WordUint(uv, strconv.IntSize)
+	v, err = binco.UintFromWord(uv, strconv.IntSize)
 	return
 }
 
