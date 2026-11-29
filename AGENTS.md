@@ -82,6 +82,9 @@ make portable-quick              # the cross-section only, for iteration
 # Every Go command above has a Makefile entry:
 make build test race vet fmt lint cover doc-check examples portable portable-quick
 
+# Check the declared CLI release matrix.
+make cli-portable
+
 # The CLI is a nested module (cmd/go.mod), so the commands above do not see it.
 cd cmd && go vet ./... && go test ./...
 # (go build ./... inside cmd writes cmd/cmd; make cli-build uses -o instead.)
@@ -604,7 +607,8 @@ README does not exist, so it cannot drift.
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
 | `Test CLI (cmd)` | `make cli-build cli-vet cli-test cli-race` for the nested `cmd` module |
 | `Publish release` | on a `v*` tag: creates the GitHub release |
-| `Publish binco CLI` | on a `v*` tag: `make cli-release` for every supported target (`-trimpath -ldflags='-s -w -X main.version=<tag>'`) and uploads the archives |
+| `Publish binco CLI` | on a `v*` tag: builds every target in `cmd/targets.txt`, writes `checksums.txt`, uploads the archives and publishes the draft release |
+| `CLI portability` | `make cli-portable`: builds exactly the `cmd/targets.txt` matrix |
 
 ### Definition of done
 

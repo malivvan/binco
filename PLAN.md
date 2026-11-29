@@ -2375,3 +2375,5 @@ steps in each task.
 - [x] REL-16 — opt-in schema envelope (`NewSchemaSerializer`) in both trees,
   `ErrSchemaMismatch` reachable, and corrected `ErrNilInterface`/
   `ErrUnsupportedArch` docs.
+- [x] REL-03 — `cmd/targets.txt` drives `make cli-portable`, the CI
+  `CLI portability` job and the release job; README/AGENTS document the matrix.

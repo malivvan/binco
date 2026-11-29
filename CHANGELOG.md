@@ -9,6 +9,12 @@ from it.
 
 ### Added
 
+- `cmd/targets.txt` is the single source of truth for the CLI release matrix;
+  `make cli-portable` and a CI job build exactly those 14 pairs, and the release
+  job reads the same file.
+
+### Added
+
 - `binco.NewSchemaSerializer` and `stream.NewSchemaSerializer`: an opt-in
   64-byte ASCII fingerprint envelope that returns `binco.ErrSchemaMismatch` when
   a payload was written for a different schema. The reserved-error docs for

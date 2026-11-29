@@ -5178,6 +5178,13 @@ release tag (`-X main.version=<tag>`): `make cli-build` and
 release job builds every target through `cli-release`. Local builds report the
 nearest git tag (via `git describe`), and a `-ldflags` value always wins.
 
+The CLI release matrix is the 14 OS/architecture pairs in `cmd/targets.txt`
+(Linux amd64/arm64/386/arm/loong64/riscv64/s390x, Darwin amd64/arm64, Windows
+amd64/arm64/386, FreeBSD amd64 and OpenBSD amd64). `make cli-portable` builds
+exactly that list, the CI `CLI portability` job runs it, and the release job
+reads the same file, so the published assets cannot drift from the declared
+contract. wasm, plan9, aix and mips are not shipped as CLI binaries.
+
 ## 8. Package guide
 
 The public codec packages are `varnum`, `scalar`, `value`, `direct`, `ptrmap`
