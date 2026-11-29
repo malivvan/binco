@@ -8,10 +8,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/emitter"
-	fldopts "github.com/malivvan/binco/emitter/config/field"
-	genopts "github.com/malivvan/binco/emitter/config/gen"
-	intropts "github.com/malivvan/binco/emitter/config/interface"
-	stopts "github.com/malivvan/binco/emitter/config/struct"
 	"github.com/malivvan/binco/internal/test"
 )
 
@@ -19,8 +15,8 @@ import (
 func registerAny(t *testing.T, g *emitter.Generator) {
 	t.Helper()
 	if err := g.RegisterInterface(reflect.TypeFor[any](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.AnyRecord]()),
-		intropts.WithDefinedTypeImpl(reflect.TypeFor[testdata.AnyNumber]()),
+		emitter.WithStructImpl(reflect.TypeFor[testdata.AnyRecord]()),
+		emitter.WithDefinedTypeImpl(reflect.TypeFor[testdata.AnyNumber]()),
 	); err != nil {
 		t.Fatalf("RegisterInterface(any): %v", err)
 	}
@@ -115,7 +111,7 @@ func TestAddDefinedTypeAnyNeedsRegistration(t *testing.T) {
 func TestRegisterAnyBeforeItsImpls(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.RegisterInterface(reflect.TypeFor[any](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.AnyNode]()),
+		emitter.WithStructImpl(reflect.TypeFor[testdata.AnyNode]()),
 	); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
@@ -138,10 +134,10 @@ func TestRegisterAnyWithoutImpls(t *testing.T) {
 func TestGenerateAnyIgnoredField(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent](),
-		stopts.WithField(fldopts.WithIgnore()),
-		stopts.WithField(fldopts.WithIgnore()),
-		stopts.WithField(fldopts.WithIgnore()),
-		stopts.WithField(fldopts.WithIgnore()),
+		emitter.WithField(emitter.WithFieldIgnore()),
+		emitter.WithField(emitter.WithFieldIgnore()),
+		emitter.WithField(emitter.WithFieldIgnore()),
+		emitter.WithField(emitter.WithFieldIgnore()),
 	); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
@@ -150,7 +146,7 @@ func TestGenerateAnyIgnoredField(t *testing.T) {
 
 // TestGenerateWireAny checks the wire shape of the dispatcher.
 func TestGenerateWireAny(t *testing.T) {
-	g := newGenerator(t, genopts.WithWire())
+	g := newGenerator(t, emitter.WithWire())
 	registerAny(t, g)
 	if err := g.AddStruct(reflect.TypeFor[testdata.AnyEvent]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
@@ -183,8 +179,8 @@ func TestAnyMapKeyIsRejectedByAddStruct(t *testing.T) {
 func TestAnyTypeNumberingAndRegistry(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		intropts.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+		emitter.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
+		emitter.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	registerAny(t, g)
@@ -217,7 +213,7 @@ func TestAnyTypeNumberingAndRegistry(t *testing.T) {
 func TestAnySharesAnImplementationIsRejected(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.AnyRecord]())); err != nil {
+		emitter.WithStructImpl(reflect.TypeFor[testdata.AnyRecord]())); err != nil {
 		t.Fatalf("RegisterInterface(Universal): %v", err)
 	}
 	registerAny(t, g)

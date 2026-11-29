@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tpopts "github.com/malivvan/binco/emitter/config/type"
+	"github.com/malivvan/binco/emitter"
 )
 
 // renderString renders a package and fails the test on error.
@@ -50,18 +50,18 @@ func TestRenderProgramHeader(t *testing.T) {
 	})
 	wantFragments(t, src,
 		"package main",
-		"genopts.WithPath(\"example.com/app/people\")",
+		"emitter.WithPath(\"example.com/app/people\")",
 		"pkg \"example.com/app/people\"",
 		"emitter.NewGenerator(opts...)",
 		"os.Stdout.Write(bs)",
 		`if err = g.AddStruct(reflect.TypeFor[pkg.Person]()); err != nil {`,
 	)
-	wantAbsent(t, src, "stopts ", "fldopts ", "tpopts ", "intropts ", "veropts ")
+	wantAbsent(t, src, "emitter/config/")
 }
 
 func TestRenderStructOptions(t *testing.T) {
 	t.Parallel()
-	unit := tpoptsTimeUnit(t, "milli")
+	unit := emitterTimeUnit(t, "milli")
 	src := renderString(t, &Package{
 		ImportPath: "example.com/app/people",
 		Types: []*Type{{
@@ -82,16 +82,16 @@ func TestRenderStructOptions(t *testing.T) {
 		}},
 	})
 	wantFragments(t, src,
-		`stopts.WithValidator("validatePerson")`,
-		`stopts.WithField(fldopts.WithIgnore())`,
-		`stopts.WithField(fldopts.WithType(tpopts.WithTimeUnit(tpopts.TimeUnitMilli), tpopts.WithValidator("validateBorn")))`,
-		`stopts.WithField(),`,
+		`emitter.WithStructValidator("validatePerson")`,
+		`emitter.WithField(emitter.WithFieldIgnore())`,
+		`emitter.WithField(emitter.WithFieldType(emitter.WithTimeUnit(emitter.TimeUnitMilli), emitter.WithTypeValidator("validateBorn")))`,
+		`emitter.WithField(),`,
 	)
 }
 
 func TestRenderStructUnderlyingTime(t *testing.T) {
 	t.Parallel()
-	unit := tpoptsTimeUnit(t, "secutc")
+	unit := emitterTimeUnit(t, "secutc")
 	src := renderString(t, &Package{
 		ImportPath: "example.com/app",
 		Types: []*Type{{
@@ -103,14 +103,14 @@ func TestRenderStructUnderlyingTime(t *testing.T) {
 		}},
 	})
 	wantFragments(t, src,
-		`stopts.WithUnderlyingTime(stopts.WithUnderlyingTimeUnit(tpopts.TimeUnitSecUTC))`,
+		`emitter.WithUnderlyingTime(emitter.WithUnderlyingTimeUnit(emitter.TimeUnitSecUTC))`,
 	)
-	wantAbsent(t, src, "stopts.WithField")
+	wantAbsent(t, src, "emitter.WithField")
 }
 
 func TestRenderStructFieldDefaults(t *testing.T) {
 	t.Parallel()
-	unit := tpoptsTimeUnit(t, "nano")
+	unit := emitterTimeUnit(t, "nano")
 	src := renderString(t, &Package{
 		ImportPath: "example.com/app",
 		Gen:        GenConfig{TypeOpts: TypeOptions{TimeUnit: &unit}},
@@ -125,13 +125,13 @@ func TestRenderStructFieldDefaults(t *testing.T) {
 		}},
 	})
 	wantFragments(t, src,
-		`stopts.WithField(fldopts.WithType(tpopts.WithTimeUnit(tpopts.TimeUnitNano)))`,
+		`emitter.WithField(emitter.WithFieldType(emitter.WithTimeUnit(emitter.TimeUnitNano)))`,
 	)
 }
 
 func TestRenderDefinedType(t *testing.T) {
 	t.Parallel()
-	raw := tpoptsNumEncoding(t, "raw")
+	raw := emitterNumEncoding(t, "raw")
 	src := renderString(t, &Package{
 		ImportPath: "example.com/app",
 		Types: []*Type{{
@@ -146,8 +146,8 @@ func TestRenderDefinedType(t *testing.T) {
 	})
 	wantFragments(t, src,
 		`if err = g.AddDefinedType(reflect.TypeFor[pkg.Count](),`,
-		`tpopts.WithNumEncoding(tpopts.NumEncodingRaw)`,
-		`tpopts.WithValidator("validateCount")`,
+		`emitter.WithNumEncoding(emitter.NumEncodingRaw)`,
+		`emitter.WithTypeValidator("validateCount")`,
 	)
 }
 
@@ -171,9 +171,9 @@ func TestRenderInterface(t *testing.T) {
 	src := renderString(t, pkg)
 	wantFragments(t, src,
 		`if err = g.AddInterface(reflect.TypeFor[pkg.Shape](),`,
-		`intropts.WithImpl(reflect.TypeFor[pkg.Circle]())`,
-		`intropts.WithImpl(reflect.TypeFor[pkg.Square]())`,
-		`intropts.WithMarshaller()`,
+		`emitter.WithInterfaceImpl(reflect.TypeFor[pkg.Circle]())`,
+		`emitter.WithInterfaceImpl(reflect.TypeFor[pkg.Square]())`,
+		`emitter.WithMarshaller()`,
 		`g.AddTyped(reflect.TypeFor[pkg.Circle]())`,
 	)
 }
@@ -195,10 +195,10 @@ func TestRenderRegisterInterface(t *testing.T) {
 	})
 	wantFragments(t, src,
 		`if err = g.RegisterInterface(reflect.TypeFor[pkg.Shape](),`,
-		`intropts.WithStructImpl(reflect.TypeFor[pkg.Circle]())`,
-		`intropts.WithStructImpl(reflect.TypeFor[pkg.Square]())`,
-		`intropts.WithDefinedTypeImpl(reflect.TypeFor[pkg.Count]())`,
-		`intropts.WithRegisterMarshaller()`,
+		`emitter.WithStructImpl(reflect.TypeFor[pkg.Circle]())`,
+		`emitter.WithStructImpl(reflect.TypeFor[pkg.Square]())`,
+		`emitter.WithDefinedTypeImpl(reflect.TypeFor[pkg.Count]())`,
+		`emitter.WithRegisterMarshaller()`,
 	)
 	wantAbsent(t, src, "g.AddInterface", "g.AddStruct")
 }
@@ -220,8 +220,8 @@ func TestRenderVersioned(t *testing.T) {
 	})
 	wantFragments(t, src,
 		`if err = g.RegisterVersioned(reflect.TypeFor[pkg.Person](),`,
-		`veropts.WithVersion(reflect.TypeFor[pkg.PersonV1](), "toV2")`,
-		`veropts.WithCurrentVersion(reflect.TypeFor[pkg.PersonV2]())`,
+		`emitter.WithVersion(reflect.TypeFor[pkg.PersonV1](), "toV2")`,
+		`emitter.WithCurrentVersion(reflect.TypeFor[pkg.PersonV2]())`,
 	)
 }
 
@@ -241,8 +241,8 @@ func TestRenderAny(t *testing.T) {
 	})
 	wantFragments(t, src,
 		`if err = g.RegisterInterface(reflect.TypeFor[any](),`,
-		`intropts.WithStructImpl(reflect.TypeFor[pkg.Login]())`,
-		`intropts.WithDefinedTypeImpl(reflect.TypeFor[pkg.Count]())`,
+		`emitter.WithStructImpl(reflect.TypeFor[pkg.Login]())`,
+		`emitter.WithDefinedTypeImpl(reflect.TypeFor[pkg.Count]())`,
 	)
 	if strings.Index(src, "RegisterInterface(reflect.TypeFor[any]()") > strings.Index(src, "AddStruct(reflect.TypeFor[pkg.Login]()") {
 		t.Error("the any registration must come before the type calls")
@@ -267,12 +267,12 @@ func TestRenderGeneratorOptions(t *testing.T) {
 		}},
 	})
 	wantFragments(t, src,
-		"genopts.WithWire()",
-		`genopts.WithPackage("appcodec")`,
-		`genopts.WithImport("example.com/x")`,
-		`genopts.WithImportAlias("example.com/y", "y")`,
-		`genopts.WithSerializer(reflect.TypeFor[pkg.Person](), "PersonCodec")`,
-		`genopts.WithType(reflect.TypeFor[pkg.Person](), 3)`,
+		"emitter.WithWire()",
+		`emitter.WithPackage("appcodec")`,
+		`emitter.WithImport("example.com/x")`,
+		`emitter.WithImportAlias("example.com/y", "y")`,
+		`emitter.WithSerializer(reflect.TypeFor[pkg.Person](), "PersonCodec")`,
+		`emitter.WithType(reflect.TypeFor[pkg.Person](), 3)`,
 	)
 }
 
@@ -282,8 +282,8 @@ func TestRenderModes(t *testing.T) {
 		mode Mode
 		want string
 	}{
-		{ModeUnsafe, "genopts.WithUnsafe()"},
-		{ModeNotUnsafe, "genopts.WithNotUnsafe()"},
+		{ModeUnsafe, "emitter.WithUnsafe()"},
+		{ModeNotUnsafe, "emitter.WithNotUnsafe()"},
 	}
 	for _, tt := range tests {
 		src := renderString(t, &Package{
@@ -323,8 +323,8 @@ func TestRenderForeignImports(t *testing.T) {
 	wantFragments(t, src,
 		`implpkg1 "example.com/impl"`,
 		`implpkg2 "example.com/pair"`,
-		`intropts.WithImpl(reflect.TypeFor[implpkg1.Envelope]())`,
-		`intropts.WithImpl(reflect.TypeFor[implpkg2.Pair[pkg.A, pkg.B]]())`,
+		`emitter.WithInterfaceImpl(reflect.TypeFor[implpkg1.Envelope]())`,
+		`emitter.WithInterfaceImpl(reflect.TypeFor[implpkg2.Pair[pkg.A, pkg.B]]())`,
 	)
 }
 
@@ -336,7 +336,7 @@ func TestRenderNoPackageImport(t *testing.T) {
 			Any: []TypeRef{{ImportPath: "example.com/impl", Name: "Envelope"}},
 		},
 	})
-	wantFragments(t, src, `intropts.WithStructImpl(reflect.TypeFor[implpkg1.Envelope]())`)
+	wantFragments(t, src, `emitter.WithStructImpl(reflect.TypeFor[implpkg1.Envelope]())`)
 	wantAbsent(t, src, `pkg "example.com/app"`)
 }
 
@@ -352,7 +352,7 @@ func TestRenderSelfReferenceIsLocal(t *testing.T) {
 			Impls:     []TypeRef{{ImportPath: "example.com/app", Name: "Circle"}},
 		}},
 	})
-	wantFragments(t, src, `intropts.WithImpl(reflect.TypeFor[pkg.Circle]())`)
+	wantFragments(t, src, `emitter.WithInterfaceImpl(reflect.TypeFor[pkg.Circle]())`)
 	wantAbsent(t, src, "implpkg1")
 }
 
@@ -364,13 +364,13 @@ func TestRenderGenPathOverride(t *testing.T) {
 		Types:      []*Type{{Name: "S", Kind: KindStruct, Ref: TypeRef{Name: "S"}}},
 	})
 	wantFragments(t, src,
-		`genopts.WithPath("example.com/app/people")`,
+		`emitter.WithPath("example.com/app/people")`,
 		`pkg "example.com/app/people"`,
 	)
 }
 
-// tpoptsTimeUnit parses a time unit and fails the test on an unknown spelling.
-func tpoptsTimeUnit(t *testing.T, s string) (u tpopts.TimeUnit) {
+// emitterTimeUnit parses a time unit and fails the test on an unknown spelling.
+func emitterTimeUnit(t *testing.T, s string) (u emitter.TimeUnit) {
 	t.Helper()
 	unit, err := parseTimeUnit(s)
 	if err != nil {
@@ -379,9 +379,9 @@ func tpoptsTimeUnit(t *testing.T, s string) (u tpopts.TimeUnit) {
 	return unit
 }
 
-// tpoptsNumEncoding parses a number encoding and fails the test on an unknown
+// emitterNumEncoding parses a number encoding and fails the test on an unknown
 // spelling.
-func tpoptsNumEncoding(t *testing.T, s string) (e tpopts.NumEncoding) {
+func emitterNumEncoding(t *testing.T, s string) (e emitter.NumEncoding) {
 	t.Helper()
 	enc, err := parseNumEncoding(s)
 	if err != nil {

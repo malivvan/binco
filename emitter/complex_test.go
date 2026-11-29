@@ -1,12 +1,11 @@
 package emitter_test
 
 import (
+	"github.com/malivvan/binco/emitter"
+	"github.com/malivvan/binco/internal/test"
 	"reflect"
 	"strings"
 	"testing"
-
-	genopts "github.com/malivvan/binco/emitter/config/gen"
-	"github.com/malivvan/binco/internal/test"
 )
 
 func TestGenerateComplexFields(t *testing.T) {
@@ -21,7 +20,7 @@ func TestGenerateComplexFields(t *testing.T) {
 		}
 	}
 
-	u := newGenerator(t, genopts.WithUnsafe())
+	u := newGenerator(t, emitter.WithUnsafe())
 	if err := u.AddStruct(reflect.TypeFor[testdata.ComplexFields]()); err != nil {
 		t.Fatalf("AddStruct unsafe: %v", err)
 	}

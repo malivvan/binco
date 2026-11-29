@@ -318,7 +318,7 @@ and a small generator program:
 
 ```go
 // gen/main.go
-g, err := emitter.NewGenerator(genopts.WithPath("example.com/app"))
+g, err := emitter.NewGenerator(emitter.WithPath("example.com/app"))
 if err != nil {
 	log.Fatal(err)
 }
@@ -4117,7 +4117,7 @@ code contains no reflection.
 ### 7.1 Getting started
 
 The generator inspects types through `reflect` and writes the serializers you
-would write by hand, for the buffer API or (with `genopts.WithWire`) for the
+would write by hand, for the buffer API or (with `emitter.WithWire`) for the
 wire API. The complete program below is a real generator setup: the types,
 the generator program, the `//go:generate` directive, the generated file and the
 code that uses it.
@@ -4161,13 +4161,12 @@ import (
 	"example.com/app/pkg"
 
 	"github.com/malivvan/binco/emitter"
-	genopts "github.com/malivvan/binco/emitter/config/gen"
 )
 
 func main() {
 
 	g, err := emitter.NewGenerator(
-		genopts.WithPath("example.com/app/pkg"),
+		emitter.WithPath("example.com/app/pkg"),
 	)
 	if err != nil {
 		log.Fatal(err)
@@ -4328,28 +4327,28 @@ through binco.Serializer[int]: size=2
 ```
 
 `go generate` runs the directive at the top of `main.go`
-(`//go:generate go run ./gen`). `genopts.WithPath` is the only required option:
+(`//go:generate go run ./gen`). `emitter.WithPath` is the only required option:
 it is the import path of the package the generated file belongs to.
 
 Naming: the serializer variable is `<Type>Binco`, the identifier constant is
 `<Type>Type`, and a typed serializer is `<Type>TypedBinco`. Use
-`genopts.WithSerializer` to change it
+`emitter.WithSerializer` to change it
 (see [Serialization options](#75-serialization-options)).
 
 ### 7.2 Generator configuration
 
 ```go
 g, err := emitter.NewGenerator(
-	genopts.WithPath("github.com/user/project/pkg"), // required
-	genopts.WithPackage("pkg"),                      // package name
-	genopts.WithImport("time"),                      // extra import
-	genopts.WithImportAlias("github.com/x/y", "y"),  // extra import + alias
-	genopts.WithSerializer(reflect.TypeFor[other.Type](), "other.CustomSerializer"),
-	genopts.WithType(reflect.TypeFor[event.Login](), 7), // pin a wire id
-	genopts.WithLogger(logger),                          // destination of warnings
-	genopts.WithWire(), // generate for io.Writer/io.Reader
-	genopts.WithUnsafe(), // use the zero-copy codecs
-	// genopts.WithNotUnsafe(), // zero-copy except for strings
+	emitter.WithPath("github.com/user/project/pkg"), // required
+	emitter.WithPackage("pkg"),                      // package name
+	emitter.WithImport("time"),                      // extra import
+	emitter.WithImportAlias("github.com/x/y", "y"),  // extra import + alias
+	emitter.WithSerializer(reflect.TypeFor[other.Type](), "other.CustomSerializer"),
+	emitter.WithType(reflect.TypeFor[event.Login](), 7), // pin a wire id
+	emitter.WithLogger(logger),                          // destination of warnings
+	emitter.WithWire(), // generate for io.Writer/io.Reader
+	emitter.WithUnsafe(), // use the zero-copy codecs
+	// emitter.WithNotUnsafe(), // zero-copy except for strings
 )
 ```
 
@@ -4386,13 +4385,13 @@ compile error inside the output.
 ### 7.3 Generator methods
 
 ```go
-g.AddDefinedType(t reflect.Type, opts ...tpopts.SetOption) error
-g.AddStruct(t reflect.Type, opts ...stopts.SetOption) error
-g.AddTyped(t reflect.Type, opts ...tpopts.SetOption) error
-g.AddInterface(t reflect.Type, opts ...intropts.SetOption) error
-g.RegisterInterface(t reflect.Type, opts ...intropts.SetRegisterOption) error
-g.AddVersioned(t reflect.Type, opts ...veropts.SetOption) error
-g.RegisterVersioned(t reflect.Type, opts ...veropts.SetOption) error
+g.AddDefinedType(t reflect.Type, opts ...emitter.TypeOption) error
+g.AddStruct(t reflect.Type, opts ...emitter.StructOption) error
+g.AddTyped(t reflect.Type, opts ...emitter.TypeOption) error
+g.AddInterface(t reflect.Type, opts ...emitter.InterfaceOption) error
+g.RegisterInterface(t reflect.Type, opts ...emitter.InterfaceRegisterOption) error
+g.AddVersioned(t reflect.Type, opts ...emitter.VersionOption) error
+g.RegisterVersioned(t reflect.Type, opts ...emitter.VersionOption) error
 g.Generate() ([]byte, error)
 g.TypeRegistry() (map[string]binco.Type, error)   // type name -> wire id, for a golden file
 ```
@@ -4407,8 +4406,8 @@ type Lookup map[string]int
 type UintPtr *uint
 
 g.AddDefinedType(reflect.TypeFor[Int](),
-	tpopts.WithNumEncoding(tpopts.NumEncodingRaw), // scalar.Int for the underlying int
-	tpopts.WithValidator("ValidateInt"),           // called after decoding
+	emitter.WithNumEncoding(emitter.NumEncodingRaw), // scalar.Int for the underlying int
+	emitter.WithTypeValidator("ValidateInt"),           // called after decoding
 )
 ```
 
@@ -4416,17 +4415,17 @@ g.AddDefinedType(reflect.TypeFor[Int](),
 
 ```go
 g.AddStruct(reflect.TypeFor[Order](),
-	stopts.WithValidator("ValidateOrder"),
+	emitter.WithStructValidator("ValidateOrder"),
 	// One option set per field, in declaration order:
-	stopts.WithField(),
-	stopts.WithField(fldopts.WithIgnore()),
-	stopts.WithField(fldopts.WithType(
-		tpopts.WithLenValidator("ValidateNoteLength"),
+	emitter.WithField(),
+	emitter.WithField(emitter.WithFieldIgnore()),
+	emitter.WithField(emitter.WithFieldType(
+		emitter.WithLenValidator("ValidateNoteLength"),
 	)),
 )
 ```
 
-Passing any `stopts.WithField` means passing exactly one per field; the
+Passing any `emitter.WithField` means passing exactly one per field; the
 generator rejects a mismatch.
 
 A `time.Time` wrapper is declared with `WithUnderlyingTime`:
@@ -4435,8 +4434,8 @@ A `time.Time` wrapper is declared with `WithUnderlyingTime`:
 type Timestamp time.Time
 
 g.AddStruct(reflect.TypeFor[Timestamp](),
-	stopts.WithUnderlyingTime(
-		stopts.WithUnderlyingTimeUnit(tpopts.TimeUnitMilli),
+	emitter.WithUnderlyingTime(
+		emitter.WithUnderlyingTimeUnit(emitter.TimeUnitMilli),
 	),
 )
 ```
@@ -4455,7 +4454,7 @@ already have typed serializers:
 g.AddStruct(reflect.TypeFor[Circle]())
 g.AddTyped(reflect.TypeFor[Circle]())
 g.AddInterface(reflect.TypeFor[Shape](),
-	intropts.WithImpl(reflect.TypeFor[Circle]()),
+	emitter.WithInterfaceImpl(reflect.TypeFor[Circle]()),
 )
 ```
 
@@ -4465,9 +4464,9 @@ interface codec:
 
 ```go
 g.RegisterInterface(reflect.TypeFor[Shape](),
-	intropts.WithStructImpl(reflect.TypeFor[Circle]()),
-	intropts.WithDefinedTypeImpl(reflect.TypeFor[Square]()),
-	// intropts.WithRegisterMarshaller(), // delegate to MarshalTypedBinco
+	emitter.WithStructImpl(reflect.TypeFor[Circle]()),
+	emitter.WithDefinedTypeImpl(reflect.TypeFor[Square]()),
+	// emitter.WithRegisterMarshaller(), // delegate to MarshalTypedBinco
 )
 ```
 
@@ -4489,8 +4488,8 @@ type Foo FooV2
 func MigrateFooV1(v FooV1) Foo { return Foo(FooV2("migrated")) }
 
 g.RegisterVersioned(reflect.TypeFor[Foo](),
-	veropts.WithVersion(reflect.TypeFor[FooV1](), "MigrateFooV1"),
-	veropts.WithCurrentVersion(reflect.TypeFor[FooV2]()),
+	emitter.WithVersion(reflect.TypeFor[FooV1](), "MigrateFooV1"),
+	emitter.WithCurrentVersion(reflect.TypeFor[FooV2]()),
 )
 ```
 
@@ -4531,34 +4530,34 @@ the top of the file.
 
 The empty interface's serializer is the unexported `anyBinco` of type
 `anyBincoImpl`, like an anonymous container codec. Rename and export it with
-`genopts.WithSerializer(reflect.TypeFor[any](), "Any")`, which declares
+`emitter.WithSerializer(reflect.TypeFor[any](), "Any")`, which declares
 `AnyBinco`.
 
 ### 7.5 Serialization options
 
 Options are attached to a type, then to a field with
-`fldopts.WithType(...)`.
+`emitter.WithFieldType(...)`.
 
 ```go
-tpopts.WithNumEncoding(tpopts.NumEncodingVarint)          // varint.Int
-tpopts.WithNumEncoding(tpopts.NumEncodingVarintPositive)  // varint.PositiveInt
-tpopts.WithNumEncoding(tpopts.NumEncodingRaw)             // scalar.Int
-tpopts.WithTimeUnit(tpopts.TimeUnitMilli)
-tpopts.WithValidator("Validate")
-tpopts.WithLenEncoding(tpopts.NumEncodingRaw)
-tpopts.WithLenValidator("ValidateLength")
-tpopts.WithElemValidator("ValidateElem")
-tpopts.WithKeyValidator("ValidateKey")
+emitter.WithNumEncoding(emitter.NumEncodingVarint)          // varint.Int
+emitter.WithNumEncoding(emitter.NumEncodingVarintPositive)  // varint.PositiveInt
+emitter.WithNumEncoding(emitter.NumEncodingRaw)             // scalar.Int
+emitter.WithTimeUnit(emitter.TimeUnitMilli)
+emitter.WithTypeValidator("Validate")
+emitter.WithLenEncoding(emitter.NumEncodingRaw)
+emitter.WithLenValidator("ValidateLength")
+emitter.WithElemValidator("ValidateElem")
+emitter.WithKeyValidator("ValidateKey")
 ```
 
 | Type | Applicable options |
 |------|--------------------|
-| numbers | `WithNumEncoding`, `WithValidator` |
-| `string` | `WithLenEncoding`, `WithLenValidator`, `WithValidator` |
-| array | `WithLenEncoding`, `WithElemValidator`, `WithValidator` |
-| slice | `WithLenEncoding`, `WithLenValidator`, `WithElemValidator`, `WithValidator` |
-| map | `WithLenEncoding`, `WithLenValidator`, `WithKeyValidator`, `WithElemValidator`, `WithValidator` |
-| `time.Time` | `WithTimeUnit`, `WithValidator` |
+| numbers | `WithNumEncoding`, `WithTypeValidator` |
+| `string` | `WithLenEncoding`, `WithLenValidator`, `WithTypeValidator` |
+| array | `WithLenEncoding`, `WithElemValidator`, `WithTypeValidator` |
+| slice | `WithLenEncoding`, `WithLenValidator`, `WithElemValidator`, `WithTypeValidator` |
+| map | `WithLenEncoding`, `WithLenValidator`, `WithKeyValidator`, `WithElemValidator`, `WithTypeValidator` |
+| `time.Time` | `WithTimeUnit`, `WithTypeValidator` |
 
 Options that do not apply to a type are ignored, so a single options slice can
 be passed around. Validators are referenced by Go expression, which means the
@@ -4621,17 +4620,13 @@ import (
 	"example.com/app/pkg"
 
 	"github.com/malivvan/binco/emitter"
-	fldopts "github.com/malivvan/binco/emitter/config/field"
-	genopts "github.com/malivvan/binco/emitter/config/gen"
-	stopts "github.com/malivvan/binco/emitter/config/struct"
-	tpopts "github.com/malivvan/binco/emitter/config/type"
 )
 
 func main() {
 	g, err := emitter.NewGenerator(
-		genopts.WithPath("example.com/app/pkg"),
+		emitter.WithPath("example.com/app/pkg"),
 
-		genopts.WithSerializer(reflect.TypeFor[pkg.Foo](), "CustomFoo"),
+		emitter.WithSerializer(reflect.TypeFor[pkg.Foo](), "CustomFoo"),
 	)
 	if err != nil {
 		log.Fatal(err)
@@ -4639,12 +4634,12 @@ func main() {
 
 	if err = g.AddStruct(reflect.TypeFor[pkg.Foo](),
 
-		stopts.WithField(
-			fldopts.WithType(tpopts.WithNumEncoding(tpopts.NumEncodingRaw)),
+		emitter.WithField(
+			emitter.WithFieldType(emitter.WithNumEncoding(emitter.NumEncodingRaw)),
 		),
 
-		stopts.WithField(
-			fldopts.WithType(tpopts.WithLenValidator("ValidateLength")),
+		emitter.WithField(
+			emitter.WithFieldType(emitter.WithLenValidator("ValidateLength")),
 		),
 	); err != nil {
 		log.Fatal(err)
@@ -4802,7 +4797,7 @@ func (s shapeBinco) Marshal(v Shape, bs []byte) (n int) {
 }
 ```
 
-With `intropts.WithMarshaller()` (or `WithRegisterMarshaller()` in the register
+With `emitter.WithMarshaller()` (or `WithRegisterMarshaller()` in the register
 form) the switch is replaced by a delegation to `MarshalTypedBinco`, which lets
 you add implementations without regenerating the interface codec:
 
@@ -4839,8 +4834,8 @@ type Event struct {
 }
 
 g.RegisterInterface(reflect.TypeFor[any](),
-	intropts.WithStructImpl(reflect.TypeFor[Login]()),
-	intropts.WithDefinedTypeImpl(reflect.TypeFor[Count]()),
+	emitter.WithStructImpl(reflect.TypeFor[Login]()),
+	emitter.WithDefinedTypeImpl(reflect.TypeFor[Count]()),
 )
 g.AddStruct(reflect.TypeFor[Event]()) // every any field uses anyBinco
 ```
@@ -4858,10 +4853,10 @@ g.AddStruct(reflect.TypeFor[Event]()) // every any field uses anyBinco
 * An empty interface cannot be a map key: a decoded key may hold a dynamic type
   that is not comparable, which would panic inside the map. Use a concrete key
   type, as in `map[string]any` above.
-* Pin the identifiers with `genopts.WithType` before payloads outlive a build;
+* Pin the identifiers with `emitter.WithType` before payloads outlive a build;
   `WithType` refuses `any` itself, which has no identifier of its own.
 * The generated codec is the unexported `anyBinco` (`anyBincoImpl`).
-  `genopts.WithSerializer(reflect.TypeFor[any](), "Any")` declares `AnyBinco`
+  `emitter.WithSerializer(reflect.TypeFor[any](), "Any")` declares `AnyBinco`
   instead.
 
 ### 7.7 Versioned types
@@ -4871,7 +4866,7 @@ The generated versioned codec is exactly the hand-written one from
 current version, `Unmarshal` accepts every version and migrates, `Skip` advances
 over every version.
 
-Pin the identifiers with `genopts.WithType` in anything that is stored or sent.
+Pin the identifiers with `emitter.WithType` in anything that is stored or sent.
 Without it the generator numbers the types in registration order, which is stable
 within one run but renumbers the payloads as soon as a type is added or removed.
 Generated constants carry literal values, a duplicate id or a negative id fails
@@ -4886,9 +4881,9 @@ By default the generator assumes that `bar.Bar`'s serializer lives in package
 
 ```go
 g, _ := emitter.NewGenerator(
-	genopts.WithPath("example.com/foo"),
-	genopts.WithImportAlias("example.com/serializers", "serializers"),
-	genopts.WithSerializer(reflect.TypeFor[bar.Bar](), "serializers.CustomBar"),
+	emitter.WithPath("example.com/foo"),
+	emitter.WithImportAlias("example.com/serializers", "serializers"),
+	emitter.WithSerializer(reflect.TypeFor[bar.Bar](), "serializers.CustomBar"),
 )
 ```
 
@@ -4904,7 +4899,7 @@ pruned and the result is gofmt-formatted.
 
 ### 7.9 Wire mode
 
-`genopts.WithWire()` changes the signatures:
+`emitter.WithWire()` changes the signatures:
 
 ```go
 func (s orderBinco) Marshal(v Order, w wire.Writer) (n int, err error)
@@ -4934,12 +4929,12 @@ package.
 
 | Symptom | Cause and fix |
 |---------|---------------|
-| `code generation failed` and the source looks unfinished | a missing import; add `genopts.WithImport(...)` and inspect the returned bytes |
+| `code generation failed` and the source looks unfinished | a missing import; add `emitter.WithImport(...)` and inspect the returned bytes |
 | `use the Generator.AddStruct method` | a struct was passed to `AddDefinedType` (or vice versa) |
 | `not enough structops.WithField() calls` | one `WithField` per field, always |
 | generated code refers to a package that does not exist | the target package path is wrong, or the field type needs `WithImportAlias` |
 | `cannot get a serializer for ...` error | a field type has no codec; add a defined type, a `WithSerializer`, or change the schema |
-| `generated name collision` | two types with the same bare name; give one `genopts.WithSerializer` |
+| `generated name collision` | two types with the same bare name; give one `emitter.WithSerializer` |
 | `... is not a Go expression` | a validator or migration option contains a typo |
 | `... has the unexported field ...` | a struct from another package must export every field to be generated |
 
@@ -5014,14 +5009,14 @@ directive is a trailing comment on the field's own line.
 
 | Key | Generated code |
 |-----|----------------|
-| `wire` | `genopts.WithWire()` |
-| `unsafe` | `genopts.WithUnsafe()` |
-| `notunsafe` | `genopts.WithNotUnsafe()` |
-| `path=<import path>` | `genopts.WithPath(...)`, overriding the detected path |
-| `package=<name>` | `genopts.WithPackage(...)` |
-| `import=<path>` / `import=<path>:<alias>` | `genopts.WithImport(...)` / `genopts.WithImportAlias(...)` |
-| `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), intropts.WithStructImpl(...))` |
-| `anydefined=<TypeRef,...>` | the same, with `intropts.WithDefinedTypeImpl(...)` |
+| `wire` | `emitter.WithWire()` |
+| `unsafe` | `emitter.WithUnsafe()` |
+| `notunsafe` | `emitter.WithNotUnsafe()` |
+| `path=<import path>` | `emitter.WithPath(...)`, overriding the detected path |
+| `package=<name>` | `emitter.WithPackage(...)` |
+| `import=<path>` / `import=<path>:<alias>` | `emitter.WithImport(...)` / `emitter.WithImportAlias(...)` |
+| `any=<TypeRef,...>` | `RegisterInterface(reflect.TypeFor[any](), emitter.WithStructImpl(...))` |
+| `anydefined=<TypeRef,...>` | the same, with `emitter.WithDefinedTypeImpl(...)` |
 
 `wire`, `unsafe` and `notunsafe` are mutually exclusive and generator-wide: a
 mode flag on a type is hoisted to the package, and two different flags in one
@@ -5037,20 +5032,20 @@ the defaults of every directed type.
 | `interface` | a dispatcher for an interface declaration |
 | `versioned` | a versioned dispatcher |
 | `typed` | an additional `g.AddTyped(...)` |
-| `serializer=<name>` | `genopts.WithSerializer(...)` |
-| `type=<n>` | `genopts.WithType(...)` |
-| `validator=<name>` | `stopts.WithValidator(...)` or `tpopts.WithValidator(...)` |
-| `num=<enc>` | `tpopts.WithNumEncoding(...)` |
-| `lenenc=<enc>` | `tpopts.WithLenEncoding(...)` |
-| `lenvalidator=<name>` | `tpopts.WithLenValidator(...)` |
-| `elemvalidator=<name>` | `tpopts.WithElemValidator(...)` |
-| `keyvalidator=<name>` | `tpopts.WithKeyValidator(...)` |
-| `time=<unit>` | `tpopts.WithTimeUnit(...)` |
-| `underlyingtime` / `underlyingtime=<unit>` | `stopts.WithUnderlyingTime(...)` for a `time.Time` wrapper |
-| `impls=<TypeRef,...>` | `intropts.WithImpl(...)` or `intropts.WithStructImpl(...)` |
+| `serializer=<name>` | `emitter.WithSerializer(...)` |
+| `type=<n>` | `emitter.WithType(...)` |
+| `validator=<name>` | `emitter.WithStructValidator(...)` or `emitter.WithTypeValidator(...)` |
+| `num=<enc>` | `emitter.WithNumEncoding(...)` |
+| `lenenc=<enc>` | `emitter.WithLenEncoding(...)` |
+| `lenvalidator=<name>` | `emitter.WithLenValidator(...)` |
+| `elemvalidator=<name>` | `emitter.WithElemValidator(...)` |
+| `keyvalidator=<name>` | `emitter.WithKeyValidator(...)` |
+| `time=<unit>` | `emitter.WithTimeUnit(...)` |
+| `underlyingtime` / `underlyingtime=<unit>` | `emitter.WithUnderlyingTime(...)` for a `time.Time` wrapper |
+| `impls=<TypeRef,...>` | `emitter.WithInterfaceImpl(...)` or `emitter.WithStructImpl(...)` |
 | `register` | use `RegisterInterface` instead of `AddInterface` |
-| `marshaller` | `intropts.WithMarshaller()` or `intropts.WithRegisterMarshaller()` |
-| `versions=<TypeRef[:migration],...>` | `veropts.WithVersion(...)` and `veropts.WithCurrentVersion(...)` |
+| `marshaller` | `emitter.WithMarshaller()` or `emitter.WithRegisterMarshaller()` |
+| `versions=<TypeRef[:migration],...>` | `emitter.WithVersion(...)` and `emitter.WithCurrentVersion(...)` |
 
 The numeric encodings are `varint`, `varintpositive`, `raw` and `undefined`;
 the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
@@ -5061,14 +5056,14 @@ the time units are `sec`, `milli`, `micro`, `nano` and their `...utc` forms
 
 **Field keys**
 
-| Key | Generated code inside `stopts.WithField(...)` |
+| Key | Generated code inside `emitter.WithField(...)` |
 |-----|-----------------------------------------------|
-| `ignore` | `fldopts.WithIgnore()` |
-| `validator=<name>` | `fldopts.WithType(tpopts.WithValidator(...))` |
-| `num=<enc>`, `lenenc=<enc>`, `time=<unit>` | `tpopts.WithNumEncoding`, `tpopts.WithLenEncoding`, `tpopts.WithTimeUnit` |
-| `lenvalidator`, `elemvalidator`, `keyvalidator` | `tpopts.WithLenValidator`, `tpopts.WithElemValidator`, `tpopts.WithKeyValidator` |
+| `ignore` | `emitter.WithFieldIgnore()` |
+| `validator=<name>` | `emitter.WithFieldType(emitter.WithTypeValidator(...))` |
+| `num=<enc>`, `lenenc=<enc>`, `time=<unit>` | `emitter.WithNumEncoding`, `emitter.WithLenEncoding`, `emitter.WithTimeUnit` |
+| `lenvalidator`, `elemvalidator`, `keyvalidator` | `emitter.WithLenValidator`, `emitter.WithElemValidator`, `emitter.WithKeyValidator` |
 
-`stopts.WithField` is positional: the CLI emits exactly one call per struct
+`emitter.WithField` is positional: the CLI emits exactly one call per struct
 field, in declaration order, including ignored fields. A multi-name field
 (`A, B string`) gets one call per name. Write a field directive after the
 field, as in `Born time.Time //binco:time=secutc`.
@@ -5611,7 +5606,7 @@ wire.Decode(wvalues.String, r)
 wire.NewWriter(w) / wire.NewReader(r)
 
 // Generator
-g, err := emitter.NewGenerator(genopts.WithPath(path))
+g, err := emitter.NewGenerator(emitter.WithPath(path))
 g.AddStruct(reflect.TypeFor[T]())
 bs, err := g.Generate()
 ```
@@ -5995,7 +5990,7 @@ which accepts the zero marker; `values.TypeID` keeps rejecting it.
 
 Ids are positive: a zero or negative id would be written as a huge unsigned
 number, so `values.TypeID` rejects it with `binco.ErrOverflow`. In the
-generator, pin the id of every registered type with `genopts.WithType`; without it
+generator, pin the id of every registered type with `emitter.WithType`; without it
 the generator numbers the types in registration order, and adding or removing one
 renumbers the others. Generated constants carry literal values, duplicate ids are
 rejected, and `Generator.TypeRegistry` returns the mapping for a golden file.

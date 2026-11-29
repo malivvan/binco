@@ -87,7 +87,7 @@ exclude the nested `cmd/` module - use the `cli-*` targets.
 ├── budget.go, schema.go, pointer.go
 ├── varint/, scalar/, values/
 ├── wire/              wire counterparts and wire helpers
-├── emitter/             generator API, specs, templates and scanner
+├── emitter/             generator API, options, scanner, specs, builder, templates
 ├── internal/            shared implementation and test fixtures
 ├── cmd/                 CLI in a nested Go module
 ├── binco.go             build-ignored docs/example tooling
@@ -153,12 +153,16 @@ Four invariants hold for every codec, including generated ones:
 ### 4.2 Layering
 
 ```
-emitter ──► templates ──► internal
-   │
-   ├─► spec ◄── spec/builder ◄── scanner, classifier, typename
-   └─► spec/converter
+user code ──► emitter ──► templates ──► internal
+                 │
+                 ├─► scanner, classifier, typename
+                 ├─► builder (reflect type → Specification)
+                 └─► converter (complete ⇄ full ⇄ relative name)
 user code ──► values ──► varint, scalar ──► binco
 ```
+
+`emitter` is one package: the stages the generator runs are files in it, not
+imports, because each stage reads the same option types the public API takes.
 
 The options of a container (`SliceOptions`, `MapOptions`, `BytesOptions`,
 `StringOptions`, `ArrayOptions`) live in `values` next to the codecs that read
@@ -285,7 +289,7 @@ The format is specified in README §13. Repository-side rules:
 * **Maps are unordered** unless `NewSortedMapSerializer` is used; do not make a
   test depend on map order.
 * **Pointer ids start at zero per value** and are reset by `values.WrapPointer`.
-* **Type identifiers must be pinned** (`genopts.WithType`) for anything that
+* **Type identifiers must be pinned** (`emitter.WithType`) for anything that
   outlives a build; `Generator.TypeRegistry` returns the mapping for a golden file.
 * **Every generated struct carries a `SchemaFingerprint`** constant (SHA-256 of
   field names and types in declaration order). Changing field order changes it -
@@ -300,9 +304,9 @@ The format is specified in README §13. Repository-side rules:
 ### Pipeline
 
 ```
-Add*/Register*  ──► spec/builder ──► spec.* ──► text/template ──► internal ──► Generate
-      │                  ▲
-      │                  └── scanner + typename + classifier + spec/converter
+Add*/Register*  ──► build.go ──► Specification ──► text/template ──► internal ──► Generate
+      │                ▲
+      │                └── scan.go + typename_*.go + classify.go + convert.go
       └── records queued work, foreign types, anonymous serializers, id groups
 ```
 
@@ -313,13 +317,13 @@ Add*/Register*  ──► spec/builder ──► spec.* ──► text/template 
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
 | `templates/*.tmpl` | the emitted source |
-| `spec` | the data the templates render |
-| `spec/builder` | reflect type → `spec`, validation of the registration |
-| `spec/converter` | complete name ⇄ full name ⇄ relative name; records referenced packages |
-| `scanner` | decomposes type-name strings; does not use reflect |
-| `typename` | name types and their parsing |
-| `classifier` | type predicates (defined, struct, interface, primitive, ...) |
-| `emitter/config/*` | the public option types |
+| `options*.go` | the six option groups and the types they set (`GeneratorOptions`, `TypeOptions`, ...) |
+| `spec.go` | the specifications the templates render |
+| `build*.go` | reflect type → specification, validation of the registration |
+| `convert.go` | complete name ⇄ full name ⇄ relative name; records referenced packages |
+| `scan*.go` | decomposes type-name strings; does not use reflect |
+| `typename_*.go` | name types and their parsing |
+| `classify.go` | type predicates (is it defined, a struct, an interface, a primitive, ...) |
 
 ### Import handling
 
@@ -331,24 +335,25 @@ file.
 
 So a package that appears **only inside a validator or migration expression** has
 no type to derive it from and must be named with
-`genopts.WithImport`/`WithImportAlias`. The generator does not guess import paths.
+`emitter.WithImport`/`WithImportAlias`. The generator does not guess import paths.
 
 ### Adding a generator feature
 
-1. Add the option in `emitter/config/...`, with a doc comment and a test.
-2. Carry it through `spec` and `spec/builder`; validate expressions with
-   `builder.ValidateExpr`/`ValidateIdent` wherever user text is pasted into source.
+1. Add the option to its group in `options*.go`, with a doc comment and a test in
+   the matching `_test.go` file.
+2. Carry it through the specification and the builder; validate expressions with
+   `ValidateExpr`/`ValidateIdent` wherever user text is pasted into source.
 3. Teach the relevant template(s), both the `Wire` and non-`Wire` branches.
 4. Add a generator test that asserts the emitted fragment and, where the change is
    substantial, that the output compiles (`TestGeneratedCodeCompilesAndRuns`).
 
 ### Adding a type kind
 
-`scanner.Kind` → `spec/builder` (parse and validate) → `spec` (fields) →
+`Kind` (scan) → the builder (parse and validate) → the specification (fields) →
 `SerializerFns.Of` (codec choice) → templates (marshal/unmarshal/size/skip) → tests
 for every mode (safe, unsafe, wire) and for the foreign and local cases.
 
-`scanner.KindAny` is the exception that proves the rule: it has no anonymous
+`KindAny` is the exception that proves the rule: it has no anonymous
 serializer and no runtime codec. `SerializerFns.Of` returns the generated union
 (`anyBinco`) for it, and `AddStruct`/`AddDefinedType` require that union to exist
 first (`emitter.ErrNoAnySerializer`).
@@ -371,10 +376,12 @@ first (`emitter.ErrNoAnySerializer`).
 
 ### A new validator or option
 
-Options live in `emitter/config` for the generator and in `values` for the
-runtime. A runtime option is a field on the option struct plus a `With…` function;
-the constructor reads it in one place and the wire twin does the same. Never
-silently ignore an option: honour it or reject it.
+Generator options live in `emitter`, one group per thing they configure
+(`GeneratorOptions`, `TypeOptions`, `FieldOptions`, `StructOptions`,
+`InterfaceOptions`, `VersionOptions`); runtime options live in `values`. An option
+is a field on the group's option struct plus a `With…` function; the constructor
+reads it in one place and the wire twin does the same. Never silently ignore an
+option: honour it or reject it.
 
 ### New internal helper
 
@@ -408,7 +415,7 @@ The suite is table-driven and lives next to the code. It covers:
 | `wire/varint` | `FuzzUnmarshal`, `FuzzSkip` |
 | `wire/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzType`, `FuzzTyped`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
 | `wire/scalar` | `FuzzFixedWidth`, `FuzzTime` |
-| `emitter/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
+| `emitter` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the consumed
 count stays inside the input, `Skip` matches `Unmarshal`, and a decoded value
@@ -498,9 +505,9 @@ drift.
 * **No hidden state.** A codec is a value; the only stateful types are
   `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per
   run).
-* **Aliases** in imports: `genopts` (generator), `tpopts`, `stopts`, `fldopts`,
-  `veropts`, `intropts`, and `w…` for the wire packages in hand-written code
-  (`wvalues`, `wscalar`, `wvarint`).
+* **Aliases** in imports: `w…` for the wire packages in hand-written code
+  (`wvalues`, `wscalar`, `wvarint`). The generator needs no alias: every option it
+  takes is a name in `emitter`.
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named
   after it that carries the package doc.
@@ -552,13 +559,13 @@ drift.
 * Register the `any` union before adding a struct or defined type that contains
   `any`; `map[any]T` is rejected because decoded interface keys may not be
   comparable. Pin type identifiers for data that must survive builds.
-* Struct field options are positional: `stopts.WithField` has one entry for every
+* Struct field options are positional: `emitter.WithField` has one entry for every
   field, including ignored fields. CLI field directives belong on the field line;
   package and type directives must immediately precede declarations.
 * CLI `-dry-run` and `-scan` are read-only, including with `-debug`. Preserve this
   when changing the generator pipeline.
 * Import paths use slash-separated `path` operations, not `filepath`, which
   produces Windows separators. A package used only by an expression must be
-  declared with `genopts.WithImport` or `WithImportAlias`.
+  declared with `emitter.WithImport` or `emitter.WithImportAlias`.
 * Commit fuzz crashers as seeds. Do not commit generated output or test/coverage
   artifacts.

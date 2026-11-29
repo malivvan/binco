@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	tpopts "github.com/malivvan/binco/emitter/config/type"
+	"github.com/malivvan/binco/emitter"
 )
 
 // Mode is the generator-wide codec family selected by the mode flags.
@@ -100,7 +100,7 @@ type Type struct {
 	// UnderlyingTime marks a struct that wraps time.Time; the bool says whether
 	// the directive named a unit in UnderlyingTimeUnit.
 	UnderlyingTime     bool
-	UnderlyingTimeUnit *tpopts.TimeUnit
+	UnderlyingTimeUnit *emitter.TimeUnit
 
 	// Interface, Register, Impls, DefinedImpls and Marshaller describe an
 	// interface declaration.
@@ -129,10 +129,10 @@ type Instance struct {
 
 // TypeOptions is the subset of type options a directive can set.
 type TypeOptions struct {
-	NumEncoding   *tpopts.NumEncoding
-	TimeUnit      *tpopts.TimeUnit
+	NumEncoding   *emitter.NumEncoding
+	TimeUnit      *emitter.TimeUnit
 	Validator     string
-	LenEnc        *tpopts.NumEncoding
+	LenEnc        *emitter.NumEncoding
 	LenValidator  string
 	ElemValidator string
 	KeyValidator  string
@@ -324,41 +324,41 @@ func checkModeFlags(ps params) error {
 	return nil
 }
 
-// parseNumEncoding resolves a directive spelling to a tpopts encoding.
-func parseNumEncoding(s string) (tpopts.NumEncoding, error) {
+// parseNumEncoding resolves a directive spelling to an emitter encoding.
+func parseNumEncoding(s string) (emitter.NumEncoding, error) {
 	switch s {
 	case "varint":
-		return tpopts.NumEncodingVarint, nil
+		return emitter.NumEncodingVarint, nil
 	case "varintpositive":
-		return tpopts.NumEncodingVarintPositive, nil
+		return emitter.NumEncodingVarintPositive, nil
 	case "raw":
-		return tpopts.NumEncodingRaw, nil
+		return emitter.NumEncodingRaw, nil
 	case "undefined":
-		return tpopts.NumEncodingUndefined, nil
+		return emitter.NumEncodingUndefined, nil
 	default:
 		return 0, fmt.Errorf("unknown number encoding %q", s)
 	}
 }
 
-// parseTimeUnit resolves a directive spelling to a tpopts time unit.
-func parseTimeUnit(s string) (tpopts.TimeUnit, error) {
+// parseTimeUnit resolves a directive spelling to an emitter time unit.
+func parseTimeUnit(s string) (emitter.TimeUnit, error) {
 	switch s {
 	case "sec":
-		return tpopts.TimeUnitSec, nil
+		return emitter.TimeUnitSec, nil
 	case "milli":
-		return tpopts.TimeUnitMilli, nil
+		return emitter.TimeUnitMilli, nil
 	case "micro":
-		return tpopts.TimeUnitMicro, nil
+		return emitter.TimeUnitMicro, nil
 	case "nano":
-		return tpopts.TimeUnitNano, nil
+		return emitter.TimeUnitNano, nil
 	case "secutc":
-		return tpopts.TimeUnitSecUTC, nil
+		return emitter.TimeUnitSecUTC, nil
 	case "milliutc":
-		return tpopts.TimeUnitMilliUTC, nil
+		return emitter.TimeUnitMilliUTC, nil
 	case "microutc":
-		return tpopts.TimeUnitMicroUTC, nil
+		return emitter.TimeUnitMicroUTC, nil
 	case "nanoutc":
-		return tpopts.TimeUnitNanoUTC, nil
+		return emitter.TimeUnitNanoUTC, nil
 	default:
 		return 0, fmt.Errorf("unknown time unit %q", s)
 	}

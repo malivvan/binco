@@ -1,12 +1,10 @@
 package emitter_test
 
 import (
+	"github.com/malivvan/binco/emitter"
+	"github.com/malivvan/binco/internal/test"
 	"reflect"
 	"testing"
-
-	intropts "github.com/malivvan/binco/emitter/config/interface"
-	veropts "github.com/malivvan/binco/emitter/config/versioned"
-	"github.com/malivvan/binco/internal/test"
 )
 
 // TestNilInterfaceIsRepresentable covers D5: a nil interface value used to panic
@@ -15,8 +13,8 @@ import (
 func TestNilInterfaceIsRepresentable(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		intropts.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+		emitter.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
+		emitter.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	mustContain(t, generate(t, g),
@@ -34,8 +32,8 @@ func TestNilInterfaceIsRepresentable(t *testing.T) {
 func TestVersionedCountsFailedValueBytes(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.RegisterVersioned(reflect.TypeFor[testdata.VerFoo](),
-		veropts.WithVersion(reflect.TypeFor[testdata.VerFooVer1](), "MigrateVerFooVer1"),
-		veropts.WithCurrentVersion(reflect.TypeFor[testdata.VerFooVer2]())); err != nil {
+		emitter.WithVersion(reflect.TypeFor[testdata.VerFooVer1](), "MigrateVerFooVer1"),
+		emitter.WithCurrentVersion(reflect.TypeFor[testdata.VerFooVer2]())); err != nil {
 		t.Fatalf("RegisterVersioned: %v", err)
 	}
 	mustContain(t, generate(t, g), "n += n1\n\t\tif err != nil {")

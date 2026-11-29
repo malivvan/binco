@@ -4,11 +4,6 @@ import (
 	"bytes"
 	"regexp"
 	"text/template"
-
-	genopts "github.com/malivvan/binco/emitter/config/gen"
-	tpopts "github.com/malivvan/binco/emitter/config/type"
-	"github.com/malivvan/binco/emitter/spec"
-	"github.com/malivvan/binco/emitter/typename"
 )
 
 // TmplFns holds the helpers that build the signatures and the option lists of the generated code.
@@ -17,7 +12,7 @@ type TmplFns struct {
 }
 
 // ModImportName is the package name of the API a template targets: binco or wire.
-func (f TmplFns) ModImportName(opts genopts.Options) string {
+func (f TmplFns) ModImportName(opts GeneratorOptions) string {
 	if opts.Wire {
 		return "wire"
 	}
@@ -25,7 +20,7 @@ func (f TmplFns) ModImportName(opts genopts.Options) string {
 }
 
 // SkipLastParam is the argument a Skip call passes on.
-func (f TmplFns) SkipLastParam(opts genopts.Options) string {
+func (f TmplFns) SkipLastParam(opts GeneratorOptions) string {
 	if opts.Wire {
 		return "r"
 	}
@@ -33,7 +28,7 @@ func (f TmplFns) SkipLastParam(opts genopts.Options) string {
 }
 
 // SkipSignatureLastParam is the last parameter of a Skip signature.
-func (f TmplFns) SkipSignatureLastParam(opts genopts.Options) string {
+func (f TmplFns) SkipSignatureLastParam(opts GeneratorOptions) string {
 	if opts.Wire {
 		return "r wire.Reader"
 	}
@@ -41,7 +36,7 @@ func (f TmplFns) SkipSignatureLastParam(opts genopts.Options) string {
 }
 
 // UnmarshalLastParam is the argument an Unmarshal call passes on.
-func (f TmplFns) UnmarshalLastParam(first bool, opts genopts.Options) string {
+func (f TmplFns) UnmarshalLastParam(first bool, opts GeneratorOptions) string {
 	if opts.Wire {
 		return "r"
 	}
@@ -52,7 +47,7 @@ func (f TmplFns) UnmarshalLastParam(first bool, opts genopts.Options) string {
 }
 
 // UnmarshalSignatureLastParam is the last parameter of an Unmarshal signature.
-func (f TmplFns) UnmarshalSignatureLastParam(opts genopts.Options) string {
+func (f TmplFns) UnmarshalSignatureLastParam(opts GeneratorOptions) string {
 	if opts.Wire {
 		return "r wire.Reader"
 	}
@@ -60,7 +55,7 @@ func (f TmplFns) UnmarshalSignatureLastParam(opts genopts.Options) string {
 }
 
 // MarshalLastParam is the argument a Marshal call passes on.
-func (f TmplFns) MarshalLastParam(first bool, opts genopts.Options) string {
+func (f TmplFns) MarshalLastParam(first bool, opts GeneratorOptions) string {
 	if opts.Wire {
 		return "w"
 	}
@@ -71,7 +66,7 @@ func (f TmplFns) MarshalLastParam(first bool, opts genopts.Options) string {
 }
 
 // MarshalSignatureLastParam is the last parameter of a Marshal signature.
-func (f TmplFns) MarshalSignatureLastParam(opts genopts.Options) string {
+func (f TmplFns) MarshalSignatureLastParam(opts GeneratorOptions) string {
 	if opts.Wire {
 		return "w wire.Writer"
 	}
@@ -92,16 +87,16 @@ func (f TmplFns) Include(name string, pipeline any) (str string, err error) {
 //
 // An undefined unit means the default codec, the same rule the mode tables
 // apply; calling the unit's own Serializer with the zero value would panic.
-func (f TmplFns) TimeSerializer(topts tpopts.Options) string {
-	if topts.TimeUnit == tpopts.TimeUnitUndefined {
+func (f TmplFns) TimeSerializer(topts TypeOptions) string {
+	if topts.TimeUnit == TimeUnitUndefined {
 		return DefTimeSerializer
 	}
 	return topts.TimeUnit.Serializer()
 }
 
 // ByteSliceWire reports whether byte slices need the wire codec.
-func (f TmplFns) ByteSliceWire(name typename.FullName,
-	gopts genopts.Options) bool {
+func (f TmplFns) ByteSliceWire(name FullName,
+	gopts GeneratorOptions) bool {
 	return gopts.Wire && (name == "[]byte" || name == "[]uint8")
 }
 
@@ -119,12 +114,12 @@ func (f TmplFns) WithComma(str string) string {
 }
 
 // ArrayType reports whether a type name is an array.
-func (f TmplFns) ArrayType(name typename.FullName) (ok bool) {
+func (f TmplFns) ArrayType(name FullName) (ok bool) {
 	return arrayRe.MatchString(string(name))
 }
 
 // PtrType reports whether a type name is a pointer.
-func (f TmplFns) PtrType(name typename.FullName) (ok bool) {
+func (f TmplFns) PtrType(name FullName) (ok bool) {
 	return ptrRe.MatchString(string(name))
 }
 
@@ -134,7 +129,7 @@ func (f TmplFns) PtrType(name typename.FullName) (ok bool) {
 // The write goes through OptionalTypeSerializer so that the writer and the
 // reader of the marker cannot drift, and so that a short buffer panics with
 // binco.ErrBufferTooSmall instead of a runtime index error.
-func (f TmplFns) NilInterfaceMarshal(opts genopts.Options) string {
+func (f TmplFns) NilInterfaceMarshal(opts GeneratorOptions) string {
 	return "return values.OptionalTypeID.Marshal(0, " +
 		f.MarshalLastParam(true, opts) + ")"
 }
@@ -148,26 +143,26 @@ func (f TmplFns) NilInterfaceSize() string {
 type FieldTmplPipe struct {
 	Val         string
 	FieldsCount int
-	Field       spec.FieldType
+	Field       FieldType
 	Index       int
-	Tops        tpopts.Options
-	Gops        genopts.Options
+	Tops        TypeOptions
+	Gops        GeneratorOptions
 }
 
 // The patterns used to recognize pointer and array type names inside the templates.
 const (
-	PtrPattern = `(^\*)(.+$)`
-	// ArrayPattern is anchored on purpose. The previous pattern, `[\d+](.+$)`,
+	ptrPattern = `(^\*)(.+$)`
+	// tmplArrayPattern is anchored on purpose. The previous pattern, `[\d+](.+$)`,
 	// was a character class: it matched "int32" and "Foo1Bar" as if they were
 	// arrays, which would have misclassified field types as soon as a template
 	// started using it.
-	ArrayPattern = `^\*?\[\d+\]`
+	tmplArrayPattern = `^\*?\[\d+\]`
 )
 
 // ptrRe matches a pointer type name.
 var (
-	ptrRe   = regexp.MustCompile(PtrPattern)
-	arrayRe = regexp.MustCompile(ArrayPattern)
+	ptrRe   = regexp.MustCompile(ptrPattern)
+	arrayRe = regexp.MustCompile(tmplArrayPattern)
 )
 
 // The names of the embedded templates.

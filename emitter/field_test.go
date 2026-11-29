@@ -3,11 +3,6 @@ package emitter
 import (
 	"reflect"
 	"testing"
-
-	fldopts "github.com/malivvan/binco/emitter/config/field"
-	stopts "github.com/malivvan/binco/emitter/config/struct"
-	tpopts "github.com/malivvan/binco/emitter/config/type"
-	bldr "github.com/malivvan/binco/emitter/spec/builder"
 )
 
 type ignoredMiddleField struct {
@@ -22,14 +17,14 @@ type ignoredMiddleField struct {
 func TestIgnoredFieldKeepsOptionsAligned(t *testing.T) {
 	f := newTestSerializerFns(t)
 
-	sops := stopts.Options{}
-	stopts.Apply([]stopts.SetOption{
-		stopts.WithField(fldopts.WithType(tpopts.WithValidator("ValidateA"))),
-		stopts.WithField(fldopts.WithIgnore(), fldopts.WithType(tpopts.WithValidator("ValidateB"))),
-		stopts.WithField(fldopts.WithType(tpopts.WithValidator("ValidateC"))),
+	sops := StructOptions{}
+	ApplyStructOptions([]StructOption{
+		WithField(WithFieldType(WithTypeValidator("ValidateA"))),
+		WithField(WithFieldIgnore(), WithFieldType(WithTypeValidator("ValidateB"))),
+		WithField(WithFieldType(WithTypeValidator("ValidateC"))),
 	}, &sops)
 
-	builder := bldr.NewTypeBuilder(f.converter, f.gopts)
+	builder := NewBuilder(f.converter, f.gopts)
 	structType, err := builder.BuildStructType(reflect.TypeFor[ignoredMiddleField](), sops)
 	if err != nil {
 		t.Fatalf("BuildStructType: %v", err)

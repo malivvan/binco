@@ -8,8 +8,6 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/emitter"
-	genopts "github.com/malivvan/binco/emitter/config/gen"
-	intropts "github.com/malivvan/binco/emitter/config/interface"
 	"github.com/malivvan/binco/internal/test"
 )
 
@@ -17,12 +15,12 @@ import (
 // values, so adding or removing a registration cannot renumber them.
 func TestExplicitTypeIDs(t *testing.T) {
 	g := newGenerator(t,
-		genopts.WithType(reflect.TypeFor[testdata.StructImpl](), 42),
-		genopts.WithType(reflect.TypeFor[testdata.DefinedImpl](), 7),
+		emitter.WithType(reflect.TypeFor[testdata.StructImpl](), 42),
+		emitter.WithType(reflect.TypeFor[testdata.DefinedImpl](), 7),
 	)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		intropts.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+		emitter.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
+		emitter.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)
@@ -44,22 +42,22 @@ func TestExplicitTypeIDs(t *testing.T) {
 // pinned identifiers produce the same registry whatever the registration order.
 func TestTypeRegistryIsOrderIndependent(t *testing.T) {
 	first := newGenerator(t,
-		genopts.WithType(reflect.TypeFor[testdata.StructImpl](), 1),
-		genopts.WithType(reflect.TypeFor[testdata.DefinedImpl](), 2),
+		emitter.WithType(reflect.TypeFor[testdata.StructImpl](), 1),
+		emitter.WithType(reflect.TypeFor[testdata.DefinedImpl](), 2),
 	)
 	if err := first.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		intropts.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+		emitter.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
+		emitter.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 
 	second := newGenerator(t,
-		genopts.WithType(reflect.TypeFor[testdata.StructImpl](), 1),
-		genopts.WithType(reflect.TypeFor[testdata.DefinedImpl](), 2),
+		emitter.WithType(reflect.TypeFor[testdata.StructImpl](), 1),
+		emitter.WithType(reflect.TypeFor[testdata.DefinedImpl](), 2),
 	)
 	if err := second.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		intropts.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]()),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]())); err != nil {
+		emitter.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]()),
+		emitter.WithStructImpl(reflect.TypeFor[testdata.StructImpl]())); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 
@@ -79,12 +77,12 @@ func TestTypeRegistryIsOrderIndependent(t *testing.T) {
 // TestDuplicateTypeIDFails covers the collision half of D2.
 func TestDuplicateTypeIDFails(t *testing.T) {
 	g := newGenerator(t,
-		genopts.WithType(reflect.TypeFor[testdata.StructImpl](), 5),
-		genopts.WithType(reflect.TypeFor[testdata.DefinedImpl](), 5),
+		emitter.WithType(reflect.TypeFor[testdata.StructImpl](), 5),
+		emitter.WithType(reflect.TypeFor[testdata.DefinedImpl](), 5),
 	)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		intropts.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+		emitter.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
+		emitter.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	_, err := g.Generate()
@@ -100,11 +98,11 @@ func TestDuplicateTypeIDFails(t *testing.T) {
 // automatic identifiers is rejected instead of silently depending on order.
 func TestMixedTypeIDModesFail(t *testing.T) {
 	g := newGenerator(t,
-		genopts.WithType(reflect.TypeFor[testdata.StructImpl](), 5),
+		emitter.WithType(reflect.TypeFor[testdata.StructImpl](), 5),
 	)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		intropts.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+		emitter.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
+		emitter.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	_, err := g.Generate()
@@ -120,8 +118,8 @@ func TestMixedTypeIDModesFail(t *testing.T) {
 // to be encoded as a huge unsigned values.
 func TestNegativeTypeIsRejected(t *testing.T) {
 	_, err := emitter.NewGenerator(
-		genopts.WithPath("github.com/malivvan/binco/internal/test"),
-		genopts.WithType(reflect.TypeFor[testdata.StructImpl](), 0),
+		emitter.WithPath("github.com/malivvan/binco/internal/test"),
+		emitter.WithType(reflect.TypeFor[testdata.StructImpl](), 0),
 	)
 	if err == nil {
 		t.Fatal("NewGenerator accepted a negative identifier")
@@ -157,8 +155,8 @@ func TestAddTypedDeclaresType(t *testing.T) {
 func TestAddTypedDoesNotDuplicateType(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.RegisterInterface(reflect.TypeFor[testdata.Universal](),
-		intropts.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
-		intropts.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
+		emitter.WithStructImpl(reflect.TypeFor[testdata.StructImpl]()),
+		emitter.WithDefinedTypeImpl(reflect.TypeFor[testdata.DefinedImpl]())); err != nil {
 		t.Fatalf("RegisterInterface: %v", err)
 	}
 	src := generate(t, g)

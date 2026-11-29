@@ -1,4 +1,4 @@
-{{- /* {Val string, FieldsCount int, Field data.FieldData, Index int, Gops genopts.Options} */}}
+{{- /* {Val string, FieldsCount int, Field data.FieldData, Index int, Gops emitter.GeneratorOptions} */}}
 {{- $vf := print .Val "." .Field.FieldName }}
 {{- $serializer := Serializer.Of .Field.FullName .Tops .Gops }}
 

@@ -5,12 +5,6 @@ import (
 	"reflect"
 	"strings"
 	"unicode"
-
-	genopts "github.com/malivvan/binco/emitter/config/gen"
-	tpopts "github.com/malivvan/binco/emitter/config/type"
-	"github.com/malivvan/binco/emitter/spec"
-	cnvtr "github.com/malivvan/binco/emitter/spec/converter"
-	"github.com/malivvan/binco/emitter/typename"
 )
 
 // SerializerFns answers the naming questions the templates ask: how a serializer, a typed serializer or a type identifier is named, and which codec a Go type maps to.
@@ -19,14 +13,14 @@ import (
 // templates propagate it and Generate wraps it, so a bad name is reported with
 // the type that caused it.
 type SerializerFns struct {
-	converter       cnvtr.TypeNameConverter
+	converter       TypeNameConverter
 	builder         TypeBuilder
-	foreignTypes    map[typename.FullName]struct{}
-	registered      map[typename.FullName]struct{}
-	serializerNames map[typename.FullName]string
-	names           map[string]typename.FullName
+	foreignTypes    map[FullName]struct{}
+	registered      map[FullName]struct{}
+	serializerNames map[FullName]string
+	names           map[string]FullName
 	utilFns         TmplFns
-	gopts           genopts.Options
+	gopts           GeneratorOptions
 }
 
 func (f SerializerFns) lowerFirst(str string) string {
@@ -52,8 +46,8 @@ func (f SerializerFns) upperFirst(str string) string {
 //
 // Two types with the same name in different packages used to collapse into one
 // serializer. The name is now checked: a collision names both types and asks for
-// an explicit name through genopts.WithSerializer.
-func (f SerializerFns) codecName(name typename.FullName) (string, error) {
+// an explicit name through WithSerializer.
+func (f SerializerFns) codecName(name FullName) (string, error) {
 	if serializerName, pst := f.serializerNames[name]; pst {
 		return serializerName, nil
 	}
@@ -62,9 +56,9 @@ func (f SerializerFns) codecName(name typename.FullName) (string, error) {
 		err   error
 	)
 	if _, pst := f.foreignTypes[name]; pst {
-		rname = string(typename.RelativeName(name.TypeName()).WithoutSquares())
+		rname = string(RelativeName(name.TypeName()).WithoutSquares())
 	} else {
-		var rel typename.RelativeName
+		var rel RelativeName
 		rel, err = f.converter.ConvertToRelativeName(name)
 		if err != nil {
 			return "", err
@@ -73,7 +67,7 @@ func (f SerializerFns) codecName(name typename.FullName) (string, error) {
 	}
 	if f.names != nil {
 		if other, dup := f.names[rname]; dup && other != name {
-			return "", fmt.Errorf("%w: %s and %s would both be generated as %q; give one of them a name with genopts.WithSerializer",
+			return "", fmt.Errorf("%w: %s and %s would both be generated as %q; give one of them a name with WithSerializer",
 				ErrNameCollision, other, name, rname)
 		}
 		f.names[rname] = name
@@ -82,11 +76,11 @@ func (f SerializerFns) codecName(name typename.FullName) (string, error) {
 }
 
 // MapOpts renders the option list of a map serializer.
-func (f SerializerFns) MapOpts(anonType spec.AnonType) (string, error) {
+func (f SerializerFns) MapOpts(anonType AnonType) (string, error) {
 	var (
 		b        = strings.Builder{}
-		keyType  typename.RelativeName
-		elemType typename.RelativeName
+		keyType  RelativeName
+		elemType RelativeName
 		err      error
 	)
 	if keyType, err = f.converter.ConvertToRelativeName(anonType.KeyType); err != nil {
@@ -123,10 +117,10 @@ func (f SerializerFns) MapOpts(anonType spec.AnonType) (string, error) {
 }
 
 // SliceOpts renders the option list of a slice serializer.
-func (f SerializerFns) SliceOpts(anonType spec.AnonType) (string, error) {
+func (f SerializerFns) SliceOpts(anonType AnonType) (string, error) {
 	var (
 		b        = strings.Builder{}
-		elemType typename.RelativeName
+		elemType RelativeName
 		err      error
 	)
 	if elemType, err = f.converter.ConvertToRelativeName(anonType.ElemType); err != nil {
@@ -151,7 +145,7 @@ func (f SerializerFns) SliceOpts(anonType spec.AnonType) (string, error) {
 }
 
 // ByteSliceOpts renders the option list of a byte slice serializer.
-func (f SerializerFns) ByteSliceOpts(anonType spec.AnonType) (string, error) {
+func (f SerializerFns) ByteSliceOpts(anonType AnonType) (string, error) {
 	b := strings.Builder{}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
 		fmt.Fprintf(&b, "values.WithBytesLenSerializer(%v)", anonType.LenSerializer)
@@ -166,10 +160,10 @@ func (f SerializerFns) ByteSliceOpts(anonType spec.AnonType) (string, error) {
 }
 
 // ArrayOpts renders the option list of an array serializer.
-func (f SerializerFns) ArrayOpts(anonType spec.AnonType) (string, error) {
+func (f SerializerFns) ArrayOpts(anonType AnonType) (string, error) {
 	var (
 		b        = strings.Builder{}
-		elemType typename.RelativeName
+		elemType RelativeName
 		err      error
 	)
 	if elemType, err = f.converter.ConvertToRelativeName(anonType.ElemType); err != nil {
@@ -188,7 +182,7 @@ func (f SerializerFns) ArrayOpts(anonType spec.AnonType) (string, error) {
 }
 
 // StringOpts renders the option list of a string serializer.
-func (f SerializerFns) StringOpts(anonData spec.AnonType) (string, error) {
+func (f SerializerFns) StringOpts(anonData AnonType) (string, error) {
 	b := strings.Builder{}
 	if anonData.LenSerializer != "" && anonData.LenSerializer != "nil" {
 		fmt.Fprintf(&b, "values.WithStringLenSerializer(%v)", anonData.LenSerializer)
@@ -203,8 +197,8 @@ func (f SerializerFns) StringOpts(anonData spec.AnonType) (string, error) {
 }
 
 // FieldTmplPipe builds the data one field template renders.
-func (f SerializerFns) FieldTmplPipe(structType spec.StructType,
-	fieldType spec.FieldType, index int, opts genopts.Options) FieldTmplPipe {
+func (f SerializerFns) FieldTmplPipe(structType StructType,
+	fieldType FieldType, index int, opts GeneratorOptions) FieldTmplPipe {
 	pipe := FieldTmplPipe{
 		Val:         f.Val(structType),
 		FieldsCount: len(structType.SerializedFields()),
@@ -221,7 +215,7 @@ func (f SerializerFns) FieldTmplPipe(structType spec.StructType,
 }
 
 // RelName returns the name the generated file uses for a type.
-func (f SerializerFns) RelName(name typename.FullName) (string, error) {
+func (f SerializerFns) RelName(name FullName) (string, error) {
 	rname, err := f.converter.ConvertToRelativeName(name)
 	if err != nil {
 		return "", err
@@ -230,18 +224,18 @@ func (f SerializerFns) RelName(name typename.FullName) (string, error) {
 }
 
 // Elem returns the serializer expression for the element type of a container.
-func (f SerializerFns) Elem(anonType spec.AnonType, opts genopts.Options) (string, error) {
-	return f.Of(anonType.ElemType, tpopts.Options{}, opts)
+func (f SerializerFns) Elem(anonType AnonType, opts GeneratorOptions) (string, error) {
+	return f.Of(anonType.ElemType, TypeOptions{}, opts)
 }
 
 // Key returns the serializer expression for the key type of a map.
-func (f SerializerFns) Key(anonType spec.AnonType, opts genopts.Options) (string, error) {
-	return f.Of(anonType.KeyType, tpopts.Options{}, opts)
+func (f SerializerFns) Key(anonType AnonType, opts GeneratorOptions) (string, error) {
+	return f.Of(anonType.KeyType, TypeOptions{}, opts)
 }
 
 // Of returns the expression that names the serializer of a type.
-func (f SerializerFns) Of(fullName typename.FullName, tops tpopts.Options,
-	opts genopts.Options,
+func (f SerializerFns) Of(fullName FullName, tops TypeOptions,
+	opts GeneratorOptions,
 ) (string, error) {
 	anonType, ok, err := f.builder.BuildAnonType(fullName, tops)
 	if err != nil {
@@ -256,11 +250,11 @@ func (f SerializerFns) Of(fullName typename.FullName, tops tpopts.Options,
 	)
 
 	switch opts.Mode {
-	case genopts.ModeSafe:
+	case ModeSafe:
 		rules = portableRules(tops)
-	case genopts.ModeNotUnsafe:
+	case ModeNotUnsafe:
 		rules = hybridRules(tops, opts)
-	case genopts.ModeUnsafe:
+	case ModeUnsafe:
 		rules = nativeRules(tops, opts)
 	}
 	ref, pst := rules[string(fullName)]
@@ -270,7 +264,7 @@ func (f SerializerFns) Of(fullName typename.FullName, tops tpopts.Options,
 	switch fullName {
 	case "int", "int64", "int32", "int16", "int8":
 		serializerName = f.upperFirst(string(fullName))
-		if tops.NumEncoding == tpopts.NumEncodingVarintPositive {
+		if tops.NumEncoding == NumEncodingVarintPositive {
 			serializerName = "Positive" + serializerName
 		}
 	case "uint", "uint64", "uint32", "uint16", "uint8", "float64", "float32", "complex64", "complex128", "byte":
@@ -295,22 +289,22 @@ func (f SerializerFns) Of(fullName typename.FullName, tops tpopts.Options,
 // Validate reports whether the generator can name a serializer for fullName.
 //
 // A defined type in the target package must have been added with one of the
-// Add* methods (or named with genopts.WithSerializer); a foreign type keeps the
+// Add* methods (or named with WithSerializer); a foreign type keeps the
 // <pkg>.<Type>Binco convention, except for standard-library types that cannot
 // contain generated code.
-func (f SerializerFns) Validate(fullName typename.FullName, tops tpopts.Options) error {
+func (f SerializerFns) Validate(fullName FullName, tops TypeOptions) error {
 	anonType, ok, err := f.builder.BuildAnonType(fullName, tops)
 	if err != nil {
 		return fmt.Errorf("cannot get a serializer for %v: %w", fullName, err)
 	}
 	if ok {
 		if anonType.KeyType != "" {
-			if err = f.Validate(anonType.KeyType, tpopts.Options{}); err != nil {
+			if err = f.Validate(anonType.KeyType, TypeOptions{}); err != nil {
 				return err
 			}
 		}
 		if anonType.ElemType != "" {
-			if err = f.Validate(anonType.ElemType, tpopts.Options{}); err != nil {
+			if err = f.Validate(anonType.ElemType, TypeOptions{}); err != nil {
 				return err
 			}
 		}
@@ -330,13 +324,13 @@ func (f SerializerFns) Validate(fullName typename.FullName, tops tpopts.Options)
 		if underlying == string(fullName) {
 			return fmt.Errorf("%w: %v maps to itself", ErrNoSerializer, fullName)
 		}
-		return f.Validate(typename.FullName(underlying), tops)
+		return f.Validate(FullName(underlying), tops)
 	}
 	if _, ok := f.registered[fullName]; ok {
 		return nil
 	}
 	if f.isTargetType(fullName) {
-		return fmt.Errorf("%w: %v; add it with AddStruct/AddDefinedType, or name an existing codec with genopts.WithSerializer", ErrNoSerializer, fullName)
+		return fmt.Errorf("%w: %v; add it with AddStruct/AddDefinedType, or name an existing codec with WithSerializer", ErrNoSerializer, fullName)
 	}
 	if isStdlibType(fullName) {
 		return fmt.Errorf("%w: %v; standard-library types need a built-in mapping or an explicit AddDefinedType in the target package", ErrNoSerializer, fullName)
@@ -345,14 +339,14 @@ func (f SerializerFns) Validate(fullName typename.FullName, tops tpopts.Options)
 }
 
 // isTargetType reports whether fullName belongs to the package being generated.
-func (f SerializerFns) isTargetType(fullName typename.FullName) bool {
+func (f SerializerFns) isTargetType(fullName FullName) bool {
 	prefix := string(f.gopts.Package) + "."
 	return strings.HasPrefix(string(fullName), prefix)
 }
 
 // isStdlibType reports whether fullName names a type in a standard-library
 // package that cannot contain generated code.
-func isStdlibType(fullName typename.FullName) bool {
+func isStdlibType(fullName FullName) bool {
 	name := string(fullName)
 	dot := strings.IndexByte(name, '.')
 	if dot <= 0 {
@@ -384,7 +378,7 @@ func (f SerializerFns) Val(tp any) string {
 // one identifier, which does not compile. The type takes SuffixImpl in that
 // case, so a package can generate serializers for its own unexported records
 // without renaming them or supplying a name for each one.
-func (f SerializerFns) Type(fullName typename.FullName) (string, error) {
+func (f SerializerFns) Type(fullName FullName) (string, error) {
 	v, err := f.Var(fullName)
 	if err != nil {
 		return "", err
@@ -400,7 +394,7 @@ func (f SerializerFns) Type(fullName typename.FullName) (string, error) {
 // layout of a struct. It is built from the codec name rather than from the
 // relative type name, because a relative name of a foreign type contains a
 // package qualifier ("pkg.Foo") and is not a valid identifier.
-func (f SerializerFns) SchemaVar(fullName typename.FullName) (string, error) {
+func (f SerializerFns) SchemaVar(fullName FullName) (string, error) {
 	name, err := f.codecName(fullName)
 	if err != nil {
 		return "", err
@@ -409,7 +403,7 @@ func (f SerializerFns) SchemaVar(fullName typename.FullName) (string, error) {
 }
 
 // TypeVar returns the name of the generated identifier constant.
-func (f SerializerFns) TypeVar(fullName typename.FullName) (string, error) {
+func (f SerializerFns) TypeVar(fullName FullName) (string, error) {
 	name, err := f.codecName(fullName)
 	if err != nil {
 		return "", err
@@ -418,7 +412,7 @@ func (f SerializerFns) TypeVar(fullName typename.FullName) (string, error) {
 }
 
 // TypedVar returns the name of the generated typed serializer.
-func (f SerializerFns) TypedVar(fullName typename.FullName) (string, error) {
+func (f SerializerFns) TypedVar(fullName FullName) (string, error) {
 	name, err := f.codecName(fullName)
 	if err != nil {
 		return "", err
@@ -427,7 +421,7 @@ func (f SerializerFns) TypedVar(fullName typename.FullName) (string, error) {
 }
 
 // Var returns the name of the generated serializer variable.
-func (f SerializerFns) Var(name typename.FullName) (string, error) {
+func (f SerializerFns) Var(name FullName) (string, error) {
 	codec, err := f.codecName(name)
 	if err != nil {
 		return "", err
@@ -436,30 +430,30 @@ func (f SerializerFns) Var(name typename.FullName) (string, error) {
 }
 
 // NewSerializerFns prepares the naming helpers for one generator run.
-func NewSerializerFns(converter cnvtr.TypeNameConverter,
+func NewSerializerFns(converter TypeNameConverter,
 	builder TypeBuilder,
-	foreignTypes map[typename.FullName]struct{},
+	foreignTypes map[FullName]struct{},
 	utilFns TmplFns,
-	gopts genopts.Options,
+	gopts GeneratorOptions,
 ) (SerializerFns, error) {
 	return newSerializerFns(converter, builder, foreignTypes, nil, utilFns, gopts)
 }
 
 // newSerializerFns is NewSerializerFns with the registry the generator shares
 // with its Add* methods.
-func newSerializerFns(converter cnvtr.TypeNameConverter,
+func newSerializerFns(converter TypeNameConverter,
 	builder TypeBuilder,
-	foreignTypes map[typename.FullName]struct{},
-	registered map[typename.FullName]struct{},
+	foreignTypes map[FullName]struct{},
+	registered map[FullName]struct{},
 	utilFns TmplFns,
-	gopts genopts.Options,
+	gopts GeneratorOptions,
 ) (SerializerFns, error) {
 	if registered == nil {
-		registered = map[typename.FullName]struct{}{}
+		registered = map[FullName]struct{}{}
 	}
-	serializerNames := map[typename.FullName]string{}
+	serializerNames := map[FullName]string{}
 	for t, serializerName := range gopts.SerializerNames {
-		cname, err := typename.TypeCompleteName(t)
+		cname, err := TypeCompleteName(t)
 		if err != nil {
 			return SerializerFns{}, err
 		}
@@ -477,7 +471,7 @@ func newSerializerFns(converter cnvtr.TypeNameConverter,
 		foreignTypes:    foreignTypes,
 		registered:      registered,
 		serializerNames: serializerNames,
-		names:           map[string]typename.FullName{},
+		names:           map[string]FullName{},
 		utilFns:         utilFns,
 		gopts:           gopts,
 	}, nil
@@ -485,9 +479,9 @@ func newSerializerFns(converter cnvtr.TypeNameConverter,
 
 // TypeBuilder turns reflect types into the specifications the templates consume.
 type TypeBuilder interface {
-	BuildDefinedType(t reflect.Type, tops tpopts.Options) (spec.DefinedType, error)
-	BuildAnonType(name typename.FullName, topts tpopts.Options) (
-		spec.AnonType, bool, error)
+	BuildDefinedType(t reflect.Type, tops TypeOptions) (DefinedType, error)
+	BuildAnonType(name FullName, topts TypeOptions) (
+		AnonType, bool, error)
 }
 
 // The suffixes appended to a type name: SuffixBinco for a serializer, SuffixTypedBinco for a typed serializer, SuffixType for a type identifier and SuffixImpl for the unexported serializer type of a type whose own name is already unexported.

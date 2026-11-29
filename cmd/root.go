@@ -105,22 +105,22 @@ SCOPES
 
 PACKAGE SCOPE
 
-  wire                    genopts.WithWire()
-  unsafe                    genopts.WithUnsafe()
-  notunsafe                 genopts.WithNotUnsafe()
-  path=<import path>        genopts.WithPath(...); overrides go list
-  package=<name>            genopts.WithPackage(...); overrides go list
-  import=<path>             genopts.WithImport(...)
-  import=<path>:<alias>     genopts.WithImportAlias(...)
+  wire                    emitter.WithWire()
+  unsafe                    emitter.WithUnsafe()
+  notunsafe                 emitter.WithNotUnsafe()
+  path=<import path>        emitter.WithPath(...); overrides go list
+  package=<name>            emitter.WithPackage(...); overrides go list
+  import=<path>             emitter.WithImport(...)
+  import=<path>:<alias>     emitter.WithImportAlias(...)
   any=<ref,...>             RegisterInterface(reflect.TypeFor[any](), ...)
-  anydefined=<ref,...>      the same, with intropts.WithDefinedTypeImpl(...)
+  anydefined=<ref,...>      the same, with emitter.WithDefinedTypeImpl(...)
   validator=<name>          default validator for every directed type
-  num=<enc>                 default tpopts.WithNumEncoding(...)
-  lenenc=<enc>              default tpopts.WithLenEncoding(...)
-  lenvalidator=<name>       default tpopts.WithLenValidator(...)
-  elemvalidator=<name>      default tpopts.WithElemValidator(...)
-  keyvalidator=<name>       default tpopts.WithKeyValidator(...)
-  time=<unit>               default tpopts.WithTimeUnit(...)
+  num=<enc>                 default emitter.WithNumEncoding(...)
+  lenenc=<enc>              default emitter.WithLenEncoding(...)
+  lenvalidator=<name>       default emitter.WithLenValidator(...)
+  elemvalidator=<name>      default emitter.WithElemValidator(...)
+  keyvalidator=<name>       default emitter.WithKeyValidator(...)
+  time=<unit>               default emitter.WithTimeUnit(...)
 
 import, any and anydefined may be repeated. wire, unsafe and notunsafe are
 mutually exclusive and generator-wide; the check covers flags hoisted from
@@ -134,25 +134,25 @@ TYPE SCOPE
   interface                   an interface dispatcher
   versioned                   a versioned dispatcher
   typed                       an additional g.AddTyped(...)
-  serializer=<name>           genopts.WithSerializer(...)
-  type=<positive int>          genopts.WithType(...)
-  validator=<name>            stopts.WithValidator / tpopts.WithValidator
-  num=<enc>                   tpopts.WithNumEncoding(...)
-  lenenc=<enc>                tpopts.WithLenEncoding(...)
-  lenvalidator=<name>         tpopts.WithLenValidator(...)
-  elemvalidator=<name>        tpopts.WithElemValidator(...)
-  keyvalidator=<name>         tpopts.WithKeyValidator(...)
-  time=<unit>                 tpopts.WithTimeUnit(...)
-  underlyingtime              stopts.WithUnderlyingTime()
-  underlyingtime=<unit>       stopts.WithUnderlyingTime(
-                                stopts.WithUnderlyingTimeUnit(...))
-  impls=<ref,...>             intropts.WithImpl / intropts.WithStructImpl
-  definedimpls=<ref,...>      intropts.WithDefinedTypeImpl (register form)
+  serializer=<name>           emitter.WithSerializer(...)
+  type=<positive int>          emitter.WithType(...)
+  validator=<name>            emitter.WithStructValidator / emitter.WithValidator
+  num=<enc>                   emitter.WithNumEncoding(...)
+  lenenc=<enc>                emitter.WithLenEncoding(...)
+  lenvalidator=<name>         emitter.WithLenValidator(...)
+  elemvalidator=<name>        emitter.WithElemValidator(...)
+  keyvalidator=<name>         emitter.WithKeyValidator(...)
+  time=<unit>                 emitter.WithTimeUnit(...)
+  underlyingtime              emitter.WithUnderlyingTime()
+  underlyingtime=<unit>       emitter.WithUnderlyingTime(
+                                emitter.WithUnderlyingTimeUnit(...))
+  impls=<ref,...>             emitter.WithImpl / emitter.WithStructImpl
+  definedimpls=<ref,...>      emitter.WithDefinedTypeImpl (register form)
   register                    use RegisterInterface instead of AddInterface
-  marshaller                  intropts.WithMarshaller /
-                              intropts.WithRegisterMarshaller
+  marshaller                  emitter.WithMarshaller /
+                              emitter.WithRegisterMarshaller
   versions=<ref[:migration],...>
-                              veropts.WithVersion / WithCurrentVersion
+                              emitter.WithVersion / WithCurrentVersion
   instances=<TypeRef>[:<Name>]
                               one concrete instantiation of a generic type;
                               repeatable, structs/defined types only
@@ -166,14 +166,14 @@ of its fields.
 
 FIELD SCOPE
 
-  ignore                    fldopts.WithIgnore()
-  validator=<name>          fldopts.WithType(tpopts.WithValidator(...))
+  ignore                    emitter.WithFieldIgnore()
+  validator=<name>          emitter.WithFieldType(emitter.WithTypeValidator(...))
   num=<enc>, lenenc=<enc>, time=<unit>
-                            the matching tpopts option inside WithType
+                            the matching emitter type option inside WithFieldType
   lenvalidator=<name>, elemvalidator=<name>, keyvalidator=<name>
-                            the matching tpopts option inside WithType
+                            the matching emitter type option inside WithFieldType
 
-stopts.WithField is positional: the tool emits exactly one call per struct
+emitter.WithField is positional: the tool emits exactly one call per struct
 field in declaration order, including ignored fields. A field that declares
 several names (A, B string) counts once per name. ignore cannot be combined
 with other field options.

@@ -61,8 +61,8 @@ func TestRenderGenericInstances(t *testing.T) {
 	for _, want := range []string{
 		"reflect.TypeFor[pkg.Pair[int, string]]()",
 		"reflect.TypeFor[pkg.Pair[float64, bool]]()",
-		`genopts.WithSerializer(reflect.TypeFor[pkg.Pair[int, string]](), "PairIntString")`,
-		`genopts.WithSerializer(reflect.TypeFor[pkg.Pair[float64, bool]](), "PairFloatBool")`,
+		`emitter.WithSerializer(reflect.TypeFor[pkg.Pair[int, string]](), "PairIntString")`,
+		`emitter.WithSerializer(reflect.TypeFor[pkg.Pair[float64, bool]](), "PairFloatBool")`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("rendered program missing %q\n%s", want, src)

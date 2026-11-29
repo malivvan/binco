@@ -9,8 +9,6 @@ import (
 	"text/template"
 
 	"github.com/malivvan/binco"
-	genopts "github.com/malivvan/binco/emitter/config/gen"
-	cnvtr "github.com/malivvan/binco/emitter/spec/converter"
 	"github.com/malivvan/binco/internal/test"
 	other "github.com/malivvan/binco/internal/test/other"
 )
@@ -18,17 +16,17 @@ import (
 // conflictingAliasOptions maps two import paths to one alias, which the
 // validation of the public options rejects but which makes the converter report
 // a conflict.
-func conflictingAliasOptions(t *testing.T) genopts.Options {
+func conflictingAliasOptions(t *testing.T) GeneratorOptions {
 	t.Helper()
-	settings := genopts.New()
-	if err := genopts.WithPath("github.com/malivvan/binco/internal/test")(&settings); err != nil {
+	settings := NewGeneratorOptions()
+	if err := WithPath("github.com/malivvan/binco/internal/test")(&settings); err != nil {
 		t.Fatalf("WithPath: %v", err)
 	}
 	for _, path := range []string{
 		"github.com/malivvan/binco/internal/test",
 		"github.com/malivvan/binco/internal/test/other",
 	} {
-		if err := genopts.WithImportAlias(path, "dup")(&settings); err != nil {
+		if err := WithImportAlias(path, "dup")(&settings); err != nil {
 			t.Fatalf("WithImportAlias(%q): %v", path, err)
 		}
 	}
@@ -67,7 +65,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			g, err := NewGenerator(genopts.WithPath("github.com/malivvan/binco/internal/test"))
+			g, err := NewGenerator(WithPath("github.com/malivvan/binco/internal/test"))
 			if err != nil {
 				t.Fatalf("NewGenerator: %v", err)
 			}
@@ -88,7 +86,7 @@ func TestRenderAllReportsTemplateErrors(t *testing.T) {
 // TestResolveTypesRejectsNonPositiveIDs checks the invariant that a wire
 // identifier must be positive, which the public options already enforce.
 func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
-	g, err := NewGenerator(genopts.WithPath("github.com/malivvan/binco/internal/test"))
+	g, err := NewGenerator(WithPath("github.com/malivvan/binco/internal/test"))
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
@@ -102,7 +100,7 @@ func TestResolveTypesRejectsNonPositiveIDs(t *testing.T) {
 // TestTypeTypeEntryRejectsUnnamedTypes checks the name conversion of a registered
 // type: a type without a name cannot receive an identifier.
 func TestTypeTypeEntryRejectsUnnamedTypes(t *testing.T) {
-	g, err := NewGenerator(genopts.WithPath("github.com/malivvan/binco/internal/test"))
+	g, err := NewGenerator(WithPath("github.com/malivvan/binco/internal/test"))
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
@@ -114,12 +112,12 @@ func TestTypeTypeEntryRejectsUnnamedTypes(t *testing.T) {
 // TestTypeTypeEntryReportsConversionErrors checks the second conversion of an
 // identifier: a name the converter cannot rewrite is reported.
 func TestTypeTypeEntryReportsConversionErrors(t *testing.T) {
-	g, err := NewGenerator(genopts.WithPath("github.com/malivvan/binco/internal/test"))
+	g, err := NewGenerator(WithPath("github.com/malivvan/binco/internal/test"))
 	if err != nil {
 		t.Fatalf("NewGenerator: %v", err)
 	}
 	settings := conflictingAliasOptions(t)
-	g.converter = cnvtr.NewTypeNameConverter(settings)
+	g.converter = NewTypeNameConverter(settings)
 
 	if _, err := g.typeTypeEntry(reflect.TypeFor[testdata.SameName]()); err != nil {
 		t.Fatalf("first typeTypeEntry: %v", err)
@@ -136,7 +134,7 @@ func TestTypeIDsForReportsConversionErrors(t *testing.T) {
 		reflect.TypeFor[testdata.SameName](): 1,
 		reflect.TypeFor[other.SameName]():    2,
 	}
-	if _, err := typeIDsFor(settings, cnvtr.NewTypeNameConverter(settings)); err == nil {
+	if _, err := typeIDsFor(settings, NewTypeNameConverter(settings)); err == nil {
 		t.Fatal("typeIDsFor ignored a failing conversion")
 	}
 }

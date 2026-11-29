@@ -21,7 +21,18 @@
 // generator resolved, then pruned of unused entries and gofmt-formatted. A
 // package that only appears inside a validator or migration expression has no
 // type to derive it from, so that one still has to be named with
-// genopts.WithImport.
+// emitter.WithImport.
+//
+// Every option is a name of this package. NewGenerator takes GeneratorOptions;
+// AddDefinedType and AddTyped take TypeOptions, AddStruct takes StructOptions,
+// AddInterface takes InterfaceOptions and AddVersioned takes VersionOptions.
+// Each group has its own option type, so the compiler rejects an option passed
+// to the wrong call.
+//
+// The stages the generator runs are in this package too: the type predicates
+// (IsStruct, IsDefined, ...), the name scanner, the name converter, the builder
+// that turns reflect types into the specifications the templates render, and the
+// templates themselves.
 //
 // A Generator is not safe for concurrent use.
 package emitter

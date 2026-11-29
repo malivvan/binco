@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/emitter"
-	stopts "github.com/malivvan/binco/emitter/config/struct"
 	"github.com/malivvan/binco/internal/test"
 )
 
@@ -53,7 +52,7 @@ func TestUnregisteredFieldIsRejected(t *testing.T) {
 
 func TestUnderlyingTimeRejectsPlainStruct(t *testing.T) {
 	g := newGenerator(t)
-	err := g.AddStruct(reflect.TypeFor[testdata.NotTime](), stopts.WithUnderlyingTime())
+	err := g.AddStruct(reflect.TypeFor[testdata.NotTime](), emitter.WithUnderlyingTime())
 	if err == nil {
 		t.Fatal("WithUnderlyingTime accepted a plain struct")
 	}

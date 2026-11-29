@@ -229,13 +229,13 @@ jobs:
             target: FuzzSlice
           - package: ./wire/values
             target: FuzzMap
-          - package: ./emitter/scanner
+          - package: ./emitter
             target: FuzzParseDefinedType
-          - package: ./emitter/scanner
+          - package: ./emitter
             target: FuzzParseContainerType
-          - package: ./emitter/scanner
+          - package: ./emitter
             target: FuzzParsePrimitive
-          - package: ./emitter/scanner
+          - package: ./emitter
             target: FuzzScan
     steps:
       - name: Check out the repository

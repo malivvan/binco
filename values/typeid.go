@@ -6,7 +6,7 @@
 // the wire and then knows which serializer to use.
 //
 // Identifiers are positive. The code generator emits them as literal constants;
-// pin them with genopts.WithType when payloads have to outlive a build.
+// pin them with emitter.WithType when payloads have to outlive a build.
 package values
 
 import (

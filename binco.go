@@ -25,21 +25,15 @@ import (
 
 // aliases maps the import aliases the documentation uses to package directories.
 var aliases = map[string]string{
-	"binco":    ".",
-	"varint":   "varint",
-	"scalar":   "scalar",
-	"values":   "values",
-	"wire":     "wire",
-	"wvalues":  "wire/values",
-	"wscalar":  "wire/scalar",
-	"wvarint":  "wire/varint",
-	"genopts":  "emitter/config/gen",
-	"tpopts":   "emitter/config/type",
-	"stopts":   "emitter/config/struct",
-	"fldopts":  "emitter/config/field",
-	"veropts":  "emitter/config/versioned",
-	"intropts": "emitter/config/interface",
-	"emitter":  "emitter",
+	"binco":   ".",
+	"varint":  "varint",
+	"scalar":  "scalar",
+	"values":  "values",
+	"wire":    "wire",
+	"wvalues": "wire/values",
+	"wscalar": "wire/scalar",
+	"wvarint": "wire/varint",
+	"emitter": "emitter",
 }
 
 // retiredNames must not come back: they describe removed API or old spellings.
@@ -60,7 +54,7 @@ var retiredNames = map[string]string{
 	"stream":                   "the package is called wire",
 	"Stream":                   "the package is called wire",
 	"streaming":                "the package is called wire",
-	"WithStream":               "the option is genopts.WithWire",
+	"WithStream":               "the option is emitter.WithWire",
 	"zerocpy":                  "the zero-copy codecs are values.StringView and values.ByteSliceView",
 	"NewValid":                 "every constructor honours validators; there is no NewValid* family",
 	"ErrTooSmallByteSlice":     "split into ErrTruncated and ErrBufferTooSmall",
@@ -68,7 +62,7 @@ var retiredNames = map[string]string{
 	"UintMaxLastByte":          "int and uint use the uint64 limits",
 	"DTM":                      "a type identifier is a binco.Type, written Type",
 	"DTMs":                     "a type identifier is a binco.Type, written Type",
-	"WithDTM":                  "the option is genopts.WithType",
+	"WithDTM":                  "the option is emitter.WithType",
 	"ErrDuplicateDTM":          "the error is binco.ErrDuplicateType",
 	"DTMSerializer":            "the codec is values.TypeID",
 	"OptionalDTMSerializer":    "the codec is values.OptionalTypeID",

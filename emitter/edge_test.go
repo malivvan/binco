@@ -6,9 +6,6 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/emitter"
-	fldopts "github.com/malivvan/binco/emitter/config/field"
-	genopts "github.com/malivvan/binco/emitter/config/gen"
-	stopts "github.com/malivvan/binco/emitter/config/struct"
 	"github.com/malivvan/binco/internal/test"
 	"github.com/malivvan/binco/internal/test/other"
 )
@@ -18,8 +15,8 @@ import (
 func TestAllFieldsIgnored(t *testing.T) {
 	g := newGenerator(t)
 	if err := g.AddStruct(reflect.TypeFor[testdata.IgnoredFieldStruct](),
-		stopts.WithField(fldopts.WithIgnore()),
-		stopts.WithField(fldopts.WithIgnore()),
+		emitter.WithField(emitter.WithFieldIgnore()),
+		emitter.WithField(emitter.WithFieldIgnore()),
 	); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
@@ -47,7 +44,7 @@ func TestSameTypeNameInTwoPackages(t *testing.T) {
 
 	// An explicit name resolves the collision.
 	fixed := newGenerator(t,
-		genopts.WithSerializer(reflect.TypeFor[other.SameName](), "OtherSameName"))
+		emitter.WithSerializer(reflect.TypeFor[other.SameName](), "OtherSameName"))
 	if err := fixed.AddStruct(reflect.TypeFor[testdata.SameName]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
