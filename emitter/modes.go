@@ -9,7 +9,7 @@ import (
 const (
 	VarnumPkg          = "varnum"
 	ScalarPkg          = "scalar"
-	ValuePkg           = "value"
+	ValuePkg           = "values"
 	DirectPkg          = "direct"
 	DefTimeSerializer  = "TimeUnixUTC"
 	TimeSerializerRule = "time_serializer"

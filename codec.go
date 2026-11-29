@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// Serializer is the contract every codec in this module implements: encode into a caller-owned buffer, decode from one, report the encoded size, and skip a value.
+// Serializer is the contract every codec in this module implements: encode into a caller-owned buffer, decode from one, report the encoded size, and skip a values.
 //
 // Size and Marshal are separate calls, not one atomic operation: a value that is
 // mutated between them (by another goroutine, or by a map that is written while
@@ -65,7 +65,7 @@ func Decode[T any](s Serializer[T], bs []byte) (v T, err error) {
 	return
 }
 
-// DecodeExact is Decode, but refuses input that continues after the value.
+// DecodeExact is Decode, but refuses input that continues after the values.
 //
 // Unmarshal deliberately ignores trailing bytes, which lets a caller decode the
 // first field of a longer record. A protocol that carries exactly one value per

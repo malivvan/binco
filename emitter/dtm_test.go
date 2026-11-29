@@ -117,7 +117,7 @@ func TestMixedDTMIDModesFail(t *testing.T) {
 }
 
 // TestNegativeDTMIsRejected covers the last D2 note: a negative identifier used
-// to be encoded as a huge unsigned value.
+// to be encoded as a huge unsigned values.
 func TestNegativeDTMIsRejected(t *testing.T) {
 	_, err := emitter.NewGenerator(
 		genopts.WithPath("github.com/malivvan/binco/internal/testdata"),

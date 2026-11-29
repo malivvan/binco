@@ -1,4 +1,4 @@
-package value_test
+package values_test
 
 import (
 	"bytes"
@@ -7,11 +7,11 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/value"
+	"github.com/malivvan/binco/stream/values"
 )
 
 func TestDecodeBudgetNestedElements(t *testing.T) {
-	s := value.NewSliceSerializer(value.NewSliceSerializer(value.String))
+	s := values.NewSliceSerializer(values.NewSliceSerializer(values.String))
 	v := [][]string{{"a", "b"}, {"c"}}
 	var buf bytes.Buffer
 	if _, err := stream.Encode(s, &buf, v); err != nil {

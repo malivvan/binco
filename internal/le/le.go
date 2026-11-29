@@ -98,7 +98,7 @@ func PutWord(bs []byte, v int) int {
 }
 
 // GetWord reads an int of the wire word width, reporting ErrOverflow when the
-// host int is narrower than the value.
+// host int is narrower than the values.
 func GetWord(bs []byte) (int, int, error) {
 	raw, n, err := Get64[int64](bs)
 	if err != nil {
@@ -123,7 +123,7 @@ func PutWordUnsigned(bs []byte, v uint) int {
 }
 
 // GetWordUnsigned reads a uint of the wire word width, reporting ErrOverflow
-// when the host uint is narrower than the value.
+// when the host uint is narrower than the values.
 func GetWordUnsigned(bs []byte) (uint, int, error) {
 	raw, n, err := Get64[uint64](bs)
 	if err != nil {

@@ -25,7 +25,7 @@ func writeLE16[T binco.Integer16](t T, w stream.Writer) (int, error) {
 	return lew.Write16(w, t)
 }
 
-// writeLE8 writes an 8-bit value.
+// writeLE8 writes an 8-bit values.
 func writeLE8[T binco.Integer8](t T, w stream.Writer) (int, error) {
 	return lew.Write8(w, t)
 }
@@ -45,7 +45,7 @@ func loadLE16[T binco.Integer16](r stream.Reader) (T, int, error) {
 	return lew.Read16[T](r)
 }
 
-// loadLE8 reads an 8-bit value.
+// loadLE8 reads an 8-bit values.
 func loadLE8[T binco.Integer8](r stream.Reader) (T, int, error) {
 	return lew.Read8[T](r)
 }
@@ -54,7 +54,7 @@ func loadLE8[T binco.Integer8](r stream.Reader) (T, int, error) {
 func writeWord(v int, w stream.Writer) (int, error) { return lew.WriteWord(w, v) }
 
 // loadWord reads an int of the wire word width, reporting ErrOverflow when the
-// host int is narrower than the value.
+// host int is narrower than the values.
 func loadWord(r stream.Reader) (int, int, error) { return lew.ReadWord(r) }
 
 // wordSize reports the encoded width of an int.
@@ -69,7 +69,7 @@ func writeWordUnsigned(v uint, w stream.Writer) (int, error) {
 }
 
 // loadWordUnsigned reads a uint of the wire word width, reporting ErrOverflow
-// when the host uint is narrower than the value.
+// when the host uint is narrower than the values.
 func loadWordUnsigned(r stream.Reader) (uint, int, error) {
 	return lew.ReadWordUnsigned(r)
 }

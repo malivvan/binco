@@ -106,7 +106,7 @@ func WriteWord(w io.Writer, v int) (int, error) {
 }
 
 // ReadWord reads an int of the wire word width, reporting ErrOverflow when the
-// host int is narrower than the value.
+// host int is narrower than the values.
 func ReadWord(r io.Reader) (int, int, error) {
 	raw, n, err := Read64[int64](r)
 	if err != nil {
@@ -131,7 +131,7 @@ func WriteWordUnsigned(w io.Writer, v uint) (int, error) {
 }
 
 // ReadWordUnsigned reads a uint of the wire word width, reporting ErrOverflow
-// when the host uint is narrower than the value.
+// when the host uint is narrower than the values.
 func ReadWordUnsigned(r io.Reader) (uint, int, error) {
 	raw, n, err := Read64[uint64](r)
 	if err != nil {

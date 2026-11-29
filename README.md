@@ -179,7 +179,7 @@ families still interoperate.
   [Streaming protocols](#611-streaming-protocols).
 * No reflection at run time: reflection exists only in the code generator.
 * No canonical map order by default: a Go map iterates in a random order, so
-  encoding one is not deterministic. `value.NewSortedMapSerializer` writes
+  encoding one is not deterministic. `values.NewSortedMapSerializer` writes
   the entries sorted by their encoded key bytes when the bytes must be
   reproducible; see [Collections](#65-collections).
 
@@ -211,7 +211,7 @@ import (
 	"github.com/malivvan/binco"            // core: interfaces, helpers, errors, DTM
 	"github.com/malivvan/binco/varnum"     // variable-length numbers
 	"github.com/malivvan/binco/scalar"     // fixed-width numbers and time
-	"github.com/malivvan/binco/value"  // bool, string, []byte, pointers, slices, maps
+	"github.com/malivvan/binco/values"  // bool, string, []byte, pointers, slices, maps
 	"github.com/malivvan/binco/direct"    // zero-copy scalars and containers
 	"github.com/malivvan/binco/ptrmap"     // pointer mapping
 	"github.com/malivvan/binco/typeid"     // type identifiers
@@ -257,10 +257,10 @@ func main() {
 ### 3.2 A string
 
 ```go
-import "github.com/malivvan/binco/value"
+import "github.com/malivvan/binco/values"
 
-bs := binco.Encode(value.String, "hello world")   // [11 104 101 ... 100]
-text, err := binco.Decode(value.String, bs)        // "hello world"
+bs := binco.Encode(values.String, "hello world")   // [11 104 101 ... 100]
+text, err := binco.Decode(values.String, bs)        // "hello world"
 ```
 
 `binco.Encode` allocates the exact buffer and returns it; `binco.Decode` returns
@@ -283,16 +283,16 @@ type Person struct {
 the core of the codec is:
 
 ```go
-var tagsSerializer = value.NewSliceSerializer(value.String)
+var tagsSerializer = values.NewSliceSerializer(values.String)
 
 func (PersonCodec) Marshal(v Person, bs []byte) (n int) {
-	n = value.String.Marshal(v.Name, bs)
+	n = values.String.Marshal(v.Name, bs)
 	n += varnum.Int.Marshal(v.Age, bs[n:])
 	return n + tagsSerializer.Marshal(v.Tags, bs[n:])
 }
 
 func (PersonCodec) Unmarshal(bs []byte) (v Person, n int, err error) {
-	v.Name, n, err = value.String.Unmarshal(bs)
+	v.Name, n, err = values.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -354,16 +354,16 @@ generator, generated file and the code that uses it - is in
 ```go
 import (
 	"github.com/malivvan/binco/stream"
-	wvalue "github.com/malivvan/binco/stream/value"
+	wvalues "github.com/malivvan/binco/stream/values"
 )
 
 // Writing.
-if _, err := stream.Encode(wvalue.String, conn, "hello"); err != nil {
+if _, err := stream.Encode(wvalues.String, conn, "hello"); err != nil {
 	return err
 }
 
 // Reading.
-msg, n, err := stream.Decode(wvalue.String, conn)
+msg, n, err := stream.Decode(wvalues.String, conn)
 ```
 
 `stream.Encode` and `stream.Decode` accept any `io.Writer`/`io.Reader`.
@@ -407,16 +407,16 @@ type Serializer[T any] interface {
 * `Skip` advances over a value without building it.
 
 Codecs are values, not functions with hidden state. The exported ones are
-package-level variables (`varnum.Int`, `value.String`, `scalar.Uint64`,
-`direct.Int32`, ...) and constructors (`value.NewSliceSerializer`, `ptrmap.NewPtrSerializer`,
+package-level variables (`varnum.Int`, `values.String`, `scalar.Uint64`,
+`direct.Int32`, ...) and constructors (`values.NewSliceSerializer`, `ptrmap.NewPtrSerializer`,
 `typeid.NewSerializer`, ...). Because the interface is generic, codecs combine: a slice
 codec takes an element codec, a map codec takes a key and a value codec, a typed
 codec wraps any of them.
 
 ```go
-ints := value.NewSliceSerializer(varnum.Int)                               // []int
-rows := value.NewSliceSerializer(value.NewSliceSerializer(varnum.Int)) // [][]int
-byName := value.NewMapSerializer(value.String, varnum.Int)             // map[string]int
+ints := values.NewSliceSerializer(varnum.Int)                               // []int
+rows := values.NewSliceSerializer(values.NewSliceSerializer(varnum.Int)) // [][]int
+byName := values.NewMapSerializer(values.String, varnum.Int)             // map[string]int
 ```
 
 ### 4.2 Buffers and streams
@@ -469,7 +469,7 @@ A value that exceeds `binco.MaxDepth` levels of nesting reports
 `binco.ErrTooDeep` instead of exhausting the stack.
 
 ```go
-name, err := binco.Decode(value.String, bs)
+name, err := binco.Decode(values.String, bs)
 switch {
 case errors.Is(err, binco.ErrTruncated):
 	// the payload ended inside the value
@@ -630,20 +630,20 @@ func (millisCodec) Skip(bs []byte) (n int, err error) { return varnum.Int64.Skip
 
 ```go
 name := "hello world"
-bs := binco.Encode(value.String, name)     // [11 104 101 ... 100]
+bs := binco.Encode(values.String, name)     // [11 104 101 ... 100]
 
 blob := []byte{1, 2, 3}
-bs = binco.Encode(value.ByteSlice, blob)   // [3 1 2 3]
+bs = binco.Encode(values.ByteSlice, blob)   // [3 1 2 3]
 ```
 
 Strings are UTF-8 by convention, byte slices are fixed. Both are length-prefixed,
-so `nil` and `""`/`[]byte{}` encode identically and decode to an empty value.
+so `nil` and `""`/`[]byte{}` encode identically and decode to an empty values.
 
 **Bounding a length.** Never trust a length from the network: allocate only
 after a validator accepted it.
 
 ```go
-boundedText := value.NewStringSerializer(
+boundedText := values.NewStringSerializer(
 	stropts.WithLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<16 {
 			return errors.New("string too long")
@@ -652,7 +652,7 @@ boundedText := value.NewStringSerializer(
 	})),
 )
 
-boundedBlob := value.NewByteSliceSerializer(
+boundedBlob := values.NewByteSliceSerializer(
 	bslopts.WithLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 1<<20 {
 			return errors.New("blob too large")
@@ -700,27 +700,27 @@ type Foo struct {
 package main
 
 import (
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
 var (
 	FooSerializer  = fooSerializer{}
-	intsSerializer = value.NewSliceSerializer(varnum.Int)
+	intsSerializer = values.NewSliceSerializer(varnum.Int)
 )
 
 type fooSerializer struct{}
 
 func (s fooSerializer) Marshal(v Foo, bs []byte) (n int) {
 
-	n = value.String.Marshal(v.Str, bs)
+	n = values.String.Marshal(v.Str, bs)
 
 	return n + intsSerializer.Marshal(v.Sl, bs[n:])
 }
 
 func (s fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
 
-	v.Str, n, err = value.String.Unmarshal(bs)
+	v.Str, n, err = values.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -733,11 +733,11 @@ func (s fooSerializer) Unmarshal(bs []byte) (v Foo, n int, err error) {
 }
 
 func (s fooSerializer) Size(v Foo) (size int) {
-	return value.String.Size(v.Str) + intsSerializer.Size(v.Sl)
+	return values.String.Size(v.Str) + intsSerializer.Size(v.Sl)
 }
 
 func (s fooSerializer) Skip(bs []byte) (n int, err error) {
-	n, err = value.String.Skip(bs)
+	n, err = values.String.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -866,7 +866,7 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 	"github.com/malivvan/binco/direct"
 )
@@ -897,7 +897,7 @@ func main() {
 	}
 	fmt.Printf("skipped: %d bytes\n", n)
 
-	shorter := binco.Encode(value.NewSliceSerializer(varnum.Int), []int{1, 2})
+	shorter := binco.Encode(values.NewSliceSerializer(varnum.Int), []int{1, 2})
 	if _, _, err = serializer.Unmarshal(shorter); err != nil {
 		fmt.Printf("shorter payload: %v\n", err)
 	}
@@ -925,7 +925,7 @@ import (
 	"fmt"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	slopts "github.com/malivvan/binco/config/slice"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/varnum"
@@ -935,9 +935,9 @@ func main() {
 	var (
 		value = []int{1, 2, 3}
 
-		serializer = value.NewSliceSerializer(varnum.Int)
+		serializer = values.NewSliceSerializer(varnum.Int)
 
-		rawLenSerializer = value.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
+		rawLenSerializer = values.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
 	)
 
 	bs := binco.Encode(serializer, value)
@@ -993,7 +993,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -1001,7 +1001,7 @@ func main() {
 	var (
 		value = map[int]string{1: "one", 2: "two", 3: "three"}
 
-		serializer = value.NewMapSerializer(varnum.Int, value.String)
+		serializer = values.NewMapSerializer(varnum.Int, values.String)
 	)
 
 	bs := make([]byte, serializer.Size(value))
@@ -1059,14 +1059,14 @@ empty:    len=0, nil=false
 fixed-size record matters:
 
 ```go
-seekable := value.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
+seekable := values.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
 ```
 
 **Canonical maps.** Use the sorted map codec when the bytes must be reproducible
 (signatures, content addressing, golden files):
 
 ```go
-canonical := value.NewSortedMapSerializer(value.String, varnum.Int)
+canonical := values.NewSortedMapSerializer(values.String, varnum.Int)
 ```
 
 **Sets.** A set is a map with an empty value, or a sorted slice of keys.
@@ -1084,15 +1084,15 @@ type Profile struct {
 	Bio      string    // always present
 }
 
-var profileSerializer = value.NewPtrSerializer(value.String) // use for Nickname
+var profileSerializer = values.NewPtrSerializer(values.String) // use for Nickname
 ```
 
-A nil pointer costs one byte, a non-nil pointer costs one byte plus the value.
+A nil pointer costs one byte, a non-nil pointer costs one byte plus the values.
 
-**Sentinel value.** When the domain has a spare value (empty string, zero id),
+**Sentinel values.** When the domain has a spare value (empty string, zero id),
 use it and document it. No extra byte on the wire.
 
-**Presence flag plus value.** When you need "set to empty" distinct from
+**Presence flag plus values.** When you need "set to empty" distinct from
 "unset", encode a bool:
 
 ```go
@@ -1143,7 +1143,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/ptrmap"
 )
 
@@ -1158,14 +1158,14 @@ func MakeEmbeddedPtrsSerializer() binco.Serializer[EmbeddedPtrs] {
 }
 
 func newTwoPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) twoPtrsSerializer {
-	return twoPtrsSerializer{strPtrSerializer: ptrmap.NewPtrSerializer(ptrMap, revPointerMap, value.String)}
+	return twoPtrsSerializer{strPtrSerializer: ptrmap.NewPtrSerializer(ptrMap, revPointerMap, values.String)}
 }
 
 func newEmbeddedPtrsSerializer(ptrMap *binco.PointerMap, revPointerMap *binco.ReversePointerMap) embeddedPtrsSerializer {
 	return embeddedPtrsSerializer{
 
 		twoSerializer:  newTwoPtrsSerializer(ptrMap, revPointerMap),
-		ptr3Serializer: ptrmap.NewPtrSerializer(ptrMap, revPointerMap, value.String),
+		ptr3Serializer: ptrmap.NewPtrSerializer(ptrMap, revPointerMap, values.String),
 	}
 }
 
@@ -1339,7 +1339,7 @@ The wiring rules:
    pointer.
 
 **When not to use it.** For a tree without shared references, the plain
-`value.NewPtrSerializer` is smaller and faster: no ids, no maps, no
+`values.NewPtrSerializer` is smaller and faster: no ids, no maps, no
 bookkeeping per pointer.
 
 ### 6.8 Cycles linked lists trees graphs
@@ -1758,7 +1758,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/ptrmap"
 	"github.com/malivvan/binco/varnum"
 )
@@ -1786,8 +1786,8 @@ func newGraphSerializer[T comparable, V any](ptrMap *binco.PointerMap,
 	edgePtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, edge)
 	vertexPtrSerializer = ptrmap.NewPtrSerializer(ptrMap, revPointerMap, vertex)
 
-	edgesSerializer = value.NewMapSerializer(keySerializer, edgePtrSerializer)
-	verticesSerializer = value.NewMapSerializer(keySerializer, vertexPtrSerializer)
+	edgesSerializer = values.NewMapSerializer(keySerializer, edgePtrSerializer)
+	verticesSerializer = values.NewMapSerializer(keySerializer, vertexPtrSerializer)
 
 	return graphSerializer[T, V]{verticesSerializer: verticesSerializer}
 }
@@ -1893,13 +1893,13 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
 func main() {
 	graph := CyclicGraph()
-	serializer := MakeGraphSerializer[int, string](varnum.Int, value.String)
+	serializer := MakeGraphSerializer[int, string](varnum.Int, values.String)
 
 	bs := make([]byte, serializer.Size(graph))
 	n := serializer.Marshal(graph, bs)
@@ -2010,7 +2010,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varnum"
 )
@@ -2052,20 +2052,20 @@ func (fooSerializer) Skip(bs []byte) (n int, err error) {
 type barSerializer struct{}
 
 func (barSerializer) Marshal(v Bar, bs []byte) (n int) {
-	return value.String.Marshal(v.Str, bs)
+	return values.String.Marshal(v.Str, bs)
 }
 
 func (barSerializer) Unmarshal(bs []byte) (v Bar, n int, err error) {
-	v.Str, n, err = value.String.Unmarshal(bs)
+	v.Str, n, err = values.String.Unmarshal(bs)
 	return
 }
 
 func (barSerializer) Size(v Bar) (size int) {
-	return value.String.Size(v.Str)
+	return values.String.Size(v.Str)
 }
 
 func (barSerializer) Skip(bs []byte) (n int, err error) {
-	return value.String.Skip(bs)
+	return values.String.Skip(bs)
 }
 ```
 
@@ -2210,7 +2210,7 @@ import (
 	"reflect"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varnum"
 )
@@ -2265,20 +2265,20 @@ func (copySerializer) Skip(bs []byte) (n int, err error) {
 type insertSerializer struct{}
 
 func (insertSerializer) Marshal(v Insert, bs []byte) (n int) {
-	return value.String.Marshal(v.Str, bs)
+	return values.String.Marshal(v.Str, bs)
 }
 
 func (insertSerializer) Unmarshal(bs []byte) (v Insert, n int, err error) {
-	v.Str, n, err = value.String.Unmarshal(bs)
+	v.Str, n, err = values.String.Unmarshal(bs)
 	return
 }
 
 func (insertSerializer) Size(v Insert) (size int) {
-	return value.String.Size(v.Str)
+	return values.String.Size(v.Str)
 }
 
 func (insertSerializer) Skip(bs []byte) (n int, err error) {
-	return value.String.Skip(bs)
+	return values.String.Skip(bs)
 }
 
 type instructionSerializer struct{}
@@ -2339,7 +2339,7 @@ func (instructionSerializer) Skip(bs []byte) (n int, err error) {
 **`typed/oneof/main.go`**
 
 ```go
-// Command oneof encodes a Go interface: a type identifier followed by the concrete value.
+// Command oneof encodes a Go interface: a type identifier followed by the concrete values.
 package main
 
 import (
@@ -2416,7 +2416,7 @@ them, and old payloads are converted by a migration function. Old payloads stay
 readable forever, and new payloads only ever contain the current version.
 
 The complete program below has `FooV1` and `FooV2`, writes the current version,
-decodes both, and shows `binco.Marshal`/`binco.MarshalTyped` on the same value.
+decodes both, and shows `binco.Marshal`/`binco.MarshalTyped` on the same values.
 
 **`typed/versioning/foo.go`**
 
@@ -2484,7 +2484,7 @@ import (
 	"strconv"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varnum"
 )
@@ -2526,20 +2526,20 @@ func (fooV1Serializer) Skip(bs []byte) (n int, err error) {
 type fooV2Serializer struct{}
 
 func (fooV2Serializer) Marshal(v FooV2, bs []byte) (n int) {
-	return value.String.Marshal(v.Str, bs)
+	return values.String.Marshal(v.Str, bs)
 }
 
 func (fooV2Serializer) Unmarshal(bs []byte) (v FooV2, n int, err error) {
-	v.Str, n, err = value.String.Unmarshal(bs)
+	v.Str, n, err = values.String.Unmarshal(bs)
 	return
 }
 
 func (fooV2Serializer) Size(v FooV2) (size int) {
-	return value.String.Size(v.Str)
+	return values.String.Size(v.Str)
 }
 
 func (fooV2Serializer) Skip(bs []byte) (n int, err error) {
-	return value.String.Skip(bs)
+	return values.String.Skip(bs)
 }
 
 type fooSerializer struct{}
@@ -2711,7 +2711,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	wvalue "github.com/malivvan/binco/stream/value"
+	wvalues "github.com/malivvan/binco/stream/values"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
 )
@@ -2762,31 +2762,31 @@ var (
 type loginSerializer struct{}
 
 func (loginSerializer) Marshal(v Login, w stream.Writer) (n int, err error) {
-	return wvalue.String.Marshal(v.User, w)
+	return wvalues.String.Marshal(v.User, w)
 }
 
 func (loginSerializer) Unmarshal(r stream.Reader) (v Login, n int, err error) {
-	v.User, n, err = wvalue.String.Unmarshal(r)
+	v.User, n, err = wvalues.String.Unmarshal(r)
 	return
 }
 
 func (loginSerializer) Size(v Login) (size int) {
-	return wvalue.String.Size(v.User)
+	return wvalues.String.Size(v.User)
 }
 
 func (loginSerializer) Skip(r stream.Reader) (n int, err error) {
-	return wvalue.String.Skip(r)
+	return wvalues.String.Skip(r)
 }
 
 type chatSerializer struct{}
 
 func (chatSerializer) Marshal(v Chat, w stream.Writer) (n int, err error) {
-	n, err = wvalue.String.Marshal(v.From, w)
+	n, err = wvalues.String.Marshal(v.From, w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalue.String.Marshal(v.Text, w)
+	n1, err = wvalues.String.Marshal(v.Text, w)
 	n += n1
 	if err != nil {
 		return
@@ -2796,12 +2796,12 @@ func (chatSerializer) Marshal(v Chat, w stream.Writer) (n int, err error) {
 }
 
 func (chatSerializer) Unmarshal(r stream.Reader) (v Chat, n int, err error) {
-	v.From, n, err = wvalue.String.Unmarshal(r)
+	v.From, n, err = wvalues.String.Unmarshal(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	v.Text, n1, err = wvalue.String.Unmarshal(r)
+	v.Text, n1, err = wvalues.String.Unmarshal(r)
 	n += n1
 	if err != nil {
 		return
@@ -2812,17 +2812,17 @@ func (chatSerializer) Unmarshal(r stream.Reader) (v Chat, n int, err error) {
 }
 
 func (chatSerializer) Size(v Chat) (size int) {
-	return wvalue.String.Size(v.From) + wvalue.String.Size(v.Text) +
+	return wvalues.String.Size(v.From) + wvalues.String.Size(v.Text) +
 		wscalar.TimeUnixUTC.Size(v.At)
 }
 
 func (chatSerializer) Skip(r stream.Reader) (n int, err error) {
-	n, err = wvalue.String.Skip(r)
+	n, err = wvalues.String.Skip(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalue.String.Skip(r)
+	n1, err = wvalues.String.Skip(r)
 	n += n1
 	if err != nil {
 		return
@@ -2834,37 +2834,37 @@ func (chatSerializer) Skip(r stream.Reader) (n int, err error) {
 type uploadSerializer struct{}
 
 func (uploadSerializer) Marshal(v Upload, w stream.Writer) (n int, err error) {
-	n, err = wvalue.String.Marshal(v.Name, w)
+	n, err = wvalues.String.Marshal(v.Name, w)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalue.ByteSlice.Marshal(v.Data, w)
+	n1, err = wvalues.ByteSlice.Marshal(v.Data, w)
 	return n + n1, err
 }
 
 func (uploadSerializer) Unmarshal(r stream.Reader) (v Upload, n int, err error) {
-	v.Name, n, err = wvalue.String.Unmarshal(r)
+	v.Name, n, err = wvalues.String.Unmarshal(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	v.Data, n1, err = wvalue.ByteSlice.Unmarshal(r)
+	v.Data, n1, err = wvalues.ByteSlice.Unmarshal(r)
 	n += n1
 	return
 }
 
 func (uploadSerializer) Size(v Upload) (size int) {
-	return wvalue.String.Size(v.Name) + wvalue.ByteSlice.Size(v.Data)
+	return wvalues.String.Size(v.Name) + wvalues.ByteSlice.Size(v.Data)
 }
 
 func (uploadSerializer) Skip(r stream.Reader) (n int, err error) {
-	n, err = wvalue.String.Skip(r)
+	n, err = wvalues.String.Skip(r)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = wvalue.ByteSlice.Skip(r)
+	n1, err = wvalues.ByteSlice.Skip(r)
 	return n + n1, err
 }
 ```
@@ -3071,7 +3071,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	stropts "github.com/malivvan/binco/config/string"
 )
 
@@ -3090,7 +3090,7 @@ func (l lengthLimit) Validate(n int) error {
 
 func main() {
 
-	serializer := value.NewStringSerializer(stropts.WithLenValidator(lengthLimit{max: maxLen}))
+	serializer := values.NewStringSerializer(stropts.WithLenValidator(lengthLimit{max: maxLen}))
 
 	for _, value := range []string{"hello", strings.Repeat("a", maxLen+1)} {
 		bs := binco.Encode(serializer, value)
@@ -3105,7 +3105,7 @@ func main() {
 	}
 
 	big := strings.Repeat("a", maxLen+1)
-	got, _, err := value.String.Unmarshal(binco.Encode(value.String, big))
+	got, _, err := values.String.Unmarshal(binco.Encode(values.String, big))
 	if err != nil {
 		panic(err)
 	}
@@ -3142,7 +3142,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	slopts "github.com/malivvan/binco/config/slice"
 )
 
@@ -3168,8 +3168,8 @@ func main() {
 		return nil
 	})
 
-	serializer := value.NewSliceSerializer(
-		value.String,
+	serializer := values.NewSliceSerializer(
+		values.String,
 		slopts.WithLenValidator[string](lenVl),
 		slopts.WithElemValidator[string](elemVl),
 	)
@@ -3227,7 +3227,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	mapopts "github.com/malivvan/binco/config/map"
 	"github.com/malivvan/binco/varnum"
 )
@@ -3262,9 +3262,9 @@ func main() {
 		return nil
 	})
 
-	serializer := value.NewMapSerializer(
+	serializer := values.NewMapSerializer(
 		varnum.Int,
-		value.String,
+		values.String,
 		mapopts.WithLenValidator[int, string](lenVl),
 		mapopts.WithKeyValidator[int, string](keyVl),
 		mapopts.WithValueValidator[int, string](valueVl),
@@ -3342,14 +3342,14 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/varnum"
 )
 
 var (
 	idSerializer    = varnum.Int
-	nameSerializer  = value.String
+	nameSerializer  = values.String
 	scoreSerializer = scalar.Int32
 )
 
@@ -3454,7 +3454,7 @@ import (
 	"strings"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/direct"
 )
@@ -3463,7 +3463,7 @@ func main() {
 
 	value := "hello"
 	fmt.Printf("direct.String: %v\n", binco.Encode(direct.String, value))
-	fmt.Printf("value.String:    %v\n\n", binco.Encode(value.String, value))
+	fmt.Printf("values.String:    %v\n\n", binco.Encode(values.String, value))
 
 	messages := []string{"first", "second"}
 	buf := make([]byte, 64)
@@ -3499,12 +3499,12 @@ func main() {
 	payload[1] = 9
 	fmt.Printf("after modifying the payload: %v (the decoded slice changed)\n", data)
 
-	safe, _, err := value.ByteSlice.Unmarshal(payload)
+	safe, _, err := values.ByteSlice.Unmarshal(payload)
 	if err != nil {
 		panic(err)
 	}
 	payload[1] = 7
-	fmt.Printf("value.ByteSlice copied %v and is unaffected by the payload change to %v\n",
+	fmt.Printf("values.ByteSlice copied %v and is unaffected by the payload change to %v\n",
 		safe, payload)
 
 	parts := make([]string, 0, 4)
@@ -3533,7 +3533,7 @@ Output:
 
 ```text
 direct.String: [5 104 101 108 108 111]
-value.String:    [5 104 101 108 108 111]
+values.String:    [5 104 101 108 108 111]
 
 processing "first"
 processing "second"
@@ -3543,7 +3543,7 @@ copied strings after the loop:  ["first" "second"]
 
 decoded bytes: [1 2 3]
 after modifying the payload: [9 2 3] (the decoded slice changed)
-value.ByteSlice copied [9 2 3] and is unaffected by the payload change to [3 7 2 3]
+values.ByteSlice copied [9 2 3] and is unaffected by the payload change to [3 7 2 3]
 direct.Uint64 round trips: 0 (8 bytes), 40 (8 bytes), 1099511627776 (8 bytes), 18446744073709551615 (8 bytes)
 native array: [7 8 9] → [7 8 9] (13 bytes)
 ```
@@ -3554,7 +3554,7 @@ The rules:
    string changes under you.
 2. **Never write through the returned slice.** It is the payload.
 3. **Copy when it must outlive the buffer**: `strings.Clone(s)`,
-   `bytes.Clone(b)`, or use `value.String`/`value.ByteSlice`, which copy
+   `bytes.Clone(b)`, or use `values.String`/`values.ByteSlice`, which copy
    while decoding.
 
 Scalars are converted through `encoding/binary` with an explicit little-endian
@@ -3708,7 +3708,7 @@ package main
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/typeid"
 	"github.com/malivvan/binco/varnum"
 )
@@ -3744,20 +3744,20 @@ func (fooSerializer) Skip(bs []byte) (n int, err error) {
 type barSerializer struct{}
 
 func (barSerializer) Marshal(v Bar, bs []byte) (n int) {
-	return value.String.Marshal(v.Str, bs)
+	return values.String.Marshal(v.Str, bs)
 }
 
 func (barSerializer) Unmarshal(bs []byte) (v Bar, n int, err error) {
-	v.Str, n, err = value.String.Unmarshal(bs)
+	v.Str, n, err = values.String.Unmarshal(bs)
 	return
 }
 
 func (barSerializer) Size(v Bar) (size int) {
-	return value.String.Size(v.Str)
+	return values.String.Size(v.Str)
 }
 
 func (barSerializer) Skip(bs []byte) (n int, err error) {
-	return value.String.Skip(bs)
+	return values.String.Skip(bs)
 }
 ```
 
@@ -3843,7 +3843,7 @@ type treeCodec struct {
 }
 
 func (c treeCodec) childrenSerializer() binco.Serializer[[]Tree] {
-	return value.NewSliceSerializer(*c.self)
+	return values.NewSliceSerializer(*c.self)
 }
 
 func (c treeCodec) Marshal(v Tree, bs []byte) (n int) {
@@ -3988,7 +3988,7 @@ allocates a new slice each time).
 
 * **Buffer codecs are stateless** (except `ptrmap`), so they are safe to share
   across goroutines. A single `varnum.Int` in a global is fine.
-* **The plain pointer codec counts nesting in an atomic.** `value.NewPtrSerializer`
+* **The plain pointer codec counts nesting in an atomic.** `values.NewPtrSerializer`
   keeps one atomic counter per serializer to bound recursion; it stays free of
   data races, and only extremely deep *concurrent* nesting (tens of thousands of
   levels at once) could reach the limit. `ptrmap` counts per decoded value
@@ -4216,7 +4216,7 @@ func main() {
 package pkg
 
 import (
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -4256,12 +4256,12 @@ var FooBinco = fooBinco{}
 type fooBinco struct{}
 
 func (s fooBinco) Marshal(v Foo[Int], bs []byte) (n int) {
-	n = value.String.Marshal(v.S, bs)
+	n = values.String.Marshal(v.S, bs)
 	return n + IntBinco.Marshal(v.T, bs[n:])
 }
 
 func (s fooBinco) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
-	v.S, n, err = value.String.Unmarshal(bs)
+	v.S, n, err = values.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -4272,12 +4272,12 @@ func (s fooBinco) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
 }
 
 func (s fooBinco) Size(v Foo[Int]) (size int) {
-	size = value.String.Size(v.S)
+	size = values.String.Size(v.S)
 	return size + IntBinco.Size(v.T)
 }
 
 func (s fooBinco) Skip(bs []byte) (n int, err error) {
-	n, err = value.String.Skip(bs)
+	n, err = values.String.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -4682,13 +4682,13 @@ package pkg
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	stropts "github.com/malivvan/binco/config/string"
 	"github.com/malivvan/binco/scalar"
 )
 
 var (
-	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = value.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](ValidateLength)))
+	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(stropts.WithLenValidator(binco.ValidatorFn[int](ValidateLength)))
 )
 
 // CustomFooSchemaFingerprint identifies the wire layout of Foo: a hash
@@ -5249,7 +5249,7 @@ type Type uint
 ```
 
 `Type` is the wire type identifier (DTM). Identifiers are positive; zero is
-reserved for a nil interface value. It is a `uint` so a decoded identifier cannot
+reserved for a nil interface values. It is a `uint` so a decoded identifier cannot
 be negative, while the wire codec still rejects zero and values that do not fit
 the host word.
 
@@ -5350,16 +5350,16 @@ scalar.SkipInteger8, scalar.SkipInteger16, scalar.SkipInteger32, scalar.SkipInte
 strings, byte slices, pointers and the container codecs (slices and maps).
 
 ```go
-value.Bool
-value.String
-value.ByteSlice
+values.Bool
+values.String
+values.ByteSlice
 
-value.NewStringSerializer(opts ...stropts.SetOption)         // string
-value.NewByteSliceSerializer(opts ...bslopts.SetOption)      // []byte
-value.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
+values.NewStringSerializer(opts ...stropts.SetOption)         // string
+values.NewByteSliceSerializer(opts ...bslopts.SetOption)      // []byte
+values.NewPtrSerializer[T any](baseSerializer binco.Serializer[T]) // *T (flags 0 and 1)
 
-value.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...slopts.SetOption[T])
-value.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
+values.NewSliceSerializer[T any](elemSerializer binco.Serializer[T], opts ...slopts.SetOption[T])
+values.NewMapSerializer[T comparable, V any](keySerializer binco.Serializer[T],
 	valueSerializer binco.Serializer[V], opts ...mapopts.SetOption[T, V])
 ```
 
@@ -5375,11 +5375,11 @@ values; the generator rejects `map[any]T` for this reason.
 Building blocks for hand-written codecs:
 
 ```go
-value.MarshalString, value.SizeString, value.SkipString
-value.MarshalByteSlice, value.SizeByteSlice, value.SkipByteSlice
-value.MarshalSlice, value.UnmarshalSlice, value.SizeSlice, value.SkipSlice
-value.UnmarshalValidSlice
-value.SkipBool
+values.MarshalString, values.SizeString, values.SkipString
+values.MarshalByteSlice, values.SizeByteSlice, values.SkipByteSlice
+values.MarshalSlice, values.UnmarshalSlice, values.SizeSlice, values.SkipSlice
+values.UnmarshalValidSlice
+values.SkipBool
 ```
 
 ### 8.5 direct
@@ -5479,7 +5479,7 @@ own helpers can build option slices.
 | `binco/config/string` | `stropts` | `WithLenSerializer`, `WithLenValidator` |
 
 ```go
-bounded := value.NewStringSerializer(
+bounded := values.NewStringSerializer(
 	stropts.WithLenValidator(binco.ValidatorFn[int](func(n int) error {
 		if n > 64 {
 			return errors.New("string too long")
@@ -5488,7 +5488,7 @@ bounded := value.NewStringSerializer(
 	})),
 )
 
-fixedLengths := value.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
+fixedLengths := values.NewSliceSerializer(varnum.Int, slopts.WithLenSerializer[int](scalar.Int))
 ```
 
 The streaming tree has the same options under `binco/stream/config/*`. In both
@@ -5523,14 +5523,14 @@ The adapters are correct but slow; prefer `bufio` at the call site. The helpers
 do the buffering for you:
 
 ```go
-n, err := stream.Encode(wvalue.String, w, "hello")
-v, n, err := stream.Decode(wvalue.String, r)
+n, err := stream.Encode(wvalues.String, w, "hello")
+v, n, err := stream.Decode(wvalues.String, r)
 
 // Reuse one buffer for a whole stream.
 enc := stream.NewEncoder(w)
 dec := stream.NewDecoder(r)
-n, err = stream.EncodeTo(enc, wvalue.String, "hello")
-v, n, err = stream.DecodeFrom(dec, wvalue.String)
+n, err = stream.EncodeTo(enc, wvalues.String, "hello")
+v, n, err = stream.DecodeFrom(dec, wvalues.String)
 ```
 
 `Decode` never buffers a reader it cannot read one byte from, because it cannot
@@ -5544,7 +5544,7 @@ byte of a value returns `io.EOF`. `stream.SliceWriter` adapts a `[]byte` to a
 `Writer`, which is useful for testing and for embedding a streaming codec.
 
 Byte-slice building blocks and the scalar skip helpers mirror the buffer API:
-`stream/value.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
+`stream/values.MarshalByteSlice`, `SizeByteSlice`, `SkipByteSlice`,
 `stream.Marshal`/`MarshalTyped`, and `stream/scalar.SkipInteger8/16/32/64`.
 
 Marshalling and helper packages:
@@ -5581,15 +5581,15 @@ bs = make([]byte, serializer.Size(v))
 n := serializer.Marshal(v, bs)
 
 // Containers
-value.NewSliceSerializer(varnum.Int)
-value.NewMapSerializer(value.String, varnum.Int)
-value.NewPtrSerializer(value.String)
+values.NewSliceSerializer(varnum.Int)
+values.NewMapSerializer(values.String, varnum.Int)
+values.NewPtrSerializer(values.String)
 direct.NewArraySerializer[[3]int, int](varnum.Int)
 
 // Validation
-value.NewStringSerializer(stropts.WithLenValidator(vl))
-value.NewSliceSerializer(elem, slopts.WithLenValidator[int](vl), slopts.WithElemValidator[int](evl))
-value.NewMapSerializer(k, v, mapopts.WithLenValidator[K, V](vl), mapopts.WithKeyValidator[K, V](kvl))
+values.NewStringSerializer(stropts.WithLenValidator(vl))
+values.NewSliceSerializer(elem, slopts.WithLenValidator[int](vl), slopts.WithElemValidator[int](evl))
+values.NewMapSerializer(k, v, mapopts.WithLenValidator[K, V](vl), mapopts.WithKeyValidator[K, V](kvl))
 
 // Type identifiers
 typeid.NewSerializer(MyDTM, myCodec)
@@ -5607,8 +5607,8 @@ direct.ByteSlice.Unmarshal(bs)   // aliases bs
 strings.Clone(s) / bytes.Clone(b) // make it independent
 
 // Streaming
-stream.Encode(wvalue.String, w, "hi")
-stream.Decode(wvalue.String, r)
+stream.Encode(wvalues.String, w, "hi")
+stream.Decode(wvalues.String, r)
 stream.NewWriter(w) / stream.NewReader(r)
 
 // Generator
@@ -5665,7 +5665,7 @@ if errors.As(err, &wrong) {
 * `Size(v)` equals the bytes `Marshal(v, bs)` writes; `Unmarshal` consumes
   exactly that many; `Skip` advances exactly as far.
 * Encoding is deterministic except for maps (iteration order) and pointer ids
-  (assignment order). Everything else is a pure function of the value.
+  (assignment order). Everything else is a pure function of the values.
 * Buffer codecs and streaming codecs emit identical bytes; `scalar`/`direct` agree
   on numbers; `value`/`direct` agree on strings and byte slices.
 * Decoding never reads past the value it returns and never panics on malformed
@@ -5731,7 +5731,7 @@ syscalls; buffer (bufio) and flush on message boundaries or when the buffer
 fills.
 
 **Avoid reflection.** The generated code is allocation-free and inlinable. If
-you must use reflection, do it once at startup to build codecs, not per value.
+you must use reflection, do it once at startup to build codecs, not per values.
 
 **Benchmark the real shape.** The cost of a payload is dominated by memory
 traffic; measure with your structs rather than synthetic scalars. `go test
@@ -5798,7 +5798,7 @@ small:
 `varnum.PositiveInt` and its sized variants skip the ZigZag step. They are meant
 for values that cannot be negative: lengths, type identifiers, pointer ids.
 
-An encoding must be *canonical*: the shortest form of the value. A multi-byte
+An encoding must be *canonical*: the shortest form of the values. A multi-byte
 encoding whose final byte is zero (`[128 128 128 0]`) is rejected with
 `binco.ErrNonCanonical`, so every value has exactly one byte representation and
 hashing, signing or de-duplicating payloads by their bytes is meaningful.
@@ -5859,7 +5859,7 @@ nil []byte      ->  [0]
 ```
 
 A nil string/byte slice and an empty one produce the same bytes and both decode
-to an empty, non-nil value. Byte slices carry no UTF-8 meaning, so invalid UTF-8
+to an empty, non-nil values. Byte slices carry no UTF-8 meaning, so invalid UTF-8
 survives a round trip inside `[]byte` but not necessarily inside `string`
 (Go does not validate on conversion, so in practice it survives there too).
 
@@ -5902,7 +5902,7 @@ A pointer starts with a one-byte flag:
 | `1` | `binco.PointerNil` | nil, nothing follows |
 | `2` | `binco.PointerMapping` | an identifier follows; data only the first time |
 
-The plain pointer codec (`value.NewPtrSerializer`) writes flags 0 and 1 and rejects flag 2:
+The plain pointer codec (`values.NewPtrSerializer`) writes flags 0 and 1 and rejects flag 2:
 
 ```
 nil *string        ->  [1]
@@ -5926,7 +5926,7 @@ list               ->  [3 2 0 20 2 0 2 1 40]
 ```
 
 Ids start at zero in encounter order and are shared by every `ptrmap` codec of one
-value. An id remembers the type it was decoded as, and a reference is only
+values. An id remembers the type it was decoded as, and a reference is only
 resolved when that type matches: a payload cannot make a `*string` out of an
 `*int`, and the mismatch is reported as `binco.ErrWrongType`.
 
@@ -6011,7 +6011,7 @@ Reading it back is a matter of knowing the schema:
 ```go
 id, n1, err := varnum.Int.Unmarshal(bs)
 port, n2, err := scalar.Uint64.Unmarshal(bs[n1:])
-host, n3, err := value.String.Unmarshal(bs[n1+n2:])
+host, n3, err := values.String.Unmarshal(bs[n1+n2:])
 // id = 300, port = 15828, host = "localhost", n1+n2+n3 == len(bs)
 ```
 
@@ -6028,7 +6028,7 @@ sequence with the same codecs. In practice:
   payload that contains it. Old payloads lack the bytes, so new readers must
   know the format version some other way (a DTM, an envelope, or a version field
   at the front).
-* Changing a codec's *implementation* (`value.String` to `direct.String`, a
+* Changing a codec's *implementation* (`values.String` to `direct.String`, a
   generator mode switch) - the bytes are identical.
 * Adding a new type with a new DTM.
 
@@ -6101,7 +6101,7 @@ identical. You cannot hand a `[]byte` to a stream codec without a
 `bytes.Reader`/`bytes.Buffer` in between.
 
 **What happens if the payload has trailing bytes?** Nothing: `Unmarshal`
-consumes one value. Check the returned `n` if you require the payload to be
+consumes one values. Check the returned `n` if you require the payload to be
 fully consumed.
 
 **Does `ptrmap` work with the streaming API?** Yes: `stream/ptrmap` mirrors `ptrmap`; the

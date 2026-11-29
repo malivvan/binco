@@ -182,7 +182,7 @@ func (r TypeRef) String() string {
 	return b.String()
 }
 
-// parseTypeRef parses a type reference as it appears in a directive value.
+// parseTypeRef parses a type reference as it appears in a directive values.
 //
 // A reference whose qualifier contains a slash or a dot is foreign: the text
 // before the last top-level dot is its import path.

@@ -65,7 +65,7 @@ func skipWord(bs []byte) (int, error) { return le.SkipWord(bs) }
 func putWordUnsigned(v uint, bs []byte) int { return le.PutWordUnsigned(bs, v) }
 
 // readWordUnsigned reads a uint of the wire word width and reports ErrOverflow
-// when the host uint is narrower than the value.
+// when the host uint is narrower than the values.
 func readWordUnsigned(bs []byte) (uint, int, error) { return le.GetWordUnsigned(bs) }
 
 // skipWordUnsigned advances over a uint of the wire word width.

@@ -1,14 +1,14 @@
-package value_test
+package values_test
 
 import (
 	"testing"
 
 	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 )
 
 func BenchmarkSliceMarshalFixedWidth(b *testing.B) {
-	serializer := value.NewSliceSerializer(scalar.Int32)
+	serializer := values.NewSliceSerializer(scalar.Int32)
 	v := make([]int32, 1024)
 	bs := make([]byte, serializer.Size(v))
 	b.ReportAllocs()
@@ -21,7 +21,7 @@ func BenchmarkSliceMarshalFixedWidth(b *testing.B) {
 }
 
 func BenchmarkSliceSkipFixedWidth(b *testing.B) {
-	serializer := value.NewSliceSerializer(scalar.Int32)
+	serializer := values.NewSliceSerializer(scalar.Int32)
 	v := make([]int32, 1024)
 	bs := make([]byte, serializer.Size(v))
 	serializer.Marshal(v, bs)
@@ -35,7 +35,7 @@ func BenchmarkSliceSkipFixedWidth(b *testing.B) {
 }
 
 func TestFixedWidthSliceSkipAllocations(t *testing.T) {
-	serializer := value.NewSliceSerializer(scalar.Int32)
+	serializer := values.NewSliceSerializer(scalar.Int32)
 	v := make([]int32, 1024)
 	bs := make([]byte, serializer.Size(v))
 	serializer.Marshal(v, bs)

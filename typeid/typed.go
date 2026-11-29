@@ -18,14 +18,14 @@ func (d Serializer[T]) DTM() binco.Type {
 	return d.dtm
 }
 
-// Marshal writes the identifier followed by the value.
+// Marshal writes the identifier followed by the values.
 func (d Serializer[T]) Marshal(t T, bs []byte) (n int) {
 	n = DTMSerializer.Marshal(d.dtm, bs)
 	n += d.serializer.Marshal(t, bs[n:])
 	return
 }
 
-// Unmarshal reads the identifier, checks it and decodes the value.
+// Unmarshal reads the identifier, checks it and decodes the values.
 func (d Serializer[T]) Unmarshal(bs []byte) (t T, n int, err error) {
 	dtm, n, err := DTMSerializer.Unmarshal(bs)
 	if err != nil {
@@ -41,13 +41,13 @@ func (d Serializer[T]) Unmarshal(bs []byte) (t T, n int, err error) {
 	return
 }
 
-// Size reports the encoded size of the identifier plus the value.
+// Size reports the encoded size of the identifier plus the values.
 func (d Serializer[T]) Size(t T) (size int) {
 	size = DTMSerializer.Size(d.dtm)
 	return size + d.serializer.Size(t)
 }
 
-// Skip advances over the identifier and the value.
+// Skip advances over the identifier and the values.
 func (d Serializer[T]) Skip(bs []byte) (n int, err error) {
 	dtm, n, err := DTMSerializer.Unmarshal(bs)
 	if err != nil {

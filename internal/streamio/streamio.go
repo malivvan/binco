@@ -104,7 +104,7 @@ func ReadFixed(r io.Reader, length int) (body []byte, n int, err error) {
 	n1, err := CopyN(&buf, r, int64(length))
 	if err != nil {
 		if err == io.EOF {
-			// The length was already read, so the stream ends inside the value.
+			// The length was already read, so the stream ends inside the values.
 			err = io.ErrUnexpectedEOF
 		}
 		return nil, int(n1), err

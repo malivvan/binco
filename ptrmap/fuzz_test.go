@@ -7,7 +7,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/ptrmap"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -51,7 +51,7 @@ func FuzzPointerSlice(f *testing.F) {
 		ptrMap := binco.NewPointerMap()
 		revPointerMap := binco.NewReversePointerMap()
 		element := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
-		serializer := ptrmap.Wrap(ptrMap, revPointerMap, value.NewSliceSerializer(element))
+		serializer := ptrmap.Wrap(ptrMap, revPointerMap, values.NewSliceSerializer(element))
 
 		_, n, err := serializer.Unmarshal(bs)
 		if n < 0 || n > len(bs) {

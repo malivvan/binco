@@ -1,4 +1,4 @@
-package value_test
+package values_test
 
 import (
 	"bytes"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/value"
+	"github.com/malivvan/binco/stream/values"
 	"github.com/malivvan/binco/stream/varnum"
 )
 
@@ -28,7 +28,7 @@ func (failingCodec) Skip(r stream.Reader) (n int, err error) {
 // to swallow: a failing key or value codec must fail the whole Marshal.
 func TestSortedMapPropagatesElementError(t *testing.T) {
 	want := errors.New("encode failed")
-	sorted := value.NewSortedMapSerializer(varnum.Int, failingCodec{err: want})
+	sorted := values.NewSortedMapSerializer(varnum.Int, failingCodec{err: want})
 
 	var buf bytes.Buffer
 	if _, err := sorted.Marshal(map[int]int{1: 2}, stream.NewWriter(&buf)); !errors.Is(err, want) {
@@ -53,7 +53,7 @@ func (shortCodec) Size(v int) (size int)                   { return 2 }
 func (shortCodec) Skip(r stream.Reader) (n int, err error) { return 2, nil }
 
 func TestSortedMapRejectsInconsistentSize(t *testing.T) {
-	sorted := value.NewSortedMapSerializer(varnum.Int, shortCodec{})
+	sorted := values.NewSortedMapSerializer(varnum.Int, shortCodec{})
 
 	var buf bytes.Buffer
 	_, err := sorted.Marshal(map[int]int{1: 7}, stream.NewWriter(&buf))

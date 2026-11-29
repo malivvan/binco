@@ -14,7 +14,7 @@ import (
 	wdirect "github.com/malivvan/binco/stream/direct"
 	wscalar "github.com/malivvan/binco/stream/scalar"
 	wtypeid "github.com/malivvan/binco/stream/typeid"
-	wvalue "github.com/malivvan/binco/stream/value"
+	wvalues "github.com/malivvan/binco/stream/values"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
 )
 
@@ -36,42 +36,42 @@ type streamCase struct {
 
 // streamCases returns one representative value per streaming codec family.
 func streamCases() []streamCase {
-	sl := wvalue.NewSliceSerializer[int32](wscalar.Int32)
-	mp := wvalue.NewMapSerializer[int, int](wvarnum.Int, wvarnum.Int)
+	sl := wvalues.NewSliceSerializer[int32](wscalar.Int32)
+	mp := wvalues.NewMapSerializer[int, int](wvarnum.Int, wvarnum.Int)
 	typed := wtypeid.NewSerializer(binco.Type(7), wvarnum.Int32)
 	return []streamCase{
 		{
-			name:           "value.String",
+			name:           "values.String",
 			lengthPrefixed: true,
-			encode:         func(w stream.Writer) (int, error) { return wvalue.String.Marshal("hello world", w) },
+			encode:         func(w stream.Writer) (int, error) { return wvalues.String.Marshal("hello world", w) },
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wvalue.String.Unmarshal(r)
+				_, n, err := wvalues.String.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r stream.Reader) (int, error) { return wvalue.String.Skip(r) },
+			skip: func(r stream.Reader) (int, error) { return wvalues.String.Skip(r) },
 		},
 		{
-			name:           "value.ByteSlice",
+			name:           "values.ByteSlice",
 			lengthPrefixed: true,
-			encode:         func(w stream.Writer) (int, error) { return wvalue.ByteSlice.Marshal([]byte{1, 2, 3}, w) },
+			encode:         func(w stream.Writer) (int, error) { return wvalues.ByteSlice.Marshal([]byte{1, 2, 3}, w) },
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wvalue.ByteSlice.Unmarshal(r)
+				_, n, err := wvalues.ByteSlice.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r stream.Reader) (int, error) { return wvalue.ByteSlice.Skip(r) },
+			skip: func(r stream.Reader) (int, error) { return wvalues.ByteSlice.Skip(r) },
 		},
 		{
 			name:           "value slice of int",
 			lengthPrefixed: true,
 			encode: func(w stream.Writer) (int, error) {
-				return wvalue.NewSliceSerializer[int](wvarnum.Int).Marshal([]int{1, 2, 300}, w)
+				return wvalues.NewSliceSerializer[int](wvarnum.Int).Marshal([]int{1, 2, 300}, w)
 			},
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wvalue.NewSliceSerializer[int](wvarnum.Int).Unmarshal(r)
+				_, n, err := wvalues.NewSliceSerializer[int](wvarnum.Int).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) {
-				return wvalue.NewSliceSerializer[int](wvarnum.Int).Skip(r)
+				return wvalues.NewSliceSerializer[int](wvarnum.Int).Skip(r)
 			},
 		},
 		{
@@ -144,17 +144,17 @@ func streamCases() []streamCase {
 			},
 		},
 		{
-			name: "value.Ptr",
+			name: "values.Ptr",
 			encode: func(w stream.Writer) (int, error) {
 				v := int32(-7)
-				return wvalue.NewPtrSerializer(wscalar.Int32).Marshal(&v, w)
+				return wvalues.NewPtrSerializer(wscalar.Int32).Marshal(&v, w)
 			},
 			decode: func(r stream.Reader) (int, error) {
-				_, n, err := wvalue.NewPtrSerializer(wscalar.Int32).Unmarshal(r)
+				_, n, err := wvalues.NewPtrSerializer(wscalar.Int32).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r stream.Reader) (int, error) {
-				return wvalue.NewPtrSerializer(wscalar.Int32).Skip(r)
+				return wvalues.NewPtrSerializer(wscalar.Int32).Skip(r)
 			},
 		},
 		{
@@ -284,7 +284,7 @@ func TestReaderErrorIsPropagated(t *testing.T) {
 	for _, tc := range streamCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			full := encodeCase(t, tc)
-			// Half the payload is never enough to finish the value.
+			// Half the payload is never enough to finish the values.
 			prefix := full[:len(full)/2]
 			if _, err := tc.decode(stream.NewReader(&failingReader{data: prefix})); !errors.Is(err, errBoom) {
 				t.Fatalf("%s error = %v, want %v", tc.name, err, errBoom)

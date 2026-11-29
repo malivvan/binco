@@ -40,13 +40,13 @@ func TestGenerateAnyInterface(t *testing.T) {
 		"func (s anyBincoImpl) Unmarshal(bs []byte) (v any, n int, err error)",
 		"return typeid.OptionalDTMSerializer.Marshal(0, bs)",
 		"dtm, n, err := typeid.OptionalDTMSerializer.Unmarshal(bs)",
-		"case 0:\n\t\t// The writer stored a nil interface value.\n\t\treturn nil, n, nil",
+		"case 0:\n\t\t// The writer stored a nil interface values.\n\t\treturn nil, n, nil",
 		"case AnyRecordDTM:",
 		"case AnyNumberDTM:",
 		"var AnyRecordTypedBinco = typeid.NewSerializer(AnyRecordDTM, AnyRecordBinco)",
 		"anyBinco.Marshal(v.Payload, bs[n:])",
-		"value.NewMapSerializer[string, any](value.String, anyBinco",
-		"value.NewSliceSerializer[any](anyBinco)",
+		"values.NewMapSerializer[string, any](values.String, anyBinco",
+		"values.NewSliceSerializer[any](anyBinco)",
 	)
 }
 
@@ -105,7 +105,7 @@ func TestAddDefinedTypeAnyNeedsRegistration(t *testing.T) {
 		t.Fatalf("AddDefinedType: %v", err)
 	}
 	mustContain(t, generate(t, g),
-		"value.NewSliceSerializer[any](anyBinco)",
+		"values.NewSliceSerializer[any](anyBinco)",
 		"[]any(v)",
 	)
 }
@@ -234,5 +234,5 @@ func TestGenerateAnyPointerField(t *testing.T) {
 	if err := g.AddStruct(reflect.TypeFor[testdata.AnyPointer]()); err != nil {
 		t.Fatalf("AddStruct: %v", err)
 	}
-	mustContain(t, generate(t, g), "value.NewPtrSerializer[any](anyBinco)")
+	mustContain(t, generate(t, g), "values.NewPtrSerializer[any](anyBinco)")
 }

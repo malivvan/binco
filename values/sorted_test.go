@@ -1,4 +1,4 @@
-package value_test
+package values_test
 
 import (
 	"bytes"
@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -15,7 +15,7 @@ import (
 // with an ordinary map codec.
 func TestSortedMapIsDeterministic(t *testing.T) {
 	m := map[int]string{3: "c", 1: "a", 2: "b"}
-	sorted := value.NewSortedMapSerializer(varnum.Int, value.String)
+	sorted := values.NewSortedMapSerializer(varnum.Int, values.String)
 
 	want := binco.Encode(sorted, m)
 	for range 20 {
@@ -26,7 +26,7 @@ func TestSortedMapIsDeterministic(t *testing.T) {
 	if got := sorted.Size(m); got != len(want) {
 		t.Fatalf("Size = %d, Marshal wrote %d", got, len(want))
 	}
-	decoded, err := binco.Decode(value.NewMapSerializer(varnum.Int, value.String), want)
+	decoded, err := binco.Decode(values.NewMapSerializer(varnum.Int, values.String), want)
 	if err != nil {
 		t.Fatalf("Decode with the ordinary map codec: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestSortedMapIsDeterministic(t *testing.T) {
 // usual sentinel instead of silently writing a truncated entry.
 func TestSortedMapRejectsShortBuffer(t *testing.T) {
 	m := map[int]int{1: 1, 2: 2}
-	sorted := value.NewSortedMapSerializer(varnum.Int, varnum.Int)
+	sorted := values.NewSortedMapSerializer(varnum.Int, varnum.Int)
 	bs := make([]byte, sorted.Size(m)-1)
 
 	defer func() {
@@ -71,7 +71,7 @@ func (shortCodec) Skip(bs []byte) (n int, err error)             { return 2, nil
 // TestSortedMapRejectsInconsistentSize checks that a codec whose Marshal
 // disagrees with its Size is reported rather than corrupting the payload.
 func TestSortedMapRejectsInconsistentSize(t *testing.T) {
-	sorted := value.NewSortedMapSerializer(varnum.Int, shortCodec{})
+	sorted := values.NewSortedMapSerializer(varnum.Int, shortCodec{})
 
 	defer func() {
 		err, ok := recover().(error)

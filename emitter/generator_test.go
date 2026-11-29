@@ -148,7 +148,7 @@ func TestGenerateStruct(t *testing.T) {
 	mustContain(t, src,
 		"var SimpleStructBinco = simpleStructBinco{}",
 		"n = varnum.Int.Marshal(v.Num, bs)",
-		"return n + value.String.Marshal(v.Str, bs[n:])",
+		"return n + values.String.Marshal(v.Str, bs[n:])",
 		"v.Num, n, err = varnum.Int.Unmarshal(bs)",
 		"var IgnoredFieldStructBinco = ignoredFieldStructBinco{}",
 		"var TimeBinco = timeBinco{}",
@@ -214,7 +214,7 @@ func TestGenerateStream(t *testing.T) {
 		"func (s simpleStructBinco) Marshal(v SimpleStruct, w stream.Writer) (n int, err error)",
 		"func (s simpleStructBinco) Unmarshal(r stream.Reader) (v SimpleStruct, n int, err error)",
 		"func (s simpleStructBinco) Skip(r stream.Reader) (n int, err error)",
-		`"github.com/malivvan/binco/stream/value"`,
+		`"github.com/malivvan/binco/stream/values"`,
 	)
 	if strings.Contains(src, `"github.com/malivvan/binco"`) &&
 		!strings.Contains(src, "UnmarshalBudget") {
@@ -239,7 +239,7 @@ func TestGenerateUnsafeModes(t *testing.T) {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src = generate(t, g)
-	mustContain(t, src, "direct.Int.Marshal(v.Num, bs)", "value.String.Marshal(v.Str, bs[n:])")
+	mustContain(t, src, "direct.Int.Marshal(v.Num, bs)", "values.String.Marshal(v.Str, bs[n:])")
 }
 
 func TestCustomSerializerName(t *testing.T) {

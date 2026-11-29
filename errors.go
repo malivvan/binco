@@ -33,7 +33,7 @@ var ErrNonCanonical = errors.New(ErrorPrefix + "non-canonical varint")
 // cannot return an error panic with it.
 var ErrWrongSize = errors.New(ErrorPrefix + "size mismatch")
 
-// ErrTrailingBytes reports input that continues after a complete value.
+// ErrTrailingBytes reports input that continues after a complete values.
 var ErrTrailingBytes = errors.New(ErrorPrefix + "trailing bytes")
 
 // ErrWrongType reports a value that was encoded under one type and is read
@@ -79,16 +79,16 @@ var ErrBudgetExceeded = errors.New(ErrorPrefix + "budget exceeded")
 // ErrTooLargeLength reports a length above the maximum the type allows.
 var ErrTooLargeLength = errors.New(ErrorPrefix + "too large length")
 
-// ErrTruncated reports input that ends inside a value.
+// ErrTruncated reports input that ends inside a values.
 //
 // It is the error a decoder returns when the bytes that arrived are not enough
 // for the value the schema describes. Encoders report a short output buffer with
 // ErrBufferTooSmall instead, so the two failures are distinguishable.
 var ErrTruncated = errors.New(ErrorPrefix + "truncated input")
 
-// ErrBufferTooSmall reports an output buffer that cannot hold the value.
+// ErrBufferTooSmall reports an output buffer that cannot hold the values.
 //
-// Marshal has no error return, so it panics with this value. Every codec uses it,
+// Marshal has no error return, so it panics with this values. Every codec uses it,
 // which lets a caller recognise a short buffer with one recover.
 var ErrBufferTooSmall = errors.New(ErrorPrefix + "buffer too small")
 

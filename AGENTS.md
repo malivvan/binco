@@ -267,7 +267,7 @@ stream constructor returns `stream.Serializer[T]`), which is all a caller needs.
 
 The generated code names the option packages through the aliases `arropts`,
 `bslopts`, `mapopts`, `slopts` and `stropts`, and the streaming libraries as
-`wvalue`, `wscalar`, ... in hand-written code; keep those spellings.
+`wvalues`, `wscalar`, ... in hand-written code; keep those spellings.
 
 ### 4.5 Limits and safety
 
@@ -589,7 +589,7 @@ README does not exist, so it cannot drift.
   `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per run).
 * **Aliases** in imports: `genopts` (generator), `tpopts`, `stopts`, `fldopts`,
   `veropts`, `intropts`, `arropts`, `bslopts`, `mapopts`, `slopts`, `stropts`,
-  and `w…` for the streaming packages in hand-written code (`wvalue`,
+  and `w…` for the streaming packages in hand-written code (`wvalues`,
   `wdirect`, `wscalar`, `wvarnum`, `wptrmap`, `wtypeid`).
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named

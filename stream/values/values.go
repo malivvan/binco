@@ -4,4 +4,4 @@
 // Lengths use varnum.PositiveInt unless another length codec is passed through
 // options. Validators passed through options run while data is decoded, which is
 // how a reader protects itself from a length that does not match the payload.
-package value
+package values

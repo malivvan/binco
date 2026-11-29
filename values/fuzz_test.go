@@ -1,6 +1,6 @@
 //go:build fuzz
 
-package value_test
+package values_test
 
 import (
 	"fmt"
@@ -14,7 +14,7 @@ import (
 	mapopts "github.com/malivvan/binco/config/map"
 	slopts "github.com/malivvan/binco/config/slice"
 	stropts "github.com/malivvan/binco/config/string"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -33,11 +33,11 @@ func TestMain(m *testing.M) {
 }
 
 var (
-	fuzzString    binco.Serializer[string]      = value.NewStringSerializer(stropts.WithLenValidator(lengthLimit()))
-	fuzzByteSlice binco.Serializer[[]byte]      = value.NewByteSliceSerializer(bslopts.WithLenValidator(lengthLimit()))
-	fuzzSlice     binco.Serializer[[]int]       = value.NewSliceSerializer(varnum.Int, slopts.WithLenValidator[int](lengthLimit()))
-	fuzzMap       binco.Serializer[map[int]int] = value.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenValidator[int, int](lengthLimit()))
-	fuzzPtr       binco.Serializer[*int]        = value.NewPtrSerializer(varnum.Int)
+	fuzzString    binco.Serializer[string]      = values.NewStringSerializer(stropts.WithLenValidator(lengthLimit()))
+	fuzzByteSlice binco.Serializer[[]byte]      = values.NewByteSliceSerializer(bslopts.WithLenValidator(lengthLimit()))
+	fuzzSlice     binco.Serializer[[]int]       = values.NewSliceSerializer(varnum.Int, slopts.WithLenValidator[int](lengthLimit()))
+	fuzzMap       binco.Serializer[map[int]int] = values.NewMapSerializer(varnum.Int, varnum.Int, mapopts.WithLenValidator[int, int](lengthLimit()))
+	fuzzPtr       binco.Serializer[*int]        = values.NewPtrSerializer(varnum.Int)
 )
 
 func lengthLimit() binco.Validator[int] {

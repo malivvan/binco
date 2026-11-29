@@ -5,21 +5,21 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
 // TestDecodeExact covers the D9 note that Decode ignores trailing bytes: a
 // protocol that carries exactly one value per message needs the strict variant.
 func TestDecodeExact(t *testing.T) {
-	bs := binco.Encode(value.String, "hi")
+	bs := binco.Encode(values.String, "hi")
 	bs = append(bs, 0xff)
 
 	// Decode keeps ignoring trailing bytes, which is the documented behaviour.
-	if v, err := binco.Decode(value.String, bs); err != nil || v != "hi" {
+	if v, err := binco.Decode(values.String, bs); err != nil || v != "hi" {
 		t.Fatalf("Decode = (%q, %v)", v, err)
 	}
-	if _, err := binco.DecodeExact(value.String, bs); !errors.Is(err, binco.ErrTrailingBytes) {
+	if _, err := binco.DecodeExact(values.String, bs); !errors.Is(err, binco.ErrTrailingBytes) {
 		t.Fatalf("DecodeExact returned %v, want ErrTrailingBytes", err)
 	}
 	exact := binco.Encode(varnum.Int, 300)
@@ -32,7 +32,7 @@ func TestDecodeExact(t *testing.T) {
 // trailing-bytes check: the caller needs the real cause.
 func TestDecodeExactReportsDecodeErrors(t *testing.T) {
 	// A string that declares five bytes and carries one.
-	if _, err := binco.DecodeExact(value.String, []byte{5, 'a'}); !errors.Is(err, binco.ErrTruncated) {
+	if _, err := binco.DecodeExact(values.String, []byte{5, 'a'}); !errors.Is(err, binco.ErrTruncated) {
 		t.Fatalf("DecodeExact of a truncated value = %v, want ErrTruncated", err)
 	}
 }

@@ -12,7 +12,7 @@ var Complex64 = c64Codec{}
 
 type c64Codec struct{}
 
-// FixedWidth reports the encoded size of one value.
+// FixedWidth reports the encoded size of one values.
 func (s c64Codec) FixedWidth() int { return 2 * binco.Num32RawSize }
 
 func (s c64Codec) Marshal(v complex64, bs []byte) (n int) {
@@ -46,7 +46,7 @@ var Complex128 = c128Codec{}
 
 type c128Codec struct{}
 
-// FixedWidth reports the encoded size of one value.
+// FixedWidth reports the encoded size of one values.
 func (s c128Codec) FixedWidth() int { return 2 * binco.Num64RawSize }
 
 func (s c128Codec) Marshal(v complex128, bs []byte) (n int) {

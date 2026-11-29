@@ -11,4 +11,4 @@
 // elements consume no bytes at all is capped by binco.MaxZeroSizeElements.
 // Slices of fixed-width scalars take a bulk copy path when the element codec
 // reports binco.FixedWidth.
-package value
+package values

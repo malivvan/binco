@@ -6,7 +6,7 @@ import (
 	"github.com/malivvan/binco"
 	bslopts "github.com/malivvan/binco/config/byte_slice"
 	stropts "github.com/malivvan/binco/config/string"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -17,7 +17,7 @@ var String = NewStringSerializer()
 //
 // A WithLenValidator option is honoured. The decoded string aliases the input
 // buffer: it is only valid while that buffer is, and the buffer must not be
-// reused or modified. Use value.String when the value outlives the buffer.
+// reused or modified. Use values.String when the value outlives the buffer.
 func NewStringSerializer(opts ...stropts.SetOption) binco.Serializer[string] {
 	o := stropts.Options{}
 	stropts.Apply(opts, &o)
@@ -42,7 +42,7 @@ type textView struct {
 }
 
 func (s textView) Marshal(v string, bs []byte) (n int) {
-	return value.MarshalString(v, s.len, bs)
+	return values.MarshalString(v, s.len, bs)
 }
 
 func (s textView) Unmarshal(bs []byte) (v string, n int, err error) {
@@ -61,11 +61,11 @@ func (s textView) Unmarshal(bs []byte) (v string, n int, err error) {
 }
 
 func (s textView) Size(v string) (size int) {
-	return value.SizeString(v, s.len)
+	return values.SizeString(v, s.len)
 }
 
 func (s textView) Skip(bs []byte) (n int, err error) {
-	return value.SkipString(s.len, bs)
+	return values.SkipString(s.len, bs)
 }
 
 type checkedText struct {
@@ -135,7 +135,7 @@ type blobView struct {
 }
 
 func (s blobView) Marshal(v []byte, bs []byte) (n int) {
-	return value.MarshalByteSlice(v, s.lenSerializer, bs)
+	return values.MarshalByteSlice(v, s.lenSerializer, bs)
 }
 
 func (s blobView) Unmarshal(bs []byte) (v []byte, n int, err error) {
@@ -154,11 +154,11 @@ func (s blobView) Unmarshal(bs []byte) (v []byte, n int, err error) {
 }
 
 func (s blobView) Size(v []byte) (size int) {
-	return value.SizeByteSlice(v, s.lenSerializer)
+	return values.SizeByteSlice(v, s.lenSerializer)
 }
 
 func (s blobView) Skip(bs []byte) (n int, err error) {
-	return value.SkipByteSlice(s.lenSerializer, bs)
+	return values.SkipByteSlice(s.lenSerializer, bs)
 }
 
 type checkedBlob struct {

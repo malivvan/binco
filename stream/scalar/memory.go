@@ -25,7 +25,7 @@ func writeLE16[T binco.Integer16](t T, w stream.Writer) (int, error) {
 	return lew.Write16(w, t)
 }
 
-// writeLE8 writes an 8-bit value.
+// writeLE8 writes an 8-bit values.
 func writeLE8[T binco.Integer8](t T, w stream.Writer) (int, error) {
 	return lew.Write8(w, t)
 }
@@ -45,7 +45,7 @@ func readLE16[T binco.Integer16](r stream.Reader) (T, int, error) {
 	return lew.Read16[T](r)
 }
 
-// readLE8 reads an 8-bit value.
+// readLE8 reads an 8-bit values.
 func readLE8[T binco.Integer8](r stream.Reader) (T, int, error) {
 	return lew.Read8[T](r)
 }
@@ -62,12 +62,12 @@ func skipLE16(r stream.Reader) (int, error) { return lew.Skip16(r) }
 // skipLE8 advances over one byte.
 func skipLE8(r stream.Reader) (int, error) { return lew.Skip8(r) }
 
-// widthOf64 is the encoded width of a 64-bit value.
+// widthOf64 is the encoded width of a 64-bit values.
 func widthOf64[T binco.Num64](t T) int {
 	return binco.Num64RawSize
 }
 
-// widthOf32 is the encoded width of a 32-bit value.
+// widthOf32 is the encoded width of a 32-bit values.
 func widthOf32[T binco.Num32](t T) int {
 	return binco.Num32RawSize
 }
@@ -76,7 +76,7 @@ func widthOf32[T binco.Num32](t T) int {
 func writeWord(v int, w stream.Writer) (int, error) { return lew.WriteWord(w, v) }
 
 // readWord reads an int of the wire word width, reporting ErrOverflow when the
-// host int is narrower than the value.
+// host int is narrower than the values.
 func readWord(r stream.Reader) (int, int, error) { return lew.ReadWord(r) }
 
 // wordSize reports the encoded width of an int.
@@ -91,7 +91,7 @@ func writeWordUnsigned(v uint, w stream.Writer) (int, error) {
 }
 
 // readWordUnsigned reads a uint of the wire word width, reporting ErrOverflow
-// when the host uint is narrower than the value.
+// when the host uint is narrower than the values.
 func readWordUnsigned(r stream.Reader) (uint, int, error) {
 	return lew.ReadWordUnsigned(r)
 }

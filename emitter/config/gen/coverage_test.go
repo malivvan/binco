@@ -58,7 +58,7 @@ func TestWithLogger(t *testing.T) {
 	}
 }
 
-// TestWithDTM checks the positive-identifier rule and the stored value.
+// TestWithDTM checks the positive-identifier rule and the stored values.
 func TestWithDTM(t *testing.T) {
 	tp := reflect.TypeFor[int]()
 	o := genopts.New()

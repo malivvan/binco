@@ -1,4 +1,4 @@
-package value_test
+package values_test
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ import (
 	mapopts "github.com/malivvan/binco/config/map"
 	slopts "github.com/malivvan/binco/config/slice"
 	stropts "github.com/malivvan/binco/config/string"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -26,27 +26,27 @@ func TestHugeLengthDoesNotPanic(t *testing.T) {
 		fn   func() error
 	}{
 		{"String", func() error {
-			_, _, err := value.String.Unmarshal(maxInt64Varint)
+			_, _, err := values.String.Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"ByteSlice", func() error {
-			_, _, err := value.ByteSlice.Unmarshal(maxInt64Varint)
+			_, _, err := values.ByteSlice.Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"Slice", func() error {
-			_, _, err := value.NewSliceSerializer(varnum.Int).Unmarshal(maxInt64Varint)
+			_, _, err := values.NewSliceSerializer(varnum.Int).Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"Map", func() error {
-			_, _, err := value.NewMapSerializer(varnum.Int, varnum.Int).Unmarshal(maxInt64Varint)
+			_, _, err := values.NewMapSerializer(varnum.Int, varnum.Int).Unmarshal(maxInt64Varint)
 			return err
 		}},
 		{"StringSkip", func() error {
-			_, err := value.String.Skip(maxInt64Varint)
+			_, err := values.String.Skip(maxInt64Varint)
 			return err
 		}},
 		{"ByteSliceSkip", func() error {
-			_, err := value.ByteSlice.Skip(maxInt64Varint)
+			_, err := values.ByteSlice.Skip(maxInt64Varint)
 			return err
 		}},
 	}
@@ -76,13 +76,13 @@ func TestHugeLengthAllocatesLittle(t *testing.T) {
 
 	before := allocBytes()
 	for range 3 {
-		if _, _, err := value.NewSliceSerializer(varnum.Int).Unmarshal(payload); err == nil {
+		if _, _, err := values.NewSliceSerializer(varnum.Int).Unmarshal(payload); err == nil {
 			t.Fatal("Unmarshal of a truncated slice returned no error")
 		}
-		if _, _, err := value.NewMapSerializer(varnum.Int, varnum.Int).Unmarshal(payload); err == nil {
+		if _, _, err := values.NewMapSerializer(varnum.Int, varnum.Int).Unmarshal(payload); err == nil {
 			t.Fatal("Unmarshal of a truncated map returned no error")
 		}
-		if _, _, err := value.ByteSlice.Unmarshal([]byte{0x80, 0x80, 0x80, 0x80, 0x01}); err == nil {
+		if _, _, err := values.ByteSlice.Unmarshal([]byte{0x80, 0x80, 0x80, 0x80, 0x01}); err == nil {
 			t.Fatal("Unmarshal of a truncated blob returned no error")
 		}
 	}
@@ -107,21 +107,21 @@ func TestValidatorsAreHonoured(t *testing.T) {
 		}
 		return nil
 	})
-	long := binco.Encode(value.String, "abcd")
+	long := binco.Encode(values.String, "abcd")
 
-	if _, _, err := value.NewStringSerializer(stropts.WithLenValidator(tooLong)).
+	if _, _, err := values.NewStringSerializer(stropts.WithLenValidator(tooLong)).
 		Unmarshal(long); err == nil {
 		t.Fatal("NewStringSerializer ignored its length validator")
 	}
-	if _, _, err := value.NewByteSliceSerializer(
+	if _, _, err := values.NewByteSliceSerializer(
 		bslopts.WithLenValidator(tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewByteSliceSerializer ignored its length validator")
 	}
-	if _, _, err := value.NewSliceSerializer(varnum.Int,
+	if _, _, err := values.NewSliceSerializer(varnum.Int,
 		slopts.WithLenValidator[int](tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewSliceSerializer ignored its length validator")
 	}
-	if _, _, err := value.NewMapSerializer(varnum.Int, varnum.Int,
+	if _, _, err := values.NewMapSerializer(varnum.Int, varnum.Int,
 		mapopts.WithLenValidator[int, int](tooLong)).Unmarshal([]byte{4, 1, 2, 3, 4}); err == nil {
 		t.Fatal("NewMapSerializer ignored its length validator")
 	}
@@ -134,10 +134,10 @@ func TestZeroSizeElementsAreBounded(t *testing.T) {
 	payload := binco.Encode(varnum.PositiveInt, huge)
 
 	start := time.Now()
-	if _, _, err := value.NewSliceSerializer(zeroSerializer{}).Unmarshal(payload); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, _, err := values.NewSliceSerializer(zeroSerializer{}).Unmarshal(payload); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Unmarshal returned %v, want ErrTooLargeLength", err)
 	}
-	if _, err := value.NewSliceSerializer(zeroSerializer{}).Skip(payload); !errors.Is(err, binco.ErrTooLargeLength) {
+	if _, err := values.NewSliceSerializer(zeroSerializer{}).Skip(payload); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Skip returned %v, want ErrTooLargeLength", err)
 	}
 	if elapsed := time.Since(start); elapsed > time.Second {

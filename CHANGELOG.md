@@ -79,7 +79,7 @@ from it.
 ### Added
 
 - Streaming helper parity: `stream.Marshal`/`MarshalTyped`,
-  `stream/value.MarshalByteSlice`/`SizeByteSlice`/`SkipByteSlice`, and
+  `stream/values.MarshalByteSlice`/`SizeByteSlice`/`SkipByteSlice`, and
   `stream/scalar.SkipInteger8/16/32/64`.
 
 ### Added
@@ -164,10 +164,10 @@ from it.
   and still accepts a directive in the comment group above the field. Package
   and type directives stay on the line immediately above their declaration.
 - The container package moved from `composite` to `value` (briefly `compose`,
-  the `emitter.ValuePkg` rule): import `github.com/malivvan/binco/value` for
-  `value.String`, `value.ByteSlice`, the slices, maps and pointers. The
+  the `emitter.ValuePkg` rule): import `github.com/malivvan/binco/values` for
+  `values.String`, `values.ByteSlice`, the slices, maps and pointers. The
   streaming flavour is `stream/value` and its customary alias in hand-written
-  code is `wvalue`.
+  code is `wvalues`.
 - The zero-copy package moved from `zerocopy` to `direct` (the
   `emitter.DirectPkg` rule): import `github.com/malivvan/binco/direct` for
   `direct.String`, `direct.ByteSlice`, the array codec and the fast scalars.

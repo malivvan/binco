@@ -11,8 +11,8 @@ import (
 	"github.com/malivvan/binco/scalar"
 	"github.com/malivvan/binco/stream"
 	wscalar "github.com/malivvan/binco/stream/scalar"
-	wvalue "github.com/malivvan/binco/stream/value"
-	"github.com/malivvan/binco/value"
+	wvalues "github.com/malivvan/binco/stream/values"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -60,21 +60,21 @@ func littleEndianInt32(v int32) []byte {
 // other: the bulk copy is only taken on a little-endian host, and it must
 // produce exactly what the per-element loop would.
 func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
-	values := []int32{0, 1, -2, 0x01020304}
+	vals := []int32{0, 1, -2, 0x01020304}
 
 	// Reference: length prefix plus each element through the element codec.
-	want := []byte{byte(len(values))}
-	for _, v := range values {
+	want := []byte{byte(len(vals))}
+	for _, v := range vals {
 		want = append(want, littleEndianInt32(v)...)
 	}
 
-	if got := binco.Encode(value.NewSliceSerializer[int32](scalar.Int32), values); !bytes.Equal(got, want) {
+	if got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32), vals); !bytes.Equal(got, want) {
 		t.Fatalf("buffer slice = %v, want %v", got, want)
 	}
 
 	var buf [64]byte
 	w := stream.NewSliceWriter(buf[:])
-	n, err := wvalue.NewSliceSerializer[int32](wscalar.Int32).Marshal(values, w)
+	n, err := wvalues.NewSliceSerializer[int32](wscalar.Int32).Marshal(vals, w)
 	if err != nil {
 		t.Fatalf("stream Marshal: %v", err)
 	}
@@ -82,24 +82,24 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 		t.Fatalf("stream slice = %v, want %v", got, want)
 	}
 
-	back, err := binco.Decode(value.NewSliceSerializer[int32](scalar.Int32), want)
+	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32), want)
 	if err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
-	for i := range values {
-		if back[i] != values[i] {
-			t.Fatalf("Unmarshal[%d] = %d, want %d", i, back[i], values[i])
+	for i := range vals {
+		if back[i] != vals[i] {
+			t.Fatalf("Unmarshal[%d] = %d, want %d", i, back[i], vals[i])
 		}
 	}
 }
 
 // TestEmptySliceUsesTheSameBytesOnBothPaths checks the zero-length shortcut.
 func TestEmptySliceUsesTheSameBytesOnBothPaths(t *testing.T) {
-	got := binco.Encode(value.NewSliceSerializer[int32](scalar.Int32), []int32{})
+	got := binco.Encode(values.NewSliceSerializer[int32](scalar.Int32), []int32{})
 	if !bytes.Equal(got, []byte{0}) {
 		t.Fatalf("empty slice = %v, want [0]", got)
 	}
-	back, err := binco.Decode(value.NewSliceSerializer[int32](scalar.Int32), got)
+	back, err := binco.Decode(values.NewSliceSerializer[int32](scalar.Int32), got)
 	if err != nil || back == nil || len(back) != 0 {
 		t.Fatalf("empty slice round trip = (%v, %v), want an empty non-nil slice", back, err)
 	}

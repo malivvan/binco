@@ -6,7 +6,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/ptrmap"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -17,7 +17,7 @@ func TestTypeConfusionIsRejected(t *testing.T) {
 	revPointerMap := binco.NewReversePointerMap()
 
 	intSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, varnum.Int)
-	stringSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, value.String)
+	stringSerializer := ptrmap.NewPtrSerializer(ptrMap, revPointerMap, values.String)
 
 	// Define identifier 0 as an *int.
 	v, _, err := intSerializer.Unmarshal([]byte{byte(binco.PointerMapping), 0, 10})
@@ -83,7 +83,7 @@ func TestSameAddressDifferentTypes(t *testing.T) {
 // died. The node type and its serializer come from pointer_test.go.
 func TestPlainPointerDepthIsBounded(t *testing.T) {
 	ns := &nodeSerializer{}
-	ns.next = value.NewPtrSerializer[node](ns)
+	ns.next = values.NewPtrSerializer[node](ns)
 
 	// Each node costs one PointerNotNil byte and one value byte.
 	deep := make([]byte, 2*(binco.MaxPointerDepth+2))

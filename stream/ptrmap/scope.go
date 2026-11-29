@@ -5,7 +5,7 @@ import (
 	"github.com/malivvan/binco/stream"
 )
 
-// Wrap returns a serializer that clears the pointer maps around every operation, so identifiers start at zero for each value.
+// Wrap returns a serializer that clears the pointer maps around every operation, so identifiers start at zero for each values.
 //
 // The maps are cleared in place instead of being reallocated, and both are
 // reset: clearing only one of them would leave stale identifiers behind.

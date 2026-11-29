@@ -33,7 +33,7 @@ func WithTimeUnit(timeUnit TimeUnit) SetOption {
 	}
 }
 
-// WithValidator names a function called with the decoded value.
+// WithValidator names a function called with the decoded values.
 func WithValidator(vl string) SetOption {
 	return func(o *Options) {
 		o.Validator = vl

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/stream"
-	wvalue "github.com/malivvan/binco/stream/value"
+	wvalues "github.com/malivvan/binco/stream/values"
 )
 
 // TestSliceWriter checks the slice-backed Writer: successful writes, the short
@@ -54,12 +54,12 @@ func TestSliceWriter(t *testing.T) {
 // TestEncoderPaths covers every way an Encoder can be built, plus Flush and
 // Reset on a buffered and an unbuffered encoder.
 func TestEncoderPaths(t *testing.T) {
-	payload := streamBytes(t, wvalue.String, "hi")
+	payload := streamBytes(t, wvalues.String, "hi")
 
 	// A plain io.Writer is buffered.
 	var plain bytes.Buffer
 	e := stream.NewEncoder(&plain)
-	if _, err := stream.EncodeTo(e, wvalue.String, "hi"); err != nil {
+	if _, err := stream.EncodeTo(e, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo: %v", err)
 	}
 	if err := e.Flush(); err != nil {
@@ -76,7 +76,7 @@ func TestEncoderPaths(t *testing.T) {
 	if e2.Writer() != bw {
 		t.Fatal("NewEncoder did not reuse the *bufio.Writer")
 	}
-	if _, err := stream.EncodeTo(e2, wvalue.String, "hi"); err != nil {
+	if _, err := stream.EncodeTo(e2, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo: %v", err)
 	}
 	if err := e2.Flush(); err != nil {
@@ -92,7 +92,7 @@ func TestEncoderPaths(t *testing.T) {
 	if e3.Writer() != &direct {
 		t.Fatal("NewEncoder did not reuse the Writer")
 	}
-	if _, err := stream.EncodeTo(e3, wvalue.String, "hi"); err != nil {
+	if _, err := stream.EncodeTo(e3, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo: %v", err)
 	}
 	if err := e3.Flush(); err != nil {
@@ -105,7 +105,7 @@ func TestEncoderPaths(t *testing.T) {
 	// Reset retargets a buffered encoder.
 	var other bytes.Buffer
 	e.Reset(&other)
-	if _, err := stream.EncodeTo(e, wvalue.String, "hi"); err != nil {
+	if _, err := stream.EncodeTo(e, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo after Reset: %v", err)
 	}
 	if err := e.Flush(); err != nil {
@@ -126,10 +126,10 @@ func TestEncoderPaths(t *testing.T) {
 // TestDecoderPaths covers every way a Decoder can be built, plus Reset on a
 // buffered and an unbuffered decoder.
 func TestDecoderPaths(t *testing.T) {
-	payload := streamBytes(t, wvalue.String, "hi")
+	payload := streamBytes(t, wvalues.String, "hi")
 	decode := func(t *testing.T, d *stream.Decoder) string {
 		t.Helper()
-		v, _, err := stream.DecodeFrom(d, wvalue.String)
+		v, _, err := stream.DecodeFrom(d, wvalues.String)
 		if err != nil || v != "hi" {
 			t.Fatalf("DecodeFrom = (%q, %v)", v, err)
 		}
@@ -166,11 +166,11 @@ func TestDecoderPaths(t *testing.T) {
 // TestEncoderWrapsAPlainWriter checks the buffering branch of NewEncoder and the
 // buffered branch of Reset.
 func TestEncoderWrapsAPlainWriter(t *testing.T) {
-	want := streamBytes(t, wvalue.String, "hi")
+	want := streamBytes(t, wvalues.String, "hi")
 
 	var buf bytes.Buffer
 	e := stream.NewEncoder(onlyWriter{w: &buf})
-	if _, err := stream.EncodeTo(e, wvalue.String, "hi"); err != nil {
+	if _, err := stream.EncodeTo(e, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo: %v", err)
 	}
 	if err := e.Flush(); err != nil {
@@ -182,7 +182,7 @@ func TestEncoderWrapsAPlainWriter(t *testing.T) {
 
 	var other bytes.Buffer
 	e.Reset(onlyWriter{w: &other})
-	if _, err := stream.EncodeTo(e, wvalue.String, "hi"); err != nil {
+	if _, err := stream.EncodeTo(e, wvalues.String, "hi"); err != nil {
 		t.Fatalf("EncodeTo after Reset: %v", err)
 	}
 	if err := e.Flush(); err != nil {
@@ -195,13 +195,13 @@ func TestEncoderWrapsAPlainWriter(t *testing.T) {
 
 // TestDecoderWrapsAPlainReader checks the buffering branch of NewDecoder.
 func TestDecoderWrapsAPlainReader(t *testing.T) {
-	payload := streamBytes(t, wvalue.String, "hi")
+	payload := streamBytes(t, wvalues.String, "hi")
 	d := stream.NewDecoder(onlyReader{r: bytes.NewReader(payload)})
-	if v, _, err := stream.DecodeFrom(d, wvalue.String); err != nil || v != "hi" {
+	if v, _, err := stream.DecodeFrom(d, wvalues.String); err != nil || v != "hi" {
 		t.Fatalf("DecodeFrom = (%q, %v)", v, err)
 	}
 	d.Reset(bytes.NewReader(payload))
-	if v, _, err := stream.DecodeFrom(d, wvalue.String); err != nil || v != "hi" {
+	if v, _, err := stream.DecodeFrom(d, wvalues.String); err != nil || v != "hi" {
 		t.Fatalf("DecodeFrom after Reset = (%q, %v)", v, err)
 	}
 }

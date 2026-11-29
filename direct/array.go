@@ -7,7 +7,7 @@ import (
 
 	"github.com/malivvan/binco"
 	arropts "github.com/malivvan/binco/config/array"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 	"github.com/malivvan/binco/varnum"
 )
 
@@ -71,7 +71,7 @@ type arrayView[T, V any] struct {
 
 func (s arrayView[T, V]) Marshal(v T, bs []byte) (n int) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
-	return value.MarshalSlice(sl, s.elemSerializer, s.lenSerializer, bs)
+	return values.MarshalSlice(sl, s.elemSerializer, s.lenSerializer, bs)
 }
 
 // Unmarshal checks the decoded length before it decodes or allocates anything,
@@ -117,7 +117,7 @@ func (s arrayView[T, V]) Unmarshal(bs []byte) (v T, n int, err error) {
 
 func (s arrayView[T, V]) Size(v T) (size int) {
 	sl := unsafe_mod.Slice((*V)(unsafe_mod.Pointer(&v)), s.length)
-	return value.SizeSlice(sl, s.elemSerializer, s.lenSerializer)
+	return values.SizeSlice(sl, s.elemSerializer, s.lenSerializer)
 }
 
 // Skip advances over an encoded array.

@@ -603,7 +603,7 @@ type dtmEntry struct {
 	FullName typename.FullName
 }
 
-// dtmValue is one rendered identifier: the constant name and its literal value.
+// dtmValue is one rendered identifier: the constant name and its literal values.
 type dtmValue struct {
 	Name string
 	ID   binco.Type

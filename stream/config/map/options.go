@@ -35,7 +35,7 @@ func WithKeyValidator[T, V any](keyVl binco.Validator[T]) SetOption[T, V] {
 	return func(o *Options[T, V]) { o.KeyVl = keyVl }
 }
 
-// WithValueValidator sets the validator called with every decoded value.
+// WithValueValidator sets the validator called with every decoded values.
 func WithValueValidator[T, V any](valVl binco.Validator[V]) SetOption[T, V] {
 	return func(o *Options[T, V]) { o.ValueVl = valVl }
 }

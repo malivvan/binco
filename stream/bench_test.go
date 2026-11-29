@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/stream"
-	"github.com/malivvan/binco/stream/value"
+	"github.com/malivvan/binco/stream/values"
 )
 
 func BenchmarkEncodeTo(b *testing.B) {
@@ -14,7 +14,7 @@ func BenchmarkEncodeTo(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		if _, err := stream.EncodeTo(enc, value.String, "hello world"); err != nil {
+		if _, err := stream.EncodeTo(enc, values.String, "hello world"); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -23,7 +23,7 @@ func BenchmarkEncodeTo(b *testing.B) {
 
 func BenchmarkDecodeFrom(b *testing.B) {
 	var buf bytes.Buffer
-	if _, err := stream.Encode(value.String, &buf, "hello world"); err != nil {
+	if _, err := stream.Encode(values.String, &buf, "hello world"); err != nil {
 		b.Fatal(err)
 	}
 	data := buf.Bytes()
@@ -32,7 +32,7 @@ func BenchmarkDecodeFrom(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		dec.Reset(bytes.NewReader(data))
-		if _, _, err := stream.DecodeFrom(dec, value.String); err != nil {
+		if _, _, err := stream.DecodeFrom(dec, values.String); err != nil {
 			b.Fatal(err)
 		}
 	}

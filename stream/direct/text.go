@@ -5,7 +5,7 @@ import (
 	"github.com/malivvan/binco/internal/streamio"
 	"github.com/malivvan/binco/stream"
 	stropts "github.com/malivvan/binco/stream/config/string"
-	"github.com/malivvan/binco/stream/value"
+	"github.com/malivvan/binco/stream/values"
 	"github.com/malivvan/binco/stream/varnum"
 )
 
@@ -39,7 +39,7 @@ type textView struct {
 }
 
 func (s textView) Marshal(v string, w stream.Writer) (n int, err error) {
-	return value.MarshalString(v, s.lenSerializer, w)
+	return values.MarshalString(v, s.lenSerializer, w)
 }
 
 func (s textView) Unmarshal(r stream.Reader) (v string, n int, err error) {
@@ -61,11 +61,11 @@ func (s textView) Unmarshal(r stream.Reader) (v string, n int, err error) {
 }
 
 func (s textView) Size(v string) (n int) {
-	return value.SizeString(v, s.lenSerializer)
+	return values.SizeString(v, s.lenSerializer)
 }
 
 func (s textView) Skip(r stream.Reader) (n int, err error) {
-	return value.SkipString(r, s.lenSerializer)
+	return values.SkipString(r, s.lenSerializer)
 }
 
 type checkedText struct {

@@ -11,7 +11,7 @@ import (
 )
 
 // TestPositiveIntRejectsNegativeValues checks that the positive codecs refuse to
-// write a negative number instead of encoding it as a huge unsigned value.
+// write a negative number instead of encoding it as a huge unsigned values.
 func TestPositiveIntRejectsNegativeValues(t *testing.T) {
 	calls := []struct {
 		name string
@@ -57,7 +57,7 @@ func TestPositiveIntUnmarshalRejectsAnEmptyStream(t *testing.T) {
 }
 
 // TestPositiveIntRejectsOutOfRangeInput checks the range check each positive
-// codec applies before narrowing the decoded value.
+// codec applies before narrowing the decoded values.
 func TestPositiveIntRejectsOutOfRangeInput(t *testing.T) {
 	codecs := []struct {
 		name    string
@@ -111,7 +111,7 @@ func TestNonCanonicalVarintsAreRejected(t *testing.T) {
 
 // TestPositiveIntSizePanicsOnNegative checks that Size reports a negative value
 // the same way the buffer codec does: Size has no error return, so it panics
-// with ErrOverflow instead of returning the size of the huge unsigned value.
+// with ErrOverflow instead of returning the size of the huge unsigned values.
 func TestPositiveIntSizePanicsOnNegative(t *testing.T) {
 	calls := []struct {
 		name string

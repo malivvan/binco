@@ -5,7 +5,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/scalar"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 )
 
 // Bool serializes a bool.
@@ -39,7 +39,7 @@ func (s boolView) Size(_ bool) (size int) {
 }
 
 func (s boolView) Skip(bs []byte) (n int, err error) {
-	return value.SkipBool(bs)
+	return values.SkipBool(bs)
 }
 
 // Byte serializes a byte.

@@ -9,7 +9,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
-	wvalue "github.com/malivvan/binco/stream/value"
+	wvalues "github.com/malivvan/binco/stream/values"
 	wvarnum "github.com/malivvan/binco/stream/varnum"
 )
 
@@ -23,24 +23,24 @@ func (p plainReader) Read(b []byte) (int, error) { return p.r.Read(b) }
 // reader in a bufio.Reader per call, read ahead, and drop the next message.
 func TestDecodeDoesNotSwallowTheNextMessage(t *testing.T) {
 	var first, second bytes.Buffer
-	if _, err := stream.Encode(wvalue.String, &first, "hello"); err != nil {
+	if _, err := stream.Encode(wvalues.String, &first, "hello"); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
-	if _, err := stream.Encode(wvalue.String, &second, "world"); err != nil {
+	if _, err := stream.Encode(wvalues.String, &second, "world"); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
 	payload := append(append([]byte{}, first.Bytes()...), second.Bytes()...)
 
 	r := plainReader{bytes.NewReader(payload)}
-	got, n, err := stream.Decode(wvalue.String, r)
+	got, n, err := stream.Decode(wvalues.String, r)
 	if err != nil || got != "hello" || n != first.Len() {
 		t.Fatalf("first Decode = (%q, %d, %v)", got, n, err)
 	}
-	got, n, err = stream.Decode(wvalue.String, r)
+	got, n, err = stream.Decode(wvalues.String, r)
 	if err != nil || got != "world" || n != second.Len() {
 		t.Fatalf("second Decode = (%q, %d, %v)", got, n, err)
 	}
-	if _, _, err = stream.Decode(wvalue.String, r); !errors.Is(err, io.EOF) {
+	if _, _, err = stream.Decode(wvalues.String, r); !errors.Is(err, io.EOF) {
 		t.Fatalf("third Decode = %v, want io.EOF", err)
 	}
 }
@@ -50,13 +50,13 @@ func TestDecodeDoesNotSwallowTheNextMessage(t *testing.T) {
 func TestDecoderReusesOneBuffer(t *testing.T) {
 	var buf bytes.Buffer
 	for _, v := range []string{"a", "bb", "ccc"} {
-		if _, err := stream.Encode(wvalue.String, &buf, v); err != nil {
+		if _, err := stream.Encode(wvalues.String, &buf, v); err != nil {
 			t.Fatalf("Encode: %v", err)
 		}
 	}
 	d := stream.NewDecoder(&buf)
 	for _, want := range []string{"a", "bb", "ccc"} {
-		got, _, err := stream.DecodeFrom(d, wvalue.String)
+		got, _, err := stream.DecodeFrom(d, wvalues.String)
 		if err != nil || got != want {
 			t.Fatalf("DecodeFrom = (%q, %v), want %q", got, err, want)
 		}
@@ -68,10 +68,10 @@ func TestDecoderReusesOneBuffer(t *testing.T) {
 func TestTruncatedStreamIsUnexpectedEOF(t *testing.T) {
 	r := func(bs ...byte) stream.Reader { return stream.NewReader(bytes.NewReader(bs)) }
 
-	if _, _, err := wvalue.String.Unmarshal(r()); !errors.Is(err, io.EOF) {
+	if _, _, err := wvalues.String.Unmarshal(r()); !errors.Is(err, io.EOF) {
 		t.Fatalf("empty stream returned %v, want io.EOF", err)
 	}
-	if _, _, err := wvalue.String.Unmarshal(r(5, 'a')); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, _, err := wvalues.String.Unmarshal(r(5, 'a')); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("truncated string returned %v, want io.ErrUnexpectedEOF", err)
 	}
 	if _, _, err := wvarnum.Uint64.Unmarshal(r(0x80)); !errors.Is(err, io.ErrUnexpectedEOF) {
@@ -85,13 +85,13 @@ func TestStreamingHugeLengthIsBounded(t *testing.T) {
 	maxInt64 := []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f}
 
 	before := allocBytes()
-	if _, _, err := wvalue.String.Unmarshal(stream.NewReader(bytes.NewReader(maxInt64))); err == nil {
+	if _, _, err := wvalues.String.Unmarshal(stream.NewReader(bytes.NewReader(maxInt64))); err == nil {
 		t.Fatal("truncated string returned no error")
 	}
-	if _, _, err := wvalue.ByteSlice.Unmarshal(stream.NewReader(bytes.NewReader(maxInt64))); err == nil {
+	if _, _, err := wvalues.ByteSlice.Unmarshal(stream.NewReader(bytes.NewReader(maxInt64))); err == nil {
 		t.Fatal("truncated blob returned no error")
 	}
-	if _, _, err := wvalue.NewSliceSerializer(wvarnum.Int).Unmarshal(
+	if _, _, err := wvalues.NewSliceSerializer(wvarnum.Int).Unmarshal(
 		stream.NewReader(bytes.NewReader([]byte{0x80, 0x80, 0x80, 0x80, 0x01}))); err == nil {
 		t.Fatal("truncated slice returned no error")
 	}
@@ -112,7 +112,7 @@ func TestStreamingZeroSizeElementsAreBounded(t *testing.T) {
 	if _, err := wvarnum.PositiveInt.Marshal(binco.MaxZeroSizeElements+1, &buf); err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	if _, _, err := wvalue.NewSliceSerializer(zeroSerializer{}).Unmarshal(
+	if _, _, err := wvalues.NewSliceSerializer(zeroSerializer{}).Unmarshal(
 		stream.NewReader(&buf)); !errors.Is(err, binco.ErrTooLargeLength) {
 		t.Fatalf("Unmarshal returned %v, want ErrTooLargeLength", err)
 	}

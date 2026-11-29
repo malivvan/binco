@@ -8,7 +8,7 @@ import (
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/stream"
 	"github.com/malivvan/binco/stream/ptrmap"
-	"github.com/malivvan/binco/stream/value"
+	"github.com/malivvan/binco/stream/values"
 	"github.com/malivvan/binco/stream/varnum"
 )
 
@@ -61,7 +61,7 @@ func TestSkipNilAndWriteErrors(t *testing.T) {
 func TestTypeConfusionOnTheStream(t *testing.T) {
 	pm, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 	ints := ptrmap.NewPtrSerializer(pm, revPointerMap, varnum.Int)
-	strs := ptrmap.NewPtrSerializer(pm, revPointerMap, value.String)
+	strs := ptrmap.NewPtrSerializer(pm, revPointerMap, values.String)
 
 	value := 1
 	var buf bytes.Buffer

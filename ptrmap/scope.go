@@ -2,7 +2,7 @@ package ptrmap
 
 import "github.com/malivvan/binco"
 
-// Wrap returns a serializer that clears the pointer maps around every operation, so identifiers start at zero for each value.
+// Wrap returns a serializer that clears the pointer maps around every operation, so identifiers start at zero for each values.
 //
 // The maps are cleared in place instead of being replaced by freshly allocated
 // ones, and both are reset: a decoder that only cleared the reverse map would

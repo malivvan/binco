@@ -1,15 +1,15 @@
-package value_test
+package values_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/value"
+	"github.com/malivvan/binco/values"
 )
 
 func TestDecodeBudgetNestedElements(t *testing.T) {
-	s := value.NewSliceSerializer(value.NewSliceSerializer(value.String))
+	s := values.NewSliceSerializer(values.NewSliceSerializer(values.String))
 	v := [][]string{{"a", "b"}, {"c"}}
 	bs := binco.Encode(s, v)
 
@@ -34,7 +34,7 @@ func TestDecodeBudgetNestedElements(t *testing.T) {
 }
 
 func TestDecodeBudgetBytes(t *testing.T) {
-	s := value.NewSliceSerializer(value.String)
+	s := values.NewSliceSerializer(values.String)
 	bs := binco.Encode(s, []string{"abc", "def"})
 	if _, err := binco.DecodeBudget(s, bs, binco.NewBudget(5, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
 		t.Fatalf("DecodeBudget = %v, want ErrBudgetExceeded", err)
@@ -45,7 +45,7 @@ func TestDecodeBudgetBytes(t *testing.T) {
 }
 
 func TestDecodeBudgetNilIsNoOp(t *testing.T) {
-	s := value.NewSliceSerializer(value.String)
+	s := values.NewSliceSerializer(values.String)
 	bs := binco.Encode(s, []string{"abc"})
 	if _, err := binco.DecodeBudget(s, bs, nil); err != nil {
 		t.Fatalf("nil budget: %v", err)
