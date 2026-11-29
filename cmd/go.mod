@@ -5,6 +5,7 @@ go 1.27.3
 replace github.com/malivvan/binco => ../
 
 require (
+	github.com/malivvan/binco v1.0.0
 	github.com/rs/zerolog v1.35.1
 	github.com/spf13/cobra v1.10.2
 )
