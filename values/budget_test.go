@@ -61,16 +61,22 @@ func TestBudgetCheckedBlobsAndMaps(t *testing.T) {
 	valid := binco.ValidatorFn[int](func(int) error { return nil })
 	text := values.NewStringSerializer(stropts.WithLenValidator(valid))
 	blob := values.NewByteSliceSerializer(bslopts.WithLenValidator(valid))
-	for name, s := range map[string]binco.Serializer[string]{"text": text, "plain": values.String} {
-		bs := binco.Encode(s, "hello")
-		if got, err := binco.DecodeBudget(s, bs, binco.NewBudget(5, 0)); err != nil || got != "hello" {
-			t.Fatalf("%s DecodeBudget = (%q, %v)", name, got, err)
+	for _, tc := range []struct {
+		name       string
+		serializer binco.Serializer[string]
+	}{
+		{"text", text},
+		{"plain", values.String},
+	} {
+		bs := binco.Encode(tc.serializer, "hello")
+		if got, err := binco.DecodeBudget(tc.serializer, bs, binco.NewBudget(5, 0)); err != nil || got != "hello" {
+			t.Fatalf("%s DecodeBudget = (%q, %v)", tc.name, got, err)
 		}
-		if _, err := binco.DecodeBudget(s, bs, binco.NewBudget(4, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
-			t.Fatalf("%s over budget = %v", name, err)
+		if _, err := binco.DecodeBudget(tc.serializer, bs, binco.NewBudget(4, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
+			t.Fatalf("%s over budget = %v", tc.name, err)
 		}
-		if _, err := binco.SkipBudget(s, bs, binco.NewBudget(5, 0)); err != nil {
-			t.Fatalf("%s SkipBudget = %v", name, err)
+		if _, err := binco.SkipBudget(tc.serializer, bs, binco.NewBudget(5, 0)); err != nil {
+			t.Fatalf("%s SkipBudget = %v", tc.name, err)
 		}
 	}
 	bs := binco.Encode(blob, []byte("hello"))
@@ -94,17 +100,24 @@ func TestBudgetMaps(t *testing.T) {
 		mapopts.WithValueValidator[string, string](pathValid))
 	sorted := values.NewSortedMapSerializer(key, val)
 	m := map[string]string{"a": "one", "b": "two"}
-	for name, s := range map[string]binco.Serializer[map[string]string]{"plain": plain, "checked": checked, "sorted": sorted} {
-		bs := binco.Encode(s, m)
-		got, err := binco.DecodeBudget(s, bs, binco.NewBudget(0, 10))
+	for _, tc := range []struct {
+		name       string
+		serializer binco.Serializer[map[string]string]
+	}{
+		{"plain", plain},
+		{"checked", checked},
+		{"sorted", sorted},
+	} {
+		bs := binco.Encode(tc.serializer, m)
+		got, err := binco.DecodeBudget(tc.serializer, bs, binco.NewBudget(0, 10))
 		if err != nil || len(got) != 2 {
-			t.Fatalf("%s DecodeBudget = (%v, %v)", name, got, err)
+			t.Fatalf("%s DecodeBudget = (%v, %v)", tc.name, got, err)
 		}
-		if _, err := binco.DecodeBudget(s, bs, binco.NewBudget(0, 1)); !errors.Is(err, binco.ErrBudgetExceeded) {
-			t.Fatalf("%s over element budget = %v", name, err)
+		if _, err := binco.DecodeBudget(tc.serializer, bs, binco.NewBudget(0, 1)); !errors.Is(err, binco.ErrBudgetExceeded) {
+			t.Fatalf("%s over element budget = %v", tc.name, err)
 		}
-		if _, err := binco.SkipBudget(s, bs, binco.NewBudget(0, 2)); err != nil {
-			t.Fatalf("%s SkipBudget = %v", name, err)
+		if _, err := binco.SkipBudget(tc.serializer, bs, binco.NewBudget(0, 2)); err != nil {
+			t.Fatalf("%s SkipBudget = %v", tc.name, err)
 		}
 	}
 }

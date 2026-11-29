@@ -574,12 +574,19 @@ func TestNewSerializerFnsErrors(t *testing.T) {
 }
 
 func TestIsStdlibType(t *testing.T) {
-	for name, want := range map[string]bool{
-		"time.Time": true, "time.Duration": true, "os.FileMode": true,
-		"example.com/x.Type": false, "int": false, "values.String": false,
+	for _, tc := range []struct {
+		name string
+		want bool
+	}{
+		{"time.Time", true},
+		{"time.Duration", true},
+		{"os.FileMode", true},
+		{"example.com/x.Type", false},
+		{"int", false},
+		{"values.String", false},
 	} {
-		if got := isStdlibType(typename.FullName(name)); got != want {
-			t.Fatalf("isStdlibType(%q) = %v, want %v", name, got, want)
+		if got := isStdlibType(typename.FullName(tc.name)); got != tc.want {
+			t.Fatalf("isStdlibType(%q) = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

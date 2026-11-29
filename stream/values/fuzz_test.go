@@ -55,7 +55,7 @@ func FuzzString(f *testing.F) {
 	})
 }
 
-func FuzzByteSlice(f *testing.F) {
+func FuzzBytes(f *testing.F) {
 	for _, seed := range [][]byte{
 		{},
 		{0},

@@ -236,6 +236,20 @@ func TestMapStopsWhenNothingIsConsumed(t *testing.T) {
 	if n, err := m.Skip(reader(3)); err != nil || n != 1 {
 		t.Fatalf("Skip = (%d, %v), want 1", n, err)
 	}
+
+	capped := binco.Encode(bvarint.PositiveInt, binco.MaxZeroSizeElements+1)
+	if _, _, err := m.Unmarshal(reader(capped...)); !errors.Is(err, binco.ErrTooLargeLength) {
+		t.Fatalf("Unmarshal above the cap = %v, want ErrTooLargeLength", err)
+	}
+	if _, err := m.Skip(reader(capped...)); !errors.Is(err, binco.ErrTooLargeLength) {
+		t.Fatalf("Skip above the cap = %v, want ErrTooLargeLength", err)
+	}
+	if _, _, err := stream.UnmarshalBudget(m, reader(capped...), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrTooLargeLength) {
+		t.Fatalf("UnmarshalBudget above the cap = %v, want ErrTooLargeLength", err)
+	}
+	if _, err := stream.SkipBudget(m, reader(capped...), binco.NewBudget(0, 0)); !errors.Is(err, binco.ErrTooLargeLength) {
+		t.Fatalf("SkipBudget above the cap = %v, want ErrTooLargeLength", err)
+	}
 }
 
 // TestMapLengthAndValueErrors checks the validating map's length handling and

@@ -43,20 +43,23 @@ func TestPositiveIntDoesNotWrap(t *testing.T) {
 		t.Fatalf("PositiveInt32.Unmarshal returned %v, want ErrOverflow", err)
 	}
 
-	for name, fn := range map[string]func(){
-		"PositiveInt8":  func() { varint.PositiveInt8.Marshal(-1, make([]byte, 2)) },
-		"PositiveInt16": func() { varint.PositiveInt16.Marshal(-1, make([]byte, 3)) },
-		"PositiveInt32": func() { varint.PositiveInt32.Marshal(-1, make([]byte, 5)) },
-		"PositiveInt64": func() { varint.PositiveInt64.Marshal(-1, make([]byte, 10)) },
-		"PositiveInt":   func() { varint.PositiveInt.Marshal(-1, make([]byte, 10)) },
+	for _, tc := range []struct {
+		name string
+		fn   func()
+	}{
+		{"PositiveInt8", func() { varint.PositiveInt8.Marshal(-1, make([]byte, 2)) }},
+		{"PositiveInt16", func() { varint.PositiveInt16.Marshal(-1, make([]byte, 3)) }},
+		{"PositiveInt32", func() { varint.PositiveInt32.Marshal(-1, make([]byte, 5)) }},
+		{"PositiveInt64", func() { varint.PositiveInt64.Marshal(-1, make([]byte, 10)) }},
+		{"PositiveInt", func() { varint.PositiveInt.Marshal(-1, make([]byte, 10)) }},
 	} {
-		t.Run(name+" marshal negative", func(t *testing.T) {
+		t.Run(tc.name+" marshal negative", func(t *testing.T) {
 			defer func() {
 				if r := recover(); !errors.Is(toError(r), binco.ErrOverflow) {
 					t.Fatalf("panic value %v, want ErrOverflow", r)
 				}
 			}()
-			fn()
+			tc.fn()
 		})
 	}
 }

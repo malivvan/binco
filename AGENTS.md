@@ -469,19 +469,19 @@ The suite is table-driven and lives next to the code. What it covers:
 
 | Package | Targets |
 |---------|---------|
-| `values` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap`, `FuzzPtr` |
-| `direct` | `FuzzString`, `FuzzByteSlice`, `FuzzArray`, `FuzzScalars` |
+| `values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr` |
+| `direct` | `FuzzString`, `FuzzBytes`, `FuzzArray`, `FuzzScalars` |
 | `scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `pointer` | `FuzzPointer`, `FuzzPointerSlice` |
-| `typeid` | `FuzzDTM`, `FuzzTyped` |
+| `typeid` | `FuzzType`, `FuzzTyped` |
 | `varint` | `FuzzUnmarshal` |
 | `stream` | `FuzzStreamDecode` (one value per streaming family: no panic, no over-read, `Skip` agreement) |
 | `stream/varint` | `FuzzUnmarshal`, `FuzzSkip` |
-| `stream/values` | `FuzzString`, `FuzzByteSlice`, `FuzzSlice`, `FuzzMap` |
+| `stream/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap` |
 | `stream/scalar` | `FuzzFixedWidth`, `FuzzTime` |
 | `stream/direct` | `FuzzString`, `FuzzArray`, `FuzzScalars` |
 | `stream/pointer` | `FuzzPointer`, `FuzzPointerSlice` |
-| `stream/typeid` | `FuzzDTM`, `FuzzTyped` |
+| `stream/typeid` | `FuzzType`, `FuzzTyped` |
 | `emitter/scanner` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the
@@ -498,7 +498,7 @@ already committed under `varint/testdata/fuzz`).
   `go tool dist list` (`go build ./...`), then compiles the test files on a
   representative cross-section with `go test -exec=/bin/true`: both byte
   orders (ppc64, s390x, mips, mips64), 32-bit hosts, Windows, the BSDs and both
-  wasm environments. The `Portability` CI job runs it on every push.
+  wasm environments. The `Build` CI job runs it on every push.
 * `endianness_test.go` pins the byte order and the fast-path guard (see §6);
   `TestBigEndianHost` skips unless the host is big-endian. `TestSliceBulkPathMatchesTheElementLoop` checks
   that the bulk copy and the per-element loop produce identical bytes on any
@@ -593,15 +593,15 @@ README does not exist, so it cannot drift.
 
 | Job | What it does |
 |-----|--------------|
-| `Test` | gofmt check, `go vet`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `go build ./...`, Codecov upload |
+| `Test` | gofmt check, `go vet`, `go test -race -covermode=atomic -coverprofile=coverage.out ./...`, `go build ./...`, Codecov upload on pushes |
 | `Test (GOARCH=386)` | `GOARCH=386 go test ./...` on 32-bit |
-| `Portability` | `make portable`: build every Go target, test-compile the cross-section |
+| `Build` | `make portable`: build every Go target, test-compile the cross-section |
 | `Docs` | `make doc-check`: links, documented symbols, numbering, retired names; `make examples` runs the README programs |
-| `Offline` | `make deps-check` and `make offline`: no third-party module, no `go.sum`/`vendor/`, builds and tests with `GOPROXY=off` |
+| `Offline` | `make deps-check` and `make offline`: no third-party module, no `go.sum`/`vendor/`, builds and tests with `GOPROXY=off`; gates releases |
 | `Lint` | `make lint` and `make cli-lint`: `golangci-lint` over the library and the CLI |
 | `Fuzz <target>` | one matrix entry per target: 15 s on a push, 5 min on the nightly schedule |
 | `Test CLI (cmd)` | `make cli-build cli-vet cli-test cli-race` for the nested `cmd` module |
-| `Publish release` | on a `v*` tag: runs `go test -bench`, appends a styled benchmark table to the release notes, and creates the draft release |
+| `Publish release` | on a `v*` tag: verifies the CLI pins that version, runs `go test -bench`, and updates a styled benchmark table in the draft release notes |
 | `Publish binco CLI` | on a `v*` tag: builds every target in `cmd/targets.txt`, writes `checksums.txt`, uploads the archives and publishes the draft release |
 | `CLI portability` | `make cli-portable`: builds exactly the `cmd/targets.txt` matrix |
 

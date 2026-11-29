@@ -57,7 +57,7 @@ jobs:
       # Coverage is generated on every run and only sent on a push: a pull
       # request from a fork has no access to the Codecov token.
       - name: Upload coverage to Codecov
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         uses: codecov/codecov-action@v5
         with:
           files: coverage.out
@@ -91,8 +91,8 @@ jobs:
   # compiles every entry of `go tool dist list` and then compiles the test files
   # on a representative cross-section, including big-endian hosts (ppc64, s390x,
   # mips), 32-bit hosts, Windows and both wasm environments.
-  portability:
-    name: Portability
+  build:
+    name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -165,6 +165,7 @@ jobs:
   fuzz:
     name: Fuzz ${{ matrix.target }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     strategy:
       fail-fast: false
@@ -173,7 +174,7 @@ jobs:
           - package: ./values
             target: FuzzString
           - package: ./values
-            target: FuzzByteSlice
+            target: FuzzBytes
           - package: ./values
             target: FuzzSlice
           - package: ./values
@@ -183,7 +184,7 @@ jobs:
           - package: ./direct
             target: FuzzString
           - package: ./direct
-            target: FuzzByteSlice
+            target: FuzzBytes
           - package: ./direct
             target: FuzzArray
           - package: ./direct
@@ -197,7 +198,7 @@ jobs:
           - package: ./pointer
             target: FuzzPointerSlice
           - package: ./typeid
-            target: FuzzDTM
+            target: FuzzType
           - package: ./typeid
             target: FuzzTyped
           - package: ./varint
@@ -223,13 +224,13 @@ jobs:
           - package: ./stream/pointer
             target: FuzzPointerSlice
           - package: ./stream/typeid
-            target: FuzzDTM
+            target: FuzzType
           - package: ./stream/typeid
             target: FuzzTyped
           - package: ./stream/values
             target: FuzzString
           - package: ./stream/values
-            target: FuzzByteSlice
+            target: FuzzBytes
           - package: ./stream/values
             target: FuzzSlice
           - package: ./stream/values
@@ -265,7 +266,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: fuzz-corpus-${{ matrix.target }}
+          name: fuzz-corpus-${{ strategy.job-index }}-${{ matrix.target }}
           path: ${{ matrix.package }}/testdata/fuzz
           if-no-files-found: ignore
 
@@ -326,7 +327,7 @@ jobs:
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, test-386, portability, lint, docs, test-cli]
+    needs: [test, test-386, build, lint, docs, offline, test-cli]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -342,6 +343,17 @@ jobs:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: go.mod
+
+      - name: Verify the CLI pins this release version
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag_version="$GITHUB_REF_NAME"
+          required_version="$(cd cmd && go list -m -f '{{.Version}}' github.com/malivvan/binco)"
+          if [ "$required_version" != "$tag_version" ]; then
+            echo "::error::cmd/go.mod requires binco v${required_version}, but this is tag ${GITHUB_REF_NAME}"
+            exit 1
+          fi
 
       - name: Run benchmarks and build the release section
         shell: bash
@@ -371,18 +383,30 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --draft --generate-notes --verify-tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --generate-notes --verify-tag
+          fi
 
-      - name: Append benchmark results to the release
+      - name: Update benchmark results in the release notes
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           {
-            gh release view "$GITHUB_REF_NAME" --json body -q .body
+            gh release view "$GITHUB_REF_NAME" --json body -q .body |
+              awk '
+                /^<!-- binco-benchmarks:start -->$/ { skip=1; next }
+                /^<!-- binco-benchmarks:end -->$/ { skip=0; next }
+                !skip { print }
+              '
             echo
+            echo '<!-- binco-benchmarks:start -->'
             cat bench.md
+            echo '<!-- binco-benchmarks:end -->'
           } > release-body.md
           gh release edit "$GITHUB_REF_NAME" --notes-file release-body.md
 
@@ -392,7 +416,7 @@ jobs:
   release-cli:
     name: Publish binco CLI
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, test-386, portability, lint, docs, test-cli, release]
+    needs: [test, test-386, build, lint, docs, offline, test-cli, release]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -56,20 +56,23 @@ func TestUnalignedAccess(t *testing.T) {
 // time.Local, so the same payload compared differently across machines.
 func TestTimesDecodeToUTC(t *testing.T) {
 	v := time.Date(2024, 5, 6, 7, 8, 9, 0, time.FixedZone("custom", 3*60*60))
-	for name, s := range map[string]binco.Serializer[time.Time]{
-		"TimeUnix":      direct.TimeUnix,
-		"TimeUnixMilli": direct.TimeUnixMilli,
-		"TimeUnixMicro": direct.TimeUnixMicro,
+	for _, tc := range []struct {
+		name       string
+		serializer binco.Serializer[time.Time]
+	}{
+		{"TimeUnix", direct.TimeUnix},
+		{"TimeUnixMilli", direct.TimeUnixMilli},
+		{"TimeUnixMicro", direct.TimeUnixMicro},
 	} {
-		got, _, err := s.Unmarshal(binco.Encode(s, v))
+		got, _, err := tc.serializer.Unmarshal(binco.Encode(tc.serializer, v))
 		if err != nil {
-			t.Fatalf("%s: %v", name, err)
+			t.Fatalf("%s: %v", tc.name, err)
 		}
 		if got.Location() != time.UTC {
-			t.Fatalf("%s returned a time in %v, want UTC", name, got.Location())
+			t.Fatalf("%s returned a time in %v, want UTC", tc.name, got.Location())
 		}
 		if !got.Equal(v) {
-			t.Fatalf("%s returned %v, want %v", name, got, v)
+			t.Fatalf("%s returned %v, want %v", tc.name, got, v)
 		}
 	}
 }

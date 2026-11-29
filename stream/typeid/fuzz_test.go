@@ -11,7 +11,7 @@ import (
 	"github.com/malivvan/binco/stream/typeid"
 )
 
-func FuzzDTM(f *testing.F) {
+func FuzzType(f *testing.F) {
 	for _, seed := range [][]byte{{}, {0}, {1}, {3}, {0x80}, {0x80, 0x01}} {
 		f.Add(seed)
 	}

@@ -110,18 +110,22 @@ func (shortMarshallerContract) MarshalBinco(bs []byte) int { return 1 }
 func (shortMarshallerContract) SizeBinco() int             { return 2 }
 
 func TestConvenienceEncodersRejectWrongSize(t *testing.T) {
-	cases := map[string]func(){
-		"Encode":  func() { binco.Encode(shortCodec{}, 1) },
-		"Marshal": func() { binco.Marshal(shortMarshallerContract{}) },
+	cases := []struct {
+		name string
+		fn   func()
+	}{
+		{"Encode", func() { binco.Encode(shortCodec{}, 1) }},
+		{"Marshal", func() { binco.Marshal(shortMarshallerContract{}) }},
 	}
-	for name, fn := range cases {
-		t.Run(name, func(t *testing.T) {
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
 			defer func() {
-				if err, ok := recover().(error); !ok || !errors.Is(err, binco.ErrWrongSize) {
-					t.Fatalf("panic = %v, want ErrWrongSize", recover())
+				r := recover()
+				if err, ok := r.(error); !ok || !errors.Is(err, binco.ErrWrongSize) {
+					t.Fatalf("panic = %v, want ErrWrongSize", r)
 				}
 			}()
-			fn()
+			tc.fn()
 		})
 	}
 }
@@ -461,9 +465,6 @@ func TestArrayCodecIsHostIndependent(t *testing.T) {
 func TestBigEndianHost(t *testing.T) {
 	if binco.HostLittleEndian {
 		t.Skip("big-endian only")
-	}
-	if binco.HostLittleEndian {
-		t.Fatal("a big-endian target reports HostLittleEndian")
 	}
 	if width, ok := internal.Of[int32](scalar.Int32); ok {
 		t.Fatalf("the bulk path is enabled on a big-endian host (width %d)", width)

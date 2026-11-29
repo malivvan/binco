@@ -36,22 +36,25 @@ func TestDecodeBudgetNestedElements(t *testing.T) {
 
 func TestStreamBudgetBlobs(t *testing.T) {
 	valid := binco.ValidatorFn[int](func(int) error { return nil })
-	for name, s := range map[string]stream.Serializer[string]{
-		"plain":   values.String,
-		"checked": values.NewStringSerializer(stropts.WithLenValidator(valid)),
+	for _, tc := range []struct {
+		name       string
+		serializer stream.Serializer[string]
+	}{
+		{"plain", values.String},
+		{"checked", values.NewStringSerializer(stropts.WithLenValidator(valid))},
 	} {
 		var buf bytes.Buffer
-		if _, err := stream.Encode(s, &buf, "hello"); err != nil {
+		if _, err := stream.Encode(tc.serializer, &buf, "hello"); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := stream.UnmarshalBudget(s, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(5, 0)); err != nil {
-			t.Fatalf("%s UnmarshalBudget: %v", name, err)
+		if _, _, err := stream.UnmarshalBudget(tc.serializer, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(5, 0)); err != nil {
+			t.Fatalf("%s UnmarshalBudget: %v", tc.name, err)
 		}
-		if _, err := stream.SkipBudget(s, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(5, 0)); err != nil {
-			t.Fatalf("%s SkipBudget: %v", name, err)
+		if _, err := stream.SkipBudget(tc.serializer, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(5, 0)); err != nil {
+			t.Fatalf("%s SkipBudget: %v", tc.name, err)
 		}
-		if _, err := stream.SkipBudget(s, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(4, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
-			t.Fatalf("%s over budget = %v", name, err)
+		if _, err := stream.SkipBudget(tc.serializer, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(4, 0)); !errors.Is(err, binco.ErrBudgetExceeded) {
+			t.Fatalf("%s over budget = %v", tc.name, err)
 		}
 	}
 	blob := values.ByteSlice
@@ -70,28 +73,31 @@ func TestStreamBudgetBlobs(t *testing.T) {
 func TestStreamBudgetMapsAndSlices(t *testing.T) {
 	valid := binco.ValidatorFn[int](func(int) error { return nil })
 	validStr := binco.ValidatorFn[string](func(string) error { return nil })
-	maps := map[string]stream.Serializer[map[string]string]{
-		"plain": values.NewMapSerializer(values.String, values.String),
-		"checked": values.NewMapSerializer(values.String, values.String,
+	maps := []struct {
+		name       string
+		serializer stream.Serializer[map[string]string]
+	}{
+		{"plain", values.NewMapSerializer(values.String, values.String)},
+		{"checked", values.NewMapSerializer(values.String, values.String,
 			mapopts.WithLenValidator[string, string](valid),
 			mapopts.WithKeyValidator[string, string](validStr),
-			mapopts.WithValueValidator[string, string](validStr)),
-		"sorted": values.NewSortedMapSerializer(values.String, values.String),
+			mapopts.WithValueValidator[string, string](validStr))},
+		{"sorted", values.NewSortedMapSerializer(values.String, values.String)},
 	}
 	m := map[string]string{"a": "one", "b": "two"}
-	for name, s := range maps {
+	for _, tc := range maps {
 		var buf bytes.Buffer
-		if _, err := stream.Encode(s, &buf, m); err != nil {
+		if _, err := stream.Encode(tc.serializer, &buf, m); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := stream.UnmarshalBudget(s, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 10)); err != nil {
-			t.Fatalf("%s UnmarshalBudget: %v", name, err)
+		if _, _, err := stream.UnmarshalBudget(tc.serializer, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 10)); err != nil {
+			t.Fatalf("%s UnmarshalBudget: %v", tc.name, err)
 		}
-		if _, err := stream.SkipBudget(s, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 2)); err != nil {
-			t.Fatalf("%s SkipBudget: %v", name, err)
+		if _, err := stream.SkipBudget(tc.serializer, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 2)); err != nil {
+			t.Fatalf("%s SkipBudget: %v", tc.name, err)
 		}
-		if _, err := stream.SkipBudget(s, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 1)); !errors.Is(err, binco.ErrBudgetExceeded) {
-			t.Fatalf("%s over budget = %v", name, err)
+		if _, err := stream.SkipBudget(tc.serializer, stream.NewReader(bytes.NewReader(buf.Bytes())), binco.NewBudget(0, 1)); !errors.Is(err, binco.ErrBudgetExceeded) {
+			t.Fatalf("%s over budget = %v", tc.name, err)
 		}
 	}
 	checked := values.NewSliceSerializer(values.String, slopts.WithElemValidator[string](validStr))

@@ -208,6 +208,9 @@ func (s dictCodec[T, V]) unmarshalPairs(bs []byte, n, length int,
 		}
 		v[k] = val
 		if keyLen == 0 && n1 == 0 {
+			if length > binco.MaxZeroSizeElements {
+				return nil, n, binco.ErrTooLargeLength
+			}
 			// Neither the key nor the value consumed input. Decoding further
 			// pairs cannot make progress, so stop instead of spinning for as
 			// long as the declared length says.
@@ -249,6 +252,9 @@ func (s dictCodec[T, V]) Skip(bs []byte) (n int, err error) {
 			return
 		}
 		if keyLen == 0 && n1 == 0 {
+			if length > binco.MaxZeroSizeElements {
+				return n, binco.ErrTooLargeLength
+			}
 			return
 		}
 	}
@@ -305,6 +311,9 @@ func (s dictCodec[T, V]) SkipBudget(bs []byte, budget *binco.Budget) (n int, err
 			return
 		}
 		if keyLen == 0 && n1 == 0 {
+			if length > binco.MaxZeroSizeElements {
+				return n, binco.ErrTooLargeLength
+			}
 			return n, nil
 		}
 	}
@@ -357,6 +366,9 @@ func (s dictCodec[T, V]) unmarshalPairsBudget(bs []byte, budget *binco.Budget,
 		}
 		v[k] = val
 		if keyLen == 0 && n1 == 0 {
+			if length > binco.MaxZeroSizeElements {
+				return nil, n, binco.ErrTooLargeLength
+			}
 			return v, n, nil
 		}
 	}

@@ -9,10 +9,10 @@ import (
 	"github.com/malivvan/binco/typeid"
 )
 
-// FuzzDTM decodes arbitrary bytes as a type identifier. Identifiers are
+// FuzzType decodes arbitrary bytes as a type identifier. Identifiers are
 // positive, and an overlong or zero value must be rejected rather than wrapped.
 // It also checks the optional serializer, which accepts zero for nil.
-func FuzzDTM(f *testing.F) {
+func FuzzType(f *testing.F) {
 	for _, seed := range [][]byte{
 		{}, {0}, {1}, {3}, {0x80}, {0x80, 0x01},
 		{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f},
@@ -20,14 +20,14 @@ func FuzzDTM(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, bs []byte) {
-		checkDTM(t, bs)
-		checkOptionalDTM(t, bs)
+		checkType(t, bs)
+		checkOptionalType(t, bs)
 	})
 }
 
-// checkDTM checks the plain identifier: positive, Skip/Unmarshal agreement and
+// checkType checks the plain identifier: positive, Skip/Unmarshal agreement and
 // an exact round trip.
-func checkDTM(t *testing.T, bs []byte) {
+func checkType(t *testing.T, bs []byte) {
 	t.Helper()
 	dtm, n, err := typeid.DTMSerializer.Unmarshal(bs)
 	if n < 0 || n > len(bs) {
@@ -53,9 +53,9 @@ func checkDTM(t *testing.T, bs []byte) {
 	}
 }
 
-// checkOptionalDTM checks the optional identifier: zero is the reserved nil
+// checkOptionalType checks the optional identifier: zero is the reserved nil
 // marker, negative identifiers are rejected, and Skip agrees with Unmarshal.
-func checkOptionalDTM(t *testing.T, bs []byte) {
+func checkOptionalType(t *testing.T, bs []byte) {
 	t.Helper()
 	dtm, n, err := typeid.OptionalDTMSerializer.Unmarshal(bs)
 	if n < 0 || n > len(bs) {

@@ -3321,6 +3321,7 @@ maxElems)` bounds the total work of one decode. Wrap the outermost call with
 nested library containers; an over-budget value returns
 `binco.ErrBudgetExceeded`. The budget is caller-owned and not safe for concurrent
 use; call `Reset` before reusing it.
+Schema envelopes charge their 64-byte fingerprint against the byte limit too.
 
 **What validation cannot do.** It cannot reject a payload that is merely
 semantically wrong (an impossible date, an unknown enum). Add domain checks

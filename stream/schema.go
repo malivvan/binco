@@ -44,6 +44,22 @@ func (s schemaSerializer[T]) Unmarshal(r Reader) (v T, n int, err error) {
 	return v, n + n1, err
 }
 
+// UnmarshalBudget decodes the payload and charges the schema envelope.
+func (s schemaSerializer[T]) UnmarshalBudget(r Reader, budget *binco.Budget) (v T, n int, err error) {
+	prefix, n, err := internal.ReadFixed(r, binco.SchemaFingerprintSize)
+	if err != nil {
+		return
+	}
+	if got := string(prefix); got != s.fingerprint {
+		return v, n, fmt.Errorf("%w: want %s, got %s", binco.ErrSchemaMismatch, s.fingerprint, got)
+	}
+	if err = budget.AddBytes(binco.SchemaFingerprintSize); err != nil {
+		return v, n, err
+	}
+	v, n1, err := UnmarshalBudget(s.payload, r, budget)
+	return v, n + n1, err
+}
+
 func (s schemaSerializer[T]) Size(v T) int {
 	return binco.SchemaFingerprintSize + s.payload.Size(v)
 }
@@ -58,5 +74,21 @@ func (s schemaSerializer[T]) Skip(r Reader) (n int, err error) {
 	}
 	var n1 int
 	n1, err = s.payload.Skip(r)
+	return n + n1, err
+}
+
+// SkipBudget skips the payload and charges the schema envelope.
+func (s schemaSerializer[T]) SkipBudget(r Reader, budget *binco.Budget) (n int, err error) {
+	prefix, n, err := internal.ReadFixed(r, binco.SchemaFingerprintSize)
+	if err != nil {
+		return
+	}
+	if got := string(prefix); got != s.fingerprint {
+		return n, fmt.Errorf("%w: want %s, got %s", binco.ErrSchemaMismatch, s.fingerprint, got)
+	}
+	if err = budget.AddBytes(binco.SchemaFingerprintSize); err != nil {
+		return n, err
+	}
+	n1, err := SkipBudget(s.payload, r, budget)
 	return n + n1, err
 }

@@ -45,8 +45,8 @@ func FuzzString(f *testing.F) {
 	})
 }
 
-// FuzzByteSlice is FuzzString for the zero-copy byte slice codec.
-func FuzzByteSlice(f *testing.F) {
+// FuzzBytes exercises the zero-copy byte slice codec.
+func FuzzBytes(f *testing.F) {
 	for _, seed := range [][]byte{
 		{}, {0}, {1, 0xff}, {3, 1, 2, 3}, {0x80}, {0x80, 0x01},
 	} {

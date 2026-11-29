@@ -236,6 +236,9 @@ func (s dictCodec[T, V]) unmarshalPairs(r stream.Reader, n, length int,
 		}
 		v[k] = p
 		if keyLen == 0 && n1 == 0 {
+			if length > binco.MaxZeroSizeElements {
+				return nil, n, binco.ErrTooLargeLength
+			}
 			return v, n, nil
 		}
 	}
@@ -273,6 +276,9 @@ func (s dictCodec[T, V]) Skip(r stream.Reader) (n int, err error) {
 			return
 		}
 		if keyLen == 0 && n1 == 0 {
+			if length > binco.MaxZeroSizeElements {
+				return n, binco.ErrTooLargeLength
+			}
 			return
 		}
 	}
@@ -330,6 +336,9 @@ func (s dictCodec[T, V]) SkipBudget(r stream.Reader, budget *binco.Budget) (n in
 			return
 		}
 		if keyLen == 0 && n1 == 0 {
+			if length > binco.MaxZeroSizeElements {
+				return n, binco.ErrTooLargeLength
+			}
 			return n, nil
 		}
 	}
@@ -382,6 +391,9 @@ func (s dictCodec[T, V]) unmarshalPairsBudget(r stream.Reader, budget *binco.Bud
 		}
 		v[k] = val
 		if keyLen == 0 && n1 == 0 {
+			if length > binco.MaxZeroSizeElements {
+				return nil, n, binco.ErrTooLargeLength
+			}
 			return v, n, nil
 		}
 	}
