@@ -19,8 +19,8 @@ func TestAllFieldsIgnored(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"func (s ignoredFieldStructBinco) Marshal(v IgnoredFieldStruct, bs []byte) (n int) {",
-		"func (s ignoredFieldStructBinco) Unmarshal(bs []byte) (v IgnoredFieldStruct, n int, err error) {",
+		"func (s ignoredFieldStructCodec) Marshal(v IgnoredFieldStruct, bs []byte) (n int) {",
+		"func (s ignoredFieldStructCodec) Unmarshal(bs []byte) (v IgnoredFieldStruct, n int, err error) {",
 	)
 }
 
@@ -48,5 +48,5 @@ func TestSameTypeNameInTwoPackages(t *testing.T) {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, renamed)
-	mustContain(t, src, "OtherSameNameBinco", "SameNameBinco")
+	mustContain(t, src, "OtherSameNameCodec", "SameNameCodec")
 }

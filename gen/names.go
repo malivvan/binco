@@ -264,7 +264,7 @@ func (f SerializerFns) SerializerOf(fullName FullName, tops TypeConfig,
 //
 // A defined type in the target package must have been added with one of the
 // Add* methods (or named with WithSerializer); a foreign type keeps the
-// <pkg>.<Type>Binco convention, except for standard-library types that cannot
+// <pkg>.<Type>Codec convention, except for standard-library types that cannot
 // contain generated code.
 func (f SerializerFns) Validate(fullName FullName, tops TypeConfig) error {
 	anonType, ok, err := f.builder.BuildAnonType(fullName, tops)
@@ -337,11 +337,11 @@ func (f SerializerFns) Val(tp any) string {
 //
 // It is the serializer variable's name with a lower-case first letter, so the
 // variable and the type it holds read as one thing: Foo's serializer is the
-// variable FooBinco of type fooBinco.
+// variable FooCodec of type fooCodec.
 //
 // An unexported type breaks that rule, because its variable is already
-// lower-case: statsRecord's serializer variable is statsRecordBinco, and the
-// lower-cased type name would be statsRecordBinco again - two declarations of
+// lower-case: statsRecord's serializer variable is statsRecordCodec, and the
+// lower-cased type name would be statsRecordCodec again - two declarations of
 // one identifier, which does not compile. The type takes SuffixImpl in that
 // case, so a package can generate serializers for its own unexported records
 // without renaming them or supplying a name for each one.
@@ -366,7 +366,7 @@ func (f SerializerFns) SchemaVar(fullName FullName) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return name + "SchemaFingerprint", nil
+	return name + "Hash", nil
 }
 
 // Var returns the name of the generated serializer variable.
@@ -375,7 +375,7 @@ func (f SerializerFns) SerializerVar(name FullName) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return codec + SuffixBinco, nil
+	return codec + SuffixCodec, nil
 }
 
 // NewSerializerFns prepares the naming helpers for one generator run.
@@ -433,8 +433,8 @@ type TypeBuilder interface {
 		AnonType, bool, error)
 }
 
-// The suffixes appended to a type name: SuffixBinco for a serializer and SuffixImpl for the unexported serializer type of a type whose own name is already unexported.
+// The suffixes appended to a type name: SuffixCodec for a serializer and SuffixImpl for the unexported serializer type of a type whose own name is already unexported.
 const (
-	SuffixBinco = "Binco"
+	SuffixCodec = "Codec"
 	SuffixImpl  = "Impl"
 )

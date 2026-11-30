@@ -95,15 +95,15 @@ import (
 	"github.com/malivvan/binco/pkg/varint"
 )
 
-var IntBinco = intBinco{}
+var IntCodec = intCodec{}
 
-type intBinco struct{}
+type intCodec struct{}
 
-func (s intBinco) Marshal(v Int, bs []byte) (n int) {
+func (s intCodec) Marshal(v Int, bs []byte) (n int) {
 	return varint.Int.Marshal(int(v), bs)
 }
 
-func (s intBinco) Unmarshal(bs []byte) (v Int, n int, err error) {
+func (s intCodec) Unmarshal(bs []byte) (v Int, n int, err error) {
 	tmp, n, err := varint.Int.Unmarshal(bs)
 	if err != nil {
 		return
@@ -112,52 +112,52 @@ func (s intBinco) Unmarshal(bs []byte) (v Int, n int, err error) {
 	return
 }
 
-func (s intBinco) Size(v Int) (size int) {
+func (s intCodec) Size(v Int) (size int) {
 	return varint.Int.Size(int(v))
 }
 
-func (s intBinco) Skip(bs []byte) (n int, err error) {
+func (s intCodec) Skip(bs []byte) (n int, err error) {
 	return varint.Int.Skip(bs)
 }
 
-// FooSchemaFingerprint identifies the stream layout of Foo[Int]: a hash
+// FooHash identifies the stream layout of Foo[Int]: a hash
 // of its field names and types in declaration order. The format is positional,
 // so reordering fields silently changes what a stored payload means; compare
 // this constant with the value the writer used to detect that.
-const FooSchemaFingerprint = "d36b2f28fcf4f7a73be3a18964b84d190205fe57d41e1203788fc330875a874c"
+const FooHash = "d36b2f28fcf4f7a73be3a18964b84d190205fe57d41e1203788fc330875a874c"
 
-var FooBinco = fooBinco{}
+var FooCodec = fooCodec{}
 
-type fooBinco struct{}
+type fooCodec struct{}
 
-func (s fooBinco) Marshal(v Foo[Int], bs []byte) (n int) {
+func (s fooCodec) Marshal(v Foo[Int], bs []byte) (n int) {
 	n = values.String.Marshal(v.S, bs)
-	return n + IntBinco.Marshal(v.T, bs[n:])
+	return n + IntCodec.Marshal(v.T, bs[n:])
 }
 
-func (s fooBinco) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
+func (s fooCodec) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
 	v.S, n, err = values.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
 	var n1 int
-	v.T, n1, err = IntBinco.Unmarshal(bs[n:])
+	v.T, n1, err = IntCodec.Unmarshal(bs[n:])
 	n += n1
 	return
 }
 
-func (s fooBinco) Size(v Foo[Int]) (size int) {
+func (s fooCodec) Size(v Foo[Int]) (size int) {
 	size = values.String.Size(v.S)
-	return size + IntBinco.Size(v.T)
+	return size + IntCodec.Size(v.T)
 }
 
-func (s fooBinco) Skip(bs []byte) (n int, err error) {
+func (s fooCodec) Skip(bs []byte) (n int, err error) {
 	n, err = values.String.Skip(bs)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = IntBinco.Skip(bs[n:])
+	n1, err = IntCodec.Skip(bs[n:])
 	n += n1
 	return
 }
@@ -181,26 +181,26 @@ import (
 func main() {
 
 	num := pkg.Int(300)
-	fmt.Printf("Int:     %v (varint)\n", binco.Encode(pkg.IntBinco, num))
+	fmt.Printf("Int:     %v (varint)\n", binco.Encode(pkg.IntCodec, num))
 
 	foo := pkg.Foo[pkg.Int]{S: "hello world", T: 5}
-	bs := make([]byte, pkg.FooBinco.Size(foo))
-	n := pkg.FooBinco.Marshal(foo, bs)
+	bs := make([]byte, pkg.FooCodec.Size(foo))
+	n := pkg.FooCodec.Marshal(foo, bs)
 	fmt.Printf("Foo:     %v (%d bytes)\n", bs, n)
 
-	back, n, err := pkg.FooBinco.Unmarshal(bs)
+	back, n, err := pkg.FooCodec.Unmarshal(bs)
 	if err != nil {
 		panic(err)
 	}
 	fmt.Printf("decoded: %+v (read %d bytes)\n", back, n)
 
-	n, err = pkg.FooBinco.Skip(bs)
+	n, err = pkg.FooCodec.Skip(bs)
 	if err != nil {
 		panic(err)
 	}
 	fmt.Printf("skipped: %d bytes\n", n)
 
-	var serializer binco.Serializer[pkg.Int] = pkg.IntBinco
+	var serializer binco.Serializer[pkg.Int] = pkg.IntCodec
 	fmt.Printf("through binco.Serializer[int]: size=%d\n", serializer.Size(num))
 }
 ```
@@ -220,8 +220,8 @@ through binco.Serializer[int]: size=2
 required field: it is the import path of the package the generated file belongs
 to.
 
-Naming: the serializer variable is `<Type>Binco` and its type is the
-lower-case `<type>Binco`. Use `GeneratorConfig.SerializerNames` to change it
+Naming: the serializer variable is `<Type>Codec` and its type is the
+lower-case `<type>Codec`. Use `GeneratorConfig.SerializerNames` to change it
 (see [Serialization options](#serialization-options)).
 
 ## Generator configuration
@@ -325,20 +325,20 @@ g.AddStruct(reflect.TypeFor[Timestamp](), gen.StructConfig{UnderlyingTime: &gen.
 For each added type the generator writes:
 
 ```go
-var OrderBinco = orderBinco{}
+var OrderCodec = orderCodec{}
 
-type orderBinco struct{}
+type orderCodec struct{}
 
-func (s orderBinco) Marshal(v Order, bs []byte) (n int)              { ... }
-func (s orderBinco) Unmarshal(bs []byte) (v Order, n int, err error) { ... }
-func (s orderBinco) Size(v Order) (size int)                         { ... }
-func (s orderBinco) Skip(bs []byte) (n int, err error)               { ... }
+func (s orderCodec) Marshal(v Order, bs []byte) (n int)              { ... }
+func (s orderCodec) Unmarshal(bs []byte) (v Order, n int, err error) { ... }
+func (s orderCodec) Size(v Order) (size int)                         { ... }
+func (s orderCodec) Skip(bs []byte) (n int, err error)               { ... }
 ```
 
 | Symbol | Name |
 |--------|------|
-| serializer variable | `<Type>Binco` |
-| serializer type | `<type>Binco` (unexported) |
+| serializer variable | `<Type>Codec` |
+| serializer type | `<type>Codec` (unexported) |
 | anonymous container codec | hashed name, one per distinct type + options |
 
 The file starts with
@@ -480,22 +480,22 @@ var (
 	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(&values.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
 )
 
-// CustomFooSchemaFingerprint identifies the stream layout of Foo: a hash
+// CustomFooHash identifies the stream layout of Foo: a hash
 // of its field names and types in declaration order. The format is positional,
 // so reordering fields silently changes what a stored payload means; compare
 // this constant with the value the writer used to detect that.
-const CustomFooSchemaFingerprint = "03437121bdc167620d9f71555cda4157489041a513ae756be640d3851eaa580d"
+const CustomFooHash = "03437121bdc167620d9f71555cda4157489041a513ae756be640d3851eaa580d"
 
-var CustomFooBinco = customFooBinco{}
+var CustomFooCodec = customFooCodec{}
 
-type customFooBinco struct{}
+type customFooCodec struct{}
 
-func (s customFooBinco) Marshal(v Foo, bs []byte) (n int) {
+func (s customFooCodec) Marshal(v Foo, bs []byte) (n int) {
 	n = scalar.Int.Marshal(v.Num, bs)
 	return n + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Marshal(v.Str, bs[n:])
 }
 
-func (s customFooBinco) Unmarshal(bs []byte) (v Foo, n int, err error) {
+func (s customFooCodec) Unmarshal(bs []byte) (v Foo, n int, err error) {
 	v.Num, n, err = scalar.Int.Unmarshal(bs)
 	if err != nil {
 		return
@@ -506,12 +506,12 @@ func (s customFooBinco) Unmarshal(bs []byte) (v Foo, n int, err error) {
 	return
 }
 
-func (s customFooBinco) Size(v Foo) (size int) {
+func (s customFooCodec) Size(v Foo) (size int) {
 	size = scalar.Int.Size(v.Num)
 	return size + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Size(v.Str)
 }
 
-func (s customFooBinco) Skip(bs []byte) (n int, err error) {
+func (s customFooCodec) Skip(bs []byte) (n int, err error) {
 	n, err = scalar.Int.Skip(bs)
 	if err != nil {
 		return
@@ -543,25 +543,25 @@ import (
 func main() {
 
 	foo := pkg.Foo{Num: 1, Str: "hello"}
-	bs := binco.Encode(pkg.CustomFooBinco, foo)
+	bs := binco.Encode(pkg.CustomFooCodec, foo)
 	fmt.Printf("value:   %+v\n", foo)
 	fmt.Printf("size:    %d bytes (Num alone takes 8: raw, not varint)\n", len(bs))
 	fmt.Printf("encoded: %v\n", bs)
 
-	back, err := binco.Decode(pkg.CustomFooBinco, bs)
+	back, err := binco.Decode(pkg.CustomFooCodec, bs)
 	if err != nil {
 		panic(err)
 	}
 	fmt.Printf("decoded: %+v\n\n", back)
 
 	long := pkg.Foo{Num: 1, Str: strings.Repeat("a", pkg.MaxStrLen+1)}
-	longBS := binco.Encode(pkg.CustomFooBinco, long)
-	_, err = binco.Decode(pkg.CustomFooBinco, longBS)
+	longBS := binco.Encode(pkg.CustomFooCodec, long)
+	_, err = binco.Decode(pkg.CustomFooCodec, longBS)
 	fmt.Printf("string of %d characters: %v\n", len(long.Str), err)
 	fmt.Printf("errors.Is(err, pkg.ErrTooLong): %v\n", errors.Is(err, pkg.ErrTooLong))
 
 	ok := pkg.Foo{Num: 2, Str: strings.Repeat("a", pkg.MaxStrLen)}
-	back, err = binco.Decode(pkg.CustomFooBinco, binco.Encode(pkg.CustomFooBinco, ok))
+	back, err = binco.Decode(pkg.CustomFooCodec, binco.Encode(pkg.CustomFooCodec, ok))
 	if err != nil {
 		panic(err)
 	}
@@ -598,13 +598,13 @@ select the codec from the version field.
 ## Multi-package and cross-package generation
 
 By default the generator assumes that `bar.Bar`'s serializer lives in package
-`bar` and is called `BarBinco`. If it lives elsewhere, say so:
+`bar` and is called `BarCodec`. If it lives elsewhere, say so:
 
 ```go
 g, _ := gen.NewGenerator(&genGeneratorConfig{PkgPath: "example.com/foo", Imports: []genImport{genImport{Path: "example.com/serializers", Alias: "serializers"}}, SerializerNames: map[reflect.Type]string{reflect.TypeFor[bar.Bar](): "serializers.CustomBar"}})
 ```
 
-Generated references then use `serializers.CustomBarBinco`.
+Generated references then use `serializers.CustomBarCodec`.
 
 To generate a serializer **for** a type from another package, point
 `PkgPath` at the destination and add the type as usual. The generated import
@@ -619,10 +619,10 @@ pruned and the result is gofmt-formatted.
 `GeneratorConfig.Stream` changes the signatures:
 
 ```go
-func (s orderBinco) Marshal(v Order, w stream.Writer) (n int, err error)
-func (s orderBinco) Unmarshal(r stream.Reader) (v Order, n int, err error)
-func (s orderBinco) Size(v Order) (size int)
-func (s orderBinco) Skip(r stream.Reader) (n int, err error)
+func (s orderCodec) Marshal(v Order, w stream.Writer) (n int, err error)
+func (s orderCodec) Unmarshal(r stream.Reader) (v Order, n int, err error)
+func (s orderCodec) Size(v Order) (size int)
+func (s orderCodec) Skip(r stream.Reader) (n int, err error)
 ```
 
 and the imports become `binco/pkg/stream/...`. Byte slices are encoded with

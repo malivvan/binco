@@ -338,7 +338,7 @@ Repository-side rules:
 * **Maps are unordered** unless `NewSortedMapSerializer` is used; do not make a
   test depend on map order.
 * **Pointer ids start at zero per value** and are reset by `values.WrapPointer`.
-* **Every generated struct carries a `SchemaFingerprint`** constant (SHA-256 of
+* **Every generated struct carries a `<Type>Hash`** constant (SHA-256 of
   field names and types in declaration order). Changing field order changes it -
   the early warning the README promises.
 ## 7. The code generator
@@ -360,7 +360,7 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 | File / package | Responsibility |
 |----------------|----------------|
 | `gen.go` | package doc, public API, queue, identifier resolution, rendering, `Generate` |
-| `names.go` | naming (`FooBinco`, schema constant), type→codec mapping (`SerializerOf`), name-collision detection |
+| `names.go` | naming (`FooCodec`, schema constant), type→codec mapping (`SerializerOf`), name-collision detection |
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
 | `assets/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `types`, `anon_serializers` for the parts of the file itself |

@@ -224,8 +224,8 @@ writes `pkg/people/binco.gen.go`, the file the generator program from
 
 package people
 
-var PersonBinco = personBinco{}
-var CountBinco = countBinco{}
+var PersonCodec = personCodec{}
+var CountCodec = countCodec{}
 ```
 
 Because `stream` is set, the serializers take a `stream.Reader` and a

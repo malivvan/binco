@@ -20,10 +20,10 @@ func TestStdlibDefinedTypes(t *testing.T) {
 		"varint.Int64.Marshal(int64(v), bs)",
 		"varint.Int.Marshal(int(v), bs)",
 		"varint.Uint32.Marshal(uint32(v), bs)",
-		"DurationBinco.Marshal(v.Duration",
-		"MonthBinco.Marshal(v.Month",
-		"WeekdayBinco.Marshal(v.Weekday",
-		"FileModeBinco.Marshal(v.Mode",
+		"DurationCodec.Marshal(v.Duration",
+		"MonthCodec.Marshal(v.Month",
+		"WeekdayCodec.Marshal(v.Weekday",
+		"FileModeCodec.Marshal(v.Mode",
 	} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("generated code does not contain %q\n%s", want, src)

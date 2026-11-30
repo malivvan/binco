@@ -47,13 +47,13 @@ func TestSerializerFnsNames(t *testing.T) {
 	f := newTestSerializerFns(t, GeneratorConfig{})
 	name := FullName("target.Foo")
 
-	if got := must(f.SerializerVar(name)); got != "FooBinco" {
+	if got := must(f.SerializerVar(name)); got != "FooCodec" {
 		t.Fatalf("Var = %q", got)
 	}
-	if got := must(f.SerializerType(name)); got != "fooBinco" {
+	if got := must(f.SerializerType(name)); got != "fooCodec" {
 		t.Fatalf("Type = %q", got)
 	}
-	if got := must(f.SchemaVar(name)); got != "FooSchemaFingerprint" {
+	if got := must(f.SchemaVar(name)); got != "FooHash" {
 		t.Fatalf("SchemaVar = %q", got)
 	}
 	if got := f.Val(struct{}{}); got != "v" {
@@ -70,18 +70,18 @@ func TestUnexportedTypeKeepsItsOwnSerializerName(t *testing.T) {
 	f := newTestSerializerFns(t, GeneratorConfig{})
 	name := FullName("target.statsRecord")
 
-	if got := must(f.SerializerVar(name)); got != "statsRecordBinco" {
+	if got := must(f.SerializerVar(name)); got != "statsRecordCodec" {
 		t.Fatalf("Var = %q", got)
 	}
-	if got := must(f.SerializerType(name)); got != "statsRecordBincoImpl" {
+	if got := must(f.SerializerType(name)); got != "statsRecordCodecImpl" {
 		t.Fatalf("Type = %q, want the variable's name plus Impl", got)
 	}
-	if got := must(f.SchemaVar(name)); got != "statsRecordSchemaFingerprint" {
+	if got := must(f.SchemaVar(name)); got != "statsRecordHash" {
 		t.Fatalf("SchemaVar = %q", got)
 	}
 	// An exported type keeps the plain lower-cased name: there the variable and
 	// the type differ already.
-	if got := must(f.SerializerType(FullName("target.Record"))); got != "recordBinco" {
+	if got := must(f.SerializerType(FullName("target.Record"))); got != "recordCodec" {
 		t.Fatalf("Type(exported) = %q", got)
 	}
 }
@@ -112,7 +112,7 @@ func TestSerializerFnsOf(t *testing.T) {
 		{"[]uint8", TypeConfig{}, "values.ByteSlice"},
 		{"time.Time", TypeConfig{}, "scalar.TimeUnixUTC"},
 		{"time.Time", TypeConfig{TimeUnit: TimeUnitNano}, "scalar.TimeUnixNano"},
-		{"target.Foo", TypeConfig{}, "FooBinco"},
+		{"target.Foo", TypeConfig{}, "FooCodec"},
 	}
 	for _, tc := range tests {
 		value, err := safe.SerializerOf(FullName(tc.name), tc.tops, safe.gopts)
@@ -267,7 +267,7 @@ func TestSerializerFnsTypeName(t *testing.T) {
 	if got := must(f.codecName("other.Bar")); got != "Bar" {
 		t.Fatalf("codecName = %q", got)
 	}
-	if got := must(f.SerializerVar("other.Bar")); got != "BarBinco" {
+	if got := must(f.SerializerVar("other.Bar")); got != "BarCodec" {
 		t.Fatalf("Var = %q", got)
 	}
 	if got := f.upperFirst("foo"); got != "Foo" {
@@ -300,7 +300,7 @@ func TestSerializerFnsNameCollision(t *testing.T) {
 func TestSerializerFnsCustomNames(t *testing.T) {
 	must := mustName(t)
 	f := newTestSerializerFns(t, GeneratorConfig{SerializerNames: map[reflect.Type]string{reflect.TypeFor[testdata.Int](): "CustomInt"}})
-	if got := must(f.SerializerVar("testdata.Int")); got != "CustomIntBinco" {
+	if got := must(f.SerializerVar("testdata.Int")); got != "CustomIntCodec" {
 		t.Fatalf("Var = %q", got)
 	}
 }

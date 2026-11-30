@@ -90,7 +90,7 @@ upfront allocation: blobs grow with the bytes that arrive.
 ## Schema envelope
 
 ```go
-typed := stream.NewSchemaSerializer(OrderSchemaFingerprint, OrderStreamBinco)
+typed := stream.NewSchemaSerializer(OrderHash, OrderStreamCodec)
 ```
 
 It writes the 64-character hexadecimal fingerprint before the payload and returns
@@ -232,7 +232,7 @@ The codecs are listed in [pkg/scalar](../scalar/README.md).
   `values.WrapPointer`.
 * **The bytes are little-endian on every host.** No codec reinterprets host
   memory.
-* **Generated structs carry a `SchemaFingerprint`**: SHA-256 of the field names
+* **Generated structs carry a `<Type>Hash`**: SHA-256 of the field names
   and types in declaration order. Comparing it with the producer's fingerprint
   turns a silent field-order mismatch into an explicit error.
 
@@ -243,7 +243,7 @@ sends several values decides its own framing. A length-prefixed frame is the
 usual choice:
 
 ```go
-payload := binco.Encode(OrderBinco, order)
+payload := binco.Encode(OrderCodec, order)
 if _, err := stream.Encode(svarint.PositiveInt, conn, len(payload)); err != nil {
 	return err
 }

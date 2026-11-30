@@ -59,7 +59,7 @@ type Unmarshaler interface {
 }
 
 // NewMarshaler adapts a binco stream serializer and a value into a message
-// body. It is how a generated serializer such as UserBinco becomes the req or
+// body. It is how a generated serializer such as UserCodec becomes the req or
 // rsp of a call.
 func NewMarshaler[T any](s stream.Serializer[T], v T) stream.Marshaller {
 	return marshaler[T]{s: s, v: v}
@@ -79,7 +79,7 @@ func (m marshaler[T]) SizeBinco() int {
 }
 
 // NewUnmarshaler adapts a binco stream serializer and a destination into an
-// Unmarshaler, so a generated serializer such as UserBinco can decode into v.
+// Unmarshaler, so a generated serializer such as UserCodec can decode into v.
 // A nil destination decodes the value and discards it.
 func NewUnmarshaler[T any](s stream.Serializer[T], v *T) Unmarshaler {
 	return unmarshaler[T]{s: s, v: v}

@@ -27,7 +27,7 @@ func TestSchemaFingerprintIsStable(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		"const SimpleStructSchemaFingerprint = \""+simpleStructFingerprint+"\"")
+		"const SimpleStructHash = \""+simpleStructFingerprint+"\"")
 }
 
 type orderAB struct {
@@ -60,7 +60,7 @@ func fingerprintOf(t *testing.T, typ reflect.Type) string {
 		t.Fatalf("AddStruct(%v, gen.StructConfig{}): %v", typ, err)
 	}
 	src := generate(t, g)
-	const marker = "SchemaFingerprint = \""
+	const marker = "Hash = \""
 	i := strings.Index(src, marker)
 	if i < 0 {
 		t.Fatalf("no fingerprint in generated code")

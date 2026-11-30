@@ -247,10 +247,10 @@ layout and the generated code, is in
 
 ### 3.2 Generated code
 
-For a type `Person`, the generator writes `PersonBinco`, a
+For a type `Person`, the generator writes `PersonCodec`, a
 `binco.Serializer[Person]` with `Marshal`, `Unmarshal`, `Size` and `Skip`, plus
 the `MarshalBinco`/`SizeBinco` methods that make the value self-marshalling. A
-`SchemaFingerprint` constant captures the field names and types in declaration
+`<Type>Hash` constant captures the field names and types in declaration
 order.
 
 The generated file is ordinary Go source with no reflection and no run-time

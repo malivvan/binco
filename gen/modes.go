@@ -20,7 +20,7 @@ type codecRef struct {
 
 // stdlibDefinedTypes maps a defined standard-library type to the underlying
 // type whose codec is stream-compatible with it. The mapping is deliberately
-// small: a user-defined type keeps the generated <Type>Binco convention, and a
+// small: a user-defined type keeps the generated <Type>Codec convention, and a
 // standard-library type that is not listed is rejected by SerializerFns.Validate
 // instead of producing a dangling reference.
 var stdlibDefinedTypes = map[string]string{

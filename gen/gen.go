@@ -14,7 +14,7 @@
 // expression, an unexported field of a foreign struct and two types that would
 // receive the same name all fail the Add* call or Generate with an error that
 // wraps ErrCodeGenFailed or ErrNameCollision. Every generated struct also
-// carries a SchemaFingerprint constant, a hash of its field names and types that
+// carries a <Type>Hash constant, a hash of its field names and types that
 // makes a positional schema change visible.
 //
 // The generated import block is derived from the packages of the types the

@@ -162,8 +162,8 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("generated file: %v", err)
 	}
 	for _, want := range []string{
-		"PersonBinco",
-		"CountBinco",
+		"PersonCodec",
+		"CountCodec",
 		"stream", // stream mode
 	} {
 		if !strings.Contains(string(src), want) {

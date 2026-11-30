@@ -10,7 +10,7 @@ import (
 const SchemaFingerprintSize = 64
 
 // NewSchemaSerializer wraps s with an opt-in schema envelope: every payload is
-// prefixed by fingerprint, the generated SchemaFingerprint constant, and a
+// prefixed by fingerprint, the generated <Type>Hash constant, and a
 // decode whose prefix differs fails with ErrSchemaMismatch.
 //
 // An invalid fingerprint is a programming error; the constructor panics with
