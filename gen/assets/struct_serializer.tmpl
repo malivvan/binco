@@ -1,35 +1,29 @@
 {{/* gen.StructType */}}
 {{- $v := Serializer.Val . }}
-{{- $serializerVar := Serializer.SerializerVar .FullName }}
-{{- $serializerType := Serializer.SerializerType .FullName }}
+{{- $serializerVar := Serializer.SerializerVar .FullName .Gops.Wire }}
+{{- $serializerType := Serializer.SerializerType .FullName .Gops.Wire }}
 {{- $Type := Serializer.RelativeName .FullName }}
 {{- $mslp := Tmpl.MarshalSignatureLastParam .Gops }}
 {{- $uslp := Tmpl.UnmarshalSignatureLastParam .Gops }}
 {{- $td := . }}
 
-// {{ Serializer.SchemaVar .FullName }} identifies the stream layout of {{ $Type }}: a hash
-// of its field names and types in declaration order. The format is positional,
-// so reordering fields silently changes what a stored payload means; compare
-// this constant with the value the writer used to detect that.
-const {{ Serializer.SchemaVar .FullName }} = "{{ .Fingerprint }}"
-
 var {{ $serializerVar }} = {{ $serializerType }}{}
 
 type {{ $serializerType }} struct{}
 
-func (s {{ $serializerType }}) Marshal({{ $v }} {{ $Type }}, {{ $mslp }}) (n int {{ if .Gops.Stream }} , err error {{ end }}) {
+func (s {{ $serializerType }}) Marshal({{ $v }} {{ $Type }}, {{ $mslp }}) (n int {{ if .Gops.Wire }} , err error {{ end }}) {
 	{{- if eq (len .SerializedFields) 0}}
 		return
 	{{- else }}
 		{{- range $i, $f := .SerializedFields }}
-			{{- Tmpl.Include "field_marshal.tmpl" (Serializer.FieldData $td $f $i .Gops) }}		
+			{{- Tmpl.Include "field_marshal.tmpl" (Serializer.FieldData $td $f $i $td.Gops) }}
 		{{- end }}
 	{{- end }}
 }
 
 func (s {{ $serializerType }}) Unmarshal({{ $uslp }}) ({{ $v }} {{ $Type }}, n int, err error) {
 	{{- range $i, $f := .SerializedFields }}
-		{{- Tmpl.Include "field_unmarshal.tmpl" (Serializer.FieldData $td $f $i .Gops) }}		
+		{{- Tmpl.Include "field_unmarshal.tmpl" (Serializer.FieldData $td $f $i $td.Gops) }}
 	{{- end }}
   {{- if ne .Sops.Validator "" }}
 	  if err != nil {
@@ -46,14 +40,14 @@ func (s {{ $serializerType }}) Size({{ $v }} {{ $Type }}) (size int) {
 		return
 	{{- else }}
 		{{- range $i, $f := .SerializedFields }}
-			{{- Tmpl.Include "field_size.tmpl" (Serializer.FieldData $td $f $i .Gops) }}		
+			{{- Tmpl.Include "field_size.tmpl" (Serializer.FieldData $td $f $i $td.Gops) }}
 		{{- end }}
 	{{- end }}
 }
 
 func (s {{ $serializerType }}) Skip({{ $uslp }}) (n int, err error) {
 	{{- range $i, $f := .SerializedFields }}
-		{{- Tmpl.Include "field_skip.tmpl" (Serializer.FieldData $td $f $i .Gops) }}		
+		{{- Tmpl.Include "field_skip.tmpl" (Serializer.FieldData $td $f $i $td.Gops) }}
 	{{- end }}
 	return
 }

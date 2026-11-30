@@ -166,7 +166,7 @@ func (b Builder) BuildTimeType(t reflect.Type, sops StructConfig,
 	return
 }
 
-// BuildStructType describes a struct, its fields and its schema fingerprint.
+// BuildStructType describes a struct, its fields and its schema hash.
 func (b Builder) BuildStructType(t reflect.Type, sops StructConfig) (
 	structType StructType, err error,
 ) {
@@ -200,7 +200,7 @@ func (b Builder) BuildStructType(t reflect.Type, sops StructConfig) (
 	structType.Fields = b.makeFields(t, fieldNames)
 	structType.Sops = sops
 	structType.Gops = b.gopts
-	structType.Fingerprint = schemaFingerprint(structType.Fields)
+	structType.Hash = schemaHash(structType.Fields)
 	return
 }
 
@@ -222,8 +222,8 @@ func (b Builder) checkUnexported(t reflect.Type) error {
 	return nil
 }
 
-// schemaFingerprint hashes the field names and stream types in declaration order.
-func schemaFingerprint(fields []FieldType) string {
+// schemaHash hashes the field names and wire types in declaration order.
+func schemaHash(fields []FieldType) string {
 	var b strings.Builder
 	for _, f := range fields {
 		b.WriteString(f.FieldName)

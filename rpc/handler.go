@@ -19,8 +19,8 @@ var DefaultHandler Handler = NewHandler()
 // HandlerFunc handles a request or notify, as a method handler or middleware.
 type HandlerFunc func(*Request)
 
-// StreamHandlerFunc handles a Stream opened by the peer.
-type StreamHandlerFunc func(*Stream)
+// WireHandlerFunc handles a Wire opened by the peer.
+type WireHandlerFunc func(*Wire)
 
 // AsyncHandlerFunc is the callback of Client.CallAsync. On success, ctx holds
 // the response and err is the remote error, if any; on timeout or disconnect,
@@ -61,10 +61,10 @@ type routerHandler struct {
 	handlers []HandlerFunc
 }
 
-// streamHandler is the handler of a stream method.
-type streamHandler struct {
+// wireHandler is the handler of a wire method.
+type wireHandler struct {
 	async   bool
-	handler StreamHandlerFunc
+	handler WireHandlerFunc
 }
 
 // Handler holds the configuration, callbacks and routes shared by Clients,
@@ -185,7 +185,7 @@ type Handler interface {
 	SetAsyncWritev(async bool)
 
 	// AsyncResponse reports whether handlers registered by Handle and
-	// HandleStream run via AsyncExecute by default, instead of on the Client's
+	// HandleWire run via AsyncExecute by default, instead of on the Client's
 	// read goroutine. Default true.
 	AsyncResponse() bool
 	// SetAsyncResponse sets the default of AsyncResponse for handlers
@@ -238,11 +238,11 @@ type Handler interface {
 	// or restarted after it. Default 4096.
 	SetSendQueueSize(size int)
 
-	// StreamQueueSize returns the capacity of each Stream's receive queue.
-	StreamQueueSize() int
-	// SetStreamQueueSize sets the capacity of each Stream's receive queue.
+	// WireQueueSize returns the capacity of each Wire's receive queue.
+	WireQueueSize() int
+	// SetWireQueueSize sets the capacity of each Wire's receive queue.
 	// Default 4.
-	SetStreamQueueSize(size int)
+	SetWireQueueSize(size int)
 
 	// MaxBodyLen returns the max body length of a received message.
 	MaxBodyLen() int
@@ -253,7 +253,7 @@ type Handler interface {
 	// Use appends a middleware to the handler chain of all methods, including
 	// those already registered; for them it runs after their handler. The
 	// chain continues after the middleware returns, unless it calls
-	// Request.Abort. Stream handlers are not affected.
+	// Request.Abort. Wire handlers are not affected.
 	Use(h HandlerFunc)
 
 	// Handle registers the handler of a method, after the middlewares
@@ -301,14 +301,14 @@ type Handler interface {
 	// By default, such requests get an ErrMethodNotFound error response.
 	HandleNotFound(h HandlerFunc)
 
-	// HandleStream registers the handler of a stream method. It is called
-	// when the peer sends the first message of a new Stream for the method.
+	// HandleWire registers the handler of a wire method. It is called
+	// when the peer sends the first message of a new Wire for the method.
 	// An optional bool arg overrides AsyncResponse, as for Handle.
-	HandleStream(m string, h StreamHandlerFunc, args ...interface{})
+	HandleWire(m string, h WireHandlerFunc, args ...interface{})
 
 	// OnMessage dispatches a received message: it answers pings, then runs the
 	// handler chain for requests and notifies, completes the matching call for
-	// responses, or feeds the matching Stream for stream messages.
+	// responses, or feeds the matching Wire for wire messages.
 	OnMessage(c *Client, m *Message)
 
 	// Malloc allocates a message buffer, with make by default.
@@ -372,7 +372,7 @@ type handler struct {
 	readTimeout       time.Duration
 	writeTimeout      time.Duration
 	sendQueueSize     int
-	streamQueueSize   int
+	wireQueueSize     int
 	maxBodyLen        int
 	maxReconnectTimes int
 
@@ -393,8 +393,8 @@ type handler struct {
 
 	wrapReader func(conn net.Conn) io.Reader
 
-	routes  map[string]*routerHandler
-	streams map[string]*streamHandler
+	routes map[string]*routerHandler
+	wires  map[string]*wireHandler
 
 	// dedupes maps each method with dedupe enabled to the func
 	// computing the key from req.
@@ -423,13 +423,13 @@ func (h *handler) Clone() Handler {
 		cp.routes[k] = rh
 	}
 
-	cp.streams = map[string]*streamHandler{}
-	for k, v := range h.streams {
-		sh := &streamHandler{
+	cp.wires = map[string]*wireHandler{}
+	for k, v := range h.wires {
+		sh := &wireHandler{
 			async:   v.async,
 			handler: v.handler,
 		}
-		cp.streams[k] = sh
+		cp.wires[k] = sh
 	}
 
 	if h.dedupes != nil {
@@ -652,12 +652,12 @@ func (h *handler) SetSendQueueSize(size int) {
 	h.sendQueueSize = size
 }
 
-func (h *handler) StreamQueueSize() int {
-	return h.streamQueueSize
+func (h *handler) WireQueueSize() int {
+	return h.wireQueueSize
 }
 
-func (h *handler) SetStreamQueueSize(size int) {
-	h.streamQueueSize = size
+func (h *handler) SetWireQueueSize(size int) {
+	h.wireQueueSize = size
 }
 
 func (h *handler) MaxBodyLen() int {
@@ -901,16 +901,16 @@ func (h *handler) handle(method string, cb HandlerFunc, args ...interface{}) {
 	h.routes[method] = rh
 }
 
-func (h *handler) HandleStream(method string, cb StreamHandlerFunc, args ...interface{}) {
-	if h.streams == nil {
-		h.streams = map[string]*streamHandler{}
+func (h *handler) HandleWire(method string, cb WireHandlerFunc, args ...interface{}) {
+	if h.wires == nil {
+		h.wires = map[string]*wireHandler{}
 	}
 	if len(method) > MaxMethodLen {
 		panic(fmt.Errorf("invalid method length %v(> MaxMethodLen %v)", len(method), MaxMethodLen))
 	}
 
-	if _, ok := h.streams[method]; ok && method != "" {
-		panic(fmt.Errorf("stream handler exist for method %v ", method))
+	if _, ok := h.wires[method]; ok && method != "" {
+		panic(fmt.Errorf("wire handler exist for method %v ", method))
 	}
 
 	async := h.AsyncResponse()
@@ -919,11 +919,11 @@ func (h *handler) HandleStream(method string, cb StreamHandlerFunc, args ...inte
 			async = bv
 		}
 	}
-	rh := &streamHandler{
+	rh := &wireHandler{
 		async:   async,
 		handler: cb,
 	}
-	h.streams[method] = rh
+	h.wires[method] = rh
 }
 
 func (h *handler) Recv(c *Client) (*Message, error) {
@@ -1075,33 +1075,33 @@ func (h *handler) OnMessage(c *Client, msg *Message) {
 				Warn("%v OnMessage: async handler not exist or expired", h.LogTag())
 			}
 		}
-	case CmdStream:
+	case CmdWire:
 		id := msg.Seq()
-		local := !msg.IsStreamLocal()
-		eof := msg.IsStreamEOF()
+		local := !msg.IsWireLocal()
+		eof := msg.IsWireEOF()
 		method := msg.method()
-		stream, ok := c.getStreamAndPushMsg(id, local, eof)
+		wire, ok := c.getWireAndPushMsg(id, local, eof)
 		if !ok {
-			sh, ok := h.streams[method]
+			sh, ok := h.wires[method]
 			if ok && !local {
-				stream = c.newStream(msg.method(), id, false)
-				stream.onMessage(msg)
+				wire = c.newWire(msg.method(), id, false)
+				wire.onMessage(msg)
 				if eof {
-					stream.CloseRecv()
+					wire.CloseRecv()
 				}
 				if !sh.async {
-					sh.handler(stream)
+					sh.handler(wire)
 				} else {
-					h.AsyncExecute(func() { sh.handler(stream) })
+					h.AsyncExecute(func() { sh.handler(wire) })
 				}
 			} else {
 				h.OnMessageDone(c, msg)
-				Warn("%v OnMessage: invalid Stream with method: [%v], no handler", h.LogTag(), method)
+				Warn("%v OnMessage: invalid Wire with method: [%v], no handler", h.LogTag(), method)
 			}
 		} else {
-			stream.onMessage(msg)
+			wire.onMessage(msg)
 			if eof {
-				stream.CloseRecv()
+				wire.CloseRecv()
 			}
 		}
 	default:
@@ -1217,19 +1217,19 @@ func (h *handler) AsyncExecute(f func()) {
 
 // NewHandler returns a Handler with the default settings: BatchRecv,
 // BatchSend, AsyncWrite and AsyncResponse enabled, an 8KB recv buffer, a send
-// queue of 4096, a stream queue of 4, and a connected callback disabling
+// queue of 4096, a wire queue of 4, and a connected callback disabling
 // TCP_NODELAY.
 func NewHandler() Handler {
 	h := &handler{
-		logtag:          "[RPC CLI]",
-		batchRecv:       true,
-		batchSend:       true,
-		asyncWrite:      true,
-		asyncResponse:   true,
-		recvBufferSize:  8192,
-		sendQueueSize:   4096,
-		streamQueueSize: 4,
-		maxBodyLen:      DefaultMaxBodyLen,
+		logtag:         "[RPC CLI]",
+		batchRecv:      true,
+		batchSend:      true,
+		asyncWrite:     true,
+		asyncResponse:  true,
+		recvBufferSize: 8192,
+		sendQueueSize:  4096,
+		wireQueueSize:  4,
+		maxBodyLen:     DefaultMaxBodyLen,
 	}
 	h.wrapReader = func(conn net.Conn) io.Reader {
 		return bufio.NewReaderSize(conn, h.recvBufferSize)
@@ -1380,14 +1380,14 @@ func SetSendQueueSize(size int) {
 	DefaultHandler.SetSendQueueSize(size)
 }
 
-// StreamQueueSize calls DefaultHandler.StreamQueueSize.
-func StreamQueueSize() int {
-	return DefaultHandler.StreamQueueSize()
+// WireQueueSize calls DefaultHandler.WireQueueSize.
+func WireQueueSize() int {
+	return DefaultHandler.WireQueueSize()
 }
 
-// SetStreamQueueSize calls DefaultHandler.SetStreamQueueSize.
-func SetStreamQueueSize(size int) {
-	DefaultHandler.SetStreamQueueSize(size)
+// SetWireQueueSize calls DefaultHandler.SetWireQueueSize.
+func SetWireQueueSize(size int) {
+	DefaultHandler.SetWireQueueSize(size)
 }
 
 // MaxBodyLen calls DefaultHandler.MaxBodyLen.

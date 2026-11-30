@@ -336,7 +336,7 @@ func reportEncodings(w io.Writer, scan *encodingScan) {
 	p.blank()
 	p.hint("%d import(s) of known non-binco encodings, %d selector use(s)", len(scan.Findings), totalUses)
 	p.hint("binco is a schema-driven binary format for typed values: a good fit for internal")
-	p.hint("stream formats and storage; JSON, YAML, XML and CSV usually stay at external boundaries.")
+	p.hint("wire formats and storage; JSON, YAML, XML and CSV usually stay at external boundaries.")
 }
 
 // groupByFormat indexes findings by format name.

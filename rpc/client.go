@@ -79,8 +79,8 @@ type Client struct {
 	mux             sync.Mutex
 	sessionMap      map[uint64]*rpcSession
 	asyncHandlerMap map[uint64]*asyncHandler
-	streamLocalMap  map[uint64]*Stream
-	streamRemoteMap map[uint64]*Stream
+	wireLocalMap    map[uint64]*Wire
+	wireRemoteMap   map[uint64]*Wire
 
 	chSend  chan *Message
 	chClose chan Empty
@@ -214,7 +214,7 @@ func (c *Client) NewMessage(cmd byte, method string, v interface{}, args ...inte
 // values.
 //
 // req and rsp may be []byte, string or pointers to them, a scalar, or a value
-// with a binco stream marshaller/unmarshaller; see ValueToBytes. It
+// with a binco wire marshaller/unmarshaller; see ValueToBytes. It
 // returns ErrClientTimeout on timeout, or the remote error for an error
 // response.
 func (c *Client) Call(method string, req interface{}, rsp interface{}, timeout time.Duration, args ...interface{}) error {
@@ -704,7 +704,7 @@ func (c *Client) PushMsg(msg *Message, timeout time.Duration) error {
 }
 
 // Restart stops the Client, dials a new conn, and starts it again with fresh
-// state: pending calls, Streams and values are dropped. It returns the
+// state: pending calls, Wires and values are dropped. It returns the
 // Dialer's error if dialing fails. It is only for client-role Clients.
 func (c *Client) Restart() error {
 	if c.Dialer == nil {
@@ -746,8 +746,8 @@ func (c *Client) Restart() error {
 		c.chClose = make(chan Empty)
 		c.sessionMap = make(map[uint64]*rpcSession)
 		c.asyncHandlerMap = make(map[uint64]*asyncHandler)
-		c.streamLocalMap = make(map[uint64]*Stream)
-		c.streamRemoteMap = make(map[uint64]*Stream)
+		c.wireLocalMap = make(map[uint64]*Wire)
+		c.wireRemoteMap = make(map[uint64]*Wire)
 		c.values = map[interface{}]interface{}{}
 
 		c.writevMux.Lock()
@@ -1060,7 +1060,7 @@ func (c *Client) newRequestMessage(cmd byte, method string, v interface{}, isErr
 }
 
 // parseResponse decodes the response msg into rsp: *string and *[]byte get a
-// copy of the data, other types are decoded by their binco stream unmarshaller.
+// copy of the data, other types are decoded by their binco wire unmarshaller.
 // It returns the remote error for an error response, and ErrClientReconnecting
 // for a nil msg.
 func (c *Client) parseResponse(msg *Message, rsp interface{}) error {
@@ -1202,55 +1202,55 @@ func (c *Client) clearAsyncHandler() {
 	}
 }
 
-func (c *Client) deleteStream(id uint64, local bool) {
+func (c *Client) deleteWire(id uint64, local bool) {
 	c.mux.Lock()
 	if c.running.Load() {
-		var streamMap map[uint64]*Stream
+		var wireMap map[uint64]*Wire
 		if local {
-			streamMap = c.streamLocalMap
+			wireMap = c.wireLocalMap
 		} else {
-			streamMap = c.streamRemoteMap
+			wireMap = c.wireRemoteMap
 		}
-		delete(streamMap, id)
+		delete(wireMap, id)
 	}
 	c.mux.Unlock()
 }
 
-// getStreamAndPushMsg returns the Stream for id; with done, it also removes
-// the Stream from the Client. local selects the Streams created on this side.
-func (c *Client) getStreamAndPushMsg(id uint64, local, done bool) (stream *Stream, ok bool) {
+// getWireAndPushMsg returns the Wire for id; with done, it also removes
+// the Wire from the Client. local selects the Wires created on this side.
+func (c *Client) getWireAndPushMsg(id uint64, local, done bool) (wire *Wire, ok bool) {
 	c.mux.Lock()
 	if c.running.Load() {
-		var streamMap map[uint64]*Stream
+		var wireMap map[uint64]*Wire
 		if local {
-			streamMap = c.streamLocalMap
+			wireMap = c.wireLocalMap
 		} else {
-			streamMap = c.streamRemoteMap
+			wireMap = c.wireRemoteMap
 		}
-		stream, ok = streamMap[id]
+		wire, ok = wireMap[id]
 		if ok && done {
-			delete(streamMap, id)
+			delete(wireMap, id)
 		}
 	}
 	c.mux.Unlock()
-	return stream, ok
+	return wire, ok
 }
 
-// clearStream closes and removes all Streams.
-func (c *Client) clearStream() {
+// clearWire closes and removes all Wires.
+func (c *Client) clearWire() {
 	c.mux.Lock()
-	streamLocalMap := c.streamLocalMap
-	streamRemoteMap := c.streamRemoteMap
-	c.streamLocalMap = make(map[uint64]*Stream)
-	c.streamRemoteMap = make(map[uint64]*Stream)
+	wireLocalMap := c.wireLocalMap
+	wireRemoteMap := c.wireRemoteMap
+	c.wireLocalMap = make(map[uint64]*Wire)
+	c.wireRemoteMap = make(map[uint64]*Wire)
 	c.mux.Unlock()
-	for _, stream := range streamLocalMap {
-		stream.CloseSend()
-		stream.CloseRecv()
+	for _, wire := range wireLocalMap {
+		wire.CloseSend()
+		wire.CloseRecv()
 	}
-	for _, stream := range streamRemoteMap {
-		stream.CloseSend()
-		stream.CloseRecv()
+	for _, wire := range wireRemoteMap {
+		wire.CloseSend()
+		wire.CloseRecv()
 	}
 }
 
@@ -1295,7 +1295,7 @@ func (c *Client) initReader() {
 
 // recvLoop reads and dispatches messages for one generation. When the conn
 // breaks, a server-role Client stops, while a client-role Client fails its
-// pending calls and Streams and reconnects, stopping once the attempts run
+// pending calls and Wires and reconnects, stopping once the attempts run
 // out. The loop exits once chClose is closed; checking its own chClose rather
 // than c.running keeps it from resuming after a Restart sets running again.
 func (c *Client) recvLoop(chClose chan Empty) {
@@ -1341,7 +1341,7 @@ func (c *Client) recvLoop(chClose chan Empty) {
 			_ = c.currentConn().Close()
 			c.clearSession()
 			c.clearAsyncHandler()
-			c.clearStream()
+			c.clearWire()
 
 			// if c.running.Load() {
 			// 	Info("%v\t%v\tReconnect Start", c.Handler.LogTag(), addr)
@@ -1500,8 +1500,8 @@ func newClientWithConn(conn net.Conn, handler Handler, onStop func(*Client)) *Cl
 		chClose:         make(chan Empty),
 		sessionMap:      make(map[uint64]*rpcSession),
 		asyncHandlerMap: make(map[uint64]*asyncHandler),
-		streamLocalMap:  make(map[uint64]*Stream),
-		streamRemoteMap: make(map[uint64]*Stream),
+		wireLocalMap:    make(map[uint64]*Wire),
+		wireRemoteMap:   make(map[uint64]*Wire),
 		onStop:          onStop,
 	}
 	if c.Handler.AsyncWrite() && !c.Handler.AsyncWritev() {
@@ -1547,8 +1547,8 @@ func NewClient(dialer DialerFunc, args ...interface{}) (*Client, error) {
 		chClose:         make(chan Empty),
 		sessionMap:      make(map[uint64]*rpcSession),
 		asyncHandlerMap: make(map[uint64]*asyncHandler),
-		streamLocalMap:  make(map[uint64]*Stream),
-		streamRemoteMap: make(map[uint64]*Stream),
+		wireLocalMap:    make(map[uint64]*Wire),
+		wireRemoteMap:   make(map[uint64]*Wire),
 	}
 	if c.Handler.AsyncWrite() && !c.Handler.AsyncWritev() {
 		c.chSend = make(chan *Message, handler.SendQueueSize())

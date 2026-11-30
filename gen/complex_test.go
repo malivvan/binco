@@ -14,7 +14,7 @@ func TestGenerateComplexFields(t *testing.T) {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
-	for _, want := range []string{"scalar.Complex64", "scalar.Complex128"} {
+	for _, want := range []string{"pkgbyte.Scalar.Complex64", "pkgbyte.Scalar.Complex128"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("generated code does not contain %q\n%s", want, src)
 		}
@@ -25,7 +25,7 @@ func TestGenerateComplexFields(t *testing.T) {
 		t.Fatalf("AddStruct unsafe: %v", err)
 	}
 	src = generate(t, u)
-	for _, want := range []string{"scalar.Complex64", "scalar.Complex128"} {
+	for _, want := range []string{"pkgbyte.Scalar.Complex64", "pkgbyte.Scalar.Complex128"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("unsafe generated code does not contain %q\n%s", want, src)
 		}

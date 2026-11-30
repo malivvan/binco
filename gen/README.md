@@ -8,8 +8,8 @@ lookups.
 ## Getting started
 
 The generator inspects types through `reflect` and writes the serializers you
-would write by hand, for the buffer API or (with `GeneratorConfig.Stream`) for the
-stream API. The complete program below is a real generator setup: the types,
+would write by hand, for the buffer API or (with `GeneratorConfig.Wire`) for the
+wire API. The complete program below is a real generator setup: the types,
 the generator program, the `//go:generate` directive, the generated file and the
 code that uses it.
 
@@ -91,20 +91,20 @@ func main() {
 package pkg
 
 import (
-	"github.com/malivvan/binco/pkg/values"
-	"github.com/malivvan/binco/pkg/varint"
+	"github.com/malivvan/binco/pkg/byte"
+	"github.com/malivvan/binco/pkg/byte"
 )
 
-var IntCodec = intCodec{}
+var IntByteCodec = intByteCodec{}
 
-type intCodec struct{}
+type intByteCodec struct{}
 
-func (s intCodec) Marshal(v Int, bs []byte) (n int) {
-	return varint.Int.Marshal(int(v), bs)
+func (s intByteCodec) Marshal(v Int, bs []byte) (n int) {
+	return pkgbyte.Varint.Int.Marshal(int(v), bs)
 }
 
-func (s intCodec) Unmarshal(bs []byte) (v Int, n int, err error) {
-	tmp, n, err := varint.Int.Unmarshal(bs)
+func (s intByteCodec) Unmarshal(bs []byte) (v Int, n int, err error) {
+	tmp, n, err := pkgbyte.Varint.Int.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -112,52 +112,52 @@ func (s intCodec) Unmarshal(bs []byte) (v Int, n int, err error) {
 	return
 }
 
-func (s intCodec) Size(v Int) (size int) {
-	return varint.Int.Size(int(v))
+func (s intByteCodec) Size(v Int) (size int) {
+	return pkgbyte.Varint.Int.Size(int(v))
 }
 
-func (s intCodec) Skip(bs []byte) (n int, err error) {
-	return varint.Int.Skip(bs)
+func (s intByteCodec) Skip(bs []byte) (n int, err error) {
+	return pkgbyte.Varint.Int.Skip(bs)
 }
 
-// FooHash identifies the stream layout of Foo[Int]: a hash
+// FooHash identifies the layout of Foo[Int]: a hash
 // of its field names and types in declaration order. The format is positional,
 // so reordering fields silently changes what a stored payload means; compare
 // this constant with the value the writer used to detect that.
 const FooHash = "d36b2f28fcf4f7a73be3a18964b84d190205fe57d41e1203788fc330875a874c"
 
-var FooCodec = fooCodec{}
+var FooByteCodec = fooByteCodec{}
 
-type fooCodec struct{}
+type fooByteCodec struct{}
 
-func (s fooCodec) Marshal(v Foo[Int], bs []byte) (n int) {
-	n = values.String.Marshal(v.S, bs)
-	return n + IntCodec.Marshal(v.T, bs[n:])
+func (s fooByteCodec) Marshal(v Foo[Int], bs []byte) (n int) {
+	n = pkgbyte.Values.String.Marshal(v.S, bs)
+	return n + IntByteCodec.Marshal(v.T, bs[n:])
 }
 
-func (s fooCodec) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
-	v.S, n, err = values.String.Unmarshal(bs)
+func (s fooByteCodec) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
+	v.S, n, err = pkgbyte.Values.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
 	var n1 int
-	v.T, n1, err = IntCodec.Unmarshal(bs[n:])
+	v.T, n1, err = IntByteCodec.Unmarshal(bs[n:])
 	n += n1
 	return
 }
 
-func (s fooCodec) Size(v Foo[Int]) (size int) {
-	size = values.String.Size(v.S)
-	return size + IntCodec.Size(v.T)
+func (s fooByteCodec) Size(v Foo[Int]) (size int) {
+	size = pkgbyte.Values.String.Size(v.S)
+	return size + IntByteCodec.Size(v.T)
 }
 
-func (s fooCodec) Skip(bs []byte) (n int, err error) {
-	n, err = values.String.Skip(bs)
+func (s fooByteCodec) Skip(bs []byte) (n int, err error) {
+	n, err = pkgbyte.Values.String.Skip(bs)
 	if err != nil {
 		return
 	}
 	var n1 int
-	n1, err = IntCodec.Skip(bs[n:])
+	n1, err = IntByteCodec.Skip(bs[n:])
 	n += n1
 	return
 }
@@ -181,26 +181,26 @@ import (
 func main() {
 
 	num := pkg.Int(300)
-	fmt.Printf("Int:     %v (varint)\n", binco.Encode(pkg.IntCodec, num))
+	fmt.Printf("Int:     %v (varint)\n", binco.Encode(pkg.IntByteCodec, num))
 
 	foo := pkg.Foo[pkg.Int]{S: "hello world", T: 5}
-	bs := make([]byte, pkg.FooCodec.Size(foo))
-	n := pkg.FooCodec.Marshal(foo, bs)
+	bs := make([]byte, pkg.FooByteCodec.Size(foo))
+	n := pkg.FooByteCodec.Marshal(foo, bs)
 	fmt.Printf("Foo:     %v (%d bytes)\n", bs, n)
 
-	back, n, err := pkg.FooCodec.Unmarshal(bs)
+	back, n, err := pkg.FooByteCodec.Unmarshal(bs)
 	if err != nil {
 		panic(err)
 	}
 	fmt.Printf("decoded: %+v (read %d bytes)\n", back, n)
 
-	n, err = pkg.FooCodec.Skip(bs)
+	n, err = pkg.FooByteCodec.Skip(bs)
 	if err != nil {
 		panic(err)
 	}
 	fmt.Printf("skipped: %d bytes\n", n)
 
-	var serializer binco.Serializer[pkg.Int] = pkg.IntCodec
+	var serializer binco.Serializer[pkg.Int] = pkg.IntByteCodec
 	fmt.Printf("through binco.Serializer[int]: size=%d\n", serializer.Size(num))
 }
 ```
@@ -238,7 +238,9 @@ cfg := gen.GeneratorConfig{
 		reflect.TypeFor[other.Type](): "other.CustomSerializer",
 	},
 	Logger: logger,           // destination of warnings
-	Stream: true,             // generate for io.Writer/io.Reader
+	Byte: true,             // generate a byte-slice codec
+	Wire: true,             // generate a wire.Reader/wire.Writer codec
+	Hash: true,             // emit <Type>Hash
 	Mode:   gen.ModeUnsafe,   // use the zero-copy codecs; gen.ModeHybrid keeps the copying string codec
 }
 g, err := gen.NewGenerator(&cfg)
@@ -251,16 +253,18 @@ g, err := gen.NewGenerator(&cfg)
 | `Imports` | extra imports; an alias also resolves cross-package type names |
 | `SerializerNames` | custom serializer name for a type |
 | `Logger` | receive the generator's warnings; the default discards them |
-| `Stream` | generate stream codecs |
+| `Byte` | generate byte-slice codecs |
+| `Wire` | generate wire codecs |
+| `Hash` | emit the `<Type>Hash` constant |
 | `Mode` | `ModeUnsafe` for the fixed-width and zero-copy codecs everywhere, `ModeHybrid` for the same with the copying string codec |
 
 **Modes**
 
 * *Cross* (default): `varint`, `scalar`, `values`, which build on every host.
   No `unsafe` package at all.
-* *Unsafe*: fixed-width `scalar` codecs for numbers and time, `values.StringView`
-  and `values.ByteSliceView` for strings and byte slices. A stream has no view
-  codec, so generated stream code stays with `pkg/stream/values`.
+* *Unsafe*: fixed-width `scalar` codecs for numbers and time, `pkgbyte.Values.StringView`
+  and `pkgbyte.Values.ByteSliceView` for strings and byte slices. A wire has no view
+  codec, so generated wire code stays with `pkg/wire/byte`.
 * *Hybrid* (`Mode: gen.ModeHybrid`): like unsafe, but strings use the copying
   `values` codec, which removes the zero-copy side effects.
 
@@ -290,7 +294,7 @@ type Lookup map[string]int
 type UintPtr *uint
 
 g.AddDefinedType(reflect.TypeFor[Int](), gen.TypeConfig{
-	NumEncoding: gen.NumEncodingFixed, // scalar.Int for the underlying int
+	NumEncoding: gen.NumEncodingFixed, // pkgbyte.Scalar.Int for the underlying int
 	Validator:   "ValidateInt",        // called after decoding
 })
 ```
@@ -325,14 +329,14 @@ g.AddStruct(reflect.TypeFor[Timestamp](), gen.StructConfig{UnderlyingTime: &gen.
 For each added type the generator writes:
 
 ```go
-var OrderCodec = orderCodec{}
+var OrderByteCodec = orderByteCodec{}
 
-type orderCodec struct{}
+type orderByteCodec struct{}
 
-func (s orderCodec) Marshal(v Order, bs []byte) (n int)              { ... }
-func (s orderCodec) Unmarshal(bs []byte) (v Order, n int, err error) { ... }
-func (s orderCodec) Size(v Order) (size int)                         { ... }
-func (s orderCodec) Skip(bs []byte) (n int, err error)               { ... }
+func (s orderByteCodec) Marshal(v Order, bs []byte) (n int)              { ... }
+func (s orderByteCodec) Unmarshal(bs []byte) (v Order, n int, err error) { ... }
+func (s orderByteCodec) Size(v Order) (size int)                         { ... }
+func (s orderByteCodec) Skip(bs []byte) (n int, err error)               { ... }
 ```
 
 | Symbol | Name |
@@ -357,9 +361,9 @@ Options are fields of a type config (`gen.TypeConfig`) and, per field, of
 `gen.FieldConfig`.
 
 ```go
-gen.TypeConfig{NumEncoding: gen.NumEncodingVarint}          // varint.Int
-gen.TypeConfig{NumEncoding: gen.NumEncodingVarintPositive}  // varint.PositiveInt
-gen.TypeConfig{NumEncoding: gen.NumEncodingFixed}           // scalar.Int
+gen.TypeConfig{NumEncoding: gen.NumEncodingVarint}          // pkgbyte.Varint.Int
+gen.TypeConfig{NumEncoding: gen.NumEncodingVarintPositive}  // pkgbyte.Varint.PositiveInt
+gen.TypeConfig{NumEncoding: gen.NumEncodingFixed}           // pkgbyte.Scalar.Int
 gen.TypeConfig{TimeUnit: gen.TimeUnitMilli}
 gen.TypeConfig{Validator: "Validate"}
 gen.TypeConfig{LenEncoding: gen.NumEncodingFixed}
@@ -472,31 +476,31 @@ package pkg
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/scalar"
-	"github.com/malivvan/binco/pkg/values"
+	"github.com/malivvan/binco/pkg/byte"
+	"github.com/malivvan/binco/pkg/byte"
 )
 
 var (
-	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = values.NewStringSerializer(&values.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
+	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = pkgbyte.NewStringSerializer(&pkgbyte.Values.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
 )
 
-// CustomFooHash identifies the stream layout of Foo: a hash
+// CustomFooHash identifies the layout of Foo: a hash
 // of its field names and types in declaration order. The format is positional,
 // so reordering fields silently changes what a stored payload means; compare
 // this constant with the value the writer used to detect that.
 const CustomFooHash = "03437121bdc167620d9f71555cda4157489041a513ae756be640d3851eaa580d"
 
-var CustomFooCodec = customFooCodec{}
+var CustomFooByteCodec = customFooByteCodec{}
 
-type customFooCodec struct{}
+type customFooByteCodec struct{}
 
-func (s customFooCodec) Marshal(v Foo, bs []byte) (n int) {
-	n = scalar.Int.Marshal(v.Num, bs)
+func (s customFooByteCodec) Marshal(v Foo, bs []byte) (n int) {
+	n = pkgbyte.Scalar.Int.Marshal(v.Num, bs)
 	return n + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Marshal(v.Str, bs[n:])
 }
 
-func (s customFooCodec) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	v.Num, n, err = scalar.Int.Unmarshal(bs)
+func (s customFooByteCodec) Unmarshal(bs []byte) (v Foo, n int, err error) {
+	v.Num, n, err = pkgbyte.Scalar.Int.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -506,13 +510,13 @@ func (s customFooCodec) Unmarshal(bs []byte) (v Foo, n int, err error) {
 	return
 }
 
-func (s customFooCodec) Size(v Foo) (size int) {
-	size = scalar.Int.Size(v.Num)
+func (s customFooByteCodec) Size(v Foo) (size int) {
+	size = pkgbyte.Scalar.Int.Size(v.Num)
 	return size + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Size(v.Str)
 }
 
-func (s customFooCodec) Skip(bs []byte) (n int, err error) {
-	n, err = scalar.Int.Skip(bs)
+func (s customFooByteCodec) Skip(bs []byte) (n int, err error) {
+	n, err = pkgbyte.Scalar.Int.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -543,25 +547,25 @@ import (
 func main() {
 
 	foo := pkg.Foo{Num: 1, Str: "hello"}
-	bs := binco.Encode(pkg.CustomFooCodec, foo)
+	bs := binco.Encode(pkg.CustomFooByteCodec, foo)
 	fmt.Printf("value:   %+v\n", foo)
 	fmt.Printf("size:    %d bytes (Num alone takes 8: raw, not varint)\n", len(bs))
 	fmt.Printf("encoded: %v\n", bs)
 
-	back, err := binco.Decode(pkg.CustomFooCodec, bs)
+	back, err := binco.Decode(pkg.CustomFooByteCodec, bs)
 	if err != nil {
 		panic(err)
 	}
 	fmt.Printf("decoded: %+v\n\n", back)
 
 	long := pkg.Foo{Num: 1, Str: strings.Repeat("a", pkg.MaxStrLen+1)}
-	longBS := binco.Encode(pkg.CustomFooCodec, long)
-	_, err = binco.Decode(pkg.CustomFooCodec, longBS)
+	longBS := binco.Encode(pkg.CustomFooByteCodec, long)
+	_, err = binco.Decode(pkg.CustomFooByteCodec, longBS)
 	fmt.Printf("string of %d characters: %v\n", len(long.Str), err)
 	fmt.Printf("errors.Is(err, pkg.ErrTooLong): %v\n", errors.Is(err, pkg.ErrTooLong))
 
 	ok := pkg.Foo{Num: 2, Str: strings.Repeat("a", pkg.MaxStrLen)}
-	back, err = binco.Decode(pkg.CustomFooCodec, binco.Encode(pkg.CustomFooCodec, ok))
+	back, err = binco.Decode(pkg.CustomFooByteCodec, binco.Encode(pkg.CustomFooByteCodec, ok))
 	if err != nil {
 		panic(err)
 	}
@@ -604,7 +608,7 @@ By default the generator assumes that `bar.Bar`'s serializer lives in package
 g, _ := gen.NewGenerator(&genGeneratorConfig{PkgPath: "example.com/foo", Imports: []genImport{genImport{Path: "example.com/serializers", Alias: "serializers"}}, SerializerNames: map[reflect.Type]string{reflect.TypeFor[bar.Bar](): "serializers.CustomBar"}})
 ```
 
-Generated references then use `serializers.CustomBarCodec`.
+Generated references then use `serializers.CustomBarByteCodec`.
 
 To generate a serializer **for** a type from another package, point
 `PkgPath` at the destination and add the type as usual. The generated import
@@ -614,20 +618,21 @@ block is built from the packages of every type the generator resolved, so a
 validator or migration expression, since no type refers to it. Unused imports are
 pruned and the result is gofmt-formatted.
 
-## Stream mode
+## Wire mode
 
-`GeneratorConfig.Stream` changes the signatures:
+`GeneratorConfig.Wire` adds a wire codec beside the byte one (or emits only the
+wire one when `Byte` is false):
 
 ```go
-func (s orderCodec) Marshal(v Order, w stream.Writer) (n int, err error)
-func (s orderCodec) Unmarshal(r stream.Reader) (v Order, n int, err error)
-func (s orderCodec) Size(v Order) (size int)
-func (s orderCodec) Skip(r stream.Reader) (n int, err error)
+func (s orderWireCodec) Marshal(v Order, w wire.Writer) (n int, err error)
+func (s orderWireCodec) Unmarshal(r wire.Reader) (v Order, n int, err error)
+func (s orderWireCodec) Size(v Order) (size int)
+func (s orderWireCodec) Skip(r wire.Reader) (n int, err error)
 ```
 
-and the imports become `binco/pkg/stream/...`. Byte slices are encoded with
-`binco/pkg/stream/values` (a stream cannot hand out a view of unread bytes); everything
-else mirrors the buffer codecs. A stream codec can also be used in the buffer
+and the imports become `binco/pkg/wire/...`. Byte slices are encoded with
+`binco/pkg/wire/byte` (a wire cannot hand out a view of unread bytes); everything
+else mirrors the buffer codecs. A wire codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per
 package.
 

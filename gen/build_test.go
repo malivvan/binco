@@ -298,7 +298,7 @@ func TestAnonNamesDependOnEveryDimension(t *testing.T) {
 		// Different array lengths.
 		{"[3]int", "[4]int", gen.TypeConfig{}, gen.TypeConfig{}},
 		// The same container with two length codecs that live in one package:
-		// varint.PositiveInt and varint.Int.
+		// pkgbyte.Varint.PositiveInt and pkgbyte.Varint.Int.
 		{"[]int", "[]int", positive, signed},
 		{"[]byte", "[]byte", positive, signed},
 		{"map[string]int", "map[string]int", positive, signed},

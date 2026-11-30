@@ -38,10 +38,16 @@ type GeneratorConfig struct {
 	Imports []Import
 	// SerializerNames overrides the serializer name generated for a type.
 	SerializerNames map[reflect.Type]string
-	// Mode selects the codec family the generated codecs use.
+	// Mode selects the codec family the byte codecs use.
 	Mode Mode
-	// Stream generates codecs for readers and writers instead of byte slices.
-	Stream bool
+	// Byte generates codecs that marshal into a byte slice.
+	Byte bool
+	// Wire generates codecs that read from a wire.Reader and write to a
+	// wire.Writer. Byte and Wire may both be set: the generator then emits one
+	// codec per format.
+	Wire bool
+	// Hash emits the <Type>Hash schema constant for every struct.
+	Hash bool
 	// Logger receives the warnings the generator produces, such as a type
 	// parameter without an explicit import alias. A nil logger discards them.
 	Logger *log.Logger
@@ -57,6 +63,37 @@ func configOf[C any](conf *C) C {
 		return zero
 	}
 	return *conf
+}
+
+// formats lists the codec formats to generate: false for byte, true for wire.
+// With neither Byte nor Wire set, byte is the default.
+func (o GeneratorConfig) formats() []bool {
+	if !o.Byte && !o.Wire {
+		return []bool{false}
+	}
+	var out []bool
+	if o.Byte {
+		out = append(out, false)
+	}
+	if o.Wire {
+		out = append(out, true)
+	}
+	return out
+}
+
+// withFormat returns the config of one format pass.
+func (o GeneratorConfig) withFormat(wire bool) GeneratorConfig {
+	o.Byte = !wire
+	o.Wire = wire
+	return o
+}
+
+// formatSuffix names the part a generated identifier adds for a format.
+func formatSuffix(wire bool) string {
+	if wire {
+		return "Wire"
+	}
+	return "Byte"
 }
 
 // NewGeneratorConfig returns a GeneratorConfig with its maps initialized and its

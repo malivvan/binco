@@ -1,0 +1,8 @@
+{{/* gen.StructType */}}
+{{- $Type := Serializer.RelativeName .FullName }}
+
+// {{ Serializer.SchemaVar .FullName }} identifies the layout of {{ $Type }}: a hash
+// of its field names and types in declaration order. The format is positional,
+// so reordering fields silently changes what a stored payload means; compare
+// this constant with the value the writer used to detect that.
+const {{ Serializer.SchemaVar .FullName }} = "{{ .Hash }}"

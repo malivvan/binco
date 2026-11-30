@@ -27,8 +27,8 @@ const (
 	// CmdPong is the reply to CmdPing.
 	CmdPong byte = 5
 
-	// CmdStream is a Stream message.
-	CmdStream byte = 6
+	// CmdWire is a Wire message.
+	CmdWire byte = 6
 )
 
 // Header layout (HeadLen bytes, little endian), followed by the method name and
@@ -36,7 +36,7 @@ const (
 //
 //	[0, 4)  body length: len(method) + len(data)
 //	[4]     reserved byte for user flag bits, see Message.SetFlagBit
-//	[5]     cmd in the low 6 bits, plus the stream EOF (bit 6) and local (bit 7) bits
+//	[5]     cmd in the low 6 bits, plus the wire EOF (bit 6) and local (bit 7) bits
 //	[6]     flags: error, async
 //	[7]     method length
 //	[8, 16) sequence number
@@ -62,20 +62,20 @@ const (
 	// HeaderFlagMaskAsync marks a message of an async call.
 	HeaderFlagMaskAsync byte = 0x02
 
-	// HeaderStreamLocalBitIndex is the bit index, in the cmd byte, of the flag
-	// set on messages sent by the side that created the Stream.
-	HeaderStreamLocalBitIndex = 7
-	// HeaderStreamEOFBitIndex is the bit index, in the cmd byte, of the flag
-	// set on the last message of a Stream's send half.
-	HeaderStreamEOFBitIndex = 6
-	// HeaderStreamLocalBit is the mask of the stream local bit.
-	HeaderStreamLocalBit = byte(0x1) << HeaderStreamLocalBitIndex
-	// HeaderStreamEOFBit is the mask of the stream EOF bit.
-	HeaderStreamEOFBit = byte(0x1) << HeaderStreamEOFBitIndex
-	// HeaderStreamFlagBitMask is the mask of all stream bits in the cmd byte.
-	HeaderStreamFlagBitMask = HeaderStreamLocalBit | HeaderStreamEOFBit
+	// HeaderWireLocalBitIndex is the bit index, in the cmd byte, of the flag
+	// set on messages sent by the side that created the Wire.
+	HeaderWireLocalBitIndex = 7
+	// HeaderWireEOFBitIndex is the bit index, in the cmd byte, of the flag
+	// set on the last message of a Wire's send half.
+	HeaderWireEOFBitIndex = 6
+	// HeaderWireLocalBit is the mask of the wire local bit.
+	HeaderWireLocalBit = byte(0x1) << HeaderWireLocalBitIndex
+	// HeaderWireEOFBit is the mask of the wire EOF bit.
+	HeaderWireEOFBit = byte(0x1) << HeaderWireEOFBitIndex
+	// HeaderWireFlagBitMask is the mask of all wire bits in the cmd byte.
+	HeaderWireFlagBitMask = HeaderWireLocalBit | HeaderWireEOFBit
 	// HeaderCmdBitMask is the mask of the cmd bits in the cmd byte.
-	HeaderCmdBitMask = ^HeaderStreamFlagBitMask
+	HeaderCmdBitMask = ^HeaderWireFlagBitMask
 )
 
 const (
@@ -191,43 +191,43 @@ func (m *Message) Len() int {
 	return len(m.Buffer)
 }
 
-// Cmd returns the cmd, without the stream bits.
+// Cmd returns the cmd, without the wire bits.
 func (m *Message) Cmd() byte {
 	return m.Buffer[HeaderIndexCmd] & HeaderCmdBitMask
 }
 
-// SetCmd sets the cmd, keeping the stream bits.
+// SetCmd sets the cmd, keeping the wire bits.
 func (m *Message) SetCmd(cmd byte) {
-	m.Buffer[HeaderIndexCmd] = (m.Buffer[HeaderIndexCmd] & HeaderStreamFlagBitMask) | cmd
+	m.Buffer[HeaderIndexCmd] = (m.Buffer[HeaderIndexCmd] & HeaderWireFlagBitMask) | cmd
 }
 
-// IsStreamLocal reports whether the stream local bit is set, i.e. the message
-// was sent by the side that created the Stream.
-func (m *Message) IsStreamLocal() bool {
-	return m.Buffer[HeaderIndexCmd]&HeaderStreamLocalBit > 0
+// IsWireLocal reports whether the wire local bit is set, i.e. the message
+// was sent by the side that created the Wire.
+func (m *Message) IsWireLocal() bool {
+	return m.Buffer[HeaderIndexCmd]&HeaderWireLocalBit > 0
 }
 
-// SetStreamLocal sets or clears the stream local bit.
-func (m *Message) SetStreamLocal(local bool) {
+// SetWireLocal sets or clears the wire local bit.
+func (m *Message) SetWireLocal(local bool) {
 	if local {
-		m.Buffer[HeaderIndexCmd] |= HeaderStreamLocalBit
+		m.Buffer[HeaderIndexCmd] |= HeaderWireLocalBit
 	} else {
-		m.Buffer[HeaderIndexCmd] &= (^HeaderStreamLocalBit)
+		m.Buffer[HeaderIndexCmd] &= (^HeaderWireLocalBit)
 	}
 }
 
-// IsStreamEOF reports whether this is the last message from the sender's send
-// half of the Stream.
-func (m *Message) IsStreamEOF() bool {
-	return m.Buffer[HeaderIndexCmd]&HeaderStreamEOFBit > 0
+// IsWireEOF reports whether this is the last message from the sender's send
+// half of the Wire.
+func (m *Message) IsWireEOF() bool {
+	return m.Buffer[HeaderIndexCmd]&HeaderWireEOFBit > 0
 }
 
-// SetStreamEOF sets or clears the stream EOF bit.
-func (m *Message) SetStreamEOF(eof bool) {
+// SetWireEOF sets or clears the wire EOF bit.
+func (m *Message) SetWireEOF(eof bool) {
 	if eof {
-		m.Buffer[HeaderIndexCmd] |= HeaderStreamEOFBit
+		m.Buffer[HeaderIndexCmd] |= HeaderWireEOFBit
 	} else {
-		m.Buffer[HeaderIndexCmd] &= (^HeaderStreamEOFBit)
+		m.Buffer[HeaderIndexCmd] &= (^HeaderWireEOFBit)
 	}
 }
 

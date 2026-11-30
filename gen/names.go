@@ -76,7 +76,7 @@ func (f SerializerFns) codecName(name FullName) (string, error) {
 }
 
 // MapOpts renders the config of a map serializer.
-func (f SerializerFns) MapOpts(anonType AnonType) (string, error) {
+func (f SerializerFns) MapOpts(anonType AnonType, opts GeneratorConfig) (string, error) {
 	var (
 		fields   []string
 		keyType  RelativeName
@@ -90,7 +90,7 @@ func (f SerializerFns) MapOpts(anonType AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fields = append(fields, "LenSerializer: "+anonType.LenSerializer)
+		fields = append(fields, "LenSerializer: "+f.codecExpr(anonType.LenSerializer, opts))
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
 		fields = append(fields, "LenValidator: "+anonType.LenVl)
@@ -101,12 +101,12 @@ func (f SerializerFns) MapOpts(anonType AnonType) (string, error) {
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		fields = append(fields, "ValueValidator: "+anonType.ElemVl)
 	}
-	return fmt.Sprintf("&values.MapConfig[%v, %v]{%s}", keyType, elemType,
+	return fmt.Sprintf("&%s.MapConfig[%v, %v]{%s}", f.codecPkg(opts), keyType, elemType,
 		strings.Join(fields, ", ")), nil
 }
 
 // SliceOpts renders the config of a slice serializer.
-func (f SerializerFns) SliceOpts(anonType AnonType) (string, error) {
+func (f SerializerFns) SliceOpts(anonType AnonType, opts GeneratorConfig) (string, error) {
 	var (
 		fields   []string
 		elemType RelativeName
@@ -116,7 +116,7 @@ func (f SerializerFns) SliceOpts(anonType AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fields = append(fields, "LenSerializer: "+anonType.LenSerializer)
+		fields = append(fields, "LenSerializer: "+f.codecExpr(anonType.LenSerializer, opts))
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
 		fields = append(fields, "LenValidator: "+anonType.LenVl)
@@ -124,23 +124,23 @@ func (f SerializerFns) SliceOpts(anonType AnonType) (string, error) {
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		fields = append(fields, "ElemValidator: "+anonType.ElemVl)
 	}
-	return fmt.Sprintf("&values.SliceConfig[%v]{%s}", elemType, strings.Join(fields, ", ")), nil
+	return fmt.Sprintf("&%s.SliceConfig[%v]{%s}", f.codecPkg(opts), elemType, strings.Join(fields, ", ")), nil
 }
 
 // ByteSliceOpts renders the config of a byte slice serializer.
-func (f SerializerFns) ByteSliceOpts(anonType AnonType) (string, error) {
+func (f SerializerFns) ByteSliceOpts(anonType AnonType, opts GeneratorConfig) (string, error) {
 	var fields []string
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fields = append(fields, "LenSerializer: "+anonType.LenSerializer)
+		fields = append(fields, "LenSerializer: "+f.codecExpr(anonType.LenSerializer, opts))
 	}
 	if anonType.LenVl != "" && anonType.LenVl != "nil" {
 		fields = append(fields, "LenValidator: "+anonType.LenVl)
 	}
-	return fmt.Sprintf("&values.BytesConfig{%s}", strings.Join(fields, ", ")), nil
+	return fmt.Sprintf("&%s.BytesConfig{%s}", f.codecPkg(opts), strings.Join(fields, ", ")), nil
 }
 
 // ArrayOpts renders the config of an array serializer.
-func (f SerializerFns) ArrayOpts(anonType AnonType) (string, error) {
+func (f SerializerFns) ArrayOpts(anonType AnonType, opts GeneratorConfig) (string, error) {
 	var (
 		fields   []string
 		elemType RelativeName
@@ -150,24 +150,24 @@ func (f SerializerFns) ArrayOpts(anonType AnonType) (string, error) {
 		return "", err
 	}
 	if anonType.LenSerializer != "" && anonType.LenSerializer != "nil" {
-		fields = append(fields, "LenSerializer: "+anonType.LenSerializer)
+		fields = append(fields, "LenSerializer: "+f.codecExpr(anonType.LenSerializer, opts))
 	}
 	if anonType.ElemVl != "" && anonType.ElemVl != "nil" {
 		fields = append(fields, "ElemValidator: "+anonType.ElemVl)
 	}
-	return fmt.Sprintf("&values.ArrayConfig[%v]{%s}", elemType, strings.Join(fields, ", ")), nil
+	return fmt.Sprintf("&%s.ArrayConfig[%v]{%s}", f.codecPkg(opts), elemType, strings.Join(fields, ", ")), nil
 }
 
 // StringOpts renders the config of a string serializer.
-func (f SerializerFns) StringOpts(anonData AnonType) (string, error) {
+func (f SerializerFns) StringOpts(anonData AnonType, opts GeneratorConfig) (string, error) {
 	var fields []string
 	if anonData.LenSerializer != "" && anonData.LenSerializer != "nil" {
-		fields = append(fields, "LenSerializer: "+anonData.LenSerializer)
+		fields = append(fields, "LenSerializer: "+f.codecExpr(anonData.LenSerializer, opts))
 	}
 	if anonData.LenVl != "" && anonData.LenVl != "nil" {
 		fields = append(fields, "LenValidator: "+anonData.LenVl)
 	}
-	return fmt.Sprintf("&values.StringConfig{%s}", strings.Join(fields, ", ")), nil
+	return fmt.Sprintf("&%s.StringConfig{%s}", f.codecPkg(opts), strings.Join(fields, ", ")), nil
 }
 
 // FieldData builds the data one field template renders.
@@ -216,24 +216,26 @@ func (f SerializerFns) SerializerOf(fullName FullName, tops TypeConfig,
 		return "", fmt.Errorf("cannot get a serializer for %v: %w", fullName, err)
 	}
 	if ok {
-		return string(anonType.SerializerName), nil
+		return string(anonType.SerializerName) + formatSuffix(opts.Wire), nil
 	}
 	var (
 		serializerName string
 		rules          map[string]codecRef
 	)
 
-	switch opts.Mode {
-	case ModeSafe:
-		rules = crossRules(tops)
-	case ModeHybrid:
+	switch {
+	case opts.Wire:
+		rules = crossRules(tops, true)
+	case opts.Mode == ModeHybrid:
 		rules = hybridRules(tops, opts)
-	case ModeUnsafe:
+	case opts.Mode == ModeUnsafe:
 		rules = nativeRules(tops, opts)
+	default:
+		rules = crossRules(tops, false)
 	}
 	ref, pst := rules[string(fullName)]
 	if !pst {
-		return f.SerializerVar(fullName)
+		return f.SerializerVar(fullName, opts.Wire)
 	}
 	switch fullName {
 	case "int", "int64", "int32", "int16", "int8":
@@ -284,7 +286,7 @@ func (f SerializerFns) Validate(fullName FullName, tops TypeConfig) error {
 		}
 		return nil
 	}
-	if _, ok := crossRules(tops)[string(fullName)]; ok {
+	if _, ok := crossRules(tops, false)[string(fullName)]; ok {
 		return nil
 	}
 	if underlying, ok := stdlibDefinedTypes[string(fullName)]; ok {
@@ -345,8 +347,8 @@ func (f SerializerFns) Val(tp any) string {
 // one identifier, which does not compile. The type takes SuffixImpl in that
 // case, so a package can generate serializers for its own unexported records
 // without renaming them or supplying a name for each one.
-func (f SerializerFns) SerializerType(fullName FullName) (string, error) {
-	v, err := f.SerializerVar(fullName)
+func (f SerializerFns) SerializerType(fullName FullName, wire bool) (string, error) {
+	v, err := f.SerializerVar(fullName, wire)
 	if err != nil {
 		return "", err
 	}
@@ -357,7 +359,7 @@ func (f SerializerFns) SerializerType(fullName FullName) (string, error) {
 	return name, nil
 }
 
-// SchemaVar is the name of the generated constant that identifies the stream
+// SchemaVar is the name of the generated constant that identifies the wire
 // layout of a struct. It is built from the codec name rather than from the
 // relative type name, because a relative name of a foreign type contains a
 // package qualifier ("pkg.Foo") and is not a valid identifier.
@@ -370,12 +372,12 @@ func (f SerializerFns) SchemaVar(fullName FullName) (string, error) {
 }
 
 // Var returns the name of the generated serializer variable.
-func (f SerializerFns) SerializerVar(name FullName) (string, error) {
+func (f SerializerFns) SerializerVar(name FullName, wire bool) (string, error) {
 	codec, err := f.codecName(name)
 	if err != nil {
 		return "", err
 	}
-	return codec + SuffixCodec, nil
+	return codec + formatSuffix(wire) + SuffixCodec, nil
 }
 
 // NewSerializerFns prepares the naming helpers for one generator run.
@@ -438,3 +440,29 @@ const (
 	SuffixCodec = "Codec"
 	SuffixImpl  = "Impl"
 )
+
+// codecPkg is the import qualifier of the codec packages for one format.
+func (f SerializerFns) codecPkg(opts GeneratorConfig) string {
+	if opts.Wire {
+		return "wpkgbyte"
+	}
+	return "pkgbyte"
+}
+
+// CodecPkg is the import qualifier of the codec packages for one format.
+func (f SerializerFns) CodecPkg(opts GeneratorConfig) string {
+	return f.codecPkg(opts)
+}
+
+// codecExpr qualifies the built-in codec expressions a config carries. A
+// user-supplied expression is returned unchanged.
+func (f SerializerFns) codecExpr(expr string, opts GeneratorConfig) string {
+	for _, group := range []string{"varint", "scalar", "values"} {
+		prefix := group + "."
+		if !strings.HasPrefix(expr, prefix) {
+			continue
+		}
+		return codecPackage(group, opts.Wire) + "." + strings.TrimPrefix(expr, prefix)
+	}
+	return expr
+}

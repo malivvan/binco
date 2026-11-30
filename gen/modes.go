@@ -1,13 +1,21 @@
 package gen
 
-// The package names the generated code refers to.
+import "strings"
+
 const (
-	varintPkg             = "varint"
-	scalarPkg             = "scalar"
-	valuesPkg             = "values"
 	defaultTimeSerializer = "TimeUnixUTC"
 	timeSerializerRule    = "time_serializer"
 )
+
+// codecPackage returns the qualifier the generated code uses for one codec
+// group: pkgbyte.Varint for the byte tree, wpkgbyte.Varint for the wire tree.
+func codecPackage(group string, wire bool) string {
+	ns := strings.ToUpper(group[:1]) + group[1:]
+	if wire {
+		return "wpkgbyte." + ns
+	}
+	return "pkgbyte." + ns
+}
 
 // codecRef names the codec of one Go type in one generator mode: the package
 // the generated code refers to, and the codec's name when the mode picks one
@@ -19,7 +27,7 @@ type codecRef struct {
 }
 
 // stdlibDefinedTypes maps a defined standard-library type to the underlying
-// type whose codec is stream-compatible with it. The mapping is deliberately
+// type whose codec is wire-compatible with it. The mapping is deliberately
 // small: a user-defined type keeps the generated <Type>Codec convention, and a
 // standard-library type that is not listed is rejected by SerializerFns.Validate
 // instead of producing a dangling reference.
@@ -33,14 +41,16 @@ var stdlibDefinedTypes = map[string]string{
 
 // crossRules maps a Go type to the package that encodes it in safe mode, the
 // one that works on every host.
-func crossRules(tops TypeConfig) map[string]codecRef {
+func crossRules(tops TypeConfig, wire bool) map[string]codecRef {
 	var (
 		m              = make(map[string]codecRef)
-		numPkg         = varintPkg
+		numPkg         = codecPackage("varint", wire)
+		scalarPkg      = codecPackage("scalar", wire)
+		valuesPkg      = codecPackage("values", wire)
 		timeSerializer = defaultTimeSerializer
 	)
 	if tops.NumEncoding != NumEncodingUndefined {
-		numPkg = tops.NumEncoding.Package()
+		numPkg = codecPackage(tops.NumEncoding.Package(), wire)
 	}
 	if tops.TimeUnit != TimeUnitUndefined {
 		timeSerializer = tops.TimeUnit.Serializer()
@@ -75,23 +85,25 @@ func crossRules(tops TypeConfig) map[string]codecRef {
 // nativeRules maps a Go type to the codec that encodes it in unsafe mode.
 //
 // The buffer tree has a zero-copy codec for strings and byte slices, so the
-// unsafe mode names StringView and ByteSliceView. A stream cannot hand out bytes
-// it has not read yet, so the stream rules keep the copying codec of stream/values.
+// unsafe mode names StringView and ByteSliceView. A wire cannot hand out bytes
+// it has not read yet, so the wire rules keep the copying codec of wire/values.
 func nativeRules(tops TypeConfig, opts GeneratorConfig) map[string]codecRef {
 	var (
 		m              = make(map[string]codecRef)
-		numPkg         = scalarPkg
+		numPkg         = codecPackage("scalar", opts.Wire)
+		scalarPkg      = codecPackage("scalar", opts.Wire)
+		valuesPkg      = codecPackage("values", opts.Wire)
 		timeSerializer = defaultTimeSerializer
 		stringRef      = codecRef{pkg: valuesPkg, name: "StringView"}
 		byteSliceRef   = codecRef{pkg: valuesPkg, name: "ByteSliceView"}
 	)
 	if tops.NumEncoding != NumEncodingUndefined {
-		numPkg = tops.NumEncoding.Package()
+		numPkg = codecPackage(tops.NumEncoding.Package(), opts.Wire)
 	}
 	if tops.TimeUnit != TimeUnitUndefined {
 		timeSerializer = tops.TimeUnit.Serializer()
 	}
-	if opts.Stream {
+	if opts.Wire {
 		stringRef = codecRef{pkg: valuesPkg}
 		byteSliceRef = codecRef{pkg: valuesPkg}
 	}
@@ -125,6 +137,6 @@ func nativeRules(tops TypeConfig, opts GeneratorConfig) map[string]codecRef {
 // hybridRules is nativeRules, except that strings keep the copying codec.
 func hybridRules(tops TypeConfig, opts GeneratorConfig) map[string]codecRef {
 	m := nativeRules(tops, opts)
-	m["string"] = codecRef{pkg: valuesPkg}
+	m["string"] = codecRef{pkg: codecPackage("values", opts.Wire)}
 	return m
 }

@@ -64,7 +64,7 @@ func TestNilInterfaceTemplate(t *testing.T) {
 	if got := f.NilInterfaceSize(); got != "1" {
 		t.Fatalf("NilInterfaceSize = %q", got)
 	}
-	if got := f.NilInterfaceMarshal(GeneratorConfig{}); !strings.Contains(got, "values.OptionalType.Marshal") {
+	if got := f.NilInterfaceMarshal(GeneratorConfig{}); !strings.Contains(got, "pkgbyte.Values.OptionalType.Marshal") {
 		t.Fatalf("NilInterfaceMarshal = %q", got)
 	}
 }

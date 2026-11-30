@@ -23,7 +23,6 @@ func TestMatchEncoding(t *testing.T) {
 		{"github.com/vmihailenco/msgpack/v5", "MessagePack"},
 		{"github.com/fxamacker/cbor/v2", "CBOR"},
 		{"google.golang.org/protobuf/proto", "Protobuf"},
-		{"github.com/malivvan/binco/pkg/varint", ""},
 		{"fmt", ""},
 	}
 	for _, tt := range tests {
@@ -47,14 +46,14 @@ import (
 	"encoding/json"
 	gob "encoding/gob"
 	_ "gopkg.in/yaml.v3"
+	pkgbyte "github.com/malivvan/binco/pkg/byte"
 
-	"github.com/malivvan/binco/pkg/varint"
 )
 
 var _ = json.Marshal
 var _ = json.Unmarshal
 var _ = gob.NewEncoder
-var _ = varint.Int
+var _ = pkgbyte.Varint.Int
 `
 	if err := os.WriteFile(filepath.Join(dir, "types.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)

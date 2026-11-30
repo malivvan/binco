@@ -5,72 +5,72 @@ import (
 	"fmt"
 )
 
-// SchemaFingerprintSize is the length of the ASCII hexadecimal SHA-256
-// fingerprint prefix written by NewSchemaSerializer.
-const SchemaFingerprintSize = 64
+// SchemaHashSize is the length of the ASCII hexadecimal SHA-256
+// hash prefix written by NewSchemaSerializer.
+const SchemaHashSize = 64
 
 // NewSchemaSerializer wraps s with an opt-in schema envelope: every payload is
-// prefixed by fingerprint, the generated <Type>Hash constant, and a
+// prefixed by hash, the generated <Type>Hash constant, and a
 // decode whose prefix differs fails with ErrSchemaMismatch.
 //
-// An invalid fingerprint is a programming error; the constructor panics with
+// An invalid hash is a programming error; the constructor panics with
 // ErrWrongFormat. Existing codecs are unchanged: the envelope is opt-in and
 // adds 64 bytes.
-func NewSchemaSerializer[T any](fingerprint string, s Serializer[T]) Serializer[T] {
-	if err := ValidateSchemaFingerprint(fingerprint); err != nil {
+func NewSchemaSerializer[T any](hash string, s Serializer[T]) Serializer[T] {
+	if err := ValidateSchemaHash(hash); err != nil {
 		panic(err)
 	}
-	return schemaSerializer[T]{fingerprint: fingerprint, payload: s}
+	return schemaSerializer[T]{hash: hash, payload: s}
 }
 
-// ValidateSchemaFingerprint checks that s is a 64-character hexadecimal string.
-func ValidateSchemaFingerprint(s string) error {
-	if len(s) != SchemaFingerprintSize {
-		return fmt.Errorf("%w: schema fingerprint has %d characters, want %d", ErrWrongFormat, len(s), SchemaFingerprintSize)
+// ValidateSchemaHash checks that s is a 64-character hexadecimal string.
+func ValidateSchemaHash(s string) error {
+	if len(s) != SchemaHashSize {
+		return fmt.Errorf("%w: schema hash has %d characters, want %d", ErrWrongFormat, len(s), SchemaHashSize)
 	}
 	if _, err := hex.DecodeString(s); err != nil {
-		return fmt.Errorf("%w: schema fingerprint is not hexadecimal: %v", ErrWrongFormat, err)
+		return fmt.Errorf("%w: schema hash is not hexadecimal: %v", ErrWrongFormat, err)
 	}
 	return nil
 }
 
 type schemaSerializer[T any] struct {
-	fingerprint string
-	payload     Serializer[T]
+	hash    string
+	payload Serializer[T]
 }
 
 func (s schemaSerializer[T]) Marshal(v T, bs []byte) (n int) {
-	CheckWrite(bs, 0, SchemaFingerprintSize)
-	copy(bs, s.fingerprint)
-	n = SchemaFingerprintSize + s.payload.Marshal(v, bs[SchemaFingerprintSize:])
-	checkWritten("schema payload", s.payload.Size(v), n-SchemaFingerprintSize)
+	CheckWrite(bs, 0, SchemaHashSize)
+	copy(bs, s.hash)
+	n = SchemaHashSize + s.payload.Marshal(v, bs[SchemaHashSize:])
+	checkWritten("schema payload", s.payload.Size(v), n-SchemaHashSize)
 	return
 }
 
 func (s schemaSerializer[T]) Unmarshal(bs []byte) (v T, n int, err error) {
-	if len(bs) < SchemaFingerprintSize {
+	if len(bs) < SchemaHashSize {
 		return v, 0, ErrTruncated
 	}
-	if got := string(bs[:SchemaFingerprintSize]); got != s.fingerprint {
-		return v, 0, fmt.Errorf("%w: want %s, got %s", ErrSchemaMismatch, s.fingerprint, got)
+	if got := string(bs[:SchemaHashSize]); got != s.hash {
+		return v, 0, fmt.Errorf("%w: want %s, got %s", ErrSchemaMismatch, s.hash, got)
 	}
 	var n1 int
-	v, n1, err = s.payload.Unmarshal(bs[SchemaFingerprintSize:])
-	return v, SchemaFingerprintSize + n1, err
+	v, n1, err = s.payload.Unmarshal(bs[SchemaHashSize:])
+	return v, SchemaHashSize + n1, err
 }
 
 func (s schemaSerializer[T]) Size(v T) int {
-	return SchemaFingerprintSize + s.payload.Size(v)
+	return SchemaHashSize + s.payload.Size(v)
 }
 
 func (s schemaSerializer[T]) Skip(bs []byte) (n int, err error) {
-	if len(bs) < SchemaFingerprintSize {
+	if len(bs) < SchemaHashSize {
 		return 0, ErrTruncated
 	}
-	if got := string(bs[:SchemaFingerprintSize]); got != s.fingerprint {
-		return 0, fmt.Errorf("%w: want %s, got %s", ErrSchemaMismatch, s.fingerprint, got)
+	if got := string(bs[:SchemaHashSize]); got != s.hash {
+		return 0, fmt.Errorf("%w: want %s, got %s", ErrSchemaMismatch, s.hash, got)
 	}
 	var n1 int
-	n1, err = s.payload.Skip(bs[SchemaFingerprintSize:])
-	return SchemaFingerprintSize + n1, err
+	n1, err = s.payload.Skip(bs[SchemaHashSize:])
+	return SchemaHashSize + n1, err
 }

@@ -4,8 +4,8 @@
 // write by hand: one method each for Marshal, Unmarshal, Size and Skip, with the
 // codecs of this module inlined. The output depends on the gen.GeneratorConfig
 // given to NewGenerator: the codecs that work on every host by default, the
-// zero-copy ones with ModeUnsafe or ModeHybrid, and the stream signatures with
-// Stream.
+// zero-copy ones with ModeUnsafe or ModeHybrid, and the wire signatures with
+// Wire.
 //
 // Add types with AddDefinedType and AddStruct, then call Generate and write the
 // returned bytes to a file.
@@ -90,14 +90,16 @@ func (g *Generator) renderAll(buf *bytes.Buffer) (err error) {
 	if err = g.rootTmpl.ExecuteTemplate(buf, importsTmpl, importOpts); err != nil {
 		return fmt.Errorf("imports: %w", err)
 	}
-	if err = g.rootTmpl.ExecuteTemplate(buf, anonSerializersTmpl, struct {
-		Map map[AnonSerializerName]AnonType
-		Ops GeneratorConfig
-	}{
-		Map: g.anonTypes,
-		Ops: g.opts,
-	}); err != nil {
-		return fmt.Errorf("anonymous serializers: %w", err)
+	for _, wire := range g.opts.formats() {
+		if err = g.rootTmpl.ExecuteTemplate(buf, anonSerializersTmpl, struct {
+			Map map[AnonSerializerName]AnonType
+			Ops GeneratorConfig
+		}{
+			Map: g.anonTypes,
+			Ops: g.opts.withFormat(wire),
+		}); err != nil {
+			return fmt.Errorf("anonymous serializers: %w", err)
+		}
 	}
 	for _, item := range g.queue {
 		if err = g.rootTmpl.ExecuteTemplate(buf, item.fileName, item.typeData); err != nil {
@@ -105,6 +107,30 @@ func (g *Generator) renderAll(buf *bytes.Buffer) (err error) {
 		}
 	}
 	return nil
+}
+
+// formatSpec returns spec with the codec format of one pass.
+func formatSpec(spec any, opts GeneratorConfig) any {
+	switch t := spec.(type) {
+	case StructType:
+		t.Gops = opts
+		return t
+	case DefinedType:
+		t.Gops = opts
+		return t
+	default:
+		return spec
+	}
+}
+
+// appendFormats queues one serializer template per requested codec format.
+func (g *Generator) appendFormats(fileName string, spec any) {
+	for _, wire := range g.opts.formats() {
+		g.queue = append(g.queue, queuedTemplate{
+			fileName: fileName,
+			typeData: formatSpec(spec, g.opts.withFormat(wire)),
+		})
+	}
 }
 
 func (g *Generator) addStructUnderlyingTime(t reflect.Type, sops StructConfig) (
@@ -116,7 +142,7 @@ func (g *Generator) addStructUnderlyingTime(t reflect.Type, sops StructConfig) (
 	}
 	g.markForeign(t, definedType.FullName)
 	g.markRegistered(definedType.FullName)
-	g.queue = append(g.queue, queuedTemplate{definedSerializerTmpl, definedType})
+	g.appendFormats(definedSerializerTmpl, definedType)
 	return
 }
 
@@ -180,7 +206,13 @@ func (g *Generator) AddStruct(t reflect.Type, sops StructConfig) (err error) {
 	}
 	g.markForeign(t, structType.FullName)
 	g.markRegistered(structType.FullName)
-	g.queue = append(g.queue, queuedTemplate{structSerializerTmpl, structType})
+	if g.opts.Hash {
+		g.queue = append(g.queue, queuedTemplate{
+			fileName: hashTmpl,
+			typeData: formatSpec(structType, g.opts.withFormat(false)),
+		})
+	}
+	g.appendFormats(structSerializerTmpl, structType)
 	return
 }
 
@@ -214,7 +246,7 @@ func (g *Generator) AddDefinedType(t reflect.Type, tops TypeConfig) (err error) 
 		g.anonTypes, tops); err != nil {
 		return
 	}
-	g.queue = append(g.queue, queuedTemplate{definedSerializerTmpl, definedType})
+	g.appendFormats(definedSerializerTmpl, definedType)
 	return
 }
 

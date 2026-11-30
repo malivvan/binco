@@ -73,7 +73,7 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
-  # int and uint use the same 64-bit stream width on every architecture; this job
+  # int and uint use the same 64-bit wire width on every architecture; this job
   # covers the 32-bit build, where the range checks that report ErrOverflow live,
   # without the race detector, which 386 does not support.
   test-386:
@@ -223,71 +223,59 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # values
-          - package: ./pkg/values
+          # pkg/byte
+          - package: ./pkg/byte
+            target: FuzzUnmarshal
+          - package: ./pkg/byte
+            target: FuzzFixedWidth
+          - package: ./pkg/byte
+            target: FuzzTime
+          - package: ./pkg/byte
             target: FuzzString
-          - package: ./pkg/values
+          - package: ./pkg/byte
             target: FuzzBytes
-          - package: ./pkg/values
+          - package: ./pkg/byte
             target: FuzzStringView
-          - package: ./pkg/values
+          - package: ./pkg/byte
             target: FuzzBytesView
-          - package: ./pkg/values
+          - package: ./pkg/byte
             target: FuzzSlice
-          - package: ./pkg/values
+          - package: ./pkg/byte
             target: FuzzArray
-          - package: ./pkg/values
+          - package: ./pkg/byte
             target: FuzzMap
-          - package: ./pkg/values
+          - package: ./pkg/byte
             target: FuzzPtr
-          - package: ./pkg/values
+          - package: ./pkg/byte
             target: FuzzPointer
-          - package: ./pkg/values
+          - package: ./pkg/byte
             target: FuzzPointerSlice
-          - package: ./pkg/values
-            target: FuzzType
-          - package: ./pkg/values
-            target: FuzzTyped
-          # scalar
-          - package: ./pkg/scalar
-            target: FuzzFixedWidth
-          - package: ./pkg/scalar
-            target: FuzzTime
-          # varint
-          - package: ./pkg/varint
+          # wire
+          - package: ./pkg/wire
+            target: FuzzWireDecode
+          # pkg/wire/byte
+          - package: ./pkg/wire/byte
             target: FuzzUnmarshal
-          # stream
-          - package: ./pkg/stream
-            target: FuzzStreamDecode
-          # stream/varint
-          - package: ./pkg/stream/varint
-            target: FuzzUnmarshal
-          - package: ./pkg/stream/varint
+          - package: ./pkg/wire/byte
             target: FuzzSkip
-          # stream/scalar
-          - package: ./pkg/stream/scalar
+          - package: ./pkg/wire/byte
             target: FuzzFixedWidth
-          - package: ./pkg/stream/scalar
+          - package: ./pkg/wire/byte
             target: FuzzTime
-          # stream/values
-          - package: ./pkg/stream/values
+          - package: ./pkg/wire/byte
             target: FuzzString
-          - package: ./pkg/stream/values
+          - package: ./pkg/wire/byte
             target: FuzzBytes
-          - package: ./pkg/stream/values
+          - package: ./pkg/wire/byte
             target: FuzzSlice
-          - package: ./pkg/stream/values
+          - package: ./pkg/wire/byte
             target: FuzzArray
-          - package: ./pkg/stream/values
+          - package: ./pkg/wire/byte
             target: FuzzMap
-          - package: ./pkg/stream/values
+          - package: ./pkg/wire/byte
             target: FuzzPointer
-          - package: ./pkg/stream/values
+          - package: ./pkg/wire/byte
             target: FuzzPointerSlice
-          - package: ./pkg/stream/values
-            target: FuzzType
-          - package: ./pkg/stream/values
-            target: FuzzTyped
           # gen
           - package: ./gen
             target: FuzzParseDefinedType

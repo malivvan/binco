@@ -50,7 +50,7 @@ func TestNewMessage(t *testing.T) {
 	}
 
 	// The internal constructor honors the flags and encodes values with the
-	// binco stream marshaller.
+	// binco wire marshaller.
 	msg = newMessage(CmdResponse, "m", &payload{A: 1, B: "b"}, true, true, 1, nil, nil)
 	if !msg.IsError() || !msg.IsAsync() {
 		t.Fatal("newMessage should set isError and isAsync")
@@ -111,22 +111,22 @@ func TestNewWritevMessage(t *testing.T) {
 }
 
 func TestMessage_Flags(t *testing.T) {
-	msg := newMessage(CmdStream, "m", "d", false, false, 1, nil, nil)
+	msg := newMessage(CmdWire, "m", "d", false, false, 1, nil, nil)
 
-	msg.SetStreamLocal(true)
-	msg.SetStreamEOF(true)
-	if !msg.IsStreamLocal() || !msg.IsStreamEOF() {
-		t.Fatal("stream bits not set")
+	msg.SetWireLocal(true)
+	msg.SetWireEOF(true)
+	if !msg.IsWireLocal() || !msg.IsWireEOF() {
+		t.Fatal("wire bits not set")
 	}
-	// SetCmd keeps the stream bits, and Cmd masks them out.
+	// SetCmd keeps the wire bits, and Cmd masks them out.
 	msg.SetCmd(CmdResponse)
-	if msg.Cmd() != CmdResponse || !msg.IsStreamLocal() || !msg.IsStreamEOF() {
-		t.Fatalf("Cmd() = %v, local=%v eof=%v", msg.Cmd(), msg.IsStreamLocal(), msg.IsStreamEOF())
+	if msg.Cmd() != CmdResponse || !msg.IsWireLocal() || !msg.IsWireEOF() {
+		t.Fatalf("Cmd() = %v, local=%v eof=%v", msg.Cmd(), msg.IsWireLocal(), msg.IsWireEOF())
 	}
-	msg.SetStreamLocal(false)
-	msg.SetStreamEOF(false)
-	if msg.IsStreamLocal() || msg.IsStreamEOF() || msg.Cmd() != CmdResponse {
-		t.Fatal("stream bits not cleared")
+	msg.SetWireLocal(false)
+	msg.SetWireEOF(false)
+	if msg.IsWireLocal() || msg.IsWireEOF() || msg.Cmd() != CmdResponse {
+		t.Fatal("wire bits not cleared")
 	}
 
 	msg.SetAsync(true)
@@ -291,7 +291,7 @@ func TestErrors(t *testing.T) {
 		ErrClientStopped, ErrClientInvalidPoolDialers, ErrClientInvalidPoolSize,
 		ErrClientNilDialer, ErrClientNilConn, ErrClientInvalidAsyncHandler,
 		ErrInvalidRspMessage, ErrMethodNotFound, ErrInvalidFlagBitIndex,
-		ErrResponseToNotify, ErrStreamClosedSend, ErrTimeout, ErrServerNotRunning,
+		ErrResponseToNotify, ErrWireClosedSend, ErrTimeout, ErrServerNotRunning,
 	}
 	for i, a := range errs {
 		if a.Error() == "" {

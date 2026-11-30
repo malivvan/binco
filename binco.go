@@ -2,8 +2,8 @@
 //
 // A codec turns a value into bytes and back. Serializers write into a buffer the
 // caller owns, so a steady-state program can reuse one buffer and allocate
-// nothing while encoding. The same format is available over byte streams in the
-// subpackage stream, is generated for user types by subpackage gen, and supports
+// nothing while encoding. The same format is available over byte wires in the
+// subpackage wire, is generated for user types by subpackage gen, and supports
 // shared pointers, type identifiers and validation through the value package.
 //
 // This package holds the pieces every codec shares: the Serializer and
@@ -68,7 +68,7 @@ var ErrPointerTypeMismatch = errors.New(ErrorPrefix + "pointer type mismatch")
 // parameters that do not describe an array of the element type.
 var ErrWrongArrayType = errors.New(ErrorPrefix + "wrong array type")
 
-// ErrSchemaMismatch reports a payload whose schema fingerprint does not match
+// ErrSchemaMismatch reports a payload whose schema hash does not match
 // the one the serializer was generated for. NewSchemaSerializer raises it.
 var ErrSchemaMismatch = errors.New(ErrorPrefix + "schema mismatch")
 

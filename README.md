@@ -1,7 +1,7 @@
 # binco [![Go Reference](https://pkg.go.dev/badge/github.com/malivvan/binco.svg)](https://pkg.go.dev/github.com/malivvan/binco) [![Release](https://img.shields.io/github/v/release/malivvan/binco.svg?sort=semver)](https://github.com/malivvan/binco/releases/latest) [![CI](https://github.com/malivvan/binco/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/malivvan/binco/actions/workflows/ci.yml) [![codecov](https://codecov.io/gh/malivvan/binco/branch/master/graph/badge.svg)](https://codecov.io/gh/malivvan/binco) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `binco` is a binary serialization toolkit for Go: codecs for every built-in
-type, a zero-copy fast path, pointer identity for graphs, a stream API, and a
+type, a zero-copy fast path, pointer identity for graphs, a wire API, and a
 generator that writes serializers for your own types.
 
 The format is schema-driven. Sender and receiver share the same Go types, so a
@@ -42,7 +42,7 @@ entry point.
   * [4.1 varint](#41-varint)
   * [4.2 scalar](#42-scalar)
   * [4.3 values](#43-values)
-  * [4.4 stream](#44-stream)
+  * [4.4 wire](#44-wire)
 * [5. RPC](#5-rpc)
 * [6. Errors](#6-errors)
 
@@ -62,16 +62,14 @@ go get github.com/malivvan/binco@latest
 ```go
 import (
 	"github.com/malivvan/binco"              // contract, errors, helpers
-	"github.com/malivvan/binco/pkg/varint"   // variable-length numbers
-	"github.com/malivvan/binco/pkg/scalar"   // fixed-width numbers and time
-	"github.com/malivvan/binco/pkg/values"   // bool, text, containers, pointers
-	"github.com/malivvan/binco/pkg/stream"   // stream API
+	pkgbyte "github.com/malivvan/binco/pkg/byte" // byte-slice codecs
+	"github.com/malivvan/binco/pkg/wire"        // wire API
 )
 
 import "github.com/malivvan/binco/rpc"       // bidirectional RPC
 ```
 
-The stream format is frozen per major series. Release notes are on
+The wire format is frozen per major series. Release notes are on
 [GitHub](https://github.com/malivvan/binco/releases).
 
 ### 1.1 The codec contract
@@ -100,7 +98,7 @@ The root package also provides:
 * `binco.Validator[T]` and `binco.ValidatorFn[T]` for length and element checks;
 * `binco.FixedWidthOf` for the bulk slice fast path;
 * `binco.PointerMap` and `binco.ReversePointerMap` for pointer identity;
-* `binco.NewSchemaSerializer` for an opt-in schema fingerprint envelope;
+* `binco.NewSchemaSerializer` for an opt-in schema hash envelope;
 * the error values listed in [Errors](#6-errors).
 
 ### 1.2 A number
@@ -111,21 +109,21 @@ package main
 import (
 	"fmt"
 
-	"github.com/malivvan/binco/pkg/varint"
+	pkgbyte "github.com/malivvan/binco/pkg/byte"
 )
 
 func main() {
-	bs := make([]byte, varint.Int.Size(100))
-	n := varint.Int.Marshal(100, bs)
+	bs := make([]byte, pkgbyte.Varint.Int.Size(100))
+	n := pkgbyte.Varint.Int.Marshal(100, bs)
 	fmt.Println(n, bs) // 2 [200 1]
 
-	v, n, err := varint.Int.Unmarshal(bs)
+	v, n, err := pkgbyte.Varint.Int.Unmarshal(bs)
 	if err != nil {
 		panic(err)
 	}
 	fmt.Println(v, n) // 100 2
 
-	n, err = varint.Int.Skip(bs)
+	n, err = pkgbyte.Varint.Int.Skip(bs)
 	fmt.Println(n, err) // 2 <nil>
 }
 ```
@@ -142,13 +140,13 @@ Output:
 
 | Task | Guide |
 |------|-------|
-| Encode strings, byte slices, slices, maps or pointers | [pkg/values](pkg/values/README.md) |
-| Choose a number encoding | [pkg/varint](pkg/varint/README.md), [pkg/scalar](pkg/scalar/README.md) |
-| Stream values over a connection | [pkg/stream](pkg/stream/README.md) |
+| Encode strings, byte slices, slices, maps or pointers | [pkg/byte](pkg/byte/README.md) |
+| Choose a number encoding | [pkg/byte](pkg/byte/README.md) |
+| Wire values over a connection | [pkg/wire](pkg/wire/README.md) |
 | Generate serializers for your types | [gen/README.md](gen/README.md) |
 | Apply the generator with directives | [cmd/README.md](cmd/README.md) |
 | Call a service over RPC | [rpc/README.md](rpc/README.md) |
-| Look up the byte layout | [pkg/stream](pkg/stream/README.md#anatomy-of-a-payload) |
+| Look up the byte layout | [pkg/wire](pkg/wire/README.md#anatomy-of-a-payload) |
 | Understand the limits of untrusted input | [Errors](#6-errors), [AGENTS.md](AGENTS.md) |
 
 The package guides are the reference for their APIs; the RPC and CLI guides
@@ -247,11 +245,11 @@ layout and the generated code, is in
 
 ### 3.2 Generated code
 
-For a type `Person`, the generator writes `PersonCodec`, a
-`binco.Serializer[Person]` with `Marshal`, `Unmarshal`, `Size` and `Skip`, plus
-the `MarshalBinco`/`SizeBinco` methods that make the value self-marshalling. A
-`<Type>Hash` constant captures the field names and types in declaration
-order.
+For a type `Person`, `//binco:byte` writes `PersonByteCodec` and `//binco:wire`
+writes `PersonWireCodec`, each a serializer with `Marshal`, `Unmarshal`, `Size`
+and `Skip`. The flags are independent, so a type may carry both. `//binco:hash`
+adds the `PersonHash` constant, which captures the field names and types in
+declaration order.
 
 The generated file is ordinary Go source with no reflection and no run-time
 type lookups. `go generate` is the normal way to refresh it; `binco -check` is
@@ -265,9 +263,11 @@ the CI-friendly way to detect a stale file.
 | `ModeUnsafe` | `scalar` | zero-copy views |
 | `ModeHybrid` | `scalar` | `[]byte` views, strings copy |
 
-`GeneratorConfig.Stream` emits the stream twin instead of the buffer codecs.
-Per-type and per-field options select numeric encodings, length codecs, time
-units, validators and serializer names. The full option reference, interfaces,
+`GeneratorConfig.Byte` and `GeneratorConfig.Wire` select the byte and wire
+codecs; setting both emits both, and `GeneratorConfig.Hash` adds the schema
+constant. `ModeUnsafe` and `ModeHybrid` apply to the byte codecs. Per-type and
+per-field options select numeric encodings, length codecs, time units,
+validators and serializer names. The full option reference, interfaces,
 versioned types, multi-package generation and troubleshooting live in
 [gen/README.md](gen/README.md).
 
@@ -277,46 +277,47 @@ The codec packages live under `pkg/`, and each one has its own guide:
 
 | Package | Guide | Role |
 |---------|-------|------|
-| `pkg/varint` | [README](pkg/varint/README.md) | LEB128 / ZigZag numbers and lengths |
-| `pkg/scalar` | [README](pkg/scalar/README.md) | fixed-width numbers and timestamps |
-| `pkg/values` | [README](pkg/values/README.md) | bools, text, containers, pointers |
-| `pkg/stream` | [README](pkg/stream/README.md) | the stream form of every codec |
+| `pkg/byte` | [README](pkg/byte/README.md) | byte-slice codecs: `Varint`, `Scalar`, `Values` |
+| `pkg/wire` | [README](pkg/wire/README.md) | the wire API and helpers |
+| `pkg/wire/byte` | [README](pkg/wire/byte/README.md) | the wire form of every codec |
 
-### 4.1 varint
+### 4.1 Varint
 
-Variable-length numbers: LEB128, ZigZag for signed values and the positive-only
-length family. Use it for ids, counters, lengths and most small numbers.
+The `Varint` group holds the variable-length numbers: LEB128, ZigZag for signed
+values and the positive-only length family. Use it for ids, counters, lengths
+and most small numbers.
 
 ```go
-bs := make([]byte, varint.Int.Size(100))
-n := varint.Int.Marshal(100, bs)
-v, n, err := varint.Int.Unmarshal(bs)
+bs := make([]byte, pkgbyte.Varint.Int.Size(100))
+n := pkgbyte.Varint.Int.Marshal(100, bs)
+v, n, err := pkgbyte.Varint.Int.Unmarshal(bs)
 ```
 
 `Int`/`Uint` are 64-bit on every host; `PositiveInt` is the default container
 length codec. The full codec list, canonical-encoding rules and the choice
 between varint and fixed width are in
-[pkg/varint/README.md](pkg/varint/README.md).
+[pkg/byte/README.md](pkg/byte/README.md).
 
-### 4.2 scalar
+### 4.2 Scalar
 
-Fixed-width little-endian numbers and timestamps. It is the faster choice when
+The `Scalar` group holds fixed-width little-endian numbers and timestamps. It is the faster choice when
 payload size is not the bottleneck, and it enables the bulk slice copy through
 `binco.FixedWidth`.
 
 ```go
-bs := make([]byte, scalar.Uint32.Size(7))
-scalar.Uint32.Marshal(7, bs)
+bs := make([]byte, pkgbyte.Scalar.Uint32.Size(7))
+pkgbyte.Scalar.Uint32.Marshal(7, bs)
 ```
 
 Timestamps have second, millisecond, microsecond and nanosecond units; the
 `UTC` variants decode to `time.UTC`. See
-[pkg/scalar/README.md](pkg/scalar/README.md).
+[pkg/byte/README.md](pkg/byte/README.md).
 
-### 4.3 values
+### 4.3 Values
 
-`values` encodes bools, strings, byte slices, slices, maps, arrays and pointers,
-and holds the config structs for the containers:
+The `Values` group encodes bools, strings and byte slices; the package-level
+constructors handle slices, maps, arrays and pointers, and hold their config
+structs:
 
 ```go
 type Payload struct {
@@ -324,7 +325,7 @@ type Payload struct {
 	Tags []string
 }
 
-serializer := values.NewSliceSerializer(values.String, &values.SliceConfig[string]{
+serializer := pkgbyte.NewSliceSerializer(pkgbyte.Values.String, &pkgbyte.SliceConfig[string]{
 	LenValidator: binco.ValidatorFn[int](func(n int) error {
 		if n > 100 {
 			return errors.New("too many tags")
@@ -335,40 +336,40 @@ serializer := values.NewSliceSerializer(values.String, &values.SliceConfig[strin
 ```
 
 Every constructor takes one config by pointer; nil selects the defaults.
-`values.StringView` and `values.ByteSliceView` are the zero-copy variants:
-their decoded value aliases the input buffer. `values.NewPointerSerializer`
-with `values.WrapPointer` preserves shared pointers and cycles.
+`pkgbyte.Values.StringView` and `pkgbyte.Values.ByteSliceView` are the zero-copy variants:
+their decoded value aliases the input buffer. `pkgbyte.NewPointerSerializer`
+with `pkgbyte.WrapPointer` preserves shared pointers and cycles.
 
 The API list, config fields, view rules, pointer wiring and validation rules
-are in [pkg/values/README.md](pkg/values/README.md).
+are in [pkg/byte/README.md](pkg/byte/README.md).
 
-### 4.4 stream
+### 4.4 wire
 
-The stream tree mirrors the buffer codecs for `io.Reader`/`io.Writer` with
+The wire tree mirrors the buffer codecs for `io.Reader`/`io.Writer` with
 identical bytes:
 
 ```go
 type Serializer[T any] interface {
-	Marshal(t T, w stream.Writer) (n int, err error)
-	Unmarshal(r stream.Reader) (t T, n int, err error)
+	Marshal(t T, w wire.Writer) (n int, err error)
+	Unmarshal(r wire.Reader) (t T, n int, err error)
 	Size(t T) (size int)
-	Skip(r stream.Reader) (n int, err error)
+	Skip(r wire.Reader) (n int, err error)
 }
 ```
 
-`stream.Encode`/`Decode` are the convenience wrappers; `stream.NewEncoder` and
-`stream.NewDecoder` own one buffer each for long-lived streams. Truncation is
-`io.ErrUnexpectedEOF`, while a stream that ends before a value is `io.EOF`.
+`wire.Encode`/`Decode` are the convenience wrappers; `wire.NewEncoder` and
+`wire.NewDecoder` own one buffer each for long-lived wires. Truncation is
+`io.ErrUnexpectedEOF`, while a wire that ends before a value is `io.EOF`.
 
-`pkg/stream/varint`, `pkg/stream/scalar` and `pkg/stream/values` are the
-per-family twins. The stream values codecs copy strings and byte slices: a
-stream cannot hand out a view of bytes it has not read. See
-[pkg/stream/README.md](pkg/stream/README.md).
+`pkg/wire/byte` is the wire twin of `pkg/byte`, with the same `Varint`, `Scalar`
+and `Values` groups. The wire values codecs copy strings and byte slices: a
+wire cannot hand out a view of bytes it has not read. See
+[pkg/wire/README.md](pkg/wire/README.md).
 
 ## 5. RPC
 
 `rpc` is a bidirectional RPC framework whose request and response bodies are
-binco stream values. Both sides can call, notify and stream; calls can be
+binco wire values. Both sides can call, notify and wire; calls can be
 synchronous, asynchronous or de-duplicated, and the writer can batch or use
 `writev`.
 
@@ -385,11 +386,11 @@ server.Handler.Handle("Echo", func(ctx *rpc.Request) {
 ```
 
 Bodies are raw `[]byte`/`string`/`error`, scalars and `time.Time`, or values
-that implement `stream.Marshaller` and `rpc.Unmarshaler`. Generated serializers
+that implement `wire.Marshaller` and `rpc.Unmarshaler`. Generated serializers
 are adapted with `rpc.NewMarshaler` and `rpc.NewUnmarshaler`. There is no
 pluggable codec and no JSON or gob fallback.
 
-Clients, servers, requests, streams, dedupe, client pools, logging, pooling and
+Clients, servers, requests, wires, dedupe, client pools, logging, pooling and
 the error table are documented in [rpc/README.md](rpc/README.md).
 
 ## 6. Errors
@@ -405,13 +406,13 @@ the error table are documented in [rpc/README.md](rpc/README.md).
 | `binco.ErrWrongFormat` | an invalid flag byte or shape |
 | `binco.ErrTooDeep` | nesting beyond `MaxDepth` or `MaxPointerDepth` |
 | `binco.ErrPointerTypeMismatch` | an id defined by another type |
-| `binco.ErrSchemaMismatch` | a schema fingerprint differs |
+| `binco.ErrSchemaMismatch` | a schema hash differs |
 | `binco.ErrTrailingBytes` | `DecodeExact` found data after the value |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` got mismatched type parameters |
 | `gen.ErrCodeGenFailed`, `gen.ErrNameCollision`, `gen.ErrNoSerializer` | generator failures |
 
 Wrap errors with `%w`; never compare error strings. A decoder returns the error
-from the nested codec unchanged. Stream codecs pass I/O errors through, except
+from the nested codec unchanged. Wire codecs pass I/O errors through, except
 the `io.EOF`/`io.ErrUnexpectedEOF` distinction.
 
 Decoding untrusted input is bounded by what arrived:
@@ -422,10 +423,10 @@ Decoding untrusted input is bounded by what arrived:
 * `binco.MaxZeroSizeElements` caps containers of zero-byte elements.
 * `binco.MaxDepth`/`MaxPointerDepth` bound recursion with `binco.ErrTooDeep`.
 * `Skip` applies the same range checks as `Unmarshal`.
-* Stream reads use `ReadFull`/`CopyN`/`ReadFixed`/`DiscardFixed`, which fail
+* Wire reads use `ReadFull`/`CopyN`/`ReadFixed`/`DiscardFixed`, which fail
   with `io.ErrNoProgress` instead of blocking forever.
 
-`pkg/stream/safety_test.go` pins these rules. `make race`, `GOARCH=386 go test
+`pkg/wire/safety_test.go` pins these rules. `make race`, `GOARCH=386 go test
 ./...` and the cross-compilation matrix cover the host-independence guarantees.
 
 ## License

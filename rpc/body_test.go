@@ -5,9 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/malivvan/binco/pkg/stream"
-	svalues "github.com/malivvan/binco/pkg/stream/values"
-	svarint "github.com/malivvan/binco/pkg/stream/varint"
+	"github.com/malivvan/binco/pkg/wire"
+	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
 )
 
 func init() {
@@ -19,25 +18,25 @@ type bodyPayload struct {
 	B string
 }
 
-func (p bodyPayload) MarshalBinco(w stream.Writer) (n int, err error) {
-	n1, err := svarint.Int.Marshal(p.A, w)
+func (p bodyPayload) MarshalBinco(w wire.Writer) (n int, err error) {
+	n1, err := wpkgbyte.Varint.Int.Marshal(p.A, w)
 	if err != nil {
 		return n1, err
 	}
-	n2, err := svalues.String.Marshal(p.B, w)
+	n2, err := wpkgbyte.Values.String.Marshal(p.B, w)
 	return n1 + n2, err
 }
 
 func (p bodyPayload) SizeBinco() int {
-	return svarint.Int.Size(p.A) + svalues.String.Size(p.B)
+	return wpkgbyte.Varint.Int.Size(p.A) + wpkgbyte.Values.String.Size(p.B)
 }
 
-func (p *bodyPayload) UnmarshalBinco(r stream.Reader) (n int, err error) {
-	a, n1, err := svarint.Int.Unmarshal(r)
+func (p *bodyPayload) UnmarshalBinco(r wire.Reader) (n int, err error) {
+	a, n1, err := wpkgbyte.Varint.Int.Unmarshal(r)
 	if err != nil {
 		return n1, err
 	}
-	b, n2, err := svalues.String.Unmarshal(r)
+	b, n2, err := wpkgbyte.Values.String.Unmarshal(r)
 	p.A, p.B = a, b
 	return n1 + n2, err
 }
@@ -65,12 +64,12 @@ func TestSafe(t *testing.T) {
 }
 
 func TestAdapters(t *testing.T) {
-	data := ValueToBytes(NewMarshaler(svarint.Int, 7))
+	data := ValueToBytes(NewMarshaler(wpkgbyte.Varint.Int, 7))
 	var n int
-	if err := BytesToValue(data, NewUnmarshaler(svarint.Int, &n)); err != nil || n != 7 {
+	if err := BytesToValue(data, NewUnmarshaler(wpkgbyte.Varint.Int, &n)); err != nil || n != 7 {
 		t.Fatalf("adapter round trip = %v, %v", n, err)
 	}
-	if err := BytesToValue(data, NewUnmarshaler(svarint.Int, nil)); err != nil {
+	if err := BytesToValue(data, NewUnmarshaler(wpkgbyte.Varint.Int, nil)); err != nil {
 		t.Fatalf("adapter without a destination = %v", err)
 	}
 }
@@ -111,7 +110,7 @@ func TestValueToBytes(t *testing.T) {
 		t.Fatal("ValueToBytes should not copy a []byte")
 	}
 
-	// A value without a binco stream marshaller encodes as nil.
+	// A value without a binco wire marshaller encodes as nil.
 	if got := ValueToBytes(make(chan int)); got != nil {
 		t.Fatalf("ValueToBytes of an unencodable value = %q", got)
 	}

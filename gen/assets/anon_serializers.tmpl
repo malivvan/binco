@@ -5,27 +5,27 @@
 		{{- range $name, $ad := .Map }}
 {{- /* string type */}}
 			{{- if eq $ad.Kind.String "string" }}
-				{{ $name }} = values.NewStringSerializer({{ Serializer.StringOpts $ad }})
+				{{ $name }}{{ if $gops.Wire }}Wire{{ else }}Byte{{ end }} = {{ Serializer.CodecPkg $gops }}.NewStringSerializer({{ Serializer.StringOpts $ad $gops }})
 			{{- end }}
 {{- /* array type */}}
 			{{- if eq $ad.Kind.String "array" }}
-				{{ $name }} = values.NewArraySerializer[{{ Serializer.RelativeName $ad.ArrType }}]({{ Serializer.Elem $ad $gops }}, {{ Serializer.ArrayOpts $ad }})
+				{{ $name }}{{ if $gops.Wire }}Wire{{ else }}Byte{{ end }} = {{ Serializer.CodecPkg $gops }}.NewArraySerializer[{{ Serializer.RelativeName $ad.ArrType }}]({{ Serializer.Elem $ad $gops }}, {{ Serializer.ArrayOpts $ad $gops }})
 			{{- end }}
 {{- /* byte slice type */}}
 			{{- if eq $ad.Kind.String "byteSlice" }}
-				{{ $name }} = values.NewByteSliceSerializer({{ Serializer.ByteSliceOpts $ad }})
+				{{ $name }}{{ if $gops.Wire }}Wire{{ else }}Byte{{ end }} = {{ Serializer.CodecPkg $gops }}.NewByteSliceSerializer({{ Serializer.ByteSliceOpts $ad $gops }})
 			{{- end }}
 {{- /* slice type */}}
 			{{- if eq $ad.Kind.String "slice" }}
-				{{ $name }} = values.NewSliceSerializer[{{ Serializer.RelativeName $ad.ElemType }}]({{ Serializer.Elem $ad $gops }}, {{ Serializer.SliceOpts $ad }})
+				{{ $name }}{{ if $gops.Wire }}Wire{{ else }}Byte{{ end }} = {{ Serializer.CodecPkg $gops }}.NewSliceSerializer[{{ Serializer.RelativeName $ad.ElemType }}]({{ Serializer.Elem $ad $gops }}, {{ Serializer.SliceOpts $ad $gops }})
 			{{- end }}
 {{- /* map type */}}
 			{{- if eq $ad.Kind.String "map" }}
-				{{ $name }} = values.NewMapSerializer[{{ Serializer.RelativeName $ad.KeyType }}, {{ Serializer.RelativeName $ad.ElemType }}]({{ Serializer.Key $ad $gops }}, {{ Serializer.Elem $ad $gops }}, {{ Serializer.MapOpts $ad }})
+				{{ $name }}{{ if $gops.Wire }}Wire{{ else }}Byte{{ end }} = {{ Serializer.CodecPkg $gops }}.NewMapSerializer[{{ Serializer.RelativeName $ad.KeyType }}, {{ Serializer.RelativeName $ad.ElemType }}]({{ Serializer.Key $ad $gops }}, {{ Serializer.Elem $ad $gops }}, {{ Serializer.MapOpts $ad $gops }})
 			{{- end }}
 {{- /* ptr type */}}
 			{{- if eq $ad.Kind.String "ptr" }}
-				{{ $name }} = values.NewPtrSerializer[{{ Serializer.RelativeName $ad.ElemType }}]({{ Serializer.Elem $ad $gops }})
+				{{ $name }}{{ if $gops.Wire }}Wire{{ else }}Byte{{ end }} = {{ Serializer.CodecPkg $gops }}.NewPtrSerializer[{{ Serializer.RelativeName $ad.ElemType }}]({{ Serializer.Elem $ad $gops }})
 			{{- end }}
 		{{- end }}
 	)

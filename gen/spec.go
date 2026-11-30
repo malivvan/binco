@@ -32,11 +32,11 @@ type StructType struct {
 	Fields   []FieldType
 	Sops     StructConfig
 	Gops     GeneratorConfig
-	// Fingerprint identifies the stream layout: a hash of the field names and
+	// Hash identifies the wire layout: a hash of the field names and
 	// types in declaration order. The format is positional, so reordering two
 	// fields of the same type silently changes the meaning of every stored
-	// payload; the fingerprint makes that change visible.
-	Fingerprint string
+	// payload; the hash makes that change visible.
+	Hash string
 }
 
 // SerializedFields returns the fields that are part of the payload, in

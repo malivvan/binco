@@ -96,16 +96,19 @@ directive is a trailing comment on the field's own line.
 
 | Key | Generated code |
 |-----|----------------|
-| `stream` | `Stream: true` |
+| `byte` | `Byte: true` |
+| `wire` | `Wire: true` |
+| `hash` | `Hash: true` |
 | `unsafe` | `Mode: gen.ModeUnsafe` |
 | `hybrid` | `Mode: gen.ModeHybrid` |
 | `path=<import path>` | `PkgPath: ...`, overriding the detected path |
 | `package=<name>` | `Package: ...` |
 | `import=<path>` / `import=<path>:<alias>` | `Imports: []gen.Import{{Path: ...}}` with an optional `Alias` |
 
-`stream`, `unsafe` and `hybrid` are mutually exclusive and generator-wide: a
-mode flag on a type is hoisted to the package, and two different flags in one
-package are an error. `import` may be repeated. The
+`byte` and `wire` are independent and may be combined; with neither, byte is
+generated. `hash` adds the `<Type>Hash` constant. `unsafe` and `hybrid` are
+mutually exclusive and apply to the byte codecs. All five are generator-wide: a
+flag on a type is hoisted to the package. `import` may be repeated. The
 type-option keys below are also accepted at package scope, where they become
 the defaults of every directed type.
 
@@ -113,7 +116,7 @@ the defaults of every directed type.
 
 | Key | Generated code |
 |-----|----------------|
-| `stream`, `unsafe`, `hybrid` | hoisted to the package (see above) |
+| `wire`, `unsafe`, `hybrid` | hoisted to the package (see above) |
 | `serializer=<name>` | `SerializerNames: map[reflect.Type]string{...}` |
 | `validator=<name>` | `Validator: ...` on the struct or type config |
 | `num=<enc>` | `NumEncoding: ...` |
@@ -170,7 +173,7 @@ JSON          4    31
 
 5 import(s) of known non-binco encodings, 33 selector use(s)
 binco is a schema-driven binary format for typed values: a good fit for internal
-stream formats and storage; JSON, YAML, XML and CSV usually stay at external boundaries.
+wire formats and storage; JSON, YAML, XML and CSV usually stay at external boundaries.
 ```
 
 The scan covers the standard `encoding` packages relevant to data (JSON, gob,
@@ -194,7 +197,7 @@ arguments are references too.
 ```go
 // Package people declares the people types.
 //
-//binco:stream
+//binco:byte;wire;hash
 package people
 
 import "time"
@@ -224,13 +227,17 @@ writes `pkg/people/binco.gen.go`, the file the generator program from
 
 package people
 
-var PersonCodec = personCodec{}
-var CountCodec = countCodec{}
+var PersonByteCodec = personByteCodec{}
+var PersonWireCodec = personWireCodec{}
+const PersonHash = "..."
+var CountByteCodec = countByteCodec{}
+var CountWireCodec = countWireCodec{}
 ```
 
-Because `stream` is set, the serializers take a `stream.Reader` and a
-`stream.Writer`; without it they take `[]byte`, exactly as in
-[Stream mode](../gen/README.md#stream-mode). The result is ordinary generated code:
+Because `wire` is set, the wire serializers take a `wire.Reader` and a
+`wire.Writer`; `byte` adds the `[]byte` serializers, and `hash` adds the
+`PersonHash` constant. Each format can be requested alone, exactly as in
+[Wire mode](../gen/README.md#wire-mode). The result is ordinary generated code:
 commit it and run the CLI in CI to fail when it drifts.
 
 Release binaries are built with `-trimpath -ldflags='-s -w'` and report the

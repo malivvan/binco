@@ -11,17 +11,17 @@ type TemplateFns struct {
 	tmpl *template.Template
 }
 
-// ModImportName is the package name of the API a template targets: binco or stream.
+// ModImportName is the package name of the API a template targets: binco or wire.
 func (f TemplateFns) ModImportName(opts GeneratorConfig) string {
-	if opts.Stream {
-		return "stream"
+	if opts.Wire {
+		return "wire"
 	}
 	return "binco"
 }
 
 // SkipLastParam is the argument a Skip call passes on.
 func (f TemplateFns) SkipLastParam(opts GeneratorConfig) string {
-	if opts.Stream {
+	if opts.Wire {
 		return "r"
 	}
 	return "bs[n:]"
@@ -29,15 +29,15 @@ func (f TemplateFns) SkipLastParam(opts GeneratorConfig) string {
 
 // SkipSignatureLastParam is the last parameter of a Skip signature.
 func (f TemplateFns) SkipSignatureLastParam(opts GeneratorConfig) string {
-	if opts.Stream {
-		return "r stream.Reader"
+	if opts.Wire {
+		return "r wire.Reader"
 	}
 	return "bs []byte"
 }
 
 // UnmarshalLastParam is the argument an Unmarshal call passes on.
 func (f TemplateFns) UnmarshalLastParam(first bool, opts GeneratorConfig) string {
-	if opts.Stream {
+	if opts.Wire {
 		return "r"
 	}
 	if first {
@@ -48,15 +48,15 @@ func (f TemplateFns) UnmarshalLastParam(first bool, opts GeneratorConfig) string
 
 // UnmarshalSignatureLastParam is the last parameter of an Unmarshal signature.
 func (f TemplateFns) UnmarshalSignatureLastParam(opts GeneratorConfig) string {
-	if opts.Stream {
-		return "r stream.Reader"
+	if opts.Wire {
+		return "r wire.Reader"
 	}
 	return "bs []byte"
 }
 
 // MarshalLastParam is the argument a Marshal call passes on.
 func (f TemplateFns) MarshalLastParam(first bool, opts GeneratorConfig) string {
-	if opts.Stream {
+	if opts.Wire {
 		return "w"
 	}
 	if first {
@@ -67,8 +67,8 @@ func (f TemplateFns) MarshalLastParam(first bool, opts GeneratorConfig) string {
 
 // MarshalSignatureLastParam is the last parameter of a Marshal signature.
 func (f TemplateFns) MarshalSignatureLastParam(opts GeneratorConfig) string {
-	if opts.Stream {
-		return "w stream.Writer"
+	if opts.Wire {
+		return "w wire.Writer"
 	}
 	return "bs []byte"
 }
@@ -94,10 +94,10 @@ func (f TemplateFns) TimeSerializer(topts TypeConfig) string {
 	return topts.TimeUnit.Serializer()
 }
 
-// ByteSliceStream reports whether byte slices need the stream codec.
-func (f TemplateFns) ByteSliceStream(name FullName,
+// ByteSliceWire reports whether byte slices need the wire codec.
+func (f TemplateFns) ByteSliceWire(name FullName,
 	gopts GeneratorConfig) bool {
-	return gopts.Stream && (name == "[]byte" || name == "[]uint8")
+	return gopts.Wire && (name == "[]byte" || name == "[]uint8")
 }
 
 // Minus subtracts b from a, for templates that must compare indices.
@@ -115,6 +115,13 @@ func (f TemplateFns) PtrType(name FullName) (ok bool) {
 	return ptrRe.MatchString(string(name))
 }
 
+func codecPkgFor(opts GeneratorConfig) string {
+	if opts.Wire {
+		return "wpkgbyte"
+	}
+	return "pkgbyte"
+}
+
 // NilInterfaceMarshal is the statement that writes the reserved zero type
 // identifier, which stands for a nil interface value.
 //
@@ -122,7 +129,7 @@ func (f TemplateFns) PtrType(name FullName) (ok bool) {
 // reader of the marker cannot drift, and so that a short buffer panics with
 // binco.ErrBufferTooSmall instead of a runtime index error.
 func (f TemplateFns) NilInterfaceMarshal(opts GeneratorConfig) string {
-	return "return values.OptionalType.Marshal(nil, " +
+	return "return " + codecPkgFor(opts) + ".Values.OptionalType.Marshal(nil, " +
 		f.MarshalLastParam(true, opts) + ")"
 }
 
@@ -168,6 +175,7 @@ const (
 	anonSerializersTmpl     = "anon_serializers.tmpl"
 	definedSerializerTmpl   = "defined_serializer.tmpl"
 	structSerializerTmpl    = "struct_serializer.tmpl"
+	hashTmpl                = "hash.tmpl"
 	typedSerializerTmpl     = "typed_serializer.tmpl"
 	interfaceSerializerTmpl = "interface_serializer.tmpl"
 	versionedSerializerTmpl = "versioned_serializer.tmpl"

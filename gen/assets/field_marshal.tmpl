@@ -13,7 +13,7 @@
 {{- if eq .FieldsCount 1 }}
 	return {{ $call }}
 {{- else }}
-	{{- if .Gops.Stream }}
+	{{- if .Gops.Wire }}
 		{{- if eq .Index 1 }}
 			var n1 int
 		{{- end }}

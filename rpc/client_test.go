@@ -555,7 +555,7 @@ func TestClient_Restart(t *testing.T) {
 func TestClient_Reconnect(t *testing.T) {
 	dialer, peers := pipeDialer(t)
 	h := NewHandler()
-	h.HandleStream(routeStream, func(*Stream) {})
+	h.HandleWire(routeWire, func(*Wire) {})
 	infos := make(chan *ReconnectInfo, 4)
 	connected := make(chan *Client, 4)
 	h.HandleReconnect(func(c *Client, info *ReconnectInfo) { infos <- info })
@@ -568,7 +568,7 @@ func TestClient_Reconnect(t *testing.T) {
 	p1 := recvWithin(t, peers, "first conn")
 	recvWithin(t, connected, "OnConnected")
 
-	// Leave a Call, a CallAsync and a Stream pending.
+	// Leave a Call, a CallAsync and a Wire pending.
 	callErr := make(chan error, 1)
 	go func() { callErr <- c.Call("m", "x", nil, time.Minute) }()
 	p1.read()
@@ -577,7 +577,7 @@ func TestClient_Reconnect(t *testing.T) {
 		t.Fatalf("CallAsync: %v", err)
 	}
 	p1.read()
-	stream := c.NewStream(routeStream)
+	wire := c.NewWire(routeWire)
 
 	// Breaking the conn fails them all, and the Client reconnects at once.
 	_ = p1.conn.Close()
@@ -588,8 +588,8 @@ func TestClient_Reconnect(t *testing.T) {
 		t.Fatalf("pending CallAsync = %v", err)
 	}
 	var s string
-	if err := stream.Recv(&s); err == nil {
-		t.Fatal("pending Stream Recv should fail")
+	if err := wire.Recv(&s); err == nil {
+		t.Fatal("pending Wire Recv should fail")
 	}
 
 	p2 := recvWithin(t, peers, "second conn")
@@ -600,10 +600,10 @@ func TestClient_Reconnect(t *testing.T) {
 	recvWithin(t, connected, "OnConnected after reconnect")
 
 	// The Client works on the new conn.
-	// The Stream's EOF may be sent on the new conn first.
+	// The Wire's EOF may be sent on the new conn first.
 	go func() { _ = c.Notify("m", "after", time.Second) }()
 	m := p2.read()
-	if m.Cmd() == CmdStream {
+	if m.Cmd() == CmdWire {
 		m = p2.read()
 	}
 	if m.Cmd() != CmdNotify || string(m.Data()) != "after" {

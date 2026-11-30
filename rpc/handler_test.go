@@ -12,15 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/malivvan/binco/pkg/stream"
-	svarint "github.com/malivvan/binco/pkg/stream/varint"
+	"github.com/malivvan/binco/pkg/wire"
+	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
 )
 
 func TestNewHandler(t *testing.T) {
 	h := NewHandler()
 	if h.LogTag() != "[RPC CLI]" || !h.BatchRecv() || !h.BatchSend() || !h.AsyncWrite() || h.AsyncWritev() ||
 		!h.AsyncResponse() || h.RecvBufferSize() != 8192 || h.SendBufferSize() != 0 || h.SendQueueSize() != 4096 ||
-		h.StreamQueueSize() != 4 || h.MaxBodyLen() != DefaultMaxBodyLen || h.MaxReconnectTimes() != 0 ||
+		h.WireQueueSize() != 4 || h.MaxBodyLen() != DefaultMaxBodyLen || h.MaxReconnectTimes() != 0 ||
 		h.ReadTimeout() != 0 || h.WriteTimeout() != 0 {
 		t.Fatalf("unexpected defaults: %+v", h)
 	}
@@ -66,14 +66,14 @@ func TestHandler_Settings(t *testing.T) {
 	h.SetRecvBufferSize(1)
 	h.SetSendBufferSize(2)
 	h.SetSendQueueSize(3)
-	h.SetStreamQueueSize(4)
+	h.SetWireQueueSize(4)
 	h.SetMaxBodyLen(5)
 	h.SetMaxReconnectTimes(6)
 	h.SetReadTimeout(7)
 	h.SetWriteTimeout(8)
 	if h.LogTag() != "tag" || h.BatchRecv() || h.BatchSend() || h.AsyncWrite() || !h.AsyncWritev() ||
 		h.AsyncResponse() || h.RecvBufferSize() != 1 || h.SendBufferSize() != 2 || h.SendQueueSize() != 3 ||
-		h.StreamQueueSize() != 4 || h.MaxBodyLen() != 5 || h.MaxReconnectTimes() != 6 ||
+		h.WireQueueSize() != 4 || h.MaxBodyLen() != 5 || h.MaxReconnectTimes() != 6 ||
 		h.ReadTimeout() != 7 || h.WriteTimeout() != 8 {
 		t.Fatalf("settings not applied: %+v", h)
 	}
@@ -134,7 +134,7 @@ func TestHandler_Clone(t *testing.T) {
 	h.SetLogTag("orig")
 	h.Use(func(*Request) {})
 	h.Handle("/a", func(*Request) {})
-	h.HandleStream("/s", func(*Stream) {})
+	h.HandleWire("/s", func(*Wire) {})
 	h.Dedupe("/a")
 
 	cp := h.Clone()
@@ -150,14 +150,14 @@ func TestHandler_Clone(t *testing.T) {
 	// Changes to the clone do not affect the original.
 	cp.Use(func(*Request) {})
 	cp.Handle("/b", func(*Request) {})
-	cp.HandleStream("/t", func(*Stream) {})
+	cp.HandleWire("/t", func(*Wire) {})
 	cp.Dedupe("/b")
 	o, c := h.(*handler), cp.(*handler)
 	if len(o.middles) != 1 || len(o.routes["/a"].handlers) != 2 ||
-		o.routes["/b"] != nil || o.streams["/t"] != nil || o.dedupes["/b"] != nil {
+		o.routes["/b"] != nil || o.wires["/t"] != nil || o.dedupes["/b"] != nil {
 		t.Fatal("changes to the clone leaked into the original")
 	}
-	if len(c.routes["/a"].handlers) != 3 || c.streams["/s"] == nil {
+	if len(c.routes["/a"].handlers) != 3 || c.wires["/s"] == nil {
 		t.Fatal("clone routes not updated")
 	}
 }
@@ -170,9 +170,9 @@ func TestHandler_HandlePanics(t *testing.T) {
 	h.Handle("/a", func(*Request) {})
 	mustPanic(t, "duplicate method", func() { h.Handle("/a", func(*Request) {}) })
 
-	mustPanic(t, "long stream method", func() { h.HandleStream(long, func(*Stream) {}) })
-	h.HandleStream("/s", func(*Stream) {})
-	mustPanic(t, "duplicate stream method", func() { h.HandleStream("/s", func(*Stream) {}) })
+	mustPanic(t, "long wire method", func() { h.HandleWire(long, func(*Wire) {}) })
+	h.HandleWire("/s", func(*Wire) {})
+	mustPanic(t, "duplicate wire method", func() { h.HandleWire("/s", func(*Wire) {}) })
 
 	mustPanic(t, "empty dedupe method", func() { h.Dedupe("") })
 
@@ -187,14 +187,14 @@ func TestHandler_HandleAsyncArg(t *testing.T) {
 	h.Handle("/sync", func(*Request) {}, false)
 	h.Handle("/async", func(*Request) {}, true)
 	h.Handle("/ignored", func(*Request) {}, "not a bool")
-	h.HandleStream("/s/default", func(*Stream) {})
-	h.HandleStream("/s/sync", func(*Stream) {}, false)
-	h.HandleStream("/s/ignored", func(*Stream) {}, 1)
+	h.HandleWire("/s/default", func(*Wire) {})
+	h.HandleWire("/s/sync", func(*Wire) {}, false)
+	h.HandleWire("/s/ignored", func(*Wire) {}, 1)
 	if !h.routes["/default"].async || h.routes["/sync"].async || !h.routes["/async"].async || !h.routes["/ignored"].async {
 		t.Fatal("unexpected route async settings")
 	}
-	if !h.streams["/s/default"].async || h.streams["/s/sync"].async || !h.streams["/s/ignored"].async {
-		t.Fatal("unexpected stream async settings")
+	if !h.wires["/s/default"].async || h.wires["/s/sync"].async || !h.wires["/s/ignored"].async {
+		t.Fatal("unexpected wire async settings")
 	}
 	h.SetAsyncResponse(false)
 	h.Handle("/after", func(*Request) {})
@@ -464,17 +464,17 @@ func TestHandler_OnMessage(t *testing.T) {
 		}
 	})
 
-	t.Run("StreamWithoutHandler", func(t *testing.T) {
+	t.Run("WireWithoutHandler", func(t *testing.T) {
 		done := make(chan byte, 2)
 		_, p := newPeerClient(t, func(h Handler) {
 			h.HandleMessageDone(func(c *Client, m *Message) { done <- m.Cmd() })
 		})
-		// Neither a new remote Stream without handler nor a message for an
-		// unknown local Stream is handled.
-		msg := newMessage(CmdStream, "/nostream", "x", false, false, 1, nil, nil)
+		// Neither a new remote Wire without handler nor a message for an
+		// unknown local Wire is handled.
+		msg := newMessage(CmdWire, "/nowire", "x", false, false, 1, nil, nil)
 		p.write(msg.Buffer)
-		msg = newMessage(CmdStream, "/nostream", "x", false, false, 2, nil, nil)
-		msg.SetStreamLocal(true)
+		msg = newMessage(CmdWire, "/nowire", "x", false, false, 2, nil, nil)
+		msg.SetWireLocal(true)
 		p.write(msg.Buffer)
 		recvWithin(t, done, "message done")
 		recvWithin(t, done, "message done")
@@ -628,12 +628,12 @@ func TestDefaultHandlerFuncs(t *testing.T) {
 		SetRecvBufferSize(1)
 		SetSendBufferSize(2)
 		SetSendQueueSize(3)
-		SetStreamQueueSize(4)
+		SetWireQueueSize(4)
 		SetMaxBodyLen(5)
 		SetReadTimeout(6)
 		SetWriteTimeout(7)
 		if h.LogTag() != "tag" || BatchRecv() || BatchSend() || AsyncResponse() || RecvBufferSize() != 1 ||
-			SendBufferSize() != 2 || SendQueueSize() != 3 || StreamQueueSize() != 4 || MaxBodyLen() != 5 ||
+			SendBufferSize() != 2 || SendQueueSize() != 3 || WireQueueSize() != 4 || MaxBodyLen() != 5 ||
 			ReadTimeout() != 6 || WriteTimeout() != 7 {
 			t.Fatal("package-level settings not applied to DefaultHandler")
 		}
@@ -702,39 +702,39 @@ func TestHeaderBodyLenEncoding(t *testing.T) {
 type calcReq struct{ A, B int }
 type calcRsp struct{ Sum int }
 
-func (r calcReq) MarshalBinco(w stream.Writer) (n int, err error) {
-	n1, err := svarint.Int.Marshal(r.A, w)
+func (r calcReq) MarshalBinco(w wire.Writer) (n int, err error) {
+	n1, err := wpkgbyte.Varint.Int.Marshal(r.A, w)
 	if err != nil {
 		return n1, err
 	}
-	n2, err := svarint.Int.Marshal(r.B, w)
+	n2, err := wpkgbyte.Varint.Int.Marshal(r.B, w)
 	return n1 + n2, err
 }
 
 func (r calcReq) SizeBinco() int {
-	return svarint.Int.Size(r.A) + svarint.Int.Size(r.B)
+	return wpkgbyte.Varint.Int.Size(r.A) + wpkgbyte.Varint.Int.Size(r.B)
 }
 
-func (r *calcReq) UnmarshalBinco(rd stream.Reader) (n int, err error) {
-	a, n1, err := svarint.Int.Unmarshal(rd)
+func (r *calcReq) UnmarshalBinco(rd wire.Reader) (n int, err error) {
+	a, n1, err := wpkgbyte.Varint.Int.Unmarshal(rd)
 	if err != nil {
 		return n1, err
 	}
-	b, n2, err := svarint.Int.Unmarshal(rd)
+	b, n2, err := wpkgbyte.Varint.Int.Unmarshal(rd)
 	r.A, r.B = a, b
 	return n1 + n2, err
 }
 
-func (r calcRsp) MarshalBinco(w stream.Writer) (n int, err error) {
-	return svarint.Int.Marshal(r.Sum, w)
+func (r calcRsp) MarshalBinco(w wire.Writer) (n int, err error) {
+	return wpkgbyte.Varint.Int.Marshal(r.Sum, w)
 }
 
 func (r calcRsp) SizeBinco() int {
-	return svarint.Int.Size(r.Sum)
+	return wpkgbyte.Varint.Int.Size(r.Sum)
 }
 
-func (r *calcRsp) UnmarshalBinco(rd stream.Reader) (n int, err error) {
-	sum, n, err := svarint.Int.Unmarshal(rd)
+func (r *calcRsp) UnmarshalBinco(rd wire.Reader) (n int, err error) {
+	sum, n, err := wpkgbyte.Varint.Int.Unmarshal(rd)
 	r.Sum = sum
 	return n, err
 }

@@ -17,13 +17,13 @@ func TestStdlibDefinedTypes(t *testing.T) {
 	}
 	src := generate(t, g)
 	for _, want := range []string{
-		"varint.Int64.Marshal(int64(v), bs)",
-		"varint.Int.Marshal(int(v), bs)",
-		"varint.Uint32.Marshal(uint32(v), bs)",
-		"DurationCodec.Marshal(v.Duration",
-		"MonthCodec.Marshal(v.Month",
-		"WeekdayCodec.Marshal(v.Weekday",
-		"FileModeCodec.Marshal(v.Mode",
+		"pkgbyte.Varint.Int64.Marshal(int64(v), bs)",
+		"pkgbyte.Varint.Int.Marshal(int(v), bs)",
+		"pkgbyte.Varint.Uint32.Marshal(uint32(v), bs)",
+		"DurationByteCodec.Marshal(v.Duration",
+		"MonthByteCodec.Marshal(v.Month",
+		"WeekdayByteCodec.Marshal(v.Weekday",
+		"FileModeByteCodec.Marshal(v.Mode",
 	} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("generated code does not contain %q\n%s", want, src)

@@ -8,9 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/malivvan/binco/pkg/stream"
-	svalues "github.com/malivvan/binco/pkg/stream/values"
-	svarint "github.com/malivvan/binco/pkg/stream/varint"
+	"github.com/malivvan/binco/pkg/wire"
+	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
 )
 
 const (
@@ -25,16 +24,16 @@ type dedupeReq struct {
 	ID int
 }
 
-func (r dedupeReq) MarshalBinco(w stream.Writer) (n int, err error) {
-	return svarint.Int.Marshal(r.ID, w)
+func (r dedupeReq) MarshalBinco(w wire.Writer) (n int, err error) {
+	return wpkgbyte.Varint.Int.Marshal(r.ID, w)
 }
 
 func (r dedupeReq) SizeBinco() int {
-	return svarint.Int.Size(r.ID)
+	return wpkgbyte.Varint.Int.Size(r.ID)
 }
 
-func (r *dedupeReq) UnmarshalBinco(rd stream.Reader) (n int, err error) {
-	id, n, err := svarint.Int.Unmarshal(rd)
+func (r *dedupeReq) UnmarshalBinco(rd wire.Reader) (n int, err error) {
+	id, n, err := wpkgbyte.Varint.Int.Unmarshal(rd)
 	r.ID = id
 	return n, err
 }
@@ -53,15 +52,15 @@ type dedupeResp struct {
 	Tags []string
 }
 
-// sfTags is the binco stream serializer of dedupeResp.Tags.
-var sfTags = svalues.NewSliceSerializer(svalues.String, nil)
+// sfTags is the binco wire serializer of dedupeResp.Tags.
+var sfTags = wpkgbyte.NewSliceSerializer(wpkgbyte.Values.String, nil)
 
-func (r dedupeResp) MarshalBinco(w stream.Writer) (n int, err error) {
-	n1, err := svarint.Int.Marshal(r.ID, w)
+func (r dedupeResp) MarshalBinco(w wire.Writer) (n int, err error) {
+	n1, err := wpkgbyte.Varint.Int.Marshal(r.ID, w)
 	if err != nil {
 		return n1, err
 	}
-	n2, err := svalues.String.Marshal(r.Name, w)
+	n2, err := wpkgbyte.Values.String.Marshal(r.Name, w)
 	if err != nil {
 		return n1 + n2, err
 	}
@@ -70,15 +69,15 @@ func (r dedupeResp) MarshalBinco(w stream.Writer) (n int, err error) {
 }
 
 func (r dedupeResp) SizeBinco() int {
-	return svarint.Int.Size(r.ID) + svalues.String.Size(r.Name) + sfTags.Size(r.Tags)
+	return wpkgbyte.Varint.Int.Size(r.ID) + wpkgbyte.Values.String.Size(r.Name) + sfTags.Size(r.Tags)
 }
 
-func (r *dedupeResp) UnmarshalBinco(rd stream.Reader) (n int, err error) {
-	id, n1, err := svarint.Int.Unmarshal(rd)
+func (r *dedupeResp) UnmarshalBinco(rd wire.Reader) (n int, err error) {
+	id, n1, err := wpkgbyte.Varint.Int.Unmarshal(rd)
 	if err != nil {
 		return n1, err
 	}
-	name, n2, err := svalues.String.Unmarshal(rd)
+	name, n2, err := wpkgbyte.Values.String.Unmarshal(rd)
 	if err != nil {
 		return n1 + n2, err
 	}

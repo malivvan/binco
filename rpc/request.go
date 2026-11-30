@@ -87,7 +87,7 @@ func (ctx *Request) Body() []byte {
 //
 // *[]byte is set to the body without copying, so it is only valid until the
 // Message is released; *string gets a copy; other types are decoded by their
-// binco stream unmarshaller, see BytesToValue.
+// binco wire unmarshaller, see BytesToValue.
 func (ctx *Request) Bind(v interface{}) error {
 	msg := ctx.Message
 	if msg.IsError() {

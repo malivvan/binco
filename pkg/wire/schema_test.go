@@ -1,0 +1,63 @@
+package wire_test
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"testing"
+
+	"github.com/malivvan/binco"
+	pkgbyte "github.com/malivvan/binco/pkg/byte"
+	"github.com/malivvan/binco/pkg/wire"
+	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+)
+
+const hash = "d36b2f28fcf4f7a73be3a18964b84d190205fe57d41e1203788fc330875a874c"
+
+func TestSchemaSerializerWire(t *testing.T) {
+	s := wire.NewSchemaSerializer(hash, wpkgbyte.Varint.Int)
+	bs := binco.Encode(binco.NewSchemaSerializer(hash, pkgbyte.Varint.Int), 300)
+	got, n, err := s.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
+	if err != nil || got != 300 || n != len(bs) {
+		t.Fatalf("round trip = (%d, %d, %v)", got, n, err)
+	}
+	if got := s.Size(300); got != len(bs) {
+		t.Fatalf("Size = %d, want %d", got, len(bs))
+	}
+	if n, err := s.Skip(wire.NewReader(bytes.NewReader(bs))); err != nil || n != len(bs) {
+		t.Fatalf("Skip = (%d, %v)", n, err)
+	}
+	bs[0] ^= 1
+	if _, _, err := s.Unmarshal(wire.NewReader(bytes.NewReader(bs))); !errors.Is(err, binco.ErrSchemaMismatch) {
+		t.Fatalf("mismatch = %v, want ErrSchemaMismatch", err)
+	}
+	if _, err := s.Skip(wire.NewReader(bytes.NewReader(bs))); !errors.Is(err, binco.ErrSchemaMismatch) {
+		t.Fatalf("Skip mismatch = %v, want ErrSchemaMismatch", err)
+	}
+	if _, _, err := s.Unmarshal(wire.NewReader(bytes.NewReader(bs[:63]))); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("truncated = %v, want io.ErrUnexpectedEOF", err)
+	}
+	defer func() {
+		r := recover()
+		if err, ok := r.(error); !ok || !errors.Is(err, binco.ErrWrongFormat) {
+			t.Fatalf("invalid hash panic = %v", r)
+		}
+	}()
+	wire.NewSchemaSerializer("short", wpkgbyte.Varint.Int)
+}
+
+func TestSchemaSerializerMarshalWire(t *testing.T) {
+	s := wire.NewSchemaSerializer(hash, wpkgbyte.Varint.Int)
+	var buf bytes.Buffer
+	n, err := s.Marshal(300, &buf)
+	if err != nil || n != s.Size(300) || buf.Len() != n {
+		t.Fatalf("Marshal = (%d, %v, len %d)", n, err, buf.Len())
+	}
+	if !bytes.HasPrefix(buf.Bytes(), []byte(hash)) {
+		t.Fatalf("payload does not start with the hash")
+	}
+	got, _, err := s.Unmarshal(wire.NewReader(bytes.NewReader(buf.Bytes())))
+	if err != nil || got != 300 {
+		t.Fatalf("round trip = (%d, %v)", got, err)
+	}
+}

@@ -24,7 +24,9 @@ func (p *Package) Directed() bool {
 
 // GenConfig is the package-scope configuration.
 type GenConfig struct {
-	Stream  bool
+	Byte    bool
+	Wire    bool
+	Hash    bool
 	Mode    gen.Mode
 	Path    string // "" means the import path reported by go list
 	Package string // "" means the package name reported by go list
@@ -268,18 +270,19 @@ func (p *refParser) ident() string {
 	return p.s[start:p.i]
 }
 
-// checkModeFlags rejects a directive that selects more than one mode.
+// checkModeFlags rejects a directive that selects both unsafe and hybrid.
 func checkModeFlags(ps params) error {
-	n := 0
-	for _, flag := range []string{"stream", "unsafe", "hybrid"} {
-		if ps.has(flag) {
-			n++
-		}
-	}
-	if n > 1 {
-		return fmt.Errorf("stream, unsafe and hybrid are mutually exclusive")
+	if ps.has("unsafe") && ps.has("hybrid") {
+		return fmt.Errorf("unsafe and hybrid are mutually exclusive")
 	}
 	return nil
+}
+
+// directiveFormats are the output formats one directive selects.
+type directiveFormats struct {
+	byte bool
+	wire bool
+	hash bool
 }
 
 // parseNumEncoding resolves a directive spelling to a gen encoding.
@@ -417,40 +420,41 @@ func applyGenParams(gc *GenConfig, ps params) error {
 	return parseTypeConfig(ps, &gc.TypeOpts)
 }
 
-// applyTypeParams fills one type declaration. The mode flags are returned so the
-// package can hoist and reconcile them.
-func applyTypeParams(t *Type, ps params) (stream, unsafe, notUnsafe bool, err error) {
+// applyTypeParams fills one type declaration. The format and mode flags are
+// returned so the package can hoist and reconcile them.
+func applyTypeParams(t *Type, ps params) (formats directiveFormats, unsafe, notUnsafe bool, err error) {
 	if err = checkModeFlags(ps); err != nil {
-		return false, false, false, err
+		return directiveFormats{}, false, false, err
 	}
-	stream, unsafe, notUnsafe = ps.has("stream"), ps.has("unsafe"), ps.has("hybrid")
+	formats = directiveFormats{byte: ps.has("byte"), wire: ps.has("wire"), hash: ps.has("hash")}
+	unsafe, notUnsafe = ps.has("unsafe"), ps.has("hybrid")
 	t.UnderlyingTime = ps.has("underlyingtime")
 
 	if v, ok := ps.get("serializer"); ok {
 		if !token.IsIdentifier(v) {
-			return false, false, false, fmt.Errorf("serializer: %q is not an identifier", v)
+			return directiveFormats{}, false, false, fmt.Errorf("serializer: %q is not an identifier", v)
 		}
 		t.Serializer = v
 	}
 	if v, ok := ps.get("underlyingtime"); ok {
 		unit, unitErr := parseTimeUnit(v)
 		if unitErr != nil {
-			return false, false, false, fmt.Errorf("underlyingtime: %w", unitErr)
+			return directiveFormats{}, false, false, fmt.Errorf("underlyingtime: %w", unitErr)
 		}
 		t.UnderlyingTime = true
 		t.UnderlyingTimeUnit = &unit
 	}
 	if err = parseTypeConfig(ps, &t.TypeOpts); err != nil {
-		return false, false, false, err
+		return directiveFormats{}, false, false, err
 	}
 	for _, v := range ps.getAll("instances") {
 		inst, instErr := parseInstance(v)
 		if instErr != nil {
-			return false, false, false, fmt.Errorf("instances: %w", instErr)
+			return directiveFormats{}, false, false, fmt.Errorf("instances: %w", instErr)
 		}
 		t.Instances = append(t.Instances, inst)
 	}
-	return stream, unsafe, notUnsafe, nil
+	return formats, unsafe, notUnsafe, nil
 }
 
 // applyFieldParams fills one field's options.

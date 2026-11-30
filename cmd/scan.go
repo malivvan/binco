@@ -27,6 +27,7 @@ func scanPackage(dir string) (*Package, error) {
 	fset := token.NewFileSet()
 	pkg := &Package{Dir: dir}
 	mode := modeSelection{}
+	formats := formatSelection{}
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") ||
 			strings.HasSuffix(entry.Name(), "_test.go") {
@@ -54,34 +55,67 @@ func scanPackage(dir string) (*Package, error) {
 		if pkg.Name == "" {
 			pkg.Name = file.Name.Name
 		}
-		if err := scanFile(fset, file, pkg, &mode); err != nil {
+		if err := scanFile(fset, file, pkg, &mode, &formats); err != nil {
 			return nil, fmt.Errorf("%s: %w", entry.Name(), err)
 		}
 	}
 	mode.apply(pkg)
+	formats.apply(pkg)
 	return pkg, nil
 }
 
-// modeSelection tracks the stream/unsafe/hybrid flags, which are
-// generator-wide even when they appear on a type.
+// formatSelection tracks the byte/wire/hash flags. They are generator-wide:
+// a flag on one type applies to the whole package.
+type formatSelection struct {
+	set  bool
+	byte bool
+	wire bool
+	hash bool
+}
+
+// add records the format flags found in one directive group. Byte and wire are
+// independent and may both be set; hash adds the schema constant.
+func (f *formatSelection) add(byteFmt, wire, hash bool) {
+	if !byteFmt && !wire && !hash {
+		return
+	}
+	f.set = true
+	f.byte = f.byte || byteFmt
+	f.wire = f.wire || wire
+	f.hash = f.hash || hash
+}
+
+// apply copies the selected formats into the package configuration. With no
+// format selected, byte is the default.
+func (f *formatSelection) apply(pkg *Package) {
+	if !f.set || (!f.byte && !f.wire) {
+		pkg.Gen.Byte = true
+	} else {
+		pkg.Gen.Byte = f.byte
+		pkg.Gen.Wire = f.wire
+	}
+	pkg.Gen.Hash = f.hash
+}
+
+// modeSelection tracks the unsafe/hybrid flags, which are generator-wide even
+// when they appear on a type.
 type modeSelection struct {
 	set       bool
-	stream    bool
 	unsafe    bool
 	notUnsafe bool
 	where     string
 }
 
 // add records the mode flags found in one directive group.
-func (m *modeSelection) add(stream, unsafe, notUnsafe bool, where string) error {
-	if !stream && !unsafe && !notUnsafe {
+func (m *modeSelection) add(unsafe, notUnsafe bool, where string) error {
+	if !unsafe && !notUnsafe {
 		return nil
 	}
 	if !m.set {
-		*m = modeSelection{set: true, stream: stream, unsafe: unsafe, notUnsafe: notUnsafe, where: where}
+		*m = modeSelection{set: true, unsafe: unsafe, notUnsafe: notUnsafe, where: where}
 		return nil
 	}
-	if m.stream != stream || m.unsafe != unsafe || m.notUnsafe != notUnsafe {
+	if m.unsafe != unsafe || m.notUnsafe != notUnsafe {
 		return fmt.Errorf("conflicting mode flags: %s and %s", m.where, where)
 	}
 	return nil
@@ -92,18 +126,15 @@ func (m *modeSelection) apply(pkg *Package) {
 	if !m.set {
 		return
 	}
-	switch {
-	case m.stream:
-		pkg.Gen.Stream = true
-	case m.unsafe:
+	if m.unsafe {
 		pkg.Gen.Mode = gen.ModeUnsafe
-	case m.notUnsafe:
+	} else {
 		pkg.Gen.Mode = gen.ModeHybrid
 	}
 }
 
 // scanFile walks one parsed file and appends its configuration.
-func scanFile(fset *token.FileSet, file *ast.File, pkg *Package, mode *modeSelection) error {
+func scanFile(fset *token.FileSet, file *ast.File, pkg *Package, mode *modeSelection, formats *formatSelection) error {
 	if ps, ok, err := directiveFromGroup(fset, file.Doc, file.Package); err != nil {
 		return err
 	} else if ok {
@@ -114,7 +145,8 @@ func scanFile(fset *token.FileSet, file *ast.File, pkg *Package, mode *modeSelec
 		if err = applyGenParams(&pkg.Gen, validated); err != nil {
 			return err
 		}
-		if err = mode.add(validated.has("stream"), validated.has("unsafe"), validated.has("hybrid"),
+		formats.add(validated.has("byte"), validated.has("wire"), validated.has("hash"))
+		if err = mode.add(validated.has("unsafe"), validated.has("hybrid"),
 			"the package directive"); err != nil {
 			return err
 		}
@@ -129,7 +161,7 @@ func scanFile(fset *token.FileSet, file *ast.File, pkg *Package, mode *modeSelec
 			if !ok {
 				continue
 			}
-			if err := scanType(fset, gd, ts, pkg, mode); err != nil {
+			if err := scanType(fset, gd, ts, pkg, mode, formats); err != nil {
 				return err
 			}
 		}
@@ -139,7 +171,7 @@ func scanFile(fset *token.FileSet, file *ast.File, pkg *Package, mode *modeSelec
 
 // scanType handles one type declaration.
 func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
-	pkg *Package, mode *modeSelection,
+	pkg *Package, mode *modeSelection, formats *formatSelection,
 ) error {
 	group, anchor := ts.Doc, ts.Pos()
 	if group == nil && gd.Lparen == token.NoPos {
@@ -168,14 +200,15 @@ func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
 	case *ast.InterfaceType:
 		return fmt.Errorf("%s: interface declarations are not supported", ts.Name.Name)
 	}
-	stream, unsafe, notUnsafe, err := applyTypeParams(ty, validated)
+	tyFormats, unsafe, notUnsafe, err := applyTypeParams(ty, validated)
 	if err != nil {
 		return fmt.Errorf("%s: %w", ts.Name.Name, err)
 	}
 	if err = validateGenericDecl(ts, ty); err != nil {
 		return err
 	}
-	if err = mode.add(stream, unsafe, notUnsafe, "the directive of "+ts.Name.Name); err != nil {
+	formats.add(tyFormats.byte, tyFormats.wire, tyFormats.hash)
+	if err = mode.add(unsafe, notUnsafe, "the directive of "+ts.Name.Name); err != nil {
 		return err
 	}
 	if ty.Kind == KindStruct {

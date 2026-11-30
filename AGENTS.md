@@ -6,7 +6,7 @@ Working notes for anyone - human or coding agent - changing `binco`.
 use each package. This file is the other half: how the repository is built, what
 it promises, where a change belongs, and how to verify it.
 
-The stream format in [pkg/stream/README.md](./pkg/stream/README.md) is frozen
+The wire format in [pkg/wire/README.md](./pkg/wire/README.md) is frozen
 per major series. Move documentation,
 tests and generated files with any change.
 
@@ -18,7 +18,7 @@ tests and generated files with any change.
 | understand how a codec works | §4 Architecture |
 | add or change a codec | §8 Adding to the library |
 | touch the generator or templates | §7 The code generator, [gen/README.md](./gen/README.md) |
-| change the bytes on the stream | §6 Stream format and compatibility |
+| change the bytes on the wire | §6 Wire format and compatibility |
 | use the CLI or add a flag | [cmd/README.md](./cmd/README.md) |
 | call a service over RPC | [rpc/README.md](./rpc/README.md) |
 | run the checks before finishing | §2 Commands, §9 Testing |
@@ -32,11 +32,11 @@ tests and generated files with any change.
    covers both. The import pruning and path validation the generator once took
    from `golang.org/x/{mod,tools}` live in `gen/imports.go` and `gen/path.go`.
    `GOPROXY=off go build ./...` and `go test ./...` must pass.
-2. **One format, two implementations.** A codec family with a buffer and a stream
+2. **One format, two implementations.** A codec family with a buffer and a wire
    flavour must emit and accept the same bytes; changing one means checking the
-   other. A zero-copy buffer codec may have no stream twin when a stream cannot
+   other. A zero-copy buffer codec may have no wire twin when a wire cannot
    preserve its semantics.
-3. **Every Go target builds.** The stream format is little-endian on every host and
+3. **Every Go target builds.** The wire format is little-endian on every host and
    no codec may depend on the host's byte order or word size. `make cross`
    builds every target in `go tool dist list` and test-compiles a cross-section
    with `go test -exec=/bin/true`: both byte orders (ppc64, s390x, mips, mips64),
@@ -45,10 +45,10 @@ tests and generated files with any change.
    matrix instead, and `make cross-quick` is the fast local subset. Android and
    iOS link main packages through cgo only, so there the script builds the
    library packages and says so.
-4. **Stream decoding is bounded by what arrives.** A length read from a stream
+4. **Wire decoding is bounded by what arrives.** A length read from a wire
    never becomes an upfront allocation, a codec never reads past the value it
    decodes, and a reader that stops making progress fails with `io.ErrNoProgress`
-   instead of blocking. `pkg/stream/safety_test.go` enforces this per codec family.
+   instead of blocking. `pkg/wire/safety_test.go` enforces this per codec family.
 5. **Documentation is part of the change.** Every exported package-level
    identifier has a doc comment and every exported behaviour has a section in the
    README or this file. One method set (`Marshal`, `Unmarshal`, `Size`, `Skip`) is
@@ -75,7 +75,7 @@ make bench
 
 go test -short ./...                   # skips the generated-code compile test
 go test -tags=fuzz -run='^$' ./...     # type-check the fuzz targets
-go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./pkg/values
+go test -tags=fuzz -run='^$' -fuzz=FuzzString -fuzztime=30s ./pkg/byte
 ```
 
 `make fmt` only lists files that need formatting; it does not rewrite them. `make
@@ -93,9 +93,9 @@ prints it.
 ├── schema.go, pointer.go
 ├── pkg/
 │   ├── varint/, scalar/, values/   codecs for every built-in type
-│   └── stream/                     stream counterparts and helpers
+│   └── wire/                     wire counterparts and helpers
 ├── gen/                 generator API, options, pipeline stages, templates, fixtures
-├── rpc/                 bidirectional RPC on binco streams
+├── rpc/                 bidirectional RPC on binco wires
 ├── cmd/                 CLI main package
 ├── main.go              build-ignored docs/example tooling
 ├── Makefile             build, test and release entry points
@@ -112,32 +112,30 @@ and the `CLI matrix` job fails when the two lists differ.
 Each large subpackage has its own guide next to the code: [gen/README.md](./gen/README.md)
 for code generation, [cmd/README.md](./cmd/README.md) for the CLI and
 [rpc/README.md](./rpc/README.md) for the RPC framework. The codec packages under
-`pkg/` carry their own guides too: [pkg/varint](./pkg/varint/README.md),
-[pkg/scalar](./pkg/scalar/README.md), [pkg/values](./pkg/values/README.md) and
-[pkg/stream](./pkg/stream/README.md). The root README is the overview and links
+`pkg/` carry their own guides too: [pkg/byte](./pkg/byte/README.md),
+[pkg/wire](./pkg/wire/README.md) and [pkg/wire/byte](./pkg/wire/byte/README.md). The root README is the overview and links
 to them.
 
 ### The two trees
 
-Every codec package has a stream twin that emits and accepts identical bytes:
-`binco` ↔ `stream`, and `varint`, `scalar` and `values` ↔ the same name under
-`pkg/stream/`. The stream tree is a separate implementation, not a wrapper: a
-buffer codec knows the whole input, a stream codec must cope with what has
-arrived. The one deliberate exception is the zero-copy half of `values`: a stream
-cannot hand out a view of bytes it has not read yet, so `values.StringView` and
-`values.ByteSliceView` have no stream twin - `pkg/stream/values` copies. `pkg/stream/golden_test.go` guards that duplication - it encodes
+Every codec package has a wire twin that emits and accepts identical bytes:
+`binco` ↔ `wire`, and `pkg/byte` ↔ `pkg/wire/byte`. The wire tree is a separate implementation, not a wrapper: a
+buffer codec knows the whole input, a wire codec must cope with what has
+arrived. The one deliberate exception is the zero-copy half of `values`: a wire
+cannot hand out a view of bytes it has not read yet, so `pkgbyte.Values.StringView` and
+`pkgbyte.Values.ByteSliceView` have no wire twin - `pkg/wire/byte` copies. `pkg/wire/golden_test.go` guards that duplication - it encodes
 with one side and decodes with the other, both ways, and compares the bytes. Add a
 value to that table when you change a codec family.
 
-Stream-only rules (the buffer side has no counterpart):
+Wire-only rules (the buffer side has no counterpart):
 
-* A stream that ends before the first byte of a value returns `io.EOF`; a value
+* A wire that ends before the first byte of a value returns `io.EOF`; a value
   that starts and does not finish returns `io.ErrUnexpectedEOF`.
-* `stream.Decode` never buffers ahead, because it cannot know whether the caller
-  still needs the bytes of the next message. `stream.NewDecoder` owns one
-  `bufio.Reader` and is the fast path for a stream the codec consumes.
+* `wire.Decode` never buffers ahead, because it cannot know whether the caller
+  still needs the bytes of the next message. `wire.NewDecoder` owns one
+  `bufio.Reader` and is the fast path for a wire the codec consumes.
 * Lengths never become an upfront allocation; blobs grow with the bytes that
-  arrive (`stream.ReadFixed`, `stream.DiscardFixed`).
+  arrive (`wire.ReadFixed`, `wire.DiscardFixed`).
 
 ## 4. Architecture
 
@@ -152,7 +150,7 @@ type Serializer[T any] interface {
 }
 ```
 
-Stream codecs mirror it: `Marshal` returns `(n int, err error)`, and
+Wire codecs mirror it: `Marshal` returns `(n int, err error)`, and
 `Reader`/`Writer` replace `[]byte`.
 
 Four invariants hold for every codec, including generated ones:
@@ -177,10 +175,10 @@ user code ──► gen ──► assets/*.tmpl ──► generated source
                  ├─► builder (reflect type → Specification)
                  ├─► converter (complete ⇄ full ⇄ relative name)
                  └─► imports + path validation
-user code ──► values ──► varint, scalar ──► binco
+user code ──► byte ──► binco
                  │
-                 └─► stream ──► pkg/stream/values, pkg/stream/scalar ──► binco
-user code ──► rpc ──► stream ──► binco
+                 └─► wire ──► pkg/wire/byte ──► binco
+user code ──► rpc ──► wire ──► binco
 ```
 
 `gen` is one package: the stages the generator runs are files in it, not
@@ -195,9 +193,9 @@ values and the safety helpers, including `binco.FixedWidthOf`, which the slice
 codecs use to decide whether they can copy a whole slice. `varint`/`scalar`/
 `values` depend only on `binco` and each other where a container needs an element
 codec; each one writes its own little-endian bytes (`encoding/binary`), and the
-stream tree reads its fixed-size values through `stream.ReadFull`.
+wire tree reads its fixed-size values through `wire.ReadFull`.
 Pointer identity is a codec inside `values` that combines other codecs and adds
-no stream type of its own. `pkg/stream/*` mirrors the same layering, and `gen` consumes the library and never
+no wire type of its own. `pkg/wire/*` mirrors the same layering, and `gen` consumes the library and never
 the reverse.
 
 ### 4.3 Codec families
@@ -209,7 +207,7 @@ the reverse.
 | `values` | bools, length-prefixed containers, pointers and arrays | per-element dispatch; `StringView`/`ByteSliceView` alias the buffer, the plain codecs copy; `NewPointerSerializer` keeps pointer identity |
 
 Siblings must agree byte for byte: `varint`/`scalar` on numbers, `values` on
-strings and blobs, buffer and stream everywhere.
+strings and blobs, buffer and wire everywhere.
 
 An `any` (empty interface) field has no runtime codec. Encode an explicit tag
 beside the payload and dispatch in application code.
@@ -220,12 +218,12 @@ beside the payload and dispatch in application code.
 `ArrayConfig`, `BytesConfig`, `MapConfig` and `StringConfig`. A constructor takes
 a pointer to the one config of its own kind; a nil conf selects every default and
 a nil field keeps the default, so there is no second constructor family. The
-constructors return `binco.Serializer[T]` (stream: `stream.Serializer[T]`), which
+constructors return `binco.Serializer[T]` (wire: `wire.Serializer[T]`), which
 is all a caller needs.
 
-Generated code spells them `&values.SliceConfig{LenValidator: ...}` and so on; it
-never names an option package of its own. Hand-written code aliases the stream
-libraries `svalues`, `sscalar`, ... Keep those spellings.
+Generated code spells them `&pkgbyte.SliceConfig{LenValidator: ...}` and so on; it
+never names an option package of its own. Hand-written code aliases the wire
+libraries `wvalues`, `wscalar`, ... Keep those spellings.
 
 ### 4.5 Limits and safety
 
@@ -234,7 +232,7 @@ libraries `svalues`, `sscalar`, ... Keep those spellings.
 | `binco.CheckLength` / `CheckLengthElem` | every length-prefixed codec | compares against the remaining bytes without adding, so a hostile length is `ErrTruncated`, not a panic |
 | `binco.AllocHint` | slice/map/blob decoding | caps the initial allocation by the input, so five bytes cannot ask for gigabytes |
 | `binco.MaxZeroSizeElements` | containers of zero-byte elements | `ErrTooLargeLength` above the cap |
-| `binco.Depth` / `MaxDepth` | `values.NewPointerSerializer` | nesting per decoded value |
+| `binco.Depth` / `MaxDepth` | `pkgbyte.NewPointerSerializer` | nesting per decoded value |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
 | canonical varints | `varint` | `ErrNonCanonical` for a non-shortest encoding |
 | typed pointer ids | `binco.PointerMap` / `ReversePointerMap` | keyed by `(address, reflect.Type)`, mismatch is `ErrPointerTypeMismatch` |
@@ -249,10 +247,10 @@ and only what two packages share is exported.
 
 | Helper | Where | Used by |
 |--------|-------|---------|
-| little-endian byte coding (`putLE*`, `readLE*`, `SkipInteger*`, word helpers) | `pkg/scalar/integer.go` | the `scalar` codecs |
-| little-endian stream coding (`writeLE*`, `readLE*`, `SkipInteger*`, word helpers) | `pkg/stream/scalar/memory.go` | the `pkg/stream/scalar` codecs |
-| bounded stream reads (`CopyN`, `ReadFull`, `ReadFixed`, `DiscardFixed`) | `pkg/stream/io.go` | `stream`, `pkg/stream/scalar`, `pkg/stream/values` |
-| fixed-width bulk decision (`binco.FixedWidthOf`) | `numbers.go` | `values`, `pkg/stream/values` |
+| little-endian byte coding (`putLE*`, `readLE*`, `SkipInteger*`, word helpers) | `pkg/byte/scalar_integer.go` | the `pkg/byte` `Scalar` codecs |
+| little-endian wire coding (`writeLE*`, `readLE*`, `SkipInteger*`, word helpers) | `pkg/wire/byte/scalar_memory.go` | the `pkg/wire/byte` `Scalar` codecs |
+| bounded wire reads (`CopyN`, `ReadFull`, `ReadFixed`, `DiscardFixed`) | `pkg/wire/io.go` | `wire`, `pkg/wire/byte` |
+| fixed-width bulk decision (`binco.FixedWidthOf`) | `numbers.go` | `pkg/byte`, `pkg/wire/byte` |
 | import pruning (`processImports`) and path validation (`checkModulePath`, `checkImportPath`) | `gen/imports.go`, `gen/path.go` | `gen` |
 
 `gen/testdata` holds the fixture types the generator tests reflect over. Go's
@@ -261,15 +259,15 @@ explicitly; it is not part of a `./...` run on its own.
 
 ### 4.7 The rpc package
 
-`rpc` is a bidirectional RPC framework layered on the stream tree. It is one
+`rpc` is a bidirectional RPC framework layered on the wire tree. It is one
 package: the logger (`log.go`) and the body helpers (`body.go`) live in it, not
 in subpackages.
 
 * **Encoding is not pluggable.** There is no `Codec`, no `DefaultCodec` and no
-  JSON or gob path. A body is one binco stream value: raw for `[]byte`,
-  `string` and `error`; the matching `pkg/stream/scalar` or `pkg/stream/varint` codec
+  JSON or gob path. A body is one binco wire value: raw for `[]byte`,
+  `string` and `error`; the matching `pkg/wire/byte` `Varint` or `Scalar` codec
   for scalars and `time.Time`; and `MarshalBinco`/`SizeBinco`
-  (`stream.Marshaller`) plus `UnmarshalBinco` (`rpc.Unmarshaler`) for
+  (`wire.Marshaller`) plus `UnmarshalBinco` (`rpc.Unmarshaler`) for
   everything else. A generated serializer is adapted with
   `rpc.NewMarshaler` and `rpc.NewUnmarshaler`.
 * **Framing is frozen.** `message.go` defines the 16-byte header and the
@@ -279,8 +277,8 @@ in subpackages.
   `Message` and the `Client` it came from. A fixed set of clients is
   `ClientPool`, built by `rpc.NewClientPool` or `rpc.NewClientPoolFromDialers`.
   The logger is `rpc.Logger`/`rpc.DefaultLogger`.
-* **Only the stream tree.** `rpc` consumes `stream`, `pkg/stream/scalar`,
-  `pkg/stream/values` and `pkg/stream/varint`; it never imports the buffer codecs.
+* **Only the wire tree.** `rpc` consumes `wire` and `pkg/wire/byte`; it never
+  imports the buffer codecs.
 
 ## 5. Errors and panics
 
@@ -295,13 +293,13 @@ in subpackages.
 | `binco.ErrWrongFormat` | an invalid flag byte or shape |
 | `binco.ErrTooDeep` | nesting beyond `MaxDepth`/`MaxPointerDepth` |
 | `binco.ErrPointerTypeMismatch` | a pointer id defined by another type |
-| `binco.ErrSchemaMismatch` | `NewSchemaSerializer` saw a different fingerprint |
+| `binco.ErrSchemaMismatch` | `NewSchemaSerializer` saw a different hash |
 | `binco.ErrTrailingBytes` | `DecodeExact` found data after the value |
 | `binco.ErrWrongArrayType` | `NewArraySerializer` got mismatched type parameters (panic) |
 | `gen.ErrCodeGenFailed`, `gen.ErrNameCollision` | generator failures; `Generate` wraps the cause with `%w` |
 | `gen.ErrNoSerializer` | a field type has no codec; add it or name one in `gen.GeneratorConfig.SerializerNames` |
 
-`NewSchemaSerializer` raises `binco.ErrSchemaMismatch` when the 64-byte fingerprint
+`NewSchemaSerializer` raises `binco.ErrSchemaMismatch` when the 64-byte hash
 prefix differs.
 
 Rules:
@@ -309,35 +307,35 @@ Rules:
 * Wrap with `%w` (or use `errors.Is`-compatible sentinels); never compare error
   strings.
 * A decoder returns the exact error it got from a nested codec; do not replace it.
-* Stream codecs pass I/O errors through unchanged, except the
+* Wire codecs pass I/O errors through unchanged, except the
   `io.EOF`/`io.ErrUnexpectedEOF` mapping in §3.
 
-## 6. Stream format and compatibility
+## 6. Wire format and compatibility
 
-The format is specified in [pkg/stream/README.md](./pkg/stream/README.md).
+The format is specified in [pkg/wire/README.md](./pkg/wire/README.md).
 Repository-side rules:
 
 * **The bytes are the contract.** `codec_test.go` (`TestGoldenVectors`) and
-  `pkg/stream/golden_test.go` pin the primitive encodings and the cross-tree parity.
+  `pkg/wire/golden_test.go` pin the primitive encodings and the cross-tree parity.
   Changing them is a deliberate format change: update the vectors and the README,
   and describe it in the GitHub release notes.
 * **`int`/`uint` are 64-bit on every host.** A 32-bit build reports `ErrOverflow`
   for values it cannot hold; tests must not assume the host width.
-* **The stream bytes are little-endian on every host.** Every multi-byte value goes
+* **The wire bytes are little-endian on every host.** Every multi-byte value goes
   through `encoding/binary`'s explicit `LittleEndian` (or shifts); no codec
   reinterprets host memory. The only raw-memory path is the fixed-width slice
   copy, gated by `binco.FixedWidthOf` on `binco.HostLittleEndian`, which comes from
   `binary.NativeEndian` - never from a pointer probe. `codec_test.go` pins the
-  golden bytes on any host (`TestStreamBytesAreLittleEndianOnEveryHost`) and checks
+  golden bytes on any host (`TestWireBytesAreLittleEndianOnEveryHost`) and checks
   the fast-path guard (`TestHostEndiannessMatchesStdlib`); `TestBigEndianHost`
   skips on little-endian hosts and asserts the fast path is disabled on ppc64,
   s390x, mips and mips64.
 * **Times decode to UTC.** Nothing may return `time.Local`.
-* **Lengths default to `varint.PositiveInt`.** Changing a length codec changes the
+* **Lengths default to `pkgbyte.Varint.PositiveInt`.** Changing a length codec changes the
   format.
 * **Maps are unordered** unless `NewSortedMapSerializer` is used; do not make a
   test depend on map order.
-* **Pointer ids start at zero per value** and are reset by `values.WrapPointer`.
+* **Pointer ids start at zero per value** and are reset by `pkgbyte.WrapPointer`.
 * **Every generated struct carries a `<Type>Hash`** constant (SHA-256 of
   field names and types in declaration order). Changing field order changes it -
   the early warning the README promises.
@@ -391,7 +389,7 @@ no type to derive it from and must be listed in
    the matching `_test.go` file.
 2. Carry it through the specification and the builder; validate expressions with
    `ValidateExpr`/`ValidateIdent` wherever user text is pasted into source.
-3. Teach the relevant template(s), both the `Stream` and non-`Stream` branches.
+3. Teach the relevant template(s), both the `Wire` and non-`Wire` branches.
 4. Add a generator test that asserts the emitted fragment and the options it
    carries.
 
@@ -399,7 +397,7 @@ no type to derive it from and must be listed in
 
 `Kind` (scan) → the builder (parse and validate) → the specification (fields) →
 `SerializerFns.SerializerOf` (codec choice) → templates (marshal/unmarshal/size/skip) → tests
-for every mode (safe, unsafe, stream) and for the foreign and local cases.
+for every mode (safe, unsafe, wire) and for the foreign and local cases.
 
 A type that contains an empty interface has no generated codec; add a concrete
 tag field and dispatch in application code.
@@ -410,13 +408,13 @@ tag field and dispatch in application code.
 
 1. Buffer flavour: implement `binco.Serializer[T]`, use `binco.CheckLength` for
    anything length-prefixed and `binco.CheckWrite` before writing.
-2. Stream flavour in the matching `pkg/stream/…` package, with the same bytes and the
+2. Wire flavour in the matching `pkg/wire/…` package, with the same bytes and the
    EOF mapping.
 3. `Size` must be exact; if the codec writes a fixed-width raw little-endian value,
    implement `FixedWidth()` so slices take the bulk path.
 4. Tests: round trip, boundaries, truncation (`ErrTruncated`), short output
    (`ErrBufferTooSmall`), `Skip` agreement, and a golden vector. Add the value to
-   `pkg/stream/golden_test.go` when it belongs to a family that crosses trees.
+   `pkg/wire/golden_test.go` when it belongs to a family that crosses trees.
 5. Docs: a package guide entry in the package README under `pkg/`, and a
    sentence here if it introduces a new mechanism.
 
@@ -426,7 +424,7 @@ The generator configuration lives in `gen` as one config per call
 (`GeneratorConfig`, `TypeConfig`, `FieldConfig`, `StructConfig`); the runtime
 configuration of a container codec lives in `values` as the matching `…Config`
 struct. A constructor takes its config by pointer - `nil` selects every default -
-and reads it in one place, and the stream twin does the same. Never silently
+and reads it in one place, and the wire twin does the same. Never silently
 ignore a field: honour it or reject it.
 
 ### New shared helper
@@ -441,28 +439,24 @@ The suite is table-driven and lives next to the code. It covers:
 
 * every codec's round trip, boundaries (`0`, width edges, empty containers, nil),
   truncation and `Skip` agreement;
-* buffer/stream byte parity (`pkg/stream/golden_test.go`);
+* buffer/wire byte parity (`pkg/wire/golden_test.go`);
 * pointer identity, cycles and depth limits (both pointer codecs);
 * validators, allocation caps and zero-size containers;
 * the generator: emitted fragments, ignored fields, field-option alignment, name
-  collisions, schema fingerprints, and a full generate →
+  collisions, schema hashes, and a full generate →
   compile → run cycle in a temporary module;
 * the empty interface: registration order, missing registration, map keys, nil
   identifiers, and both trees;
-* `rpc`: every write mode (sync, async, batch, writev), pools, streams,
-  dedupe, reconnect, and the binco stream body encode/decode paths.
+* `rpc`: every write mode (sync, async, batch, writev), pools, wires,
+  dedupe, reconnect, and the binco wire body encode/decode paths.
 
 ### Fuzz targets (build tag `fuzz`)
 
 | Package | Targets |
 |---------|---------|
-| `values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
-| `scalar` | `FuzzFixedWidth`, `FuzzTime` |
-| `varint` | `FuzzUnmarshal` |
-| `stream` | `FuzzStreamDecode` (one value per stream family: no panic, no over-read, `Skip` agreement) |
-| `pkg/stream/varint` | `FuzzUnmarshal`, `FuzzSkip` |
-| `pkg/stream/values` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice` |
-| `pkg/stream/scalar` | `FuzzFixedWidth`, `FuzzTime` |
+| `pkg/byte` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice`, `FuzzFixedWidth`, `FuzzTime`, `FuzzUnmarshal` |
+| `wire` | `FuzzWireDecode` (one value per wire family: no panic, no over-read, `Skip` agreement) |
+| `pkg/wire/byte` | `FuzzUnmarshal`, `FuzzSkip`, `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice`, `FuzzFixedWidth`, `FuzzTime` |
 | `gen` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the consumed
@@ -471,7 +465,7 @@ round-trips with an exact `Size`. The container targets and the zero-copy
 `values` targets run under a memory limit, so an allocation regression fails
 instead of killing the runner. The fuzzer writes a crasher to
 `<package>/testdata/fuzz/<target>`; commit it as a seed. The sample crasher kept in
-`pkg/varint/testdata/fuzz` predates that layout, so its bytes are also a seed in
+`pkg/byte/testdata/fuzz` predates that layout, so its bytes are also a seed in
 `FuzzUnmarshal` - Go only loads the corpus from `testdata/fuzz`.
 
 ### Cross-compilation
@@ -483,23 +477,23 @@ instead of killing the runner. The fuzzer writes a crasher to
 * A test that only works on one platform belongs behind a build tag and must still
   compile in the matrix.
 
-### Stream safety
+### Wire safety
 
-`pkg/stream/safety_test.go` is the contract for decoding untrusted streams. For one
+`pkg/wire/safety_test.go` is the contract for decoding untrusted wires. For one
 representative value of every codec family it checks that:
 
 * a nine-byte payload declaring a `MaxInt64` length fails immediately and
   allocates less than 8 MiB;
 * a reader that keeps returning `(0, nil)` fails with `io.ErrNoProgress` instead of
-  blocking (`stream.CopyN` bounds the empty reads, and the fixed-width reads go
-  through `stream.ReadFull`);
+  blocking (`wire.CopyN` bounds the empty reads, and the fixed-width reads go
+  through `wire.ReadFull`);
 * an I/O error in the middle of a value reaches the caller unchanged;
 * every truncation of every value fails cleanly and never reads past the input;
 * `Skip` reports the same outcome as `Unmarshal` for every prefix;
 * decoding leaves the next byte intact, through the one-byte adapter and through
   `bufio` alike.
 
-`FuzzStreamDecode` (build tag `fuzz`) fuzzes the same properties. Add a table row
+`FuzzWireDecode` (build tag `fuzz`) fuzzes the same properties. Add a table row
 when you add a codec family.
 
 ### Documentation
@@ -535,7 +529,7 @@ coverage exception.
 
 * `-race` on every run;
 * `GOARCH=386` to exercise the 32-bit range checks (`ErrOverflow`) and the
-  host-independent stream width;
+  host-independent wire width;
 * `golangci-lint` with the `fuzz` tag, so the targets are type-checked too.
 
 ## 10. Examples
@@ -554,13 +548,13 @@ sync: a program that is not in a README does not exist, so it cannot drift.
 * **No hidden state.** A codec is a value; the only stateful types are
   `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per
   run).
-* **Aliases** in imports: `w…` for the stream packages in hand-written code
-  (`svalues`, `sscalar`, `svarint`). The generator needs no alias: every option it
+* **Aliases** in imports: `w…` for the wire packages in hand-written code
+  (`wvalues`, `wscalar`, `wvarint`). The generator needs no alias: every option it
   takes is a name in `gen`.
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. The package doc sits directly
   above the `package` clause in one file per package: the file named after the
-  package (`binco.go`, `scalar.go`, `stream.go`, `gen.go`, `rpc.go`), or the one
+  package (`binco.go`, `pkgbyte.Scalar.go`, `wire.go`, `gen.go`, `rpc.go`), or the one
   that defines its central value in the `values` packages and the command. A
   blank line between the comment and the clause detaches it.
 * **Keep the README honest.** If a sentence becomes wrong, fix it in the same
@@ -595,7 +589,7 @@ sync: a program that is not in a README does not exist, so it cannot drift.
 6. `golangci-lint run --build-tags=fuzz` reports no issues.
 7. `make doc-check` passes, and the README and this file describe the new
    behaviour.
-8. User-visible behaviour and stream-format changes are documented in the README
+8. User-visible behaviour and wire-format changes are documented in the README
    and, for a release, in the GitHub release notes.
 
 ### Release checklist

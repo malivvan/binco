@@ -181,12 +181,19 @@ func (r *renderer) genOptLines() []string {
 	if r.pkg.Gen.Package != "" {
 		out = append(out, "Package: "+quote(r.pkg.Gen.Package))
 	}
-	switch {
-	case r.pkg.Gen.Stream:
-		out = append(out, "Stream: true")
-	case r.pkg.Gen.Mode == gen.ModeUnsafe:
+	if r.pkg.Gen.Byte {
+		out = append(out, "Byte: true")
+	}
+	if r.pkg.Gen.Wire {
+		out = append(out, "Wire: true")
+	}
+	if r.pkg.Gen.Hash {
+		out = append(out, "Hash: true")
+	}
+	switch r.pkg.Gen.Mode {
+	case gen.ModeUnsafe:
 		out = append(out, "Mode: gen.ModeUnsafe")
-	case r.pkg.Gen.Mode == gen.ModeHybrid:
+	case gen.ModeHybrid:
 		out = append(out, "Mode: gen.ModeHybrid")
 	}
 	if len(r.pkg.Gen.Imports) > 0 {

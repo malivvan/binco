@@ -2,18 +2,11 @@
 import (
 	"fmt"
 	"reflect"
-	{{- if .Stream }}
-		"github.com/malivvan/binco"
-		"github.com/malivvan/binco/pkg/stream"
-		"github.com/malivvan/binco/pkg/stream/scalar"
-		"github.com/malivvan/binco/pkg/stream/values"
-		"github.com/malivvan/binco/pkg/stream/varint"
-	{{- else }}
-		"github.com/malivvan/binco"
-		"github.com/malivvan/binco/pkg/scalar"
-		"github.com/malivvan/binco/pkg/values"
-		"github.com/malivvan/binco/pkg/varint"
-	{{- end }}
+
+	"github.com/malivvan/binco"
+	pkgbyte "github.com/malivvan/binco/pkg/byte"
+	"github.com/malivvan/binco/pkg/wire"
+	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
 	{{- if .Imports }}
 		{{- range $i, $imp := .Imports }}
 			{{ if $imp.Alias }}{{ $imp.Alias }} {{ end }}{{ printf "%q" $imp.Path }}

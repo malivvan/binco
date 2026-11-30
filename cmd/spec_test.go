@@ -135,17 +135,17 @@ func TestApplyGenParams(t *testing.T) {
 func TestApplyTypeParams(t *testing.T) {
 	t.Parallel()
 	ps, err := validateParams(scopeType, mustParse(t,
-		"stream;serializer=PersonCodec;underlyingtime;num=fixed"))
+		"wire;serializer=PersonCodec;underlyingtime;num=fixed"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ty := &Type{Name: "Person", Kind: KindDefined}
-	stream, unsafe, notUnsafe, err := applyTypeParams(ty, ps)
+	formats, unsafe, notUnsafe, err := applyTypeParams(ty, ps)
 	if err != nil {
 		t.Fatalf("applyTypeParams: %v", err)
 	}
-	if !stream || unsafe || notUnsafe {
-		t.Errorf("mode flags = %v/%v/%v", stream, unsafe, notUnsafe)
+	if formats.byte || !formats.wire || formats.hash || unsafe || notUnsafe {
+		t.Errorf("format/mode flags = %+v/%v/%v", formats, unsafe, notUnsafe)
 	}
 	if ty.Serializer != "PersonCodec" || !ty.UnderlyingTime {
 		t.Errorf("type = %#v", ty)

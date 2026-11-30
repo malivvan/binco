@@ -11,9 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/malivvan/binco/pkg/stream"
-	svalues "github.com/malivvan/binco/pkg/stream/values"
-	svarint "github.com/malivvan/binco/pkg/stream/varint"
+	"github.com/malivvan/binco/pkg/wire"
+	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
 )
 
 // Routes of the echo server, see startEchoServer.
@@ -25,7 +24,7 @@ const (
 	routeErrorValue = "/error/value"
 	routeSleep      = "/sleep"
 	routeNotify     = "/notify"
-	routeStream     = "/stream"
+	routeWire       = "/wire"
 )
 
 // A config sets up the Handlers of both sides of a connection.
@@ -116,15 +115,15 @@ func startEchoServer(t *testing.T, setup func(h Handler)) *echoServer {
 			es.notified <- s
 		})
 		// Async so that the blocking Recv never runs on the read goroutine.
-		h.HandleStream(routeStream, func(stream *Stream) {
+		h.HandleWire(routeWire, func(wire *Wire) {
 			// Echo every message, then close when the peer does.
 			for {
 				var s string
-				if err := stream.Recv(&s); err != nil {
-					stream.CloseSend()
+				if err := wire.Recv(&s); err != nil {
+					wire.CloseSend()
 					return
 				}
-				_ = stream.Send(s)
+				_ = wire.Send(s)
 			}
 		}, true)
 	})
@@ -259,25 +258,25 @@ func TestRPC(t *testing.T) {
 			}
 		})
 
-		t.Run("Stream", func(t *testing.T) {
-			stream := c.NewStream(routeStream)
+		t.Run("Wire", func(t *testing.T) {
+			wire := c.NewWire(routeWire)
 			for _, s := range []string{"s1", "s2", "s3"} {
-				if err := stream.Send(s); err != nil {
+				if err := wire.Send(s); err != nil {
 					t.Fatalf("Send = %v", err)
 				}
 				var got string
-				if err := stream.Recv(&got); err != nil || got != s {
+				if err := wire.Recv(&got); err != nil || got != s {
 					t.Fatalf("Recv = %v, %q, want %q", err, got, s)
 				}
 			}
-			if err := stream.SendAndClose("last"); err != nil {
+			if err := wire.SendAndClose("last"); err != nil {
 				t.Fatalf("SendAndClose = %v", err)
 			}
 			var got string
-			if err := stream.Recv(&got); err != nil || got != "last" {
+			if err := wire.Recv(&got); err != nil || got != "last" {
 				t.Fatalf("Recv = %v, %q", err, got)
 			}
-			if err := stream.Recv(&got); err == nil {
+			if err := wire.Recv(&got); err == nil {
 				t.Fatal("Recv after the peer closed should fail")
 			}
 		})
@@ -611,31 +610,31 @@ func pipeDialer(t *testing.T) (DialerFunc, chan *peer) {
 	}, peers
 }
 
-// payload is a struct encoded with binco stream codecs.
+// payload is a struct encoded with binco wire codecs.
 type payload struct {
 	A int
 	B string
 }
 
-func (p payload) MarshalBinco(w stream.Writer) (n int, err error) {
-	n1, err := svarint.Int.Marshal(p.A, w)
+func (p payload) MarshalBinco(w wire.Writer) (n int, err error) {
+	n1, err := wpkgbyte.Varint.Int.Marshal(p.A, w)
 	if err != nil {
 		return n1, err
 	}
-	n2, err := svalues.String.Marshal(p.B, w)
+	n2, err := wpkgbyte.Values.String.Marshal(p.B, w)
 	return n1 + n2, err
 }
 
 func (p payload) SizeBinco() int {
-	return svarint.Int.Size(p.A) + svalues.String.Size(p.B)
+	return wpkgbyte.Varint.Int.Size(p.A) + wpkgbyte.Values.String.Size(p.B)
 }
 
-func (p *payload) UnmarshalBinco(r stream.Reader) (n int, err error) {
-	a, n1, err := svarint.Int.Unmarshal(r)
+func (p *payload) UnmarshalBinco(r wire.Reader) (n int, err error) {
+	a, n1, err := wpkgbyte.Varint.Int.Unmarshal(r)
 	if err != nil {
 		return n1, err
 	}
-	b, n2, err := svalues.String.Unmarshal(r)
+	b, n2, err := wpkgbyte.Values.String.Unmarshal(r)
 	p.A, p.B = a, b
 	return n1 + n2, err
 }
