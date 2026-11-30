@@ -341,8 +341,8 @@ Repository-side rules:
   the early warning the README promises.
 ## 7. The code generator
 
-The full user guide - configuration, modes, interfaces, versioned types,
-multi-package generation and troubleshooting - is in
+The full user guide - configuration, modes, generics, multi-package generation and
+troubleshooting - is in
 [gen/README.md](./gen/README.md). This section covers the repository side: the
 pipeline, the files and where a change belongs.
 
@@ -379,7 +379,7 @@ while building types (`TypeNameConverter.Imports`). `processImports` then remove
 unused entries, deduplicates by path (keeping an explicit alias) and formats the
 file.
 
-So a package that appears **only inside a validator or migration expression** has
+So a package that appears **only inside a validator expression** has
 no type to derive it from and must be listed in
 `gen.GeneratorConfig.Imports`. The generator does not guess import paths.
 

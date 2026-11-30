@@ -271,8 +271,7 @@ g, err := gen.NewGenerator(&cfg)
 `Generate` wraps `ErrCodeGenFailed` around the real cause, so
 `errors.Is(err, gen.ErrCodeGenFailed)` matches and the message names the
 template, the invalid expression or the name collision that failed. The returned
-bytes are still useful to see what went wrong. Bad validator and migration
-expressions, an unexported field of a foreign struct and two types that would be
+bytes are still useful to see what went wrong. Bad validator expressions, an unexported field of a foreign struct and two types that would be
 generated under the same name are all reported when the type is added, not as a
 compile error inside the output.
 
@@ -593,12 +592,6 @@ The generator does not emit codecs for interface declarations. An interface
 field has no single runtime encoding; add a concrete tag field and dispatch in
 application code instead.
 
-## Versioned types
-
-The generator does not emit versioned dispatchers. Model a version as a field
-and generate one serializer per version, or keep separate message types and
-select the codec from the version field.
-
 ## Multi-package and cross-package generation
 
 By default the generator assumes that `bar.Bar`'s serializer lives in package
@@ -615,7 +608,7 @@ To generate a serializer **for** a type from another package, point
 block is built from the packages of every type the generator resolved, so a
 `time.Time` field or a type from another package imports itself. Add
 `Imports` for a package that appears only inside a
-validator or migration expression, since no type refers to it. Unused imports are
+validator expression, since no type refers to it. Unused imports are
 pruned and the result is gofmt-formatted.
 
 ## Wire mode
@@ -657,6 +650,6 @@ package.
 | generated code refers to a package that does not exist | the target package path is wrong, or the field type needs an `Imports` entry with an alias |
 | `cannot get a serializer for ...` error | a field type has no codec; add a defined type, a `SerializerNames` entry, or change the schema |
 | `generated name collision` | two types with the same bare name; give one an entry in `gen.GeneratorConfig.SerializerNames` |
-| `... is not a Go expression` | a validator or migration option contains a typo |
+| `... is not a Go expression` | a validator option contains a typo |
 | `... has the unexported field ...` | a struct from another package must export every field to be generated |
 

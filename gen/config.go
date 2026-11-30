@@ -33,8 +33,8 @@ type GeneratorConfig struct {
 	// Package names the generated package. NewGenerator derives it from the
 	// last element of PkgPath when it is empty.
 	Package Package
-	// Imports lists extra packages the generated file imports for validator and
-	// migration expressions. A type the generator resolves adds its own import.
+	// Imports lists extra packages the generated file imports for validator
+	// expressions. A type the generator resolves adds its own import.
 	Imports []Import
 	// SerializerNames overrides the serializer name generated for a type.
 	SerializerNames map[reflect.Type]string

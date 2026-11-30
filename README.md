@@ -238,8 +238,7 @@ if err := os.WriteFile("pkg/binco.gen.go", src, 0o644); err != nil {
 }
 ```
 
-`gen` supports structs, defined types, containers, pointers, generics,
-interfaces and versioned types. The complete setup, including the multi-file
+`gen` supports structs, defined types, containers, pointers and generics. The complete setup, including the multi-file
 layout and the generated code, is in
 [gen/README.md](gen/README.md#getting-started).
 
@@ -267,8 +266,8 @@ the CI-friendly way to detect a stale file.
 codecs; setting both emits both, and `GeneratorConfig.Hash` adds the schema
 constant. `ModeUnsafe` and `ModeHybrid` apply to the byte codecs. Per-type and
 per-field options select numeric encodings, length codecs, time units,
-validators and serializer names. The full option reference, interfaces,
-versioned types, multi-package generation and troubleshooting live in
+validators and serializer names. The full option reference, generics, multi-package generation and
+troubleshooting live in
 [gen/README.md](gen/README.md).
 
 ## 4. Packages

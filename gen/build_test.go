@@ -539,7 +539,7 @@ func TestErrorConstructors(t *testing.T) {
 
 type field struct{ A, B int }
 
-// TestValidateExpr covers S11: validator and migration expressions are copied
+// TestValidateExpr covers S11: validator expressions are copied
 // into generated source, so a malformed one must be rejected where it was
 // supplied instead of surfacing as a generic code-generation failure.
 func TestValidateExpr(t *testing.T) {

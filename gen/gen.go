@@ -19,7 +19,7 @@
 //
 // The generated import block is derived from the packages of the types the
 // generator resolved, then pruned of unused entries and gofmt-formatted. A
-// package that only appears inside a validator or migration expression has no
+// package that only appears inside a validator expression has no
 // type to derive it from, so that one still has to be listed in
 // gen.GeneratorConfig.Imports.
 //

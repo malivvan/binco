@@ -666,7 +666,7 @@ func NewWrongFieldsCountError(want int) error {
 
 // ValidateExpr checks that expr is a single Go expression.
 //
-// Validators and migrations are copied into generated source verbatim, so a
+// Validators are copied into generated source verbatim, so a
 // typo would otherwise surface only at the final format step as a generic
 // "code generation failed". Checking here names the offending option instead.
 func ValidateExpr(option, expr string) error {
