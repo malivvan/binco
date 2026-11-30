@@ -225,7 +225,7 @@ func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
 // are positional.
 func scanFields(fset *token.FileSet, st *ast.StructType, ty *Type) error {
 	for _, field := range st.Fields.List {
-		ps, ok, err := fieldDirective(fset, field)
+		ps, ok, err := fieldDirective(field)
 		if err != nil {
 			return fmt.Errorf("field %s: %w", fieldName(field), err)
 		}
@@ -284,15 +284,10 @@ func hasBincoLine(group *ast.CommentGroup) bool {
 	return false
 }
 
-// fieldDirective returns the directive of a struct field.
-//
-// A field directive is a trailing comment on the field's line; a directive in
-// the comment group above the field is still accepted for compatibility.
-func fieldDirective(fset *token.FileSet, field *ast.Field) (params, bool, error) {
-	if ps, ok, err := directiveFromComments(field.Comment); err != nil || ok {
-		return ps, ok, err
-	}
-	return directiveFromGroup(fset, field.Doc, field.Pos())
+// fieldDirective returns the directive of a struct field. A field directive is
+// a trailing comment on the field's own line.
+func fieldDirective(field *ast.Field) (params, bool, error) {
+	return directiveFromComments(field.Comment)
 }
 
 // directiveFromGroup extracts the binco parameters of a comment group and

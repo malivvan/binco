@@ -198,27 +198,6 @@ type S struct {
 	}
 }
 
-func TestScanPackageFieldDirectiveAboveStillWorks(t *testing.T) {
-	t.Parallel()
-	dir := writePackage(t, map[string]string{
-		"types.go": `package p
-
-//binco:num=varint
-type S struct {
-	//binco:ignore
-	A int
-}
-`,
-	})
-	pkg, err := scanPackage(dir)
-	if err != nil {
-		t.Fatalf("scanPackage: %v", err)
-	}
-	if len(pkg.Types[0].Fields) != 1 || !pkg.Types[0].Fields[0].Ignore {
-		t.Fatalf("fields = %#v; want the doc-comment ignore", pkg.Types[0].Fields)
-	}
-}
-
 func TestScanPackageErrors(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

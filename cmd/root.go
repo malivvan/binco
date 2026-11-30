@@ -80,9 +80,7 @@ type directives sit on the line immediately above their declaration: a blank
 line in between detaches the directive. Ordinary doc lines in the same group
 are ignored.
 
-A field directive is a trailing comment on the field's own line; a directive
-above the field is still accepted. The scanner reads the trailing comment
-first.
+A field directive is a trailing comment on the field's own line.
 
   // Package people declares the people types.
   //
