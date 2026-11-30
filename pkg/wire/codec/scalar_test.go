@@ -3,17 +3,171 @@ package codec_test
 import (
 	"bytes"
 	"errors"
+	"github.com/malivvan/binco"
+	pkgbyte "github.com/malivvan/binco/pkg/byte"
+	"github.com/malivvan/binco/pkg/wire"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 	"io"
 	"math"
 	"reflect"
 	"testing"
 	"time"
-
-	"github.com/malivvan/binco"
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
-	"github.com/malivvan/binco/pkg/wire"
-	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
+
+func TestComplexWire(t *testing.T) {
+	v := complex64(complex(1, 2))
+	var buf bytes.Buffer
+	if _, err := wire.Encode(wpkgcodec.Scalar.Complex64, &buf, v); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := wire.Decode(wpkgcodec.Scalar.Complex64, bytes.NewReader(buf.Bytes()))
+	if err != nil || got != v {
+		t.Fatalf("round trip = (%v, %v)", got, err)
+	}
+}
+
+func TestComplex128Wire(t *testing.T) {
+	v := complex128(complex(3, -4))
+	var buf bytes.Buffer
+	if _, err := wire.Encode(wpkgcodec.Scalar.Complex128, &buf, v); err != nil {
+		t.Fatal(err)
+	}
+	got, n, err := wire.Decode(wpkgcodec.Scalar.Complex128, bytes.NewReader(buf.Bytes()))
+	if err != nil || got != v || n != 16 {
+		t.Fatalf("complex128 = (%v, %d, %v)", got, n, err)
+	}
+	if n, err := wpkgcodec.Scalar.Complex128.Skip(wire.NewReader(bytes.NewReader(buf.Bytes()))); err != nil || n != 16 {
+		t.Fatalf("complex128 Skip = (%d, %v)", n, err)
+	}
+	if _, err := wpkgcodec.Scalar.Complex128.Skip(wire.NewReader(bytes.NewReader(buf.Bytes()[:15]))); err == nil {
+		t.Fatal("truncated complex128 Skip accepted")
+	}
+}
+
+func TestComplex64SkipWire(t *testing.T) {
+	var buf bytes.Buffer
+	if _, err := wire.Encode(wpkgcodec.Scalar.Complex64, &buf, complex64(complex(1, 2))); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := wpkgcodec.Scalar.Complex64.Skip(wire.NewReader(bytes.NewReader(buf.Bytes()))); err != nil || n != 8 {
+		t.Fatalf("complex64 Skip = (%d, %v)", n, err)
+	}
+	if _, err := wpkgcodec.Scalar.Complex64.Skip(wire.NewReader(bytes.NewReader(buf.Bytes()[:7]))); err == nil {
+		t.Fatal("truncated complex64 Skip accepted")
+	}
+}
+
+func TestComplexUnmarshalTruncated(t *testing.T) {
+	if _, _, err := wpkgcodec.Scalar.Complex64.Unmarshal(wire.NewReader(bytes.NewReader(nil))); err == nil {
+		t.Fatal("empty complex64 wire accepted")
+	}
+	if _, _, err := wpkgcodec.Scalar.Complex64.Unmarshal(wire.NewReader(bytes.NewReader(make([]byte, 7)))); err == nil {
+		t.Fatal("truncated complex64 wire accepted")
+	}
+	if _, _, err := wpkgcodec.Scalar.Complex128.Unmarshal(wire.NewReader(bytes.NewReader(nil))); err == nil {
+		t.Fatal("empty complex128 wire accepted")
+	}
+	if _, _, err := wpkgcodec.Scalar.Complex128.Unmarshal(wire.NewReader(bytes.NewReader(make([]byte, 15)))); err == nil {
+		t.Fatal("truncated complex128 wire accepted")
+	}
+}
+
+// TestFixedWidth checks the width every wire scalar and timestamp codec
+// reports for the bulk slice path.
+func TestFixedWidth(t *testing.T) {
+	codecs := []struct {
+		name string
+		s    binco.FixedWidth
+		want int
+	}{
+		{"Byte", wpkgcodec.Scalar.Byte, 1},
+		{"Uint8", wpkgcodec.Scalar.Uint8, 1},
+		{"Uint16", wpkgcodec.Scalar.Uint16, 2},
+		{"Uint32", wpkgcodec.Scalar.Uint32, 4},
+		{"Uint64", wpkgcodec.Scalar.Uint64, 8},
+		{"Uint", wpkgcodec.Scalar.Uint, 8},
+		{"Int8", wpkgcodec.Scalar.Int8, 1},
+		{"Int16", wpkgcodec.Scalar.Int16, 2},
+		{"Int32", wpkgcodec.Scalar.Int32, 4},
+		{"Int64", wpkgcodec.Scalar.Int64, 8},
+		{"Int", wpkgcodec.Scalar.Int, 8},
+		{"Float32", wpkgcodec.Scalar.Float32, 4},
+		{"Float64", wpkgcodec.Scalar.Float64, 8},
+		{"TimeUnix", wpkgcodec.Scalar.TimeUnix, 8},
+		{"TimeUnixMilli", wpkgcodec.Scalar.TimeUnixMilli, 8},
+		{"TimeUnixMicro", wpkgcodec.Scalar.TimeUnixMicro, 8},
+		{"TimeUnixNano", wpkgcodec.Scalar.TimeUnixNano, 8},
+		{"TimeUnixUTC", wpkgcodec.Scalar.TimeUnixUTC, 8},
+		{"TimeUnixMilliUTC", wpkgcodec.Scalar.TimeUnixMilliUTC, 8},
+		{"TimeUnixMicroUTC", wpkgcodec.Scalar.TimeUnixMicroUTC, 8},
+		{"TimeUnixNanoUTC", wpkgcodec.Scalar.TimeUnixNanoUTC, 8},
+	}
+	for _, tc := range codecs {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.s.FixedWidth(); got != tc.want {
+				t.Fatalf("FixedWidth() = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestTimeUnmarshalRejectsAnEmptyWire checks the error every timestamp codec
+// returns before converting anything.
+func TestTimeUnmarshalRejectsAnEmptyWire(t *testing.T) {
+	codecs := []struct {
+		name string
+		s    wire.Serializer[time.Time]
+	}{
+		{"TimeUnix", wpkgcodec.Scalar.TimeUnix},
+		{"TimeUnixMilli", wpkgcodec.Scalar.TimeUnixMilli},
+		{"TimeUnixMicro", wpkgcodec.Scalar.TimeUnixMicro},
+		{"TimeUnixNano", wpkgcodec.Scalar.TimeUnixNano},
+		{"TimeUnixUTC", wpkgcodec.Scalar.TimeUnixUTC},
+		{"TimeUnixMilliUTC", wpkgcodec.Scalar.TimeUnixMilliUTC},
+		{"TimeUnixMicroUTC", wpkgcodec.Scalar.TimeUnixMicroUTC},
+		{"TimeUnixNanoUTC", wpkgcodec.Scalar.TimeUnixNanoUTC},
+	}
+	for _, tc := range codecs {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, _, err := tc.s.Unmarshal(bytes.NewReader(nil)); !errors.Is(err, io.EOF) {
+				t.Fatalf("Unmarshal of an empty wire = %v, want io.EOF", err)
+			}
+		})
+	}
+}
+
+func TestSkipInteger(t *testing.T) {
+	cases := []struct {
+		name string
+		fn   func(wire.Reader) (int, error)
+		size int
+	}{
+		{"8", wpkgcodec.SkipInteger8, 1},
+		{"16", wpkgcodec.SkipInteger16, 2},
+		{"32", wpkgcodec.SkipInteger32, 4},
+		{"64", wpkgcodec.SkipInteger64, 8},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := bytes.NewReader(append(make([]byte, tc.size), 0xaa))
+			n, err := tc.fn(r)
+			if err != nil || n != tc.size {
+				t.Fatalf("skip = (%d, %v), want (%d, nil)", n, err, tc.size)
+			}
+			b, _ := r.ReadByte()
+			if b != 0xaa {
+				t.Fatalf("next byte = %#x, want 0xaa", b)
+			}
+		})
+	}
+}
+
+func TestSkipIntegerTruncated(t *testing.T) {
+	r := bytes.NewReader([]byte{1})
+	if _, err := wpkgcodec.SkipInteger16(r); !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, binco.ErrTruncated) {
+		t.Fatalf("skip = %v, want a truncation error", err)
+	}
+}
 
 func encodeScalar[T any](t *testing.T, s wire.Serializer[T], v T) []byte {
 	t.Helper()
@@ -343,4 +497,93 @@ func TestScalarWriterErrors(t *testing.T) {
 			t.Fatalf("%v: got %v, want %v", tc.name, err, want)
 		}
 	}
+}
+
+func TestWriterFailsAtEveryByte(t *testing.T) {
+	boom := errors.New("write failed")
+	ts := time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
+
+	tests := []struct {
+		name  string
+		bytes int
+		fn    func(w wire.Writer) (int, error)
+	}{
+		{"uint64", 8, func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.Uint64.Marshal(1<<40, w) }},
+		{"int64", 8, func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.Int64.Marshal(-1, w) }},
+		{"float64", 8, func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.Float64.Marshal(1.5, w) }},
+		{"time", 8, func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.TimeUnix.Marshal(ts, w) }},
+		{"uint32", 4, func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.Uint32.Marshal(1<<20, w) }},
+		{"int32", 4, func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.Int32.Marshal(-1, w) }},
+		{"float32", 4, func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.Float32.Marshal(1.5, w) }},
+		{"uint16", 2, func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.Uint16.Marshal(300, w) }},
+		{"int16", 2, func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.Int16.Marshal(-1, w) }},
+		{"uint8", 1, func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.Uint8.Marshal(1, w) }},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			for remaining := 0; remaining < tc.bytes; remaining++ {
+				w := &scalarFlakyWriter{remaining: remaining, err: boom}
+				if _, err := tc.fn(w); !errors.Is(err, boom) {
+					t.Fatalf("%d of %d bytes written: got %v, want %v",
+						remaining, tc.bytes, err, boom)
+				}
+			}
+		})
+	}
+}
+
+func TestReaderFailsMidValue(t *testing.T) {
+	one := func() wire.Reader {
+		return wire.NewReader(&oneByteReader{})
+	}
+	tests := []struct {
+		name string
+		fn   func(r wire.Reader) (int, error)
+	}{
+		{"uint16", func(r wire.Reader) (int, error) {
+			_, n, err := wpkgcodec.Scalar.Uint16.Unmarshal(r)
+			return n, err
+		}},
+		{"float32", func(r wire.Reader) (int, error) {
+			_, n, err := wpkgcodec.Scalar.Float32.Unmarshal(r)
+			return n, err
+		}},
+		{"float64", func(r wire.Reader) (int, error) {
+			_, n, err := wpkgcodec.Scalar.Float64.Unmarshal(r)
+			return n, err
+		}},
+		{"time", func(r wire.Reader) (int, error) {
+			_, n, err := wpkgcodec.Scalar.TimeUnix.Unmarshal(r)
+			return n, err
+		}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := tc.fn(one()); err == nil {
+				t.Fatal("Unmarshal of a short wire returned no error")
+			}
+		})
+	}
+}
+
+// oneByteReader returns a single zero byte and then EOF.
+type oneByteReader struct{ read bool }
+
+func (r *oneByteReader) Read(p []byte) (int, error) {
+	if r.read {
+		return 0, errors.New("eof")
+	}
+	r.read = true
+	p[0] = 0
+	return 1, nil
+}
+
+func (r *oneByteReader) ReadByte() (byte, error) {
+	if r.read {
+		return 0, errors.New("eof")
+	}
+	r.read = true
+	return 0, nil
 }

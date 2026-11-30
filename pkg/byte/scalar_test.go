@@ -1,14 +1,132 @@
 package byte_test
 
 import (
+	"errors"
+	"github.com/malivvan/binco"
+	pkgbyte "github.com/malivvan/binco/pkg/byte"
 	"math"
 	"reflect"
 	"testing"
 	"time"
-
-	"github.com/malivvan/binco"
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
 )
+
+func TestComplex(t *testing.T) {
+	c64 := complex64(complex(1, 2))
+	bs := binco.Encode(pkgbyte.Scalar.Complex64, c64)
+	if got, want := len(bs), 8; got != want {
+		t.Fatalf("complex64 bytes = %d, want %d", got, want)
+	}
+	back, err := binco.Decode(pkgbyte.Scalar.Complex64, bs)
+	if err != nil || back != c64 {
+		t.Fatalf("complex64 round trip = (%v, %v)", back, err)
+	}
+	if n, err := pkgbyte.Scalar.Complex64.Skip(bs); err != nil || n != 8 {
+		t.Fatalf("skip = (%d, %v)", n, err)
+	}
+
+	c128 := complex128(complex(3.5, -4.25))
+	bs = binco.Encode(pkgbyte.Scalar.Complex128, c128)
+	if got, want := len(bs), 16; got != want {
+		t.Fatalf("complex128 bytes = %d, want %d", got, want)
+	}
+	back128, err := binco.Decode(pkgbyte.Scalar.Complex128, bs)
+	if err != nil || back128 != c128 {
+		t.Fatalf("complex128 round trip = (%v, %v)", back128, err)
+	}
+}
+
+func TestComplexTruncated(t *testing.T) {
+	if _, _, err := pkgbyte.Scalar.Complex64.Unmarshal(make([]byte, 7)); err == nil {
+		t.Fatal("truncated complex64 accepted")
+	}
+	if _, _, err := pkgbyte.Scalar.Complex128.Unmarshal(make([]byte, 15)); err == nil {
+		t.Fatal("truncated complex128 accepted")
+	}
+}
+
+func TestComplexFixedWidthAndSkip(t *testing.T) {
+	if pkgbyte.Scalar.Complex64.FixedWidth() != 8 || pkgbyte.Scalar.Complex128.FixedWidth() != 16 {
+		t.Fatalf("complex widths = %d/%d", pkgbyte.Scalar.Complex64.FixedWidth(), pkgbyte.Scalar.Complex128.FixedWidth())
+	}
+	bs := binco.Encode(pkgbyte.Scalar.Complex64, complex64(complex(1, 2)))
+	if n, err := pkgbyte.Scalar.Complex64.Skip(bs); err != nil || n != 8 {
+		t.Fatalf("complex64 Skip = (%d, %v)", n, err)
+	}
+	if _, err := pkgbyte.Scalar.Complex64.Skip(bs[:7]); err == nil {
+		t.Fatal("truncated complex64 Skip accepted")
+	}
+	bs = binco.Encode(pkgbyte.Scalar.Complex128, complex128(complex(3, 4)))
+	if n, err := pkgbyte.Scalar.Complex128.Skip(bs); err != nil || n != 16 {
+		t.Fatalf("complex128 Skip = (%d, %v)", n, err)
+	}
+	if _, err := pkgbyte.Scalar.Complex128.Skip(bs[:15]); err == nil {
+		t.Fatal("truncated complex128 Skip accepted")
+	}
+}
+
+// TestFixedWidth checks the value that lets a slice of fixed-width elements be
+// copied in one go. Every scalar and timestamp codec reports its stream width.
+func TestFixedWidth(t *testing.T) {
+	codecs := []struct {
+		name string
+		s    binco.FixedWidth
+		want int
+	}{
+		{"Byte", pkgbyte.Scalar.Byte, 1},
+		{"Uint8", pkgbyte.Scalar.Uint8, 1},
+		{"Uint16", pkgbyte.Scalar.Uint16, 2},
+		{"Uint32", pkgbyte.Scalar.Uint32, 4},
+		{"Uint64", pkgbyte.Scalar.Uint64, 8},
+		{"Uint", pkgbyte.Scalar.Uint, 8},
+		{"Int8", pkgbyte.Scalar.Int8, 1},
+		{"Int16", pkgbyte.Scalar.Int16, 2},
+		{"Int32", pkgbyte.Scalar.Int32, 4},
+		{"Int64", pkgbyte.Scalar.Int64, 8},
+		{"Int", pkgbyte.Scalar.Int, 8},
+		{"Float32", pkgbyte.Scalar.Float32, 4},
+		{"Float64", pkgbyte.Scalar.Float64, 8},
+		{"TimeUnix", pkgbyte.Scalar.TimeUnix, 8},
+		{"TimeUnixMilli", pkgbyte.Scalar.TimeUnixMilli, 8},
+		{"TimeUnixMicro", pkgbyte.Scalar.TimeUnixMicro, 8},
+		{"TimeUnixNano", pkgbyte.Scalar.TimeUnixNano, 8},
+		{"TimeUnixUTC", pkgbyte.Scalar.TimeUnixUTC, 8},
+		{"TimeUnixMilliUTC", pkgbyte.Scalar.TimeUnixMilliUTC, 8},
+		{"TimeUnixMicroUTC", pkgbyte.Scalar.TimeUnixMicroUTC, 8},
+		{"TimeUnixNanoUTC", pkgbyte.Scalar.TimeUnixNanoUTC, 8},
+	}
+	for _, tc := range codecs {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.s.FixedWidth(); got != tc.want {
+				t.Fatalf("FixedWidth() = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestTimeUnmarshalRejectsTruncatedInput checks the error every time codec
+// returns before converting the timestamp.
+func TestTimeUnmarshalRejectsTruncatedInput(t *testing.T) {
+	codecs := []struct {
+		name string
+		s    binco.Serializer[time.Time]
+	}{
+		{"TimeUnix", pkgbyte.Scalar.TimeUnix},
+		{"TimeUnixMilli", pkgbyte.Scalar.TimeUnixMilli},
+		{"TimeUnixMicro", pkgbyte.Scalar.TimeUnixMicro},
+		{"TimeUnixNano", pkgbyte.Scalar.TimeUnixNano},
+		{"TimeUnixUTC", pkgbyte.Scalar.TimeUnixUTC},
+		{"TimeUnixMilliUTC", pkgbyte.Scalar.TimeUnixMilliUTC},
+		{"TimeUnixMicroUTC", pkgbyte.Scalar.TimeUnixMicroUTC},
+		{"TimeUnixNanoUTC", pkgbyte.Scalar.TimeUnixNanoUTC},
+	}
+	for _, tc := range codecs {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, _, err := tc.s.Unmarshal(nil); !errors.Is(err, binco.ErrTruncated) {
+				t.Fatalf("Unmarshal(nil) = %v, want ErrTruncated", err)
+			}
+		})
+	}
+}
 
 func checkScalarRoundTrip[T any](t *testing.T, name string, s binco.Serializer[T], values []T) {
 	t.Helper()
@@ -167,4 +285,80 @@ func TestScalarMarshalPanicsOnSmallBuffer(t *testing.T) {
 		}
 	}()
 	pkgbyte.Scalar.Uint64.Marshal(1, make([]byte, 7))
+}
+
+func TestTruncatedInputs(t *testing.T) {
+	tests := []struct {
+		name string
+		fn   func() error
+	}{
+		{"float64.Unmarshal", func() error {
+			for i := 0; i < binco.Num64Size; i++ {
+				if _, _, err := pkgbyte.Scalar.Float64.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
+					return err
+				}
+			}
+			return nil
+		}},
+		{"float32.Unmarshal", func() error {
+			for i := 0; i < binco.Num32Size; i++ {
+				if _, _, err := pkgbyte.Scalar.Float32.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
+					return err
+				}
+			}
+			return nil
+		}},
+		{"time.Unmarshal", func() error {
+			for i := 0; i < binco.Num64Size; i++ {
+				if _, _, err := pkgbyte.Scalar.TimeUnix.Unmarshal(make([]byte, i)); err != binco.ErrTruncated {
+					return err
+				}
+			}
+			return nil
+		}},
+		{"SkipInteger64", func() error {
+			if _, err := pkgbyte.SkipInteger64(make([]byte, 7)); err != binco.ErrTruncated {
+				return err
+			}
+			return nil
+		}},
+		{"SkipInteger32", func() error {
+			if _, err := pkgbyte.SkipInteger32(make([]byte, 3)); err != binco.ErrTruncated {
+				return err
+			}
+			return nil
+		}},
+		{"SkipInteger16", func() error {
+			if _, err := pkgbyte.SkipInteger16(make([]byte, 1)); err != binco.ErrTruncated {
+				return err
+			}
+			return nil
+		}},
+		{"SkipInteger8", func() error {
+			if _, err := pkgbyte.SkipInteger8(nil); err != binco.ErrTruncated {
+				return err
+			}
+			return nil
+		}},
+		{"float64.Skip", func() error {
+			if _, err := pkgbyte.Scalar.Float64.Skip(make([]byte, 7)); err != binco.ErrTruncated {
+				return err
+			}
+			return nil
+		}},
+		{"float32.Skip", func() error {
+			if _, err := pkgbyte.Scalar.Float32.Skip(make([]byte, 3)); err != binco.ErrTruncated {
+				return err
+			}
+			return nil
+		}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.fn(); err != nil {
+				t.Fatalf("%v: got %v, want ErrTruncated", tc.name, err)
+			}
+		})
+	}
 }
