@@ -558,8 +558,11 @@ sync: a program that is not in a README does not exist, so it cannot drift.
   (`svalues`, `sscalar`, `svarint`). The generator needs no alias: every option it
   takes is a name in `gen`.
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
-  `dict.go`, `time.go`, `pointer.go`, `memory.go`. Each package has a file named
-  after it that carries the package doc.
+  `dict.go`, `time.go`, `pointer.go`, `memory.go`. The package doc sits directly
+  above the `package` clause in one file per package: the file named after the
+  package (`binco.go`, `scalar.go`, `stream.go`, `gen.go`, `rpc.go`), or the one
+  that defines its central value in the `values` packages and the command. A
+  blank line between the comment and the clause detaches it.
 * **Keep the README honest.** If a sentence becomes wrong, fix it in the same
   change; docs drift is a bug.
 * **Do not rebuild `rpc/log` or `rpc/util`.** The logger belongs in
