@@ -2,13 +2,12 @@ package gen_test
 
 import (
 	"errors"
-	"reflect"
-	"strings"
-	"testing"
-
 	"github.com/malivvan/binco/gen"
 	"github.com/malivvan/binco/gen/testdata"
 	other "github.com/malivvan/binco/gen/testdata/other"
+	"reflect"
+	"strings"
+	"testing"
 )
 
 const modelPkgPath = "github.com/malivvan/binco/gen/testdata"
@@ -292,5 +291,132 @@ func TestGenerateByteWireAndHash(t *testing.T) {
 	)
 	if got := strings.Count(src, "const SimpleStructHash"); got != 1 {
 		t.Fatalf("SimpleStructHash emitted %d times, want once", got)
+	}
+}
+
+func TestGenerateComplexFields(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.ComplexFields](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	src := generate(t, g)
+	for _, want := range []string{"pkgbyte.Scalar.Complex64", "pkgbyte.Scalar.Complex128"} {
+		if !strings.Contains(src, want) {
+			t.Fatalf("generated code does not contain %q\n%s", want, src)
+		}
+	}
+
+	u := newGenerator(t, gen.GeneratorConfig{Mode: gen.ModeUnsafe})
+	if err := u.AddStruct(reflect.TypeFor[testdata.ComplexFields](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct unsafe: %v", err)
+	}
+	src = generate(t, u)
+	for _, want := range []string{"pkgbyte.Scalar.Complex64", "pkgbyte.Scalar.Complex128"} {
+		if !strings.Contains(src, want) {
+			t.Fatalf("unsafe generated code does not contain %q\n%s", want, src)
+		}
+	}
+}
+
+// TestAllFieldsIgnored covers a struct whose every field is left out: the
+// generated serializer must still be valid Go and encode nothing.
+func TestAllFieldsIgnored(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.IgnoredFieldStruct](), gen.StructConfig{Fields: []gen.FieldConfig{gen.FieldConfig{Ignore: true}, gen.FieldConfig{Ignore: true}}}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	src := generate(t, g)
+	mustContain(t, src,
+		"func (s ignoredFieldStructByteCodec) Marshal(v IgnoredFieldStruct, bs []byte) (n int) {",
+		"func (s ignoredFieldStructByteCodec) Unmarshal(bs []byte) (v IgnoredFieldStruct, n int, err error) {",
+	)
+}
+
+// TestSameTypeNameInTwoPackages covers D7: two types with the same bare name
+// used to collapse into one generated serializer. They are rejected unless one
+// of them is given an explicit name.
+func TestSameTypeNameInTwoPackages(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SameName](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct(testdata.SameName, gen.StructConfig{}): %v", err)
+	}
+	if err := g.AddStruct(reflect.TypeFor[other.SameName](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct(other.SameName, gen.StructConfig{}): %v", err)
+	}
+	if _, err := g.Generate(); !errors.Is(err, gen.ErrNameCollision) {
+		t.Fatalf("Generate returned %v, want ErrNameCollision", err)
+	}
+
+	// An explicit name resolves the collision.
+	renamed := newGenerator(t, gen.GeneratorConfig{SerializerNames: map[reflect.Type]string{reflect.TypeFor[other.SameName](): "OtherSameName"}})
+	if err := renamed.AddStruct(reflect.TypeFor[testdata.SameName](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	if err := renamed.AddStruct(reflect.TypeFor[other.SameName](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	src := generate(t, renamed)
+	mustContain(t, src, "OtherSameNameByteCodec", "SameNameByteCodec")
+}
+
+func TestStdlibDefinedTypes(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	if err := g.AddStruct(reflect.TypeFor[testdata.StdlibDefined](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	src := generate(t, g)
+	for _, want := range []string{
+		"pkgbyte.Varint.Int64.Marshal(int64(v), bs)",
+		"pkgbyte.Varint.Int.Marshal(int(v), bs)",
+		"pkgbyte.Varint.Uint32.Marshal(uint32(v), bs)",
+		"DurationByteCodec.Marshal(v.Duration",
+		"MonthByteCodec.Marshal(v.Month",
+		"WeekdayByteCodec.Marshal(v.Weekday",
+		"FileModeByteCodec.Marshal(v.Mode",
+	} {
+		if !strings.Contains(src, want) {
+			t.Fatalf("generated code does not contain %q\n%s", want, src)
+		}
+	}
+}
+
+func TestUnregisteredFieldIsRejected(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	err := g.AddStruct(reflect.TypeFor[testdata.HoldsUnregistered](), gen.StructConfig{})
+	if !errors.Is(err, gen.ErrNoSerializer) {
+		t.Fatalf("AddStruct = %v, want ErrNoSerializer", err)
+	}
+	if !strings.Contains(err.Error(), "N") || !strings.Contains(err.Error(), "UnregisteredCount") {
+		t.Fatalf("error does not name the field and type: %v", err)
+	}
+
+	g = newGenerator(t, gen.GeneratorConfig{})
+	if err = g.AddDefinedType(reflect.TypeFor[testdata.UnregisteredCount](), gen.TypeConfig{}); err != nil {
+		t.Fatalf("AddDefinedType: %v", err)
+	}
+	if err = g.AddStruct(reflect.TypeFor[testdata.HoldsUnregistered](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct after AddDefinedType: %v", err)
+	}
+}
+
+func TestUnderlyingTimeRejectsPlainStruct(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{})
+	err := g.AddStruct(reflect.TypeFor[testdata.NotTime](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{}})
+	if err == nil {
+		t.Fatal("WithUnderlyingTime accepted a plain struct")
+	}
+	if !strings.Contains(err.Error(), "time.Time") {
+		t.Fatalf("error does not mention time.Time: %v", err)
+	}
+}
+
+// TestSkipSignatureParameter checks the byte-slice spelling used by the
+// non-wire templates.
+func TestSkipSignatureParameter(t *testing.T) {
+	if got := (gen.TemplateFns{}).SkipSignatureLastParam(gen.GeneratorConfig{}); got != "bs []byte" {
+		t.Fatalf("SkipSignatureLastParam = %q, want %q", got, "bs []byte")
+	}
+	if got := (gen.TemplateFns{}).SkipSignatureLastParam(gen.GeneratorConfig{Wire: true}); got != "r wire.Reader" {
+		t.Fatalf("SkipSignatureLastParam(wire) = %q", got)
 	}
 }
