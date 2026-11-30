@@ -1,6 +1,6 @@
 # scalar
 
-Fixed-width numbers and timestamps for [binco](../README.md), written
+Fixed-width numbers and timestamps for [binco](../../README.md), written
 little-endian on every host.
 
 ```go

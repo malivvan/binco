@@ -1,6 +1,6 @@
 # varint
 
-Variable-length numbers for [binco](../README.md): LEB128, ZigZag for signed
+Variable-length numbers for [binco](../../README.md): LEB128, ZigZag for signed
 values and a positive-only family for lengths and counts.
 
 ```go

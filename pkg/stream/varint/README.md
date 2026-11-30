@@ -21,5 +21,5 @@ Every buffer codec has a stream twin: `Byte`, the `Uint*`/`Int*` families, the
 canonical encodings only, `Int`/`Uint` are 64-bit on every host, and truncation
 inside a value is `io.ErrUnexpectedEOF` rather than `io.EOF`.
 
-See [the stream guide](../stream/README.md) for the reader/writer adapters and
+See [the stream guide](../README.md) for the reader/writer adapters and
 the bounded read helpers.

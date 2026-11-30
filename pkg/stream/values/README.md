@@ -23,4 +23,4 @@ zero-copy: a stream cannot hand out a view of bytes it has not read yet, so
 The constructors take the same config structs as the buffer package, and the
 pointer codecs use the same `binco.PointerMap`/`ReversePointerMap` wiring. See
 [the values guide](../values/README.md) and
-[the stream guide](../stream/README.md).
+[the stream guide](../README.md).

@@ -1,6 +1,6 @@
 # values
 
-Containers, text and pointers for [binco](../README.md): bools, strings, byte
+Containers, text and pointers for [binco](../../README.md): bools, strings, byte
 slices, slices, maps, arrays and pointer identity.
 
 ```go

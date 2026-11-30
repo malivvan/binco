@@ -1,6 +1,6 @@
 # stream
 
-The stream form of every [binco](../README.md) codec, and the reference for
+The stream form of every [binco](../../README.md) codec, and the reference for
 the bytes both APIs write. A stream codec reads from an `io.Reader` and writes
 to an `io.Writer`, so a value never has to be held in memory as a whole. The
 bytes are identical to the buffer API.

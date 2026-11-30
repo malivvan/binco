@@ -22,5 +22,5 @@ The integer, float, complex and timestamp codecs all have a stream twin.
 Timestamps keep the same unit and UTC semantics; fixed-width values are always
 the width of their Go type.
 
-See [the stream guide](../stream/README.md) for the reader/writer adapters and
+See [the stream guide](../README.md) for the reader/writer adapters and
 the bounded read helpers.
