@@ -11,14 +11,6 @@ type TemplateFns struct {
 	tmpl *template.Template
 }
 
-// ModImportName is the package name of the API a template targets: binco or wire.
-func (f TemplateFns) ModImportName(opts GeneratorConfig) string {
-	if opts.Wire {
-		return "wire"
-	}
-	return "binco"
-}
-
 // SkipLastParam is the argument a Skip call passes on.
 func (f TemplateFns) SkipLastParam(opts GeneratorConfig) string {
 	if opts.Wire {
@@ -94,48 +86,14 @@ func (f TemplateFns) TimeSerializer(topts TypeConfig) string {
 	return topts.TimeUnit.Serializer()
 }
 
-// ByteSliceWire reports whether byte slices need the wire codec.
-func (f TemplateFns) ByteSliceWire(name FullName,
-	gopts GeneratorConfig) bool {
-	return gopts.Wire && (name == "[]byte" || name == "[]uint8")
-}
-
 // Minus subtracts b from a, for templates that must compare indices.
 func (f TemplateFns) Minus(a int, b int) int {
 	return a - b
 }
 
-// ArrayType reports whether a type name is an array.
-func (f TemplateFns) ArrayType(name FullName) (ok bool) {
-	return arrayRe.MatchString(string(name))
-}
-
 // PtrType reports whether a type name is a pointer.
 func (f TemplateFns) PtrType(name FullName) (ok bool) {
 	return ptrRe.MatchString(string(name))
-}
-
-func codecPkgFor(opts GeneratorConfig) string {
-	if opts.Wire {
-		return "wpkgbyte"
-	}
-	return "pkgbyte"
-}
-
-// NilInterfaceMarshal is the statement that writes the reserved zero type
-// identifier, which stands for a nil interface value.
-//
-// The write goes through OptionalTypeSerializer so that the writer and the
-// reader of the marker cannot drift, and so that a short buffer panics with
-// binco.ErrBufferTooSmall instead of a runtime index error.
-func (f TemplateFns) NilInterfaceMarshal(opts GeneratorConfig) string {
-	return "return " + codecPkgFor(opts) + ".Values.OptionalType.Marshal(nil, " +
-		f.MarshalLastParam(true, opts) + ")"
-}
-
-// NilInterfaceSize is the encoded size of a nil interface value.
-func (f TemplateFns) NilInterfaceSize() string {
-	return "1"
 }
 
 // FieldTemplateData is the data passed to the field templates.
@@ -151,17 +109,10 @@ type FieldTemplateData struct {
 // The patterns used to recognize pointer and array type names inside the templates.
 const (
 	ptrPattern = `(^\*)(.+$)`
-	// tmplArrayPattern is anchored on purpose: an unanchored character class
-	// matches "int32" and "Foo1Bar" as if they were arrays, which misclassifies
-	// field types.
-	tmplArrayPattern = `^\*?\[\d+\]`
 )
 
 // ptrRe matches a pointer type name.
-var (
-	ptrRe   = regexp.MustCompile(ptrPattern)
-	arrayRe = regexp.MustCompile(tmplArrayPattern)
-)
+var ptrRe = regexp.MustCompile(ptrPattern)
 
 // The names of the embedded templates.
 //
@@ -169,14 +120,10 @@ var (
 // for a whole serializer, <subject>_<method> for one method of one, and
 // <file-part> for the pieces of the generated file itself.
 const (
-	packageTmpl             = "package.tmpl"
-	importsTmpl             = "imports.tmpl"
-	typesTmpl               = "types.tmpl"
-	anonSerializersTmpl     = "anon_serializers.tmpl"
-	definedSerializerTmpl   = "defined_serializer.tmpl"
-	structSerializerTmpl    = "struct_serializer.tmpl"
-	hashTmpl                = "hash.tmpl"
-	typedSerializerTmpl     = "typed_serializer.tmpl"
-	interfaceSerializerTmpl = "interface_serializer.tmpl"
-	versionedSerializerTmpl = "versioned_serializer.tmpl"
+	packageTmpl           = "package.tmpl"
+	importsTmpl           = "imports.tmpl"
+	anonSerializersTmpl   = "anon_serializers.tmpl"
+	definedSerializerTmpl = "defined_serializer.tmpl"
+	structSerializerTmpl  = "struct_serializer.tmpl"
+	hashTmpl              = "hash.tmpl"
 )

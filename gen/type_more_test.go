@@ -2,7 +2,6 @@ package gen
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -57,16 +56,6 @@ func TestNoopOperations(t *testing.T) {
 	c.ProcessRightSquare()
 	c.ProcessComma()
 	c.ProcessLeftSquare()
-}
-
-func TestNilInterfaceTemplate(t *testing.T) {
-	var f TemplateFns
-	if got := f.NilInterfaceSize(); got != "1" {
-		t.Fatalf("NilInterfaceSize = %q", got)
-	}
-	if got := f.NilInterfaceMarshal(GeneratorConfig{}); !strings.Contains(got, "pkgbyte.Values.OptionalType.Marshal") {
-		t.Fatalf("NilInterfaceMarshal = %q", got)
-	}
 }
 
 func TestConfigOf(t *testing.T) {

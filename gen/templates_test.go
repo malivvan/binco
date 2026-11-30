@@ -16,10 +16,3 @@ func TestSkipSignatureParameter(t *testing.T) {
 		t.Fatalf("SkipSignatureLastParam(wire) = %q", got)
 	}
 }
-
-// TestNilInterfaceSize checks the one-byte encoding of a nil interface.
-func TestNilInterfaceSize(t *testing.T) {
-	if got := (gen.TemplateFns{}).NilInterfaceSize(); got != "1" {
-		t.Fatalf("NilInterfaceSize = %q, want %q", got, "1")
-	}
-}

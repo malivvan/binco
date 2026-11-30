@@ -312,17 +312,8 @@ func TestTemplateFns(t *testing.T) {
 	if !f.PtrType("*int") || f.PtrType("int") {
 		t.Fatal("PtrType misclassified a name")
 	}
-	if !f.ArrayType("[3]int") || f.ArrayType("int") || f.ArrayType("int32") || f.ArrayType("Foo1Bar") {
-		t.Fatal("ArrayType misclassified a name")
-	}
 	if f.Minus(5, 2) != 3 {
 		t.Fatal("Minus is wrong")
-	}
-	if !f.ByteSliceWire("[]byte", wire) || !f.ByteSliceWire("[]uint8", wire) {
-		t.Fatal("ByteSliceWire should be true for byte slices in wire mode")
-	}
-	if f.ByteSliceWire("[]int", wire) || f.ByteSliceWire("[]byte", GeneratorConfig{}) {
-		t.Fatal("ByteSliceWire should be false otherwise")
 	}
 	if got := f.TimeSerializer(TypeConfig{TimeUnit: TimeUnitNano}); got != "TimeUnixNano" {
 		t.Fatalf("TimeSerializer = %q", got)
@@ -369,12 +360,6 @@ func TestTemplateFns(t *testing.T) {
 	}
 	if got := f.SkipLastParam(wire); got != "r" {
 		t.Fatalf("SkipLastParam = %q", got)
-	}
-	if got := f.ModImportName(wire); got != "wire" {
-		t.Fatalf("ModImportName = %q", got)
-	}
-	if got := f.ModImportName(GeneratorConfig{}); got != "binco" {
-		t.Fatalf("ModImportName = %q", got)
 	}
 }
 
