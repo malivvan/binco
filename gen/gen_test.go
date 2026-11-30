@@ -153,7 +153,7 @@ func TestGenerateWire(t *testing.T) {
 		"func (s simpleStructWireCodec) Marshal(v SimpleStruct, w wire.Writer) (n int, err error)",
 		"func (s simpleStructWireCodec) Unmarshal(r wire.Reader) (v SimpleStruct, n int, err error)",
 		"func (s simpleStructWireCodec) Skip(r wire.Reader) (n int, err error)",
-		`"github.com/malivvan/binco/pkg/wire/byte"`,
+		`"github.com/malivvan/binco/pkg/wire/codec"`,
 	)
 	if strings.Contains(src, `"github.com/malivvan/binco"`) {
 		t.Fatal("wire code must not import the buffer root package")

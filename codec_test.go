@@ -7,7 +7,7 @@ import (
 	"github.com/malivvan/binco"
 	pkgbyte "github.com/malivvan/binco/pkg/byte"
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 	"os/exec"
 	"reflect"
 	"testing"
@@ -241,7 +241,7 @@ func TestSliceBulkPathMatchesTheElementLoop(t *testing.T) {
 
 	var buf [64]byte
 	w := wire.NewSliceWriter(buf[:])
-	n, err := wpkgbyte.NewSliceSerializer[int32](wpkgbyte.Scalar.Int32, nil).Marshal(vals, w)
+	n, err := wpkgcodec.NewSliceSerializer[int32](wpkgcodec.Scalar.Int32, nil).Marshal(vals, w)
 	if err != nil {
 		t.Fatalf("wire Marshal: %v", err)
 	}

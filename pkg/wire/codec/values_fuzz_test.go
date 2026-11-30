@@ -1,0 +1,216 @@
+package codec_test
+
+import (
+	"bytes"
+	"fmt"
+	"github.com/malivvan/binco"
+	"github.com/malivvan/binco/pkg/wire"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
+	"reflect"
+	"testing"
+)
+
+// maxFuzzLength bounds every decoded length. Without a bound, a fuzzed length
+// prefix can ask these decoders to allocate an arbitrarily large container.
+const maxFuzzLength = 1 << 12
+
+var (
+	fuzzString    wire.Serializer[string]      = wpkgcodec.NewStringSerializer(&wpkgcodec.StringConfig{LenValidator: lengthLimit()})
+	fuzzByteSlice wire.Serializer[[]byte]      = wpkgcodec.NewByteSliceSerializer(&wpkgcodec.BytesConfig{LenValidator: lengthLimit()})
+	fuzzSlice     wire.Serializer[[]int]       = wpkgcodec.NewSliceSerializer(wpkgcodec.Varint.Int, &wpkgcodec.SliceConfig[int]{LenValidator: lengthLimit()})
+	fuzzMap       wire.Serializer[map[int]int] = wpkgcodec.NewMapSerializer(wpkgcodec.Varint.Int, wpkgcodec.Varint.Int, &wpkgcodec.MapConfig[int, int]{LenValidator: lengthLimit()})
+)
+
+func lengthLimit() binco.Validator[int] {
+	return binco.ValidatorFn[int](func(length int) error {
+		if length < 0 || length > maxFuzzLength {
+			return fmt.Errorf("length %d exceeds %d", length, maxFuzzLength)
+		}
+		return nil
+	})
+}
+
+func FuzzString(f *testing.F) {
+	for _, seed := range [][]byte{
+		{},
+		{0},
+		{1, 'a'},
+		{3, 'a', 'b', 'c'},
+		{0x80, 0x01},
+		{0x80},
+		{0xff, 0xff},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		checkCodec(t, "String", fuzzString, bs)
+	})
+}
+
+func FuzzBytes(f *testing.F) {
+	for _, seed := range [][]byte{
+		{},
+		{0},
+		{1, 0xff},
+		{3, 1, 2, 3},
+		{0x80, 0x01},
+		{0x80},
+		{0xff, 0xff},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		checkCodec(t, "ByteSlice", fuzzByteSlice, bs)
+	})
+}
+
+func FuzzSlice(f *testing.F) {
+	for _, seed := range [][]byte{
+		{},
+		{0},
+		{1, 2},
+		{2, 2, 4},
+		{1, 0x80, 0x01},
+		{1},
+		{2, 2},
+		{0x80, 0x01},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		checkCodec(t, "Slice", fuzzSlice, bs)
+	})
+}
+
+func FuzzMap(f *testing.F) {
+	for _, seed := range [][]byte{
+		{},
+		{0},
+		{1, 2, 4},
+		{2, 2, 4, 6, 8},
+		{1, 2},
+		{1, 2, 4, 6, 8},
+		{0x80, 0x01},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		checkCodec(t, "Map", fuzzMap, bs)
+	})
+}
+
+// FuzzArray decodes arbitrary bytes as an array and checks the length rule: a
+// length that does not match the array type is rejected, not reinterpreted.
+func FuzzArray(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {2, 2, 4}, {1, 2}, {2, 2}, {0xff},
+	} {
+		f.Add(seed)
+	}
+	ser := wpkgcodec.NewArraySerializer[[2]int, int](wpkgcodec.Scalar.Int, nil)
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		v, n, err := ser.Unmarshal(bytes.NewReader(bs))
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		// Skip must report the same outcome as Unmarshal, including the
+		// fixed-length rejection.
+		skipN, skipErr := ser.Skip(bytes.NewReader(bs))
+		if (err == nil) != (skipErr == nil) {
+			t.Fatalf("Unmarshal = %v, Skip = %v", err, skipErr)
+		}
+		if err != nil {
+			return
+		}
+		if skipN != n {
+			t.Fatalf("Skip consumed %d, Unmarshal %d", skipN, n)
+		}
+		if got := ser.Size(v); got != n {
+			t.Fatalf("Size = %d, Unmarshal consumed %d", got, n)
+		}
+	})
+}
+
+// FuzzPointer decodes arbitrary bytes as a shared pointer through the wire API.
+func FuzzPointer(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {1}, {2}, {2, 0}, {2, 0, 2}, {1, 1, 1, 1},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
+		ser := wpkgcodec.WrapPointer(pm, rpm, wpkgcodec.NewPointerSerializer(pm, rpm, wpkgcodec.Varint.Int))
+		_, n, err := ser.Unmarshal(bytes.NewReader(bs))
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		if err != nil {
+			return
+		}
+		if skipN, skipErr := ser.Skip(bytes.NewReader(bs)); skipErr != nil || skipN != n {
+			t.Fatalf("Skip = (%d, %v), Unmarshal consumed %d", skipN, skipErr, n)
+		}
+	})
+}
+
+// FuzzPointerSlice decodes arbitrary bytes as a slice of shared pointers.
+func FuzzPointerSlice(f *testing.F) {
+	for _, seed := range [][]byte{
+		{}, {0}, {1, 2, 0}, {2, 2, 0, 2, 0},
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, bs []byte) {
+		pm, rpm := binco.NewPointerMap(), binco.NewReversePointerMap()
+		el := wpkgcodec.NewPointerSerializer(pm, rpm, wpkgcodec.Varint.Int)
+		ser := wpkgcodec.WrapPointer(pm, rpm, wpkgcodec.NewSliceSerializer(el, nil))
+		_, n, err := ser.Unmarshal(bytes.NewReader(bs))
+		if n < 0 || n > len(bs) {
+			t.Fatalf("Unmarshal consumed %d of %d bytes", n, len(bs))
+		}
+		_ = err
+	})
+}
+
+func checkCodec[T any](t *testing.T, name string, ser wire.Serializer[T],
+	bs []byte,
+) {
+	t.Helper()
+	v, n, err := ser.Unmarshal(bytes.NewReader(bs))
+	if n < 0 || n > len(bs) {
+		t.Fatalf("%s: Unmarshal consumed %d of %d bytes", name, n, len(bs))
+	}
+	if err != nil {
+		return
+	}
+	size := ser.Size(v)
+	if size <= 0 || size > n {
+		t.Fatalf("%s: Size = %d, Unmarshal consumed %d", name, size, n)
+	}
+	skipN, skipErr := ser.Skip(bytes.NewReader(bs))
+	if skipErr != nil {
+		t.Fatalf("%s: Skip failed after Unmarshal succeeded: %v", name, skipErr)
+	}
+	if skipN != n {
+		t.Fatalf("%s: Skip consumed %d, Unmarshal consumed %d", name, skipN, n)
+	}
+	var buf bytes.Buffer
+	written, marshalErr := ser.Marshal(v, &buf)
+	if marshalErr != nil {
+		t.Fatalf("%s: Marshal after Unmarshal failed: %v", name, marshalErr)
+	}
+	if written != size {
+		t.Fatalf("%s: Marshal wrote %d, Size reported %d", name, written, size)
+	}
+	v2, n2, err := ser.Unmarshal(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatalf("%s: round-trip Unmarshal failed: %v", name, err)
+	}
+	if n2 != written {
+		t.Fatalf("%s: round-trip consumed %d, Marshal wrote %d", name, n2, written)
+	}
+	if !reflect.DeepEqual(v, v2) {
+		t.Fatalf("%s: round-trip value %v != %v", name, v, v2)
+	}
+}

@@ -278,7 +278,7 @@ The codec packages live under `pkg/`, and each one has its own guide:
 |---------|-------|------|
 | `pkg/byte` | [README](pkg/byte/README.md) | byte-slice codecs: `Varint`, `Scalar`, `Values` |
 | `pkg/wire` | [README](pkg/wire/README.md) | the wire API and helpers |
-| `pkg/wire/byte` | [README](pkg/wire/byte/README.md) | the wire form of every codec |
+| `pkg/wire/codec` | [README](pkg/wire/codec/README.md) | the wire form of every codec |
 
 ### 4.1 Varint
 
@@ -360,7 +360,7 @@ type Serializer[T any] interface {
 `wire.NewDecoder` own one buffer each for long-lived wires. Truncation is
 `io.ErrUnexpectedEOF`, while a wire that ends before a value is `io.EOF`.
 
-`pkg/wire/byte` is the wire twin of `pkg/byte`, with the same `Varint`, `Scalar`
+`pkg/wire/codec` is the wire twin of `pkg/byte`, with the same `Varint`, `Scalar`
 and `Values` groups. The wire values codecs copy strings and byte slices: a
 wire cannot hand out a view of bytes it has not read. See
 [pkg/wire/README.md](pkg/wire/README.md).

@@ -263,7 +263,7 @@ g, err := gen.NewGenerator(&cfg)
   which build on every host. No `unsafe` package at all.
 * *Unsafe*: fixed-width `pkgbyte.Scalar` codecs for numbers and time, `pkgbyte.Values.StringView`
   and `pkgbyte.Values.ByteSliceView` for strings and byte slices. A wire has no view
-  codec, so generated wire code stays with `pkg/wire/byte`.
+  codec, so generated wire code stays with `pkg/wire/codec`.
 * *Hybrid* (`Mode: gen.ModeHybrid`): like unsafe, but strings use the copying
   `values` codec, which removes the zero-copy side effects.
 
@@ -622,7 +622,7 @@ func (s orderWireCodec) Size(v Order) (size int)
 func (s orderWireCodec) Skip(r wire.Reader) (n int, err error)
 ```
 
-and the codec references use `wpkgbyte` (`pkg/wire/byte`). Byte slices are
+and the codec references use `wpkgcodec` (`pkg/wire/codec`). Byte slices are
 encoded with the wire `Values` codecs (a wire cannot hand out a view of unread
 bytes); everything else mirrors the buffer codecs. A wire codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per

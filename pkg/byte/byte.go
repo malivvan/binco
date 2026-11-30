@@ -7,6 +7,6 @@
 // views. The container and pointer serializers are package-level constructors
 // because they take a config and an element codec of their own.
 //
-// The same values are encoded by the wire package (pkg/wire/byte) one byte at a
+// The same values are encoded by the wire package (pkg/wire/codec) one byte at a
 // time; both trees emit identical bytes.
 package byte

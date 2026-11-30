@@ -8,7 +8,7 @@ under an alias because the package name is the predeclared `byte` type:
 import pkgbyte "github.com/malivvan/binco/pkg/byte"
 ```
 
-The wire twin in `pkg/wire/byte` emits the same bytes one at a time.
+The wire twin in `pkg/wire/codec` emits the same bytes one at a time.
 
 ## Varint
 
@@ -74,9 +74,9 @@ end-to-end example is in the main README's
 
 ## Wire twin
 
-`github.com/malivvan/binco/pkg/wire/byte` mirrors every codec for
+`github.com/malivvan/binco/pkg/wire/codec` mirrors every codec for
 `io.Reader`/`io.Writer` and produces identical bytes. See
-[its README](../wire/byte/README.md).
+[its README](../wire/codec/README.md).
 
 ## Scalar
 
@@ -141,9 +141,9 @@ The byte layout is specified in
 
 ## Wire twin
 
-`github.com/malivvan/binco/pkg/wire/byte` mirrors every codec for
+`github.com/malivvan/binco/pkg/wire/codec` mirrors every codec for
 `io.Reader`/`io.Writer`, including the `SkipInteger*` helpers. See
-[its README](../wire/byte/README.md).
+[its README](../wire/codec/README.md).
 
 ## Values
 
@@ -212,7 +212,7 @@ modified. Copy it (`strings.Clone`, `bytes.Clone`, or the copying codec) when it
 must outlive the payload. A small string keeps the whole buffer alive.
 
 The wire tree has no view codec: a wire cannot hand out bytes it has not
-read, so `pkg/wire/byte` always copies.
+read, so `pkg/wire/codec` always copies.
 
 ## Arrays
 
@@ -294,6 +294,6 @@ main README's [quick start](../../README.md#12-a-number).
 
 ## Wire twin
 
-`github.com/malivvan/binco/pkg/wire/byte` mirrors these codecs for
+`github.com/malivvan/binco/pkg/wire/codec` mirrors these codecs for
 `io.Reader`/`io.Writer` and copies strings and byte slices. See
-[its README](../wire/byte/README.md).
+[its README](../wire/codec/README.md).

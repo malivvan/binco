@@ -75,8 +75,8 @@ A body is exactly one binco wire value. The encoding is fixed:
 
 * `[]byte`, `string`, `error` and pointers to them are the raw body.
 * Booleans, numbers, complex numbers and `time.Time` use the matching codec of
-  [`pkg/wire/byte`](../pkg/wire/byte/README.md) or
-  [`pkg/wire/byte`](../pkg/wire/byte/README.md).
+  [`pkg/wire/codec`](../pkg/wire/codec/README.md) or
+  [`pkg/wire/codec`](../pkg/wire/codec/README.md).
 * Any other value must write itself with `MarshalBinco`/`SizeBinco`
   (`wire.Marshaller`) and read itself with `UnmarshalBinco`
   (`rpc.Unmarshaler`).

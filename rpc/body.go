@@ -10,7 +10,7 @@ import (
 
 	"github.com/malivvan/binco"
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 // Empty is a zero-size type, mainly used as a signal channel element.
@@ -198,37 +198,37 @@ func BytesToValue(data []byte, v interface{}) error {
 func scalarToBytes(v interface{}) (data []byte, ok bool) {
 	switch vt := v.(type) {
 	case bool:
-		return marshalScalar(wpkgbyte.Values.Bool, vt), true
+		return marshalScalar(wpkgcodec.Values.Bool, vt), true
 	case int:
-		return marshalScalar(wpkgbyte.Varint.Int, vt), true
+		return marshalScalar(wpkgcodec.Varint.Int, vt), true
 	case int8:
-		return marshalScalar(wpkgbyte.Scalar.Int8, vt), true
+		return marshalScalar(wpkgcodec.Scalar.Int8, vt), true
 	case int16:
-		return marshalScalar(wpkgbyte.Varint.Int16, vt), true
+		return marshalScalar(wpkgcodec.Varint.Int16, vt), true
 	case int32:
-		return marshalScalar(wpkgbyte.Varint.Int32, vt), true
+		return marshalScalar(wpkgcodec.Varint.Int32, vt), true
 	case int64:
-		return marshalScalar(wpkgbyte.Varint.Int64, vt), true
+		return marshalScalar(wpkgcodec.Varint.Int64, vt), true
 	case uint:
-		return marshalScalar(wpkgbyte.Varint.Uint, vt), true
+		return marshalScalar(wpkgcodec.Varint.Uint, vt), true
 	case uint8:
-		return marshalScalar(wpkgbyte.Scalar.Uint8, vt), true
+		return marshalScalar(wpkgcodec.Scalar.Uint8, vt), true
 	case uint16:
-		return marshalScalar(wpkgbyte.Varint.Uint16, vt), true
+		return marshalScalar(wpkgcodec.Varint.Uint16, vt), true
 	case uint32:
-		return marshalScalar(wpkgbyte.Varint.Uint32, vt), true
+		return marshalScalar(wpkgcodec.Varint.Uint32, vt), true
 	case uint64:
-		return marshalScalar(wpkgbyte.Varint.Uint64, vt), true
+		return marshalScalar(wpkgcodec.Varint.Uint64, vt), true
 	case float32:
-		return marshalScalar(wpkgbyte.Scalar.Float32, vt), true
+		return marshalScalar(wpkgcodec.Scalar.Float32, vt), true
 	case float64:
-		return marshalScalar(wpkgbyte.Scalar.Float64, vt), true
+		return marshalScalar(wpkgcodec.Scalar.Float64, vt), true
 	case complex64:
-		return marshalScalar(wpkgbyte.Scalar.Complex64, vt), true
+		return marshalScalar(wpkgcodec.Scalar.Complex64, vt), true
 	case complex128:
-		return marshalScalar(wpkgbyte.Scalar.Complex128, vt), true
+		return marshalScalar(wpkgcodec.Scalar.Complex128, vt), true
 	case time.Time:
-		return marshalScalar(wpkgbyte.Scalar.TimeUnixUTC, vt), true
+		return marshalScalar(wpkgcodec.Scalar.TimeUnixUTC, vt), true
 	}
 	return nil, false
 }
@@ -248,37 +248,37 @@ func marshalScalar[T any](s wire.Serializer[T], v T) []byte {
 func scalarFromBytes(data []byte, v interface{}) (ok bool, err error) {
 	switch p := v.(type) {
 	case *bool:
-		return true, decodeScalar(data, wpkgbyte.Values.Bool, p)
+		return true, decodeScalar(data, wpkgcodec.Values.Bool, p)
 	case *int:
-		return true, decodeScalar(data, wpkgbyte.Varint.Int, p)
+		return true, decodeScalar(data, wpkgcodec.Varint.Int, p)
 	case *int8:
-		return true, decodeScalar(data, wpkgbyte.Scalar.Int8, p)
+		return true, decodeScalar(data, wpkgcodec.Scalar.Int8, p)
 	case *int16:
-		return true, decodeScalar(data, wpkgbyte.Varint.Int16, p)
+		return true, decodeScalar(data, wpkgcodec.Varint.Int16, p)
 	case *int32:
-		return true, decodeScalar(data, wpkgbyte.Varint.Int32, p)
+		return true, decodeScalar(data, wpkgcodec.Varint.Int32, p)
 	case *int64:
-		return true, decodeScalar(data, wpkgbyte.Varint.Int64, p)
+		return true, decodeScalar(data, wpkgcodec.Varint.Int64, p)
 	case *uint:
-		return true, decodeScalar(data, wpkgbyte.Varint.Uint, p)
+		return true, decodeScalar(data, wpkgcodec.Varint.Uint, p)
 	case *uint8:
-		return true, decodeScalar(data, wpkgbyte.Scalar.Uint8, p)
+		return true, decodeScalar(data, wpkgcodec.Scalar.Uint8, p)
 	case *uint16:
-		return true, decodeScalar(data, wpkgbyte.Varint.Uint16, p)
+		return true, decodeScalar(data, wpkgcodec.Varint.Uint16, p)
 	case *uint32:
-		return true, decodeScalar(data, wpkgbyte.Varint.Uint32, p)
+		return true, decodeScalar(data, wpkgcodec.Varint.Uint32, p)
 	case *uint64:
-		return true, decodeScalar(data, wpkgbyte.Varint.Uint64, p)
+		return true, decodeScalar(data, wpkgcodec.Varint.Uint64, p)
 	case *float32:
-		return true, decodeScalar(data, wpkgbyte.Scalar.Float32, p)
+		return true, decodeScalar(data, wpkgcodec.Scalar.Float32, p)
 	case *float64:
-		return true, decodeScalar(data, wpkgbyte.Scalar.Float64, p)
+		return true, decodeScalar(data, wpkgcodec.Scalar.Float64, p)
 	case *complex64:
-		return true, decodeScalar(data, wpkgbyte.Scalar.Complex64, p)
+		return true, decodeScalar(data, wpkgcodec.Scalar.Complex64, p)
 	case *complex128:
-		return true, decodeScalar(data, wpkgbyte.Scalar.Complex128, p)
+		return true, decodeScalar(data, wpkgcodec.Scalar.Complex128, p)
 	case *time.Time:
-		return true, decodeScalar(data, wpkgbyte.Scalar.TimeUnixUTC, p)
+		return true, decodeScalar(data, wpkgcodec.Scalar.TimeUnixUTC, p)
 	}
 	return false, nil
 }

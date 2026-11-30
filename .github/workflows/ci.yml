@@ -253,28 +253,28 @@ jobs:
           # wire
           - package: ./pkg/wire
             target: FuzzWireDecode
-          # pkg/wire/byte
-          - package: ./pkg/wire/byte
+          # pkg/wire/codec
+          - package: ./pkg/wire/codec
             target: FuzzUnmarshal
-          - package: ./pkg/wire/byte
+          - package: ./pkg/wire/codec
             target: FuzzSkip
-          - package: ./pkg/wire/byte
+          - package: ./pkg/wire/codec
             target: FuzzFixedWidth
-          - package: ./pkg/wire/byte
+          - package: ./pkg/wire/codec
             target: FuzzTime
-          - package: ./pkg/wire/byte
+          - package: ./pkg/wire/codec
             target: FuzzString
-          - package: ./pkg/wire/byte
+          - package: ./pkg/wire/codec
             target: FuzzBytes
-          - package: ./pkg/wire/byte
+          - package: ./pkg/wire/codec
             target: FuzzSlice
-          - package: ./pkg/wire/byte
+          - package: ./pkg/wire/codec
             target: FuzzArray
-          - package: ./pkg/wire/byte
+          - package: ./pkg/wire/codec
             target: FuzzMap
-          - package: ./pkg/wire/byte
+          - package: ./pkg/wire/codec
             target: FuzzPointer
-          - package: ./pkg/wire/byte
+          - package: ./pkg/wire/codec
             target: FuzzPointerSlice
           # gen
           - package: ./gen

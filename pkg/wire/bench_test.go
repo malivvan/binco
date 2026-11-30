@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 func BenchmarkEncodeTo(b *testing.B) {
@@ -14,7 +14,7 @@ func BenchmarkEncodeTo(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		if _, err := wire.EncodeTo(enc, wpkgbyte.Values.String, "hello world"); err != nil {
+		if _, err := wire.EncodeTo(enc, wpkgcodec.Values.String, "hello world"); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -23,7 +23,7 @@ func BenchmarkEncodeTo(b *testing.B) {
 
 func BenchmarkDecodeFrom(b *testing.B) {
 	var buf bytes.Buffer
-	if _, err := wire.Encode(wpkgbyte.Values.String, &buf, "hello world"); err != nil {
+	if _, err := wire.Encode(wpkgcodec.Values.String, &buf, "hello world"); err != nil {
 		b.Fatal(err)
 	}
 	data := buf.Bytes()
@@ -32,7 +32,7 @@ func BenchmarkDecodeFrom(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		dec.Reset(bytes.NewReader(data))
-		if _, _, err := wire.DecodeFrom(dec, wpkgbyte.Values.String); err != nil {
+		if _, _, err := wire.DecodeFrom(dec, wpkgcodec.Values.String); err != nil {
 			b.Fatal(err)
 		}
 	}

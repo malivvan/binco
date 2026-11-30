@@ -37,8 +37,8 @@ The adapters are correct but slow; prefer `bufio` at the call site.
 ## Encoding and decoding
 
 ```go
-n, err := wire.Encode(wpkgbyte.Values.String, w, "hello")
-v, n, err := wire.Decode(wpkgbyte.Values.String, r)
+n, err := wire.Encode(wpkgcodec.Values.String, w, "hello")
+v, n, err := wire.Decode(wpkgcodec.Values.String, r)
 ```
 
 `Encode` buffers through a pooled `bufio.Writer` when the destination cannot
@@ -52,8 +52,8 @@ For a long-lived wire, keep one buffer:
 enc := wire.NewEncoder(w)
 dec := wire.NewDecoder(r)
 
-n, err = wire.EncodeTo(enc, wpkgbyte.Values.String, "hello")
-v, n, err = wire.DecodeFrom(dec, wpkgbyte.Values.String)
+n, err = wire.EncodeTo(enc, wpkgcodec.Values.String, "hello")
+v, n, err = wire.DecodeFrom(dec, wpkgcodec.Values.String)
 ```
 
 `NewEncoder`/`NewDecoder` own one `bufio.Writer`/`bufio.Reader` each and are the
@@ -159,7 +159,7 @@ codecs and the zero-copy view codecs emit the same bytes; only decoding differs:
 
 A decoded view is valid only while the buffer is, and the buffer must not be
 modified. There is no view codec in the wire tree: a wire cannot hand out a
-view of bytes it has not read, so `pkg/wire/byte` always copies. See
+view of bytes it has not read, so `pkg/wire/codec` always copies. See
 [pkg/byte](../byte/README.md).
 
 ## Slices and arrays
@@ -244,7 +244,7 @@ usual choice:
 
 ```go
 payload := binco.Encode(OrderByteCodec, order)
-if _, err := wire.Encode(wpkgbyte.Varint.PositiveInt, conn, len(payload)); err != nil {
+if _, err := wire.Encode(wpkgcodec.Varint.PositiveInt, conn, len(payload)); err != nil {
 	return err
 }
 if _, err := conn.Write(payload); err != nil {
@@ -261,7 +261,7 @@ protocol.
 
 | Package | Mirrors |
 |---------|---------|
-| `pkg/wire/byte` | [`pkg/byte`](../byte/README.md) |
+| `pkg/wire/codec` | [`pkg/byte`](../byte/README.md) |
 
-`pkg/wire/byte` carries the `Varint`, `Scalar` and `Values` groups; its README
+`pkg/wire/codec` carries the `Varint`, `Scalar` and `Values` groups; its README
 covers each family, and the byte rules above apply to all of them.

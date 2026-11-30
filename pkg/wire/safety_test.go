@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 // timeValue is the timestamp the time codecs round-trip.
@@ -31,41 +31,41 @@ type wireCase struct {
 
 // wireCases returns one representative value per wire codec family.
 func wireCases() []wireCase {
-	sl := wpkgbyte.NewSliceSerializer[int32](wpkgbyte.Scalar.Int32, nil)
-	mp := wpkgbyte.NewMapSerializer[int, int](wpkgbyte.Varint.Int, wpkgbyte.Varint.Int, nil)
+	sl := wpkgcodec.NewSliceSerializer[int32](wpkgcodec.Scalar.Int32, nil)
+	mp := wpkgcodec.NewMapSerializer[int, int](wpkgcodec.Varint.Int, wpkgcodec.Varint.Int, nil)
 	return []wireCase{
 		{
-			name:           "wpkgbyte.Values.String",
+			name:           "wpkgcodec.Values.String",
 			lengthPrefixed: true,
-			encode:         func(w wire.Writer) (int, error) { return wpkgbyte.Values.String.Marshal("hello world", w) },
+			encode:         func(w wire.Writer) (int, error) { return wpkgcodec.Values.String.Marshal("hello world", w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wpkgbyte.Values.String.Unmarshal(r)
+				_, n, err := wpkgcodec.Values.String.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wpkgbyte.Values.String.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wpkgcodec.Values.String.Skip(r) },
 		},
 		{
-			name:           "wpkgbyte.Values.ByteSlice",
+			name:           "wpkgcodec.Values.ByteSlice",
 			lengthPrefixed: true,
-			encode:         func(w wire.Writer) (int, error) { return wpkgbyte.Values.ByteSlice.Marshal([]byte{1, 2, 3}, w) },
+			encode:         func(w wire.Writer) (int, error) { return wpkgcodec.Values.ByteSlice.Marshal([]byte{1, 2, 3}, w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wpkgbyte.Values.ByteSlice.Unmarshal(r)
+				_, n, err := wpkgcodec.Values.ByteSlice.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wpkgbyte.Values.ByteSlice.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wpkgcodec.Values.ByteSlice.Skip(r) },
 		},
 		{
 			name:           "value slice of int",
 			lengthPrefixed: true,
 			encode: func(w wire.Writer) (int, error) {
-				return wpkgbyte.NewSliceSerializer[int](wpkgbyte.Varint.Int, nil).Marshal([]int{1, 2, 300}, w)
+				return wpkgcodec.NewSliceSerializer[int](wpkgcodec.Varint.Int, nil).Marshal([]int{1, 2, 300}, w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wpkgbyte.NewSliceSerializer[int](wpkgbyte.Varint.Int, nil).Unmarshal(r)
+				_, n, err := wpkgcodec.NewSliceSerializer[int](wpkgcodec.Varint.Int, nil).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wpkgbyte.NewSliceSerializer[int](wpkgbyte.Varint.Int, nil).Skip(r)
+				return wpkgcodec.NewSliceSerializer[int](wpkgcodec.Varint.Int, nil).Skip(r)
 			},
 		},
 		{
@@ -89,64 +89,64 @@ func wireCases() []wireCase {
 			skip: func(r wire.Reader) (int, error) { return mp.Skip(r) },
 		},
 		{
-			name:           "wpkgbyte.Values.String",
+			name:           "wpkgcodec.Values.String",
 			lengthPrefixed: true,
-			encode:         func(w wire.Writer) (int, error) { return wpkgbyte.Values.String.Marshal("hello world", w) },
+			encode:         func(w wire.Writer) (int, error) { return wpkgcodec.Values.String.Marshal("hello world", w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wpkgbyte.Values.String.Unmarshal(r)
+				_, n, err := wpkgcodec.Values.String.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wpkgbyte.Values.String.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wpkgcodec.Values.String.Skip(r) },
 		},
 		{
-			name:           "wpkgbyte.Array",
+			name:           "wpkgcodec.Array",
 			lengthPrefixed: true,
 			encode: func(w wire.Writer) (int, error) {
-				return wpkgbyte.NewArraySerializer[[3]int32, int32](wpkgbyte.Scalar.Int32, nil).
+				return wpkgcodec.NewArraySerializer[[3]int32, int32](wpkgcodec.Scalar.Int32, nil).
 					Marshal([3]int32{1, -2, 3}, w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wpkgbyte.NewArraySerializer[[3]int32, int32](wpkgbyte.Scalar.Int32, nil).
+				_, n, err := wpkgcodec.NewArraySerializer[[3]int32, int32](wpkgcodec.Scalar.Int32, nil).
 					Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wpkgbyte.NewArraySerializer[[3]int32, int32](wpkgbyte.Scalar.Int32, nil).Skip(r)
+				return wpkgcodec.NewArraySerializer[[3]int32, int32](wpkgcodec.Scalar.Int32, nil).Skip(r)
 			},
 		},
 		{
-			name: "wpkgbyte.Ptr",
+			name: "wpkgcodec.Ptr",
 			encode: func(w wire.Writer) (int, error) {
 				v := int32(-7)
-				return wpkgbyte.NewPtrSerializer(wpkgbyte.Scalar.Int32).Marshal(&v, w)
+				return wpkgcodec.NewPtrSerializer(wpkgcodec.Scalar.Int32).Marshal(&v, w)
 			},
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wpkgbyte.NewPtrSerializer(wpkgbyte.Scalar.Int32).Unmarshal(r)
+				_, n, err := wpkgcodec.NewPtrSerializer(wpkgcodec.Scalar.Int32).Unmarshal(r)
 				return n, err
 			},
 			skip: func(r wire.Reader) (int, error) {
-				return wpkgbyte.NewPtrSerializer(wpkgbyte.Scalar.Int32).Skip(r)
+				return wpkgcodec.NewPtrSerializer(wpkgcodec.Scalar.Int32).Skip(r)
 			},
 		},
 		{
 			name:       "scalar.Uint64",
 			fixedWidth: true,
-			encode:     func(w wire.Writer) (int, error) { return wpkgbyte.Scalar.Uint64.Marshal(1<<40, w) },
+			encode:     func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.Uint64.Marshal(1<<40, w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wpkgbyte.Scalar.Uint64.Unmarshal(r)
+				_, n, err := wpkgcodec.Scalar.Uint64.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wpkgbyte.Scalar.Uint64.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wpkgcodec.Scalar.Uint64.Skip(r) },
 		},
 		{
 			name:       "scalar.TimeUnix",
 			fixedWidth: true,
-			encode:     func(w wire.Writer) (int, error) { return wpkgbyte.Scalar.TimeUnix.Marshal(timeValue, w) },
+			encode:     func(w wire.Writer) (int, error) { return wpkgcodec.Scalar.TimeUnix.Marshal(timeValue, w) },
 			decode: func(r wire.Reader) (int, error) {
-				_, n, err := wpkgbyte.Scalar.TimeUnix.Unmarshal(r)
+				_, n, err := wpkgcodec.Scalar.TimeUnix.Unmarshal(r)
 				return n, err
 			},
-			skip: func(r wire.Reader) (int, error) { return wpkgbyte.Scalar.TimeUnix.Skip(r) },
+			skip: func(r wire.Reader) (int, error) { return wpkgcodec.Scalar.TimeUnix.Skip(r) },
 		},
 	}
 }

@@ -12,7 +12,7 @@ import (
 	"github.com/malivvan/binco"
 	pkgbyte "github.com/malivvan/binco/pkg/byte"
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 func encode[T any](t *testing.T, s wire.Serializer[T], v T) []byte {
@@ -61,50 +61,50 @@ func checkParity(t *testing.T, name string, got, want []byte) {
 }
 
 func TestParityWithBuffer(t *testing.T) {
-	checkParity(t, "bool", encode(t, wpkgbyte.Values.Bool, true), binco.Encode(pkgbyte.Values.Bool, true))
-	checkParity(t, "string", encode(t, wpkgbyte.Values.String, "hello"), binco.Encode(pkgbyte.Values.String, "hello"))
-	checkParity(t, "byte slice", encode(t, wpkgbyte.Values.ByteSlice, []byte{1, 2}),
+	checkParity(t, "bool", encode(t, wpkgcodec.Values.Bool, true), binco.Encode(pkgbyte.Values.Bool, true))
+	checkParity(t, "string", encode(t, wpkgcodec.Values.String, "hello"), binco.Encode(pkgbyte.Values.String, "hello"))
+	checkParity(t, "byte slice", encode(t, wpkgcodec.Values.ByteSlice, []byte{1, 2}),
 		binco.Encode(pkgbyte.Values.ByteSlice, []byte{1, 2}))
-	checkParity(t, "varint int64", encode(t, wpkgbyte.Varint.Int64, -300), binco.Encode(pkgbyte.Varint.Int64, -300))
-	checkParity(t, "varint uint64", encode(t, wpkgbyte.Varint.Uint64, 1<<40), binco.Encode(pkgbyte.Varint.Uint64, uint64(1<<40)))
-	checkParity(t, "raw int64", encode(t, wpkgbyte.Scalar.Int64, -300), binco.Encode(pkgbyte.Scalar.Int64, -300))
-	checkParity(t, "raw float64", encode(t, wpkgbyte.Scalar.Float64, 1.5), binco.Encode(pkgbyte.Scalar.Float64, 1.5))
+	checkParity(t, "varint int64", encode(t, wpkgcodec.Varint.Int64, -300), binco.Encode(pkgbyte.Varint.Int64, -300))
+	checkParity(t, "varint uint64", encode(t, wpkgcodec.Varint.Uint64, 1<<40), binco.Encode(pkgbyte.Varint.Uint64, uint64(1<<40)))
+	checkParity(t, "raw int64", encode(t, wpkgcodec.Scalar.Int64, -300), binco.Encode(pkgbyte.Scalar.Int64, -300))
+	checkParity(t, "raw float64", encode(t, wpkgcodec.Scalar.Float64, 1.5), binco.Encode(pkgbyte.Scalar.Float64, 1.5))
 
 	ts := time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
-	checkParity(t, "time", encode(t, wpkgbyte.Scalar.TimeUnixUTC, ts), binco.Encode(pkgbyte.Scalar.TimeUnixUTC, ts))
+	checkParity(t, "time", encode(t, wpkgcodec.Scalar.TimeUnixUTC, ts), binco.Encode(pkgbyte.Scalar.TimeUnixUTC, ts))
 
 	ptr := 7
-	checkParity(t, "ptr", encode(t, wpkgbyte.NewPtrSerializer(wpkgbyte.Varint.Int), &ptr),
+	checkParity(t, "ptr", encode(t, wpkgcodec.NewPtrSerializer(wpkgcodec.Varint.Int), &ptr),
 		binco.Encode(pkgbyte.NewPtrSerializer(pkgbyte.Varint.Int), &ptr))
 
-	checkParity(t, "slice", encode(t, wpkgbyte.NewSliceSerializer(wpkgbyte.Varint.Int, nil), []int{1, -1, 300}),
+	checkParity(t, "slice", encode(t, wpkgcodec.NewSliceSerializer(wpkgcodec.Varint.Int, nil), []int{1, -1, 300}),
 		binco.Encode(pkgbyte.NewSliceSerializer(pkgbyte.Varint.Int, nil), []int{1, -1, 300}))
 
-	checkParity(t, "map", encode(t, wpkgbyte.NewMapSerializer(wpkgbyte.Values.String, wpkgbyte.Varint.Int, nil), map[string]int{"a": 1}),
+	checkParity(t, "map", encode(t, wpkgcodec.NewMapSerializer(wpkgcodec.Values.String, wpkgcodec.Varint.Int, nil), map[string]int{"a": 1}),
 		binco.Encode(pkgbyte.NewMapSerializer(pkgbyte.Values.String, pkgbyte.Varint.Int, nil), map[string]int{"a": 1}))
 
 }
 
 func TestRoundTrip(t *testing.T) {
-	if got := roundTrip(t, wpkgbyte.Values.Bool, false); got != false {
+	if got := roundTrip(t, wpkgcodec.Values.Bool, false); got != false {
 		t.Fatalf("bool round trip returned %v", got)
 	}
-	if got := roundTrip(t, wpkgbyte.Values.String, "héllo"); got != "héllo" {
+	if got := roundTrip(t, wpkgcodec.Values.String, "héllo"); got != "héllo" {
 		t.Fatalf("string round trip returned %q", got)
 	}
-	if got := roundTrip(t, wpkgbyte.Values.ByteSlice, []byte{1, 2, 3}); !reflect.DeepEqual(got, []byte{1, 2, 3}) {
+	if got := roundTrip(t, wpkgcodec.Values.ByteSlice, []byte{1, 2, 3}); !reflect.DeepEqual(got, []byte{1, 2, 3}) {
 		t.Fatalf("byte slice round trip returned %v", got)
 	}
-	if got := roundTrip(t, wpkgbyte.Varint.Int64, -1); got != -1 {
+	if got := roundTrip(t, wpkgcodec.Varint.Int64, -1); got != -1 {
 		t.Fatalf("int64 round trip returned %v", got)
 	}
-	if got := roundTrip(t, wpkgbyte.Varint.Float32, 1.5); got != 1.5 {
+	if got := roundTrip(t, wpkgcodec.Varint.Float32, 1.5); got != 1.5 {
 		t.Fatalf("float32 round trip returned %v", got)
 	}
-	if got := roundTrip(t, wpkgbyte.NewSliceSerializer(wpkgbyte.Varint.Int, nil), []int{1, 2}); !reflect.DeepEqual(got, []int{1, 2}) {
+	if got := roundTrip(t, wpkgcodec.NewSliceSerializer(wpkgcodec.Varint.Int, nil), []int{1, 2}); !reflect.DeepEqual(got, []int{1, 2}) {
 		t.Fatalf("slice round trip returned %v", got)
 	}
-	if got := roundTrip(t, wpkgbyte.NewMapSerializer(wpkgbyte.Values.String, wpkgbyte.Varint.Int, nil), map[string]int{"a": 1}); !reflect.DeepEqual(got, map[string]int{"a": 1}) {
+	if got := roundTrip(t, wpkgcodec.NewMapSerializer(wpkgcodec.Values.String, wpkgcodec.Varint.Int, nil), map[string]int{"a": 1}); !reflect.DeepEqual(got, map[string]int{"a": 1}) {
 		t.Fatalf("map round trip returned %v", got)
 	}
 }
@@ -120,7 +120,7 @@ func (r onlyReader) Read(p []byte) (int, error) { return r.r.Read(p) }
 func TestAdapters(t *testing.T) {
 	var buf bytes.Buffer
 	w := wire.NewWriter(onlyWriter{w: &buf})
-	s := wpkgbyte.NewStringSerializer(nil)
+	s := wpkgcodec.NewStringSerializer(nil)
 	if _, err := s.Marshal("abc", w); err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestAdapters(t *testing.T) {
 
 func TestEncodeDecodeHelpers(t *testing.T) {
 	var buf bytes.Buffer
-	n, err := wire.Encode(wpkgbyte.Varint.Int64, &buf, 300)
+	n, err := wire.Encode(wpkgcodec.Varint.Int64, &buf, 300)
 	if err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
@@ -145,15 +145,15 @@ func TestEncodeDecodeHelpers(t *testing.T) {
 		t.Fatalf("Encode wrote %v", buf.Bytes())
 	}
 
-	if _, err = wire.Encode(wpkgbyte.Values.String, &buf, "hi"); err != nil {
+	if _, err = wire.Encode(wpkgcodec.Values.String, &buf, "hi"); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
 
-	got, n, err := wire.Decode(wpkgbyte.Varint.Int64, &buf)
+	got, n, err := wire.Decode(wpkgcodec.Varint.Int64, &buf)
 	if err != nil || got != 300 || n != 2 {
 		t.Fatalf("Decode = (%d, %d, %v)", got, n, err)
 	}
-	s, n, err := wire.Decode(wpkgbyte.Values.String, &buf)
+	s, n, err := wire.Decode(wpkgcodec.Values.String, &buf)
 	if err != nil || s != "hi" || n != 3 {
 		t.Fatalf("Decode = (%q, %d, %v)", s, n, err)
 	}
@@ -164,9 +164,9 @@ func TestPointerMapping(t *testing.T) {
 
 	var revPointerMap = binco.NewReversePointerMap()
 
-	var ptrSerializer = wpkgbyte.NewPointerSerializer(ptrMap, revPointerMap, wpkgbyte.Varint.Int)
+	var ptrSerializer = wpkgcodec.NewPointerSerializer(ptrMap, revPointerMap, wpkgcodec.Varint.Int)
 
-	var listSerializer = wpkgbyte.WrapPointer(ptrMap, revPointerMap, wpkgbyte.NewSliceSerializer(ptrSerializer, nil))
+	var listSerializer = wpkgcodec.WrapPointer(ptrMap, revPointerMap, wpkgcodec.NewSliceSerializer(ptrSerializer, nil))
 
 	a, b := 10, 20
 	bs := encode(t, listSerializer, []*int{&a, &a, &b})
@@ -195,41 +195,41 @@ func (w failingWriter) WriteString(s string) (int, error) { return 0, w.err }
 
 func TestWriterErrors(t *testing.T) {
 	want := errors.New("boom")
-	if _, err := wpkgbyte.Scalar.Int64.Marshal(1, failingWriter{err: want}); !errors.Is(err, want) {
+	if _, err := wpkgcodec.Scalar.Int64.Marshal(1, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
-	if _, err := wpkgbyte.Values.Bool.Marshal(true, failingWriter{err: want}); !errors.Is(err, want) {
+	if _, err := wpkgcodec.Values.Bool.Marshal(true, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
-	if _, err := wpkgbyte.Values.String.Marshal("abc", failingWriter{err: want}); !errors.Is(err, want) {
+	if _, err := wpkgcodec.Values.String.Marshal("abc", failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
-	if _, err := wpkgbyte.Varint.Uint64.Marshal(300, failingWriter{err: want}); !errors.Is(err, want) {
+	if _, err := wpkgcodec.Varint.Uint64.Marshal(300, failingWriter{err: want}); !errors.Is(err, want) {
 		t.Fatalf("Marshal returned %v, want %v", err, want)
 	}
 }
 
 func TestReaderErrors(t *testing.T) {
 	empty := func() wire.Reader { return wire.NewReader(bytes.NewReader(nil)) }
-	if _, _, err := wpkgbyte.Scalar.Int64.Unmarshal(empty()); err == nil {
+	if _, _, err := wpkgcodec.Scalar.Int64.Unmarshal(empty()); err == nil {
 		t.Fatal("Unmarshal of an empty wire returned no error")
 	}
-	if _, err := wpkgbyte.Values.String.Skip(empty()); err == nil {
+	if _, err := wpkgcodec.Values.String.Skip(empty()); err == nil {
 		t.Fatal("Skip of an empty wire returned no error")
 	}
-	if _, _, err := wpkgbyte.Values.Bool.Unmarshal(empty()); err == nil {
+	if _, _, err := wpkgcodec.Values.Bool.Unmarshal(empty()); err == nil {
 		t.Fatal("Unmarshal of an empty wire returned no error")
 	}
 
-	if _, _, err := wpkgbyte.Values.Bool.Unmarshal(wire.NewReader(bytes.NewReader([]byte{2}))); err != binco.ErrWrongFormat {
+	if _, _, err := wpkgcodec.Values.Bool.Unmarshal(wire.NewReader(bytes.NewReader([]byte{2}))); err != binco.ErrWrongFormat {
 		t.Fatalf("Unmarshal(2) returned %v", err)
 	}
 
-	if _, _, err := wpkgbyte.Values.String.Unmarshal(wire.NewReader(bytes.NewReader([]byte{5, 'a'}))); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, _, err := wpkgcodec.Values.String.Unmarshal(wire.NewReader(bytes.NewReader([]byte{5, 'a'}))); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("Unmarshal of a truncated string returned %v", err)
 	}
 
-	if _, _, err := wpkgbyte.NewStringSerializer(&wpkgbyte.StringConfig{LenSerializer: wireStringLenSerializer{}}).Unmarshal(
+	if _, _, err := wpkgcodec.NewStringSerializer(&wpkgcodec.StringConfig{LenSerializer: wireStringLenSerializer{}}).Unmarshal(
 		wire.NewReader(bytes.NewReader([]byte{0}))); err != binco.ErrNegativeLength {
 		t.Fatalf("Unmarshal returned %v, want ErrNegativeLength", err)
 	}
@@ -249,7 +249,7 @@ func (w onlyFailingWriter) Write(p []byte) (int, error) { return 0, w.err }
 func TestWriterAdapterWrite(t *testing.T) {
 
 	var buf bytes.Buffer
-	n, err := wpkgbyte.Scalar.Uint64.Marshal(1, wire.NewWriter(onlyWriter{w: &buf}))
+	n, err := wpkgcodec.Scalar.Uint64.Marshal(1, wire.NewWriter(onlyWriter{w: &buf}))
 	if err != nil || n != 8 {
 		t.Fatalf("Marshal = (%d, %v)", n, err)
 	}
@@ -268,9 +268,9 @@ func TestReaderAdapter(t *testing.T) {
 		t.Fatalf("Read returned (%d, %v), want (0, io.EOF)", n, err)
 	}
 
-	bs := encode(t, wpkgbyte.Values.String, "abc")
+	bs := encode(t, wpkgcodec.Values.String, "abc")
 	r = wire.NewReader(onlyReader{r: bytes.NewReader(append(append([]byte{}, bs...), 0xAA))})
-	got, n, err := wpkgbyte.Values.String.Unmarshal(r)
+	got, n, err := wpkgcodec.Values.String.Unmarshal(r)
 	if err != nil || n != len(bs) || got != "abc" {
 		t.Fatalf("Unmarshal = (%q, %d, %v)", got, n, err)
 	}
@@ -279,13 +279,13 @@ func TestReaderAdapter(t *testing.T) {
 func TestEncodePaths(t *testing.T) {
 
 	var plain bytes.Buffer
-	n, err := wire.Encode(wpkgbyte.Values.String, onlyWriter{w: &plain}, "hi")
+	n, err := wire.Encode(wpkgcodec.Values.String, onlyWriter{w: &plain}, "hi")
 	if err != nil || n != 3 || !bytes.Equal(plain.Bytes(), []byte{2, 'h', 'i'}) {
 		t.Fatalf("Encode = (%d, %v), buffer %v", n, err, plain.Bytes())
 	}
 
 	buffered := bufio.NewWriter(&plain)
-	if _, err = wire.Encode(wpkgbyte.Values.String, buffered, "ho"); err != nil {
+	if _, err = wire.Encode(wpkgcodec.Values.String, buffered, "ho"); err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
 	if err = buffered.Flush(); err != nil {
@@ -293,29 +293,29 @@ func TestEncodePaths(t *testing.T) {
 	}
 
 	want := errors.New("boom")
-	if _, err = wire.Encode(wpkgbyte.Values.String, failingWriter{err: want}, "hi"); !errors.Is(err, want) {
+	if _, err = wire.Encode(wpkgcodec.Values.String, failingWriter{err: want}, "hi"); !errors.Is(err, want) {
 		t.Fatalf("Encode returned %v, want %v", err, want)
 	}
 
-	if _, err = wire.Encode(wpkgbyte.Values.String, onlyFailingWriter{err: want}, "hi"); !errors.Is(err, want) {
+	if _, err = wire.Encode(wpkgcodec.Values.String, onlyFailingWriter{err: want}, "hi"); !errors.Is(err, want) {
 		t.Fatalf("Encode returned %v, want %v", err, want)
 	}
 }
 
 func TestDecodePaths(t *testing.T) {
-	bs := encode(t, wpkgbyte.Values.String, "hi")
+	bs := encode(t, wpkgcodec.Values.String, "hi")
 
-	got, n, err := wire.Decode(wpkgbyte.Values.String, onlyReader{r: bytes.NewReader(bs)})
+	got, n, err := wire.Decode(wpkgcodec.Values.String, onlyReader{r: bytes.NewReader(bs)})
 	if err != nil || n != len(bs) || got != "hi" {
 		t.Fatalf("Decode = (%q, %d, %v)", got, n, err)
 	}
 
-	got, n, err = wire.Decode(wpkgbyte.Values.String, bytes.NewReader(bs))
+	got, n, err = wire.Decode(wpkgcodec.Values.String, bytes.NewReader(bs))
 	if err != nil || n != len(bs) || got != "hi" {
 		t.Fatalf("Decode = (%q, %d, %v)", got, n, err)
 	}
 
-	_, _, err = wire.Decode(wpkgbyte.Values.String, onlyReader{r: bytes.NewReader(nil)})
+	_, _, err = wire.Decode(wpkgcodec.Values.String, onlyReader{r: bytes.NewReader(nil)})
 	if !errors.Is(err, io.EOF) {
 		t.Fatalf("Decode returned %v, want io.EOF", err)
 	}

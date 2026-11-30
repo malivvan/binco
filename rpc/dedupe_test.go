@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 const (
@@ -25,15 +25,15 @@ type dedupeReq struct {
 }
 
 func (r dedupeReq) MarshalBinco(w wire.Writer) (n int, err error) {
-	return wpkgbyte.Varint.Int.Marshal(r.ID, w)
+	return wpkgcodec.Varint.Int.Marshal(r.ID, w)
 }
 
 func (r dedupeReq) SizeBinco() int {
-	return wpkgbyte.Varint.Int.Size(r.ID)
+	return wpkgcodec.Varint.Int.Size(r.ID)
 }
 
 func (r *dedupeReq) UnmarshalBinco(rd wire.Reader) (n int, err error) {
-	id, n, err := wpkgbyte.Varint.Int.Unmarshal(rd)
+	id, n, err := wpkgcodec.Varint.Int.Unmarshal(rd)
 	r.ID = id
 	return n, err
 }
@@ -53,14 +53,14 @@ type dedupeResp struct {
 }
 
 // sfTags is the binco wire serializer of dedupeResp.Tags.
-var sfTags = wpkgbyte.NewSliceSerializer(wpkgbyte.Values.String, nil)
+var sfTags = wpkgcodec.NewSliceSerializer(wpkgcodec.Values.String, nil)
 
 func (r dedupeResp) MarshalBinco(w wire.Writer) (n int, err error) {
-	n1, err := wpkgbyte.Varint.Int.Marshal(r.ID, w)
+	n1, err := wpkgcodec.Varint.Int.Marshal(r.ID, w)
 	if err != nil {
 		return n1, err
 	}
-	n2, err := wpkgbyte.Values.String.Marshal(r.Name, w)
+	n2, err := wpkgcodec.Values.String.Marshal(r.Name, w)
 	if err != nil {
 		return n1 + n2, err
 	}
@@ -69,15 +69,15 @@ func (r dedupeResp) MarshalBinco(w wire.Writer) (n int, err error) {
 }
 
 func (r dedupeResp) SizeBinco() int {
-	return wpkgbyte.Varint.Int.Size(r.ID) + wpkgbyte.Values.String.Size(r.Name) + sfTags.Size(r.Tags)
+	return wpkgcodec.Varint.Int.Size(r.ID) + wpkgcodec.Values.String.Size(r.Name) + sfTags.Size(r.Tags)
 }
 
 func (r *dedupeResp) UnmarshalBinco(rd wire.Reader) (n int, err error) {
-	id, n1, err := wpkgbyte.Varint.Int.Unmarshal(rd)
+	id, n1, err := wpkgcodec.Varint.Int.Unmarshal(rd)
 	if err != nil {
 		return n1, err
 	}
-	name, n2, err := wpkgbyte.Values.String.Unmarshal(rd)
+	name, n2, err := wpkgcodec.Values.String.Unmarshal(rd)
 	if err != nil {
 		return n1 + n2, err
 	}

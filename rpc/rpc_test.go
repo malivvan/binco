@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 // Routes of the echo server, see startEchoServer.
@@ -617,24 +617,24 @@ type payload struct {
 }
 
 func (p payload) MarshalBinco(w wire.Writer) (n int, err error) {
-	n1, err := wpkgbyte.Varint.Int.Marshal(p.A, w)
+	n1, err := wpkgcodec.Varint.Int.Marshal(p.A, w)
 	if err != nil {
 		return n1, err
 	}
-	n2, err := wpkgbyte.Values.String.Marshal(p.B, w)
+	n2, err := wpkgcodec.Values.String.Marshal(p.B, w)
 	return n1 + n2, err
 }
 
 func (p payload) SizeBinco() int {
-	return wpkgbyte.Varint.Int.Size(p.A) + wpkgbyte.Values.String.Size(p.B)
+	return wpkgcodec.Varint.Int.Size(p.A) + wpkgcodec.Values.String.Size(p.B)
 }
 
 func (p *payload) UnmarshalBinco(r wire.Reader) (n int, err error) {
-	a, n1, err := wpkgbyte.Varint.Int.Unmarshal(r)
+	a, n1, err := wpkgcodec.Varint.Int.Unmarshal(r)
 	if err != nil {
 		return n1, err
 	}
-	b, n2, err := wpkgbyte.Values.String.Unmarshal(r)
+	b, n2, err := wpkgcodec.Values.String.Unmarshal(r)
 	p.A, p.B = a, b
 	return n1 + n2, err
 }

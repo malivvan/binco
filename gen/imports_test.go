@@ -30,7 +30,7 @@ import (
 	"strings"
 
 	pkgbyte "github.com/malivvan/binco/pkg/byte"
-	"github.com/malivvan/binco/pkg/wire/byte"
+	"github.com/malivvan/binco/pkg/wire/codec"
 )
 
 func f(v int, bs []byte) int { return pkgbyte.Varint.Int.Marshal(v, bs) }
@@ -39,7 +39,7 @@ func f(v int, bs []byte) int { return pkgbyte.Varint.Int.Marshal(v, bs) }
 	if !strings.Contains(got, `pkgbyte "github.com/malivvan/binco/pkg/byte"`) {
 		t.Fatalf("the used import was removed:\n%s", got)
 	}
-	for _, unused := range []string{`"fmt"`, `"strings"`, `"github.com/malivvan/binco/pkg/wire/byte"`} {
+	for _, unused := range []string{`"fmt"`, `"strings"`, `"github.com/malivvan/binco/pkg/wire/codec"`} {
 		if strings.Contains(got, unused) {
 			t.Fatalf("the unused import %s was kept:\n%s", unused, got)
 		}
@@ -77,16 +77,16 @@ import (
 	_ "embed"
 	. "strings"
 	sc "github.com/malivvan/binco/pkg/byte"
-	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 func f(bs []byte) int {
 	_ = Contains
-	return sc.Scalar.Int.Size(0) + wpkgbyte.Varint.Int.Size(0)
+	return sc.Scalar.Int.Size(0) + wpkgcodec.Varint.Int.Size(0)
 }
 `
 	got := process(t, src)
-	for _, want := range []string{`_ "embed"`, `. "strings"`, `sc "github.com/malivvan/binco/pkg/byte"`, `wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"`} {
+	for _, want := range []string{`_ "embed"`, `. "strings"`, `sc "github.com/malivvan/binco/pkg/byte"`, `wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"`} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("import %s was removed:\n%s", want, got)
 		}

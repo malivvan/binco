@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 func init() {
@@ -19,24 +19,24 @@ type bodyPayload struct {
 }
 
 func (p bodyPayload) MarshalBinco(w wire.Writer) (n int, err error) {
-	n1, err := wpkgbyte.Varint.Int.Marshal(p.A, w)
+	n1, err := wpkgcodec.Varint.Int.Marshal(p.A, w)
 	if err != nil {
 		return n1, err
 	}
-	n2, err := wpkgbyte.Values.String.Marshal(p.B, w)
+	n2, err := wpkgcodec.Values.String.Marshal(p.B, w)
 	return n1 + n2, err
 }
 
 func (p bodyPayload) SizeBinco() int {
-	return wpkgbyte.Varint.Int.Size(p.A) + wpkgbyte.Values.String.Size(p.B)
+	return wpkgcodec.Varint.Int.Size(p.A) + wpkgcodec.Values.String.Size(p.B)
 }
 
 func (p *bodyPayload) UnmarshalBinco(r wire.Reader) (n int, err error) {
-	a, n1, err := wpkgbyte.Varint.Int.Unmarshal(r)
+	a, n1, err := wpkgcodec.Varint.Int.Unmarshal(r)
 	if err != nil {
 		return n1, err
 	}
-	b, n2, err := wpkgbyte.Values.String.Unmarshal(r)
+	b, n2, err := wpkgcodec.Values.String.Unmarshal(r)
 	p.A, p.B = a, b
 	return n1 + n2, err
 }
@@ -64,12 +64,12 @@ func TestSafe(t *testing.T) {
 }
 
 func TestAdapters(t *testing.T) {
-	data := ValueToBytes(NewMarshaler(wpkgbyte.Varint.Int, 7))
+	data := ValueToBytes(NewMarshaler(wpkgcodec.Varint.Int, 7))
 	var n int
-	if err := BytesToValue(data, NewUnmarshaler(wpkgbyte.Varint.Int, &n)); err != nil || n != 7 {
+	if err := BytesToValue(data, NewUnmarshaler(wpkgcodec.Varint.Int, &n)); err != nil || n != 7 {
 		t.Fatalf("adapter round trip = %v, %v", n, err)
 	}
-	if err := BytesToValue(data, NewUnmarshaler(wpkgbyte.Varint.Int, nil)); err != nil {
+	if err := BytesToValue(data, NewUnmarshaler(wpkgcodec.Varint.Int, nil)); err != nil {
 		t.Fatalf("adapter without a destination = %v", err)
 	}
 }

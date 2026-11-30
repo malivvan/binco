@@ -444,7 +444,7 @@ const (
 // codecPkg is the import qualifier of the codec packages for one format.
 func (f SerializerFns) codecPkg(opts GeneratorConfig) string {
 	if opts.Wire {
-		return "wpkgbyte"
+		return "wpkgcodec"
 	}
 	return "pkgbyte"
 }

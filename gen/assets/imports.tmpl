@@ -6,7 +6,7 @@ import (
 	"github.com/malivvan/binco"
 	pkgbyte "github.com/malivvan/binco/pkg/byte"
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 	{{- if .Imports }}
 		{{- range $i, $imp := .Imports }}
 			{{ if $imp.Alias }}{{ $imp.Alias }} {{ end }}{{ printf "%q" $imp.Path }}
