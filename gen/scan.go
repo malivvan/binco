@@ -14,7 +14,7 @@ import (
 // the pieces. The operations of an Op are called in the order the pieces appear,
 // which is how the templates learn about nesting.
 
-// Config tunes the scanner; WithoutParams skips the type parameters of a name.
+// ScanConfig tunes the scanner; WithoutParams skips the type parameters of a name.
 type ScanConfig struct {
 	WithoutParams bool
 }
@@ -205,10 +205,10 @@ func ParseDefinedType[T QualifiedName](name T) (t TypeInfo[T], ok bool) {
 	return DefinedName[T](name).Parse()
 }
 
-// FullNamePattern matches a defined type name.
+// FullNamePattern matches a defined type name. It works for strings like
+// "*github.com/user-name/project/some/some.Type" and "foo.Type" (when the module
+// name is just foo).
 const (
-	// Works for strings like "*github.com/user-name/project/some/some.Type" and
-	// "foo.Type" (when module name is just foo).
 	FullNamePattern = `^(\**)(?:([.\w/-]+)/)*(?:([\w-]+)\.)([\w]+)(?:·\d+)*(?:\[(.+)\](?:·\d+)*)?$`
 )
 
@@ -322,13 +322,13 @@ func ParseContainerType[T QualifiedName](name T) (t TypeInfo[T], keyType, elemSt
 	return
 }
 
-// The patterns that match an array, a slice and a primitive name.
+// The patterns that match an array name and a slice name.
 const (
 	ArrayPattern = `^(\**)(\[(\d+)\](.+$))`
 	SlicePattern = `^(\**)(\[\](.+$))`
 )
 
-// ArrayRe matches an array name.
+// ArrayRe and SliceRe match an array name and a slice name.
 var (
 	ArrayRe = regexp.MustCompile(ArrayPattern)
 	SliceRe = regexp.MustCompile(SlicePattern)
