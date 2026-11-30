@@ -202,8 +202,8 @@ func TestUnsupportedFieldType(t *testing.T) {
 	}
 }
 
-// TestDuplicateTypeNamesAreRejected checks that two registered types with the
-// same bare name cannot both declare an identifier variable.
+// TestAddStructUnderlyingTimeRejectsNonStructs checks that UnderlyingTime is
+// rejected for a type that is not a struct.
 func TestAddStructUnderlyingTimeRejectsNonStructs(t *testing.T) {
 	g := newGenerator(t, gen.GeneratorConfig{})
 	if err := g.AddStruct(reflect.TypeFor[testdata.Int](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{}}); err == nil {
@@ -234,8 +234,8 @@ func TestGeneratedImportsUseTheConfiguredAlias(t *testing.T) {
 	mustContain(t, generate(t, g), `oth "github.com/malivvan/binco/gen/testdata/other"`)
 }
 
-// TestRegisterVersionedErrors covers the two ways registering versions fails
-// before any type is added.
+// TestNewGeneratorRejectsUnnamedTypes checks that a serializer name for a type
+// that has no name is rejected before the generator is built.
 func TestNewGeneratorRejectsUnnamedTypes(t *testing.T) {
 	if _, err := gen.NewGenerator(&gen.GeneratorConfig{PkgPath: modelPkgPath, SerializerNames: map[reflect.Type]string{reflect.TypeFor[struct{ X int }](): "X"}}); err == nil {
 		t.Fatal("NewGenerator accepted a serializer name for an unnamed type")

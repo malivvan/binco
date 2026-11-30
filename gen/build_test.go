@@ -362,8 +362,8 @@ func newErrorBuilder(t *testing.T, full, rel string) gen.Builder {
 	}, &cfg)
 }
 
-// TestBuildDefinedTypeErrors covers the three early returns of BuildDefinedType
-// that a valid type never reaches.
+// TestBuildDefinedTypeConversionErrors covers the three early returns of
+// BuildDefinedType that a valid type never reaches.
 func TestBuildDefinedTypeConversionErrors(t *testing.T) {
 	b := newBuilder(t)
 	if _, err := b.BuildDefinedType(reflect.TypeFor[testdata.Int](),
@@ -420,7 +420,8 @@ func TestBuildStructTypeErrors(t *testing.T) {
 	}
 }
 
-// TestBuildVersionedTypeErrors covers the version and migration checks.
+// TestBuildTimeTypeErrors covers the validator and conversion errors of
+// BuildTimeType.
 func TestBuildTimeTypeErrors(t *testing.T) {
 	b := newBuilder(t)
 	if _, err := b.BuildTimeType(reflect.TypeFor[testdata.Time](),

@@ -295,9 +295,8 @@ func TestSerializerFnsNameCollision(t *testing.T) {
 	}
 }
 
-// TestSerializerFnsAny checks the names the empty interface is generated under:
-// an unexported serializer variable, so no user type can collide with it, and a
-// custom name through WithSerializer.
+// TestSerializerFnsCustomNames checks that GeneratorConfig.SerializerNames
+// overrides the generated serializer variable name.
 func TestSerializerFnsCustomNames(t *testing.T) {
 	must := mustName(t)
 	f := newTestSerializerFns(t, GeneratorConfig{SerializerNames: map[reflect.Type]string{reflect.TypeFor[testdata.Int](): "CustomInt"}})
