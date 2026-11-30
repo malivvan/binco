@@ -1,11 +1,15 @@
 # wire/codec
 
 Wire codecs that read from a `wire.Reader` and write to a `wire.Writer`. The
-`Varint`, `Scalar` and `Values` groups mirror `pkg/byte`; the bytes are identical.
-Import it under an alias:
+tree mirrors the byte codecs and emits identical bytes, split into three
+packages:
 
 ```go
-import wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
+import (
+	wscalar "github.com/malivvan/binco/pkg/wire/codec/scalar"
+	wvalues "github.com/malivvan/binco/pkg/wire/codec/values"
+	wvarint "github.com/malivvan/binco/pkg/wire/codec/varint"
+)
 ```
 
 ## Varint
@@ -17,13 +21,13 @@ bytes as the buffer codecs.
 ```go
 import (
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
+	wvarint "github.com/malivvan/binco/pkg/wire/codec/varint"
 )
 
-if _, err := wire.Encode(wpkgcodec.Varint.PositiveInt, conn, 42); err != nil {
+if _, err := wire.Encode(wvarint.PositiveInt, conn, 42); err != nil {
 	return err
 }
-n, err := wpkgcodec.Varint.Int.Skip(conn)
+n, err := wvarint.Int.Skip(conn)
 ```
 
 Every buffer codec has a wire twin: `Byte`, the `Uint*`/`Int*` families, the
@@ -43,13 +47,13 @@ little-endian bytes as the buffer codecs.
 ```go
 import (
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
+	wscalar "github.com/malivvan/binco/pkg/wire/codec/scalar"
 )
 
-if _, err := wire.Encode(wpkgcodec.Scalar.Uint32, conn, 7); err != nil {
+if _, err := wire.Encode(wscalar.Uint32, conn, 7); err != nil {
 	return err
 }
-if _, err := wpkgcodec.SkipInteger32(conn); err != nil {
+if _, err := wscalar.SkipInteger32(conn); err != nil {
 	return err
 }
 ```
@@ -69,18 +73,18 @@ slices, slices, maps, arrays and pointers over an `io.Reader`/`io.Writer`.
 ```go
 import (
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
+	wvalues "github.com/malivvan/binco/pkg/wire/codec/values"
 )
 
-if _, err := wire.Encode(wpkgcodec.Values.String, conn, "hello"); err != nil {
+if _, err := wire.Encode(wvalues.String, conn, "hello"); err != nil {
 	return err
 }
-v, n, err := wire.Decode(wpkgcodec.Values.String, conn)
+v, n, err := wire.Decode(wvalues.String, conn)
 ```
 
 The bytes are identical to the buffer codecs. The one deliberate difference is
 zero-copy: a wire cannot hand out a view of bytes it has not read yet, so
-`wpkgcodec.Values.String` and `wpkgcodec.Values.ByteSlice` always copy. There is no wire
+`wvalues.String` and `wvalues.ByteSlice` always copy. There is no wire
 `StringView`/`ByteSliceView`.
 
 The constructors take the same config structs as the buffer package, and the

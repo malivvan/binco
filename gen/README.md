@@ -90,7 +90,8 @@ func main() {
 package pkg
 
 import (
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
+	bvalues "github.com/malivvan/binco/pkg/byte/values"
+	bvarint "github.com/malivvan/binco/pkg/byte/varint"
 )
 
 var IntByteCodec = intByteCodec{}
@@ -98,11 +99,11 @@ var IntByteCodec = intByteCodec{}
 type intByteCodec struct{}
 
 func (s intByteCodec) Marshal(v Int, bs []byte) (n int) {
-	return pkgbyte.Varint.Int.Marshal(int(v), bs)
+	return bvarint.Int.Marshal(int(v), bs)
 }
 
 func (s intByteCodec) Unmarshal(bs []byte) (v Int, n int, err error) {
-	tmp, n, err := pkgbyte.Varint.Int.Unmarshal(bs)
+	tmp, n, err := bvarint.Int.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -111,11 +112,11 @@ func (s intByteCodec) Unmarshal(bs []byte) (v Int, n int, err error) {
 }
 
 func (s intByteCodec) Size(v Int) (size int) {
-	return pkgbyte.Varint.Int.Size(int(v))
+	return bvarint.Int.Size(int(v))
 }
 
 func (s intByteCodec) Skip(bs []byte) (n int, err error) {
-	return pkgbyte.Varint.Int.Skip(bs)
+	return bvarint.Int.Skip(bs)
 }
 
 // FooHash identifies the layout of Foo[Int]: a hash
@@ -129,12 +130,12 @@ var FooByteCodec = fooByteCodec{}
 type fooByteCodec struct{}
 
 func (s fooByteCodec) Marshal(v Foo[Int], bs []byte) (n int) {
-	n = pkgbyte.Values.String.Marshal(v.S, bs)
+	n = bvalues.String.Marshal(v.S, bs)
 	return n + IntByteCodec.Marshal(v.T, bs[n:])
 }
 
 func (s fooByteCodec) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
-	v.S, n, err = pkgbyte.Values.String.Unmarshal(bs)
+	v.S, n, err = bvalues.String.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -145,12 +146,12 @@ func (s fooByteCodec) Unmarshal(bs []byte) (v Foo[Int], n int, err error) {
 }
 
 func (s fooByteCodec) Size(v Foo[Int]) (size int) {
-	size = pkgbyte.Values.String.Size(v.S)
+	size = bvalues.String.Size(v.S)
 	return size + IntByteCodec.Size(v.T)
 }
 
 func (s fooByteCodec) Skip(bs []byte) (n int, err error) {
-	n, err = pkgbyte.Values.String.Skip(bs)
+	n, err = bvalues.String.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -261,8 +262,8 @@ g, err := gen.NewGenerator(&cfg)
 
 * *Cross* (default): the `Varint`, `Scalar` and `Values` groups of `pkg/byte`,
   which build on every host. No `unsafe` package at all.
-* *Unsafe*: fixed-width `pkgbyte.Scalar` codecs for numbers and time, `pkgbyte.Values.StringView`
-  and `pkgbyte.Values.ByteSliceView` for strings and byte slices. A wire has no view
+* *Unsafe*: fixed-width `bvalues.Scalar` codecs for numbers and time, `bvalues.StringView`
+  and `bvalues.ByteSliceView` for strings and byte slices. A wire has no view
   codec, so generated wire code stays with `pkg/wire/codec`.
 * *Hybrid* (`Mode: gen.ModeHybrid`): like unsafe, but strings use the copying
   `values` codec, which removes the zero-copy side effects.
@@ -292,7 +293,7 @@ type Lookup map[string]int
 type UintPtr *uint
 
 g.AddDefinedType(reflect.TypeFor[Int](), gen.TypeConfig{
-	NumEncoding: gen.NumEncodingFixed, // pkgbyte.Scalar.Int for the underlying int
+	NumEncoding: gen.NumEncodingFixed, // bscalar.Int for the underlying int
 	Validator:   "ValidateInt",        // called after decoding
 })
 ```
@@ -360,9 +361,9 @@ Options are fields of a type config (`gen.TypeConfig`) and, per field, of
 `gen.FieldConfig`.
 
 ```go
-gen.TypeConfig{NumEncoding: gen.NumEncodingVarint}          // pkgbyte.Varint.Int
-gen.TypeConfig{NumEncoding: gen.NumEncodingVarintPositive}  // pkgbyte.Varint.PositiveInt
-gen.TypeConfig{NumEncoding: gen.NumEncodingFixed}           // pkgbyte.Scalar.Int
+gen.TypeConfig{NumEncoding: gen.NumEncodingVarint}          // bvarint.Int
+gen.TypeConfig{NumEncoding: gen.NumEncodingVarintPositive}  // bvarint.PositiveInt
+gen.TypeConfig{NumEncoding: gen.NumEncodingFixed}           // bscalar.Int
 gen.TypeConfig{TimeUnit: gen.TimeUnitMilli}
 gen.TypeConfig{Validator: "Validate"}
 gen.TypeConfig{LenEncoding: gen.NumEncodingFixed}
@@ -475,11 +476,11 @@ package pkg
 
 import (
 	"github.com/malivvan/binco"
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
+	bvalues "github.com/malivvan/binco/pkg/byte/values"
 )
 
 var (
-	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = pkgbyte.NewStringSerializer(&pkgbyte.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
+	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = bvalues.NewStringSerializer(&bvalues.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
 )
 
 // CustomFooHash identifies the layout of Foo: a hash
@@ -493,12 +494,12 @@ var CustomFooByteCodec = customFooByteCodec{}
 type customFooByteCodec struct{}
 
 func (s customFooByteCodec) Marshal(v Foo, bs []byte) (n int) {
-	n = pkgbyte.Scalar.Int.Marshal(v.Num, bs)
+	n = bscalar.Int.Marshal(v.Num, bs)
 	return n + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Marshal(v.Str, bs[n:])
 }
 
 func (s customFooByteCodec) Unmarshal(bs []byte) (v Foo, n int, err error) {
-	v.Num, n, err = pkgbyte.Scalar.Int.Unmarshal(bs)
+	v.Num, n, err = bscalar.Int.Unmarshal(bs)
 	if err != nil {
 		return
 	}
@@ -509,12 +510,12 @@ func (s customFooByteCodec) Unmarshal(bs []byte) (v Foo, n int, err error) {
 }
 
 func (s customFooByteCodec) Size(v Foo) (size int) {
-	size = pkgbyte.Scalar.Int.Size(v.Num)
+	size = bscalar.Int.Size(v.Num)
 	return size + stringOpNvQW5om8MLxbCPLTsHBgΞΞ.Size(v.Str)
 }
 
 func (s customFooByteCodec) Skip(bs []byte) (n int, err error) {
-	n, err = pkgbyte.Scalar.Int.Skip(bs)
+	n, err = bscalar.Int.Skip(bs)
 	if err != nil {
 		return
 	}
@@ -622,7 +623,8 @@ func (s orderWireCodec) Size(v Order) (size int)
 func (s orderWireCodec) Skip(r wire.Reader) (n int, err error)
 ```
 
-and the codec references use `wpkgcodec` (`pkg/wire/codec`). Byte slices are
+and the codec references use `wvarint`, `wscalar` and `wvalues` (the
+`pkg/wire/codec` subpackages). Byte slices are
 encoded with the wire `Values` codecs (a wire cannot hand out a view of unread
 bytes); everything else mirrors the buffer codecs. A wire codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per

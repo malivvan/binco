@@ -103,7 +103,7 @@ func (s Scanner[T]) scan(name T, position Position) (err error) {
 	if t, ok := ParsePrimitiveType(name); ok {
 		return s.scanPrimitive(t, position)
 	}
-	return NewUnsupportedQualifiedNameError(name)
+	return NewUnsupportedNameError(name)
 }
 
 // Scan walks the name and reports every type it contains.
@@ -148,8 +148,8 @@ func (o noopOp[T]) ProcessType(t TypeInfo[T], tops TypeConfig) (err error) {
 	return
 }
 
-// NewUnsupportedQualifiedNameError reports a name the scanner cannot parse.
-func NewUnsupportedQualifiedNameError[T QualifiedName](name T) error {
+// NewUnsupportedNameError reports a name the scanner cannot parse.
+func NewUnsupportedNameError[T QualifiedName](name T) error {
 	return fmt.Errorf("unsupported '%v' QualifiedTypeName", name)
 }
 

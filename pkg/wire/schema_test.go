@@ -3,20 +3,20 @@ package wire_test
 import (
 	"bytes"
 	"errors"
+	bvarint "github.com/malivvan/binco/pkg/byte/varint"
+	wvarint "github.com/malivvan/binco/pkg/wire/codec/varint"
 	"io"
 	"testing"
 
 	"github.com/malivvan/binco"
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 const hash = "d36b2f28fcf4f7a73be3a18964b84d190205fe57d41e1203788fc330875a874c"
 
 func TestSchemaSerializerWire(t *testing.T) {
-	s := wire.NewSchemaSerializer(hash, wpkgcodec.Varint.Int)
-	bs := binco.Encode(binco.NewSchemaSerializer(hash, pkgbyte.Varint.Int), 300)
+	s := wire.NewSchemaSerializer(hash, wvarint.Int)
+	bs := binco.Encode(binco.NewSchemaSerializer(hash, bvarint.Int), 300)
 	got, n, err := s.Unmarshal(wire.NewReader(bytes.NewReader(bs)))
 	if err != nil || got != 300 || n != len(bs) {
 		t.Fatalf("round trip = (%d, %d, %v)", got, n, err)
@@ -43,11 +43,11 @@ func TestSchemaSerializerWire(t *testing.T) {
 			t.Fatalf("invalid hash panic = %v", r)
 		}
 	}()
-	wire.NewSchemaSerializer("short", wpkgcodec.Varint.Int)
+	wire.NewSchemaSerializer("short", wvarint.Int)
 }
 
 func TestSchemaSerializerMarshalWire(t *testing.T) {
-	s := wire.NewSchemaSerializer(hash, wpkgcodec.Varint.Int)
+	s := wire.NewSchemaSerializer(hash, wvarint.Int)
 	var buf bytes.Buffer
 	n, err := s.Marshal(300, &buf)
 	if err != nil || n != s.Size(300) || buf.Len() != n {

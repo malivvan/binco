@@ -140,7 +140,7 @@ func TestScanErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("Scan of an unsupported name returned no error")
 	}
-	if want := gen.NewUnsupportedQualifiedNameError(gen.FullName("struct{}")); err.Error() != want.Error() {
+	if want := gen.NewUnsupportedNameError(gen.FullName("struct{}")); err.Error() != want.Error() {
 		t.Fatalf("error = %v, want %v", err, want)
 	}
 }

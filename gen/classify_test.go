@@ -49,8 +49,8 @@ func TestDefined(t *testing.T) {
 			if got := gen.IsDefinedInterface(tc.typ); got != tc.iface {
 				t.Fatalf("IsDefinedInterface = %v, want %v", got, tc.iface)
 			}
-			if got := gen.IsDefinedNonEmptyInterface(tc.typ); got != tc.nonEmptyIface {
-				t.Fatalf("IsDefinedNonEmptyInterface = %v, want %v", got, tc.nonEmptyIface)
+			if got := gen.IsNonEmptyInterface(tc.typ); got != tc.nonEmptyIface {
+				t.Fatalf("IsNonEmptyInterface = %v, want %v", got, tc.nonEmptyIface)
 			}
 		})
 	}

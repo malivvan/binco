@@ -298,7 +298,7 @@ func TestAnonNamesDependOnEveryDimension(t *testing.T) {
 		// Different array lengths.
 		{"[3]int", "[4]int", gen.TypeConfig{}, gen.TypeConfig{}},
 		// The same container with two length codecs that live in one package:
-		// pkgbyte.Varint.PositiveInt and pkgbyte.Varint.Int.
+		// bvarint.PositiveInt and bvarint.Int.
 		{"[]int", "[]int", positive, signed},
 		{"[]byte", "[]byte", positive, signed},
 		{"map[string]int", "map[string]int", positive, signed},
@@ -315,8 +315,8 @@ func TestAnonNamesDependOnEveryDimension(t *testing.T) {
 	}
 }
 
-func TestNewNotTimeUnderlyingError(t *testing.T) {
-	err := gen.NewNotTimeUnderlyingError(reflect.TypeFor[struct{}]())
+func TestNewUnderlyingTimeError(t *testing.T) {
+	err := gen.NewUnderlyingTimeError(reflect.TypeFor[struct{}]())
 	if !strings.Contains(err.Error(), "time.Time") {
 		t.Fatalf("error = %v", err)
 	}
@@ -508,16 +508,16 @@ func TestErrorConstructors(t *testing.T) {
 		err  error
 		want string
 	}{
-		{"unexpected defined type", gen.NewUnexpectedDefinedTypeError(intType),
+		{"unexpected defined type", gen.NewUnexpectedDefinedError(intType),
 			"use the Generator.AddDefinedType method for the int type"},
-		{"unexpected struct type", gen.NewUnexpectedStructTypeError(intType),
+		{"unexpected struct type", gen.NewUnexpectedStructError(intType),
 			"use the Generator.AddStruct method for the int type"},
 		{"unsupported type", gen.NewUnsupportedTypeError(intType),
 			"unsupported int type"},
 		{"not struct", gen.NewNotStructError(intType),
 			"requires a defined struct, but int is not"},
 		{"two paths same alias",
-			gen.NewTwoPathsSameAliasError(
+			gen.NewAliasConflictError(
 				gen.PkgPath("example.com/a"), gen.PkgPath("example.com/b"),
 				gen.Package("pkg")),
 			"two pkgPath 'example.com/a' and 'example.com/b' have the same alias 'pkg'"},

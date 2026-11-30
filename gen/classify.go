@@ -38,8 +38,8 @@ func IsDefinedInterface(t reflect.Type) (ok bool) {
 	return IsDefined(t) && IsInterface(t)
 }
 
-// IsDefinedNonEmptyInterface reports whether t is a defined interface with at least one method.
-func IsDefinedNonEmptyInterface(t reflect.Type) (ok bool) {
+// IsNonEmptyInterface reports whether t is a defined interface with at least one method.
+func IsNonEmptyInterface(t reflect.Type) (ok bool) {
 	return IsDefined(t) && IsInterface(t) && t.NumMethod() > 0
 }
 

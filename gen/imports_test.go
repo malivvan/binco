@@ -29,17 +29,17 @@ import (
 	"fmt"
 	"strings"
 
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
-	"github.com/malivvan/binco/pkg/wire/codec"
+	bvarint "github.com/malivvan/binco/pkg/byte/varint"
+	"github.com/malivvan/binco/pkg/wire/codec/scalar"
 )
 
-func f(v int, bs []byte) int { return pkgbyte.Varint.Int.Marshal(v, bs) }
+func f(v int, bs []byte) int { return bvarint.Int.Marshal(v, bs) }
 `
 	got := process(t, src)
-	if !strings.Contains(got, `pkgbyte "github.com/malivvan/binco/pkg/byte"`) {
+	if !strings.Contains(got, `bvarint "github.com/malivvan/binco/pkg/byte/varint"`) {
 		t.Fatalf("the used import was removed:\n%s", got)
 	}
-	for _, unused := range []string{`"fmt"`, `"strings"`, `"github.com/malivvan/binco/pkg/wire/codec"`} {
+	for _, unused := range []string{`"fmt"`, `"strings"`, `"github.com/malivvan/binco/pkg/wire/codec/scalar"`} {
 		if strings.Contains(got, unused) {
 			t.Fatalf("the unused import %s was kept:\n%s", unused, got)
 		}
@@ -76,17 +76,17 @@ func TestKeepsAliasedBlankAndDotImports(t *testing.T) {
 import (
 	_ "embed"
 	. "strings"
-	sc "github.com/malivvan/binco/pkg/byte"
-	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
+	sc "github.com/malivvan/binco/pkg/byte/scalar"
+	wvarint "github.com/malivvan/binco/pkg/wire/codec/varint"
 )
 
 func f(bs []byte) int {
 	_ = Contains
-	return sc.Scalar.Int.Size(0) + wpkgcodec.Varint.Int.Size(0)
+	return sc.Int.Size(0) + wvarint.Int.Size(0)
 }
 `
 	got := process(t, src)
-	for _, want := range []string{`_ "embed"`, `. "strings"`, `sc "github.com/malivvan/binco/pkg/byte"`, `wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"`} {
+	for _, want := range []string{`_ "embed"`, `. "strings"`, `sc "github.com/malivvan/binco/pkg/byte/scalar"`, `wvarint "github.com/malivvan/binco/pkg/wire/codec/varint"`} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("import %s was removed:\n%s", want, got)
 		}
@@ -121,7 +121,7 @@ func TestGroupsStandardLibraryFirst(t *testing.T) {
 	src := `package p
 
 import (
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
+	bvarint "github.com/malivvan/binco/pkg/byte/varint"
 	"time"
 	"fmt"
 )
@@ -129,20 +129,20 @@ import (
 func f(bs []byte) int {
 	_ = time.Now
 	_ = fmt.Sprint
-	return pkgbyte.Varint.Int.Size(0)
+	return bvarint.Int.Size(0)
 }
 `
 	got := process(t, src)
 	fmtIndex := strings.Index(got, `"fmt"`)
 	timeIndex := strings.Index(got, `"time"`)
-	bincoIndex := strings.Index(got, `pkgbyte "github.com/malivvan/binco/pkg/byte"`)
+	bincoIndex := strings.Index(got, `bvarint "github.com/malivvan/binco/pkg/byte/varint"`)
 	if fmtIndex < 0 || timeIndex < 0 || bincoIndex < 0 {
 		t.Fatalf("an import is missing:\n%s", got)
 	}
 	if fmtIndex >= bincoIndex || timeIndex >= bincoIndex {
 		t.Fatalf("the standard library is not grouped first:\n%s", got)
 	}
-	if !strings.Contains(got, "\"time\"\n\n\tpkgbyte \"github.com") {
+	if !strings.Contains(got, "\"time\"\n\n\tbvarint \"github.com") {
 		t.Fatalf("the groups are not separated by a blank line:\n%s", got)
 	}
 }

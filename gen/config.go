@@ -147,7 +147,7 @@ func (o GeneratorConfig) normalize() (GeneratorConfig, error) {
 	aliases := map[ImportPath]Alias{ImportPath(o.PkgPath): Alias(o.Package)}
 	for _, imp := range o.Imports {
 		if err := checkImportPath(string(imp.Path)); err != nil {
-			return o, NewInvalidImportPathError(string(imp.Path))
+			return o, NewImportPathError(string(imp.Path))
 		}
 		if imp.Alias == "" {
 			continue
@@ -287,8 +287,8 @@ func (e NumEncoding) LenSerializer() string {
 // ErrEmptyPkgPath reports a GeneratorConfig without a package path.
 var ErrEmptyPkgPath = errors.New("gen: GeneratorConfig.PkgPath is empty")
 
-// NewInvalidImportPathError reports a path GeneratorConfig.Imports cannot use.
-func NewInvalidImportPathError(val string) error {
+// NewImportPathError reports a path GeneratorConfig.Imports cannot use.
+func NewImportPathError(val string) error {
 	return fmt.Errorf("invalid '%v' import path", val)
 }
 

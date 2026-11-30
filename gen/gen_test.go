@@ -122,12 +122,12 @@ func TestGenerateStruct(t *testing.T) {
 
 	mustContain(t, src,
 		"var SimpleStructByteCodec = simpleStructByteCodec{}",
-		"n = pkgbyte.Varint.Int.Marshal(v.Num, bs)",
-		"return n + pkgbyte.Values.String.Marshal(v.Str, bs[n:])",
-		"v.Num, n, err = pkgbyte.Varint.Int.Unmarshal(bs)",
+		"n = bvarint.Int.Marshal(v.Num, bs)",
+		"return n + bvalues.String.Marshal(v.Str, bs[n:])",
+		"v.Num, n, err = bvarint.Int.Unmarshal(bs)",
 		"var IgnoredFieldStructByteCodec = ignoredFieldStructByteCodec{}",
 		"var TimeByteCodec = timeByteCodec{}",
-		"pkgbyte.Scalar.TimeUnixMilli.Marshal(time.Time(v), bs)",
+		"bscalar.TimeUnixMilli.Marshal(time.Time(v), bs)",
 		"var FullStructByteCodec = fullStructByteCodec{}",
 		"err = ValidateInt(v)",
 	)
@@ -152,7 +152,6 @@ func TestGenerateWire(t *testing.T) {
 		"func (s simpleStructWireCodec) Marshal(v SimpleStruct, w wire.Writer) (n int, err error)",
 		"func (s simpleStructWireCodec) Unmarshal(r wire.Reader) (v SimpleStruct, n int, err error)",
 		"func (s simpleStructWireCodec) Skip(r wire.Reader) (n int, err error)",
-		`"github.com/malivvan/binco/pkg/wire/codec"`,
 	)
 	if strings.Contains(src, `"github.com/malivvan/binco"`) {
 		t.Fatal("wire code must not import the buffer root package")
@@ -166,9 +165,8 @@ func TestGenerateUnsafeModes(t *testing.T) {
 	}
 	src := generate(t, g)
 	mustContain(t, src,
-		`"github.com/malivvan/binco/pkg/byte"`,
-		"pkgbyte.Scalar.Int.Marshal(v.Num, bs)",
-		"pkgbyte.Values.StringView.Marshal(v.Str, bs[n:])",
+		"bscalar.Int.Marshal(v.Num, bs)",
+		"bvalues.StringView.Marshal(v.Str, bs[n:])",
 	)
 
 	g = newGenerator(t, gen.GeneratorConfig{Mode: gen.ModeHybrid})
@@ -176,7 +174,7 @@ func TestGenerateUnsafeModes(t *testing.T) {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src = generate(t, g)
-	mustContain(t, src, "pkgbyte.Scalar.Int.Marshal(v.Num, bs)", "pkgbyte.Values.String.Marshal(v.Str, bs[n:])")
+	mustContain(t, src, "bscalar.Int.Marshal(v.Num, bs)", "bvalues.String.Marshal(v.Str, bs[n:])")
 }
 
 func TestCustomSerializerName(t *testing.T) {
@@ -300,7 +298,7 @@ func TestGenerateComplexFields(t *testing.T) {
 		t.Fatalf("AddStruct: %v", err)
 	}
 	src := generate(t, g)
-	for _, want := range []string{"pkgbyte.Scalar.Complex64", "pkgbyte.Scalar.Complex128"} {
+	for _, want := range []string{"bscalar.Complex64", "bscalar.Complex128"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("generated code does not contain %q\n%s", want, src)
 		}
@@ -311,7 +309,7 @@ func TestGenerateComplexFields(t *testing.T) {
 		t.Fatalf("AddStruct unsafe: %v", err)
 	}
 	src = generate(t, u)
-	for _, want := range []string{"pkgbyte.Scalar.Complex64", "pkgbyte.Scalar.Complex128"} {
+	for _, want := range []string{"bscalar.Complex64", "bscalar.Complex128"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("unsafe generated code does not contain %q\n%s", want, src)
 		}
@@ -366,9 +364,9 @@ func TestStdlibDefinedTypes(t *testing.T) {
 	}
 	src := generate(t, g)
 	for _, want := range []string{
-		"pkgbyte.Varint.Int64.Marshal(int64(v), bs)",
-		"pkgbyte.Varint.Int.Marshal(int(v), bs)",
-		"pkgbyte.Varint.Uint32.Marshal(uint32(v), bs)",
+		"bvarint.Int64.Marshal(int64(v), bs)",
+		"bvarint.Int.Marshal(int(v), bs)",
+		"bvarint.Uint32.Marshal(uint32(v), bs)",
 		"DurationByteCodec.Marshal(v.Duration",
 		"MonthByteCodec.Marshal(v.Month",
 		"WeekdayByteCodec.Marshal(v.Weekday",

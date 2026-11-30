@@ -29,8 +29,8 @@ func NewMultiPointerError(t reflect.Type) error {
 	return fmt.Errorf("do not support multi-pointer types, like %v", t)
 }
 
-// NewUnsupportedTypeNameError reports a type the generator cannot name.
-func NewUnsupportedTypeNameError(t reflect.Type) error {
+// NewTypeNameError reports a type the generator cannot name.
+func NewTypeNameError(t reflect.Type) error {
 	return fmt.Errorf("can't get a name for the %v type", t)
 }
 
@@ -85,7 +85,7 @@ func BaseTypeCompleteName(t reflect.Type) (name CompleteName, err error) {
 	case IsMap(t):
 		return mapTypeCompleteName("", t)
 	default:
-		err = NewUnsupportedTypeNameError(t)
+		err = NewTypeNameError(t)
 		return
 	}
 }
@@ -129,7 +129,7 @@ func typeCompleteName(stars string, t reflect.Type) (name CompleteName,
 	case IsAny(t):
 		return CompleteName(stars + "any"), nil
 	default:
-		err = NewUnsupportedTypeNameError(t)
+		err = NewTypeNameError(t)
 		return
 	}
 }

@@ -4,9 +4,13 @@ import (
 	"reflect"
 
 	"github.com/malivvan/binco"
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
+	bscalar "github.com/malivvan/binco/pkg/byte/scalar"
+	bvalues "github.com/malivvan/binco/pkg/byte/values"
+	bvarint "github.com/malivvan/binco/pkg/byte/varint"
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
+	wscalar "github.com/malivvan/binco/pkg/wire/codec/scalar"
+	wvalues "github.com/malivvan/binco/pkg/wire/codec/values"
+	wvarint "github.com/malivvan/binco/pkg/wire/codec/varint"
 	{{- if .Imports }}
 		{{- range $i, $imp := .Imports }}
 			{{ if $imp.Alias }}{{ $imp.Alias }} {{ end }}{{ printf "%q" $imp.Path }}

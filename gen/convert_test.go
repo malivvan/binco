@@ -145,7 +145,7 @@ func TestConvertToRelativeNameReturnsError(t *testing.T) {
 // TestTwoPathsSameAliasError pins the message for the one error the converter
 // raises itself; the generator's other type errors are in build.go.
 func TestTwoPathsSameAliasError(t *testing.T) {
-	err := gen.NewTwoPathsSameAliasError(
+	err := gen.NewAliasConflictError(
 		gen.PkgPath("example.com/a"), gen.PkgPath("example.com/b"),
 		gen.Package("pkg"))
 	if got, want := err.Error(),

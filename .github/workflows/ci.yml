@@ -223,58 +223,62 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # pkg/byte
-          - package: ./pkg/byte
+          # pkg/byte/varint
+          - package: ./pkg/byte/varint
             target: FuzzUnmarshal
-          - package: ./pkg/byte
+          # pkg/byte/scalar
+          - package: ./pkg/byte/scalar
             target: FuzzFixedWidth
-          - package: ./pkg/byte
+          - package: ./pkg/byte/scalar
             target: FuzzTime
-          - package: ./pkg/byte
+          # pkg/byte/values
+          - package: ./pkg/byte/values
             target: FuzzString
-          - package: ./pkg/byte
+          - package: ./pkg/byte/values
             target: FuzzBytes
-          - package: ./pkg/byte
+          - package: ./pkg/byte/values
             target: FuzzStringView
-          - package: ./pkg/byte
+          - package: ./pkg/byte/values
             target: FuzzBytesView
-          - package: ./pkg/byte
+          - package: ./pkg/byte/values
             target: FuzzSlice
-          - package: ./pkg/byte
+          - package: ./pkg/byte/values
             target: FuzzArray
-          - package: ./pkg/byte
+          - package: ./pkg/byte/values
             target: FuzzMap
-          - package: ./pkg/byte
+          - package: ./pkg/byte/values
             target: FuzzPtr
-          - package: ./pkg/byte
+          - package: ./pkg/byte/values
             target: FuzzPointer
-          - package: ./pkg/byte
+          - package: ./pkg/byte/values
             target: FuzzPointerSlice
           # wire
           - package: ./pkg/wire
             target: FuzzWireDecode
-          # pkg/wire/codec
-          - package: ./pkg/wire/codec
+          # pkg/wire/codec/varint
+          - package: ./pkg/wire/codec/varint
             target: FuzzUnmarshal
-          - package: ./pkg/wire/codec
+          - package: ./pkg/wire/codec/varint
             target: FuzzSkip
-          - package: ./pkg/wire/codec
+          # pkg/wire/codec/scalar
+          - package: ./pkg/wire/codec/scalar
             target: FuzzFixedWidth
-          - package: ./pkg/wire/codec
+          - package: ./pkg/wire/codec/scalar
             target: FuzzTime
-          - package: ./pkg/wire/codec
+          # pkg/wire/codec/values
+          - package: ./pkg/wire/codec/values
             target: FuzzString
-          - package: ./pkg/wire/codec
+          - package: ./pkg/wire/codec/values
             target: FuzzBytes
-          - package: ./pkg/wire/codec
+          - package: ./pkg/wire/codec/values
             target: FuzzSlice
-          - package: ./pkg/wire/codec
+          - package: ./pkg/wire/codec/values
             target: FuzzArray
-          - package: ./pkg/wire/codec
+          - package: ./pkg/wire/codec/values
             target: FuzzMap
-          - package: ./pkg/wire/codec
+          - package: ./pkg/wire/codec/values
             target: FuzzPointer
-          - package: ./pkg/wire/codec
+          - package: ./pkg/wire/codec/values
             target: FuzzPointerSlice
           # gen
           - package: ./gen

@@ -1,11 +1,13 @@
 # byte
 
-Codecs for the byte-slice format: `Varint`, `Scalar` and `Values` are groups
-inside one package, alongside the container and pointer constructors. Import it
-under an alias because the package name is the predeclared `byte` type:
+Codecs for the byte-slice format. The tree is split into three packages:
 
 ```go
-import pkgbyte "github.com/malivvan/binco/pkg/byte"
+import (
+	bscalar "github.com/malivvan/binco/pkg/byte/scalar"
+	bvalues "github.com/malivvan/binco/pkg/byte/values"
+	bvarint "github.com/malivvan/binco/pkg/byte/varint"
+)
 ```
 
 The wire twin in `pkg/wire/codec` emits the same bytes one at a time.
@@ -16,24 +18,24 @@ Variable-length numbers for [binco](../../README.md): LEB128, ZigZag for signed
 values and a positive-only family for lengths and counts.
 
 ```go
-import pkgbyte "github.com/malivvan/binco/pkg/byte"
+import bvarint "github.com/malivvan/binco/pkg/byte/varint"
 ```
 
 ## Codecs
 
 ```go
-pkgbyte.Varint.Byte
+bvarint.Byte
 
-pkgbyte.Varint.Uint8, pkgbyte.Varint.Uint16, pkgbyte.Varint.Uint32, pkgbyte.Varint.Uint64, pkgbyte.Varint.Uint
-pkgbyte.Varint.Int8,  pkgbyte.Varint.Int16,  pkgbyte.Varint.Int32,  pkgbyte.Varint.Int64,  pkgbyte.Varint.Int
+bvarint.Uint8, bvarint.Uint16, bvarint.Uint32, bvarint.Uint64, bvarint.Uint
+bvarint.Int8,  bvarint.Int16,  bvarint.Int32,  bvarint.Int64,  bvarint.Int
 
-pkgbyte.Varint.PositiveInt8, pkgbyte.Varint.PositiveInt16, pkgbyte.Varint.PositiveInt32,
-pkgbyte.Varint.PositiveInt64, pkgbyte.Varint.PositiveInt
+bvarint.PositiveInt8, bvarint.PositiveInt16, bvarint.PositiveInt32,
+bvarint.PositiveInt64, bvarint.PositiveInt
 
-pkgbyte.Varint.Float32, pkgbyte.Varint.Float64
+bvarint.Float32, bvarint.Float64
 
-pkgbyte.EncodeZigZag[T binco.Signed](t T) T
-pkgbyte.DecodeZigZag[T binco.Unsigned](t T) T
+bvarint.EncodeZigZag[T binco.Signed](t T) T
+bvarint.DecodeZigZag[T binco.Unsigned](t T) T
 ```
 
 * `Uint*` and `Int*` are the general-purpose numbers. Signed values use ZigZag
@@ -52,9 +54,9 @@ Only canonical (shortest) encodings are accepted: a longer form decodes to
 ## Example
 
 ```go
-bs := make([]byte, pkgbyte.Varint.Int.Size(100))
-n := pkgbyte.Varint.Int.Marshal(100, bs) // 2 bytes
-v, n, err := pkgbyte.Varint.Int.Unmarshal(bs)
+bs := make([]byte, bvarint.Int.Size(100))
+n := bvarint.Int.Marshal(100, bs) // 2 bytes
+v, n, err := bvarint.Int.Unmarshal(bs)
 ```
 
 `Size` is exact, `Marshal` writes into a caller-owned buffer and panics with
@@ -84,23 +86,23 @@ Fixed-width numbers and timestamps for [binco](../../README.md), written
 little-endian on every host.
 
 ```go
-import pkgbyte "github.com/malivvan/binco/pkg/byte"
+import bscalar "github.com/malivvan/binco/pkg/byte/scalar"
 ```
 
 ## Codecs
 
 ```go
-pkgbyte.Scalar.Byte
+bscalar.Byte
 
-pkgbyte.Scalar.Uint8, pkgbyte.Scalar.Uint16, pkgbyte.Scalar.Uint32, pkgbyte.Scalar.Uint64, pkgbyte.Scalar.Uint
-pkgbyte.Scalar.Int8,  pkgbyte.Scalar.Int16,  pkgbyte.Scalar.Int32,  pkgbyte.Scalar.Int64,  pkgbyte.Scalar.Int
-pkgbyte.Scalar.Float32, pkgbyte.Scalar.Float64
-pkgbyte.Scalar.Complex64, pkgbyte.Scalar.Complex128
+bscalar.Uint8, bscalar.Uint16, bscalar.Uint32, bscalar.Uint64, bscalar.Uint
+bscalar.Int8,  bscalar.Int16,  bscalar.Int32,  bscalar.Int64,  bscalar.Int
+bscalar.Float32, bscalar.Float64
+bscalar.Complex64, bscalar.Complex128
 
-pkgbyte.Scalar.TimeUnix, pkgbyte.Scalar.TimeUnixMilli, pkgbyte.Scalar.TimeUnixMicro, pkgbyte.Scalar.TimeUnixNano
-pkgbyte.Scalar.TimeUnixUTC, pkgbyte.Scalar.TimeUnixMilliUTC, pkgbyte.Scalar.TimeUnixMicroUTC, pkgbyte.Scalar.TimeUnixNanoUTC
+bscalar.TimeUnix, bscalar.TimeUnixMilli, bscalar.TimeUnixMicro, bscalar.TimeUnixNano
+bscalar.TimeUnixUTC, bscalar.TimeUnixMilliUTC, bscalar.TimeUnixMicroUTC, bscalar.TimeUnixNanoUTC
 
-pkgbyte.SkipInteger8, pkgbyte.SkipInteger16, pkgbyte.SkipInteger32, pkgbyte.SkipInteger64
+bscalar.SkipInteger8, bscalar.SkipInteger16, bscalar.SkipInteger32, bscalar.SkipInteger64
 ```
 
 Every value occupies the width of its Go type: one byte for the 8-bit types,
@@ -151,37 +153,37 @@ Containers, text and pointers for [binco](../../README.md): bools, strings, byte
 slices, slices, maps, arrays and pointer identity.
 
 ```go
-import pkgbyte "github.com/malivvan/binco/pkg/byte"
+import bvalues "github.com/malivvan/binco/pkg/byte/values"
 ```
 
 ## Codecs
 
 ```go
-pkgbyte.Values.Bool
+bvalues.Bool
 
-pkgbyte.Values.String, pkgbyte.Values.StringView
-pkgbyte.Values.ByteSlice, pkgbyte.Values.ByteSliceView
+bvalues.String, bvalues.StringView
+bvalues.ByteSlice, bvalues.ByteSliceView
 
-pkgbyte.NewStringSerializer(conf *pkgbyte.StringConfig)       // string
-pkgbyte.NewStringViewSerializer(conf *pkgbyte.StringConfig)   // string, aliasing
-pkgbyte.NewByteSliceSerializer(conf *pkgbyte.BytesConfig)     // []byte
-pkgbyte.NewByteSliceViewSerializer(conf *pkgbyte.BytesConfig) // []byte, aliasing
+bvalues.NewStringSerializer(conf *bvalues.StringConfig)       // string
+bvalues.NewStringViewSerializer(conf *bvalues.StringConfig)   // string, aliasing
+bvalues.NewByteSliceSerializer(conf *bvalues.BytesConfig)     // []byte
+bvalues.NewByteSliceViewSerializer(conf *bvalues.BytesConfig) // []byte, aliasing
 
-pkgbyte.NewPtrSerializer[T any](base binco.Serializer[T])              // *T by value
-pkgbyte.NewPointerSerializer[T any](ptrMap *binco.PointerMap,
+bvalues.NewPtrSerializer[T any](base binco.Serializer[T])              // *T by value
+bvalues.NewPointerSerializer[T any](ptrMap *binco.PointerMap,
 	rev *binco.ReversePointerMap, base binco.Serializer[T])            // *T by identity
-pkgbyte.WrapPointer[T any](ptrMap *binco.PointerMap,
+bvalues.WrapPointer[T any](ptrMap *binco.PointerMap,
 	rev *binco.ReversePointerMap, base binco.Serializer[T])            // resets the maps
 
-pkgbyte.NewSliceSerializer[T any](elem binco.Serializer[T], conf *pkgbyte.SliceConfig[T])
-pkgbyte.NewMapSerializer[T comparable, V any](key binco.Serializer[T],
-	val binco.Serializer[V], conf *pkgbyte.MapConfig[T, V])
-pkgbyte.NewSortedMapSerializer[T comparable, V any](key binco.Serializer[T],
-	val binco.Serializer[V], conf *pkgbyte.MapConfig[T, V])
-pkgbyte.NewArraySerializer[T, V any](elem binco.Serializer[V], conf *pkgbyte.ArrayConfig[V])
+bvalues.NewSliceSerializer[T any](elem binco.Serializer[T], conf *bvalues.SliceConfig[T])
+bvalues.NewMapSerializer[T comparable, V any](key binco.Serializer[T],
+	val binco.Serializer[V], conf *bvalues.MapConfig[T, V])
+bvalues.NewSortedMapSerializer[T comparable, V any](key binco.Serializer[T],
+	val binco.Serializer[V], conf *bvalues.MapConfig[T, V])
+bvalues.NewArraySerializer[T, V any](elem binco.Serializer[V], conf *bvalues.ArrayConfig[V])
 ```
 
-Lengths default to `pkgbyte.Varint.PositiveInt`. Every constructor takes a pointer to
+Lengths default to `bvarint.PositiveInt`. Every constructor takes a pointer to
 the one config written for it; a nil config selects every default and a nil
 field keeps the default, so there is one way to build a codec.
 
@@ -199,12 +201,12 @@ has been decoded, so a hostile length is rejected before it drives an allocation
 
 ## Strings and byte slices
 
-`pkgbyte.Values.String` and `pkgbyte.Values.ByteSlice` copy the value while decoding. The view
+`bvalues.String` and `bvalues.ByteSlice` copy the value while decoding. The view
 variants emit the same bytes but return a value that aliases the input buffer:
 
 ```go
-s, n, err := pkgbyte.Values.StringView.Unmarshal(bs)   // s aliases bs
-b, n, err := pkgbyte.Values.ByteSliceView.Unmarshal(bs)
+s, n, err := bvalues.StringView.Unmarshal(bs)   // s aliases bs
+b, n, err := bvalues.ByteSliceView.Unmarshal(bs)
 ```
 
 A decoded view is valid only while the buffer is, and the buffer must not be
@@ -216,11 +218,11 @@ read, so `pkg/wire/codec` always copies.
 
 ## Arrays
 
-`pkgbyte.NewArraySerializer[T, V]` encodes an array as its length followed by its
+`bvalues.NewArraySerializer[T, V]` encodes an array as its length followed by its
 elements, exactly like a slice:
 
 ```go
-files := pkgbyte.NewArraySerializer[[3]int, int](pkgbyte.Varint.Int, nil)
+files := bvalues.NewArraySerializer[[3]int, int](bvarint.Int, nil)
 ```
 
 The declared length is checked before any element is read, so a payload of
@@ -231,7 +233,7 @@ panics with `binco.ErrWrongArrayType` if they do not.
 ## Maps
 
 A map is a length followed by key/value pairs. Entry order is not deterministic
-on encode; use `pkgbyte.NewSortedMapSerializer` when the bytes must be
+on encode; use `bvalues.NewSortedMapSerializer` when the bytes must be
 reproducible. A key must be comparable at run time as well as in the type: an
 interface key that decodes to a non-comparable value (a struct holding a slice,
 for example) panics in the map assignment. The generator rejects `map[any]T` for
@@ -239,22 +241,22 @@ this reason.
 
 ## Pointers and identity
 
-`pkgbyte.NewPtrSerializer` writes a pointer by value: two fields pointing at the
+`bvalues.NewPtrSerializer` writes a pointer by value: two fields pointing at the
 same value store it twice, and cycles cannot be represented.
-`pkgbyte.NewPointerSerializer` writes the pointed-to data once and refers to it by
+`bvalues.NewPointerSerializer` writes the pointed-to data once and refers to it by
 id afterwards, so shared references and cycles survive the round trip:
 
 ```go
 ptrMap, revPointerMap := binco.NewPointerMap(), binco.NewReversePointerMap()
 
-ptrCodec := pkgbyte.NewPointerSerializer(ptrMap, revPointerMap, baseCodec) // *Base
-wrapped := pkgbyte.WrapPointer(ptrMap, revPointerMap, anyCodec)            // per-call reset
+ptrCodec := bvalues.NewPointerSerializer(ptrMap, revPointerMap, baseCodec) // *Base
+wrapped := bvalues.WrapPointer(ptrMap, revPointerMap, anyCodec)            // per-call reset
 ```
 
 Wiring rules:
 
 1. Every pointer codec of one value shares the same pair of maps.
-2. Wrap the outermost codec with `pkgbyte.WrapPointer`, which clears both maps
+2. Wrap the outermost codec with `bvalues.WrapPointer`, which clears both maps
    around every operation, including `Size` (which assigns ids). Calling `Size`
    or `Marshal` on an inner codec directly leaves ids behind and breaks the
    size contract.
@@ -272,11 +274,11 @@ stop at `binco.MaxDepth` with `binco.ErrTooDeep`.
 Hand-written codecs can use the same steps:
 
 ```go
-pkgbyte.MarshalString, pkgbyte.SizeString, pkgbyte.SkipString
-pkgbyte.MarshalByteSlice, pkgbyte.SizeByteSlice, pkgbyte.SkipByteSlice
-pkgbyte.MarshalSlice, pkgbyte.UnmarshalSlice, pkgbyte.SizeSlice, pkgbyte.SkipSlice
-pkgbyte.UnmarshalSliceValidated
-pkgbyte.SkipBool
+bvalues.MarshalString, bvalues.SizeString, bvalues.SkipString
+bvalues.MarshalByteSlice, bvalues.SizeByteSlice, bvalues.SkipByteSlice
+bvalues.MarshalSlice, bvalues.UnmarshalSlice, bvalues.SizeSlice, bvalues.SkipSlice
+bvalues.UnmarshalSliceValidated
+bvalues.SkipBool
 ```
 
 Containers grow as elements arrive instead of allocating the declared length up

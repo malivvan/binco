@@ -2,19 +2,19 @@ package binco_test
 
 import (
 	"errors"
+	bvarint "github.com/malivvan/binco/pkg/byte/varint"
 	"strings"
 	"testing"
 
 	"github.com/malivvan/binco"
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
 )
 
 const hash = "d36b2f28fcf4f7a73be3a18964b84d190205fe57d41e1203788fc330875a874c"
 
 func TestSchemaSerializer(t *testing.T) {
-	s := binco.NewSchemaSerializer(hash, pkgbyte.Varint.Int)
+	s := binco.NewSchemaSerializer(hash, bvarint.Int)
 	bs := binco.Encode(s, 300)
-	if len(bs) != binco.SchemaHashSize+pkgbyte.Varint.Int.Size(300) {
+	if len(bs) != binco.SchemaHashSize+bvarint.Int.Size(300) {
 		t.Fatalf("size = %d", len(bs))
 	}
 	if !strings.HasPrefix(string(bs), hash) {
@@ -30,7 +30,7 @@ func TestSchemaSerializer(t *testing.T) {
 }
 
 func TestSchemaSerializerMismatch(t *testing.T) {
-	s := binco.NewSchemaSerializer(hash, pkgbyte.Varint.Int)
+	s := binco.NewSchemaSerializer(hash, bvarint.Int)
 	bs := binco.Encode(s, 1)
 	bs[0] ^= 1
 	if _, _, err := s.Unmarshal(bs); !errors.Is(err, binco.ErrSchemaMismatch) {
@@ -60,5 +60,5 @@ func TestSchemaSerializerInvalidHash(t *testing.T) {
 			t.Fatalf("panic = %v, want ErrWrongFormat", r)
 		}
 	}()
-	binco.NewSchemaSerializer("short", pkgbyte.Varint.Int)
+	binco.NewSchemaSerializer("short", bvarint.Int)
 }

@@ -25,12 +25,16 @@ import (
 
 // aliases maps the import aliases the documentation uses to package directories.
 var aliases = map[string]string{
-	"binco":     ".",
-	"pkgbyte":   "pkg/byte",
-	"wpkgcodec": "pkg/wire/codec",
-	"wire":      "pkg/wire",
-	"gen":       "gen",
-	"rpc":       "rpc",
+	"binco":   ".",
+	"bvarint": "pkg/byte/varint",
+	"bscalar": "pkg/byte/scalar",
+	"bvalues": "pkg/byte/values",
+	"wvarint": "pkg/wire/codec/varint",
+	"wscalar": "pkg/wire/codec/scalar",
+	"wvalues": "pkg/wire/codec/values",
+	"wire":    "pkg/wire",
+	"gen":     "gen",
+	"rpc":     "rpc",
 }
 
 // retiredNames must not come back: they describe removed API or old spellings.
@@ -103,9 +107,9 @@ var retiredNames = map[string]string{
 	"pkg/wire/varint":               "the wire codecs live in pkg/wire/codec",
 	"pkg/wire/scalar":               "the wire codecs live in pkg/wire/codec",
 	"pkg/wire/values":               "the wire codecs live in pkg/wire/codec",
-	"wvarint.":                      "the wire group is wpkgcodec.Varint",
-	"wscalar.":                      "the wire group is wpkgcodec.Scalar",
-	"wvalues.":                      "the wire group is wpkgcodec.Values",
+	"wvarint.":                      "the wire group is wvalues.Varint",
+	"wscalar.":                      "the wire group is wvalues.Scalar",
+	"wvalues.":                      "the wire group is wvalues.Values",
 	"SchemaFingerprint":             "the generated constant is <Type>Hash",
 }
 

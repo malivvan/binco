@@ -61,9 +61,11 @@ go get github.com/malivvan/binco@latest
 
 ```go
 import (
-	"github.com/malivvan/binco"              // contract, errors, helpers
-	pkgbyte "github.com/malivvan/binco/pkg/byte" // byte-slice codecs
-	"github.com/malivvan/binco/pkg/wire"        // wire API
+	"github.com/malivvan/binco"                       // contract, errors, helpers
+	bscalar "github.com/malivvan/binco/pkg/byte/scalar" // fixed-width numbers and time
+	bvalues "github.com/malivvan/binco/pkg/byte/values" // bools, text, containers, pointers
+	bvarint "github.com/malivvan/binco/pkg/byte/varint" // variable-length numbers
+	"github.com/malivvan/binco/pkg/wire"              // wire API
 )
 
 import "github.com/malivvan/binco/rpc"       // bidirectional RPC
@@ -109,21 +111,21 @@ package main
 import (
 	"fmt"
 
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
+	bvarint "github.com/malivvan/binco/pkg/byte/varint"
 )
 
 func main() {
-	bs := make([]byte, pkgbyte.Varint.Int.Size(100))
-	n := pkgbyte.Varint.Int.Marshal(100, bs)
+	bs := make([]byte, bvarint.Int.Size(100))
+	n := bvarint.Int.Marshal(100, bs)
 	fmt.Println(n, bs) // 2 [200 1]
 
-	v, n, err := pkgbyte.Varint.Int.Unmarshal(bs)
+	v, n, err := bvarint.Int.Unmarshal(bs)
 	if err != nil {
 		panic(err)
 	}
 	fmt.Println(v, n) // 100 2
 
-	n, err = pkgbyte.Varint.Int.Skip(bs)
+	n, err = bvarint.Int.Skip(bs)
 	fmt.Println(n, err) // 2 <nil>
 }
 ```
@@ -276,20 +278,22 @@ The codec packages live under `pkg/`, and each one has its own guide:
 
 | Package | Guide | Role |
 |---------|-------|------|
-| `pkg/byte` | [README](pkg/byte/README.md) | byte-slice codecs: `Varint`, `Scalar`, `Values` |
+| `pkg/byte/varint` | [README](pkg/byte/README.md) | LEB128 / ZigZag numbers and lengths |
+| `pkg/byte/scalar` | [README](pkg/byte/README.md) | fixed-width numbers and timestamps |
+| `pkg/byte/values` | [README](pkg/byte/README.md) | bools, text, containers, pointers |
 | `pkg/wire` | [README](pkg/wire/README.md) | the wire API and helpers |
 | `pkg/wire/codec` | [README](pkg/wire/codec/README.md) | the wire form of every codec |
 
 ### 4.1 Varint
 
-The `Varint` group holds the variable-length numbers: LEB128, ZigZag for signed
+The `pkg/byte/varint` package holds the variable-length numbers: LEB128, ZigZag for signed
 values and the positive-only length family. Use it for ids, counters, lengths
 and most small numbers.
 
 ```go
-bs := make([]byte, pkgbyte.Varint.Int.Size(100))
-n := pkgbyte.Varint.Int.Marshal(100, bs)
-v, n, err := pkgbyte.Varint.Int.Unmarshal(bs)
+bs := make([]byte, bvarint.Int.Size(100))
+n := bvarint.Int.Marshal(100, bs)
+v, n, err := bvarint.Int.Unmarshal(bs)
 ```
 
 `Int`/`Uint` are 64-bit on every host; `PositiveInt` is the default container
@@ -299,13 +303,13 @@ between varint and fixed width are in
 
 ### 4.2 Scalar
 
-The `Scalar` group holds fixed-width little-endian numbers and timestamps. It is the faster choice when
+The `pkg/byte/scalar` package holds fixed-width little-endian numbers and timestamps. It is the faster choice when
 payload size is not the bottleneck, and it enables the bulk slice copy through
 `binco.FixedWidth`.
 
 ```go
-bs := make([]byte, pkgbyte.Scalar.Uint32.Size(7))
-pkgbyte.Scalar.Uint32.Marshal(7, bs)
+bs := make([]byte, bscalar.Uint32.Size(7))
+bscalar.Uint32.Marshal(7, bs)
 ```
 
 Timestamps have second, millisecond, microsecond and nanosecond units; the
@@ -314,7 +318,7 @@ Timestamps have second, millisecond, microsecond and nanosecond units; the
 
 ### 4.3 Values
 
-The `Values` group encodes bools, strings and byte slices; the package-level
+The `pkg/byte/values` package encodes bools, strings and byte slices; its
 constructors handle slices, maps, arrays and pointers, and hold their config
 structs:
 
@@ -324,7 +328,7 @@ type Payload struct {
 	Tags []string
 }
 
-serializer := pkgbyte.NewSliceSerializer(pkgbyte.Values.String, &pkgbyte.SliceConfig[string]{
+serializer := bvalues.NewSliceSerializer(bvalues.String, &bvalues.SliceConfig[string]{
 	LenValidator: binco.ValidatorFn[int](func(n int) error {
 		if n > 100 {
 			return errors.New("too many tags")
@@ -335,9 +339,9 @@ serializer := pkgbyte.NewSliceSerializer(pkgbyte.Values.String, &pkgbyte.SliceCo
 ```
 
 Every constructor takes one config by pointer; nil selects the defaults.
-`pkgbyte.Values.StringView` and `pkgbyte.Values.ByteSliceView` are the zero-copy variants:
-their decoded value aliases the input buffer. `pkgbyte.NewPointerSerializer`
-with `pkgbyte.WrapPointer` preserves shared pointers and cycles.
+`bvalues.StringView` and `bvalues.ByteSliceView` are the zero-copy variants:
+their decoded value aliases the input buffer. `bvalues.NewPointerSerializer`
+with `bvalues.WrapPointer` preserves shared pointers and cycles.
 
 The API list, config fields, view rules, pointer wiring and validation rules
 are in [pkg/byte/README.md](pkg/byte/README.md).
@@ -360,8 +364,8 @@ type Serializer[T any] interface {
 `wire.NewDecoder` own one buffer each for long-lived wires. Truncation is
 `io.ErrUnexpectedEOF`, while a wire that ends before a value is `io.EOF`.
 
-`pkg/wire/codec` is the wire twin of `pkg/byte`, with the same `Varint`, `Scalar`
-and `Values` groups. The wire values codecs copy strings and byte slices: a
+`pkg/wire/codec` is the wire twin of the byte tree, with the same `varint`,
+`scalar` and `values` subpackages. The wire values codecs copy strings and byte slices: a
 wire cannot hand out a view of bytes it has not read. See
 [pkg/wire/README.md](pkg/wire/README.md).
 

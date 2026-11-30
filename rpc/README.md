@@ -82,7 +82,7 @@ A body is exactly one binco wire value. The encoding is fixed:
   (`rpc.Unmarshaler`).
 
 The raw string form is deliberate: the frame already carries the body length, so
-a `string` body is not length-prefixed again. A `pkgbyte.Values.String` payload (which
+a `string` body is not length-prefixed again. A `bvalues.String` payload (which
 does carry a length prefix) is a different encoding.
 
 ### Generated serializers

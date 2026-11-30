@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	wvarint "github.com/malivvan/binco/pkg/wire/codec/varint"
 	"io"
 	"net"
 	"strings"
@@ -13,7 +14,6 @@ import (
 	"time"
 
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 func TestNewHandler(t *testing.T) {
@@ -703,38 +703,38 @@ type calcReq struct{ A, B int }
 type calcRsp struct{ Sum int }
 
 func (r calcReq) MarshalBinco(w wire.Writer) (n int, err error) {
-	n1, err := wpkgcodec.Varint.Int.Marshal(r.A, w)
+	n1, err := wvarint.Int.Marshal(r.A, w)
 	if err != nil {
 		return n1, err
 	}
-	n2, err := wpkgcodec.Varint.Int.Marshal(r.B, w)
+	n2, err := wvarint.Int.Marshal(r.B, w)
 	return n1 + n2, err
 }
 
 func (r calcReq) SizeBinco() int {
-	return wpkgcodec.Varint.Int.Size(r.A) + wpkgcodec.Varint.Int.Size(r.B)
+	return wvarint.Int.Size(r.A) + wvarint.Int.Size(r.B)
 }
 
 func (r *calcReq) UnmarshalBinco(rd wire.Reader) (n int, err error) {
-	a, n1, err := wpkgcodec.Varint.Int.Unmarshal(rd)
+	a, n1, err := wvarint.Int.Unmarshal(rd)
 	if err != nil {
 		return n1, err
 	}
-	b, n2, err := wpkgcodec.Varint.Int.Unmarshal(rd)
+	b, n2, err := wvarint.Int.Unmarshal(rd)
 	r.A, r.B = a, b
 	return n1 + n2, err
 }
 
 func (r calcRsp) MarshalBinco(w wire.Writer) (n int, err error) {
-	return wpkgcodec.Varint.Int.Marshal(r.Sum, w)
+	return wvarint.Int.Marshal(r.Sum, w)
 }
 
 func (r calcRsp) SizeBinco() int {
-	return wpkgcodec.Varint.Int.Size(r.Sum)
+	return wvarint.Int.Size(r.Sum)
 }
 
 func (r *calcRsp) UnmarshalBinco(rd wire.Reader) (n int, err error) {
-	sum, n, err := wpkgcodec.Varint.Int.Unmarshal(rd)
+	sum, n, err := wvarint.Int.Unmarshal(rd)
 	r.Sum = sum
 	return n, err
 }

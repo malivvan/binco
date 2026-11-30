@@ -3,13 +3,14 @@ package rpc
 import (
 	"context"
 	"fmt"
+	wvalues "github.com/malivvan/binco/pkg/wire/codec/values"
+	wvarint "github.com/malivvan/binco/pkg/wire/codec/varint"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/malivvan/binco/pkg/wire"
-	wpkgcodec "github.com/malivvan/binco/pkg/wire/codec"
 )
 
 const (
@@ -25,15 +26,15 @@ type dedupeReq struct {
 }
 
 func (r dedupeReq) MarshalBinco(w wire.Writer) (n int, err error) {
-	return wpkgcodec.Varint.Int.Marshal(r.ID, w)
+	return wvarint.Int.Marshal(r.ID, w)
 }
 
 func (r dedupeReq) SizeBinco() int {
-	return wpkgcodec.Varint.Int.Size(r.ID)
+	return wvarint.Int.Size(r.ID)
 }
 
 func (r *dedupeReq) UnmarshalBinco(rd wire.Reader) (n int, err error) {
-	id, n, err := wpkgcodec.Varint.Int.Unmarshal(rd)
+	id, n, err := wvarint.Int.Unmarshal(rd)
 	r.ID = id
 	return n, err
 }
@@ -53,14 +54,14 @@ type dedupeResp struct {
 }
 
 // sfTags is the binco wire serializer of dedupeResp.Tags.
-var sfTags = wpkgcodec.NewSliceSerializer(wpkgcodec.Values.String, nil)
+var sfTags = wvalues.NewSliceSerializer(wvalues.String, nil)
 
 func (r dedupeResp) MarshalBinco(w wire.Writer) (n int, err error) {
-	n1, err := wpkgcodec.Varint.Int.Marshal(r.ID, w)
+	n1, err := wvarint.Int.Marshal(r.ID, w)
 	if err != nil {
 		return n1, err
 	}
-	n2, err := wpkgcodec.Values.String.Marshal(r.Name, w)
+	n2, err := wvalues.String.Marshal(r.Name, w)
 	if err != nil {
 		return n1 + n2, err
 	}
@@ -69,15 +70,15 @@ func (r dedupeResp) MarshalBinco(w wire.Writer) (n int, err error) {
 }
 
 func (r dedupeResp) SizeBinco() int {
-	return wpkgcodec.Varint.Int.Size(r.ID) + wpkgcodec.Values.String.Size(r.Name) + sfTags.Size(r.Tags)
+	return wvarint.Int.Size(r.ID) + wvalues.String.Size(r.Name) + sfTags.Size(r.Tags)
 }
 
 func (r *dedupeResp) UnmarshalBinco(rd wire.Reader) (n int, err error) {
-	id, n1, err := wpkgcodec.Varint.Int.Unmarshal(rd)
+	id, n1, err := wvarint.Int.Unmarshal(rd)
 	if err != nil {
 		return n1, err
 	}
-	name, n2, err := wpkgcodec.Values.String.Unmarshal(rd)
+	name, n2, err := wvalues.String.Unmarshal(rd)
 	if err != nil {
 		return n1 + n2, err
 	}

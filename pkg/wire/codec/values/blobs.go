@@ -1,0 +1,244 @@
+package values
+
+import (
+	"github.com/malivvan/binco"
+
+	"github.com/malivvan/binco/pkg/wire"
+	varint "github.com/malivvan/binco/pkg/wire/codec/varint"
+)
+
+// String serializes a string as a length-prefixed byte sequence.
+var String = NewStringSerializer(nil)
+
+// NewStringSerializer returns a string serializer configured by conf.
+//
+// A StringConfig replaces the length codec and can bound a length before it is
+// used; a nil field keeps the default and a nil conf selects every default.
+func NewStringSerializer(conf *StringConfig) wire.Serializer[string] {
+	cfg := configOf(conf)
+	s := newTextCodec(cfg)
+	if cfg.LenValidator != nil {
+		return checkedTextCodec{s, cfg.LenValidator}
+	}
+	return s
+}
+
+func newTextCodec(cfg StringConfig) textCodec {
+	var lenSerializer wire.Serializer[int] = varint.PositiveInt
+	if cfg.LenSerializer != nil {
+		lenSerializer = cfg.LenSerializer
+	}
+	return textCodec{lenSerializer}
+}
+
+type textCodec struct {
+	lenSerializer wire.Serializer[int]
+}
+
+func (s textCodec) Marshal(v string, w wire.Writer) (n int, err error) {
+	return MarshalString(v, s.lenSerializer, w)
+}
+
+func (s textCodec) Unmarshal(r wire.Reader) (v string, n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return "", n, binco.ErrNegativeLength
+	}
+	var n1 int
+	var body []byte
+	body, n1, err = wire.ReadFixed(r, length)
+	n += n1
+	if err != nil {
+		return
+	}
+	return string(body), n, nil
+}
+
+func (s textCodec) Size(v string) (n int) {
+	return SizeString(v, s.lenSerializer)
+}
+
+func (s textCodec) Skip(r wire.Reader) (n int, err error) {
+	return SkipString(r, s.lenSerializer)
+}
+
+type checkedTextCodec struct {
+	textCodec
+	lenVl binco.Validator[int]
+}
+
+func (s checkedTextCodec) Unmarshal(r wire.Reader) (v string, n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return "", n, binco.ErrNegativeLength
+	}
+	if s.lenVl != nil {
+		if err := s.lenVl.Validate(length); err != nil {
+			return "", n, err
+		}
+	}
+	var n1 int
+	var body []byte
+	body, n1, err = wire.ReadFixed(r, length)
+	n += n1
+	if err != nil {
+		return
+	}
+	return string(body), n, nil
+}
+
+// MarshalString writes v, prefixed by its length, to w.
+func MarshalString(v string, lenSerializer wire.Serializer[int], w wire.Writer) (n int, err error) {
+	n, err = lenSerializer.Marshal(len(v), w)
+	if err != nil {
+		return
+	}
+	var n1 int
+	n1, err = w.WriteString(v)
+	n += n1
+	return
+}
+
+// SizeString reports the encoded size of v.
+func SizeString(v string, lenSerializer wire.Serializer[int]) (n int) {
+	length := len(v)
+	return lenSerializer.Size(length) + length
+}
+
+// SkipString advances over an encoded string.
+func SkipString(r wire.Reader, lenSerializer wire.Serializer[int]) (n int, err error) {
+	length, n, err := lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return n, binco.ErrNegativeLength
+	}
+	var n1 int
+	n1, err = wire.DiscardFixed(r, length)
+	n += n1
+	return
+}
+
+// ByteSlice serializes a byte slice as a length-prefixed byte sequence.
+var ByteSlice = NewByteSliceSerializer(nil)
+
+// NewByteSliceSerializer returns a byte slice serializer configured by conf.
+func NewByteSliceSerializer(conf *BytesConfig) wire.Serializer[[]byte] {
+	cfg := configOf(conf)
+	s := newBlobCodec(cfg)
+	if cfg.LenValidator != nil {
+		return checkedBlobCodec{s, cfg.LenValidator}
+	}
+	return s
+}
+
+func newBlobCodec(cfg BytesConfig) blobCodec {
+	var lenSerializer wire.Serializer[int] = varint.PositiveInt
+	if cfg.LenSerializer != nil {
+		lenSerializer = cfg.LenSerializer
+	}
+	return blobCodec{lenSerializer}
+}
+
+type blobCodec struct {
+	lenSerializer wire.Serializer[int]
+}
+
+func (s blobCodec) Marshal(v []byte, w wire.Writer) (n int, err error) {
+	return MarshalByteSlice(v, s.lenSerializer, w)
+}
+
+// MarshalByteSlice writes v, prefixed by its length, to w.
+func MarshalByteSlice(v []byte, lenSerializer wire.Serializer[int], w wire.Writer) (n int, err error) {
+	n, err = lenSerializer.Marshal(len(v), w)
+	if err != nil {
+		return
+	}
+	var n1 int
+	n1, err = w.Write(v)
+	n += n1
+	return
+}
+
+// SizeByteSlice reports the encoded size of v.
+func SizeByteSlice(v []byte, lenSerializer wire.Serializer[int]) (n int) {
+	return lenSerializer.Size(len(v)) + len(v)
+}
+
+// SkipByteSlice advances over an encoded byte slice.
+func SkipByteSlice(r wire.Reader, lenSerializer wire.Serializer[int]) (n int, err error) {
+	length, n, err := lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return n, binco.ErrNegativeLength
+	}
+	var n1 int
+	n1, err = wire.DiscardFixed(r, length)
+	n += n1
+	return
+}
+
+func (s blobCodec) Unmarshal(r wire.Reader) (v []byte, n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return nil, n, binco.ErrNegativeLength
+	}
+	var n1 int
+	v, n1, err = wire.ReadFixed(r, length)
+	n += n1
+	return
+}
+
+func (s blobCodec) Size(v []byte) (size int) {
+	return SizeByteSlice(v, s.lenSerializer)
+}
+
+func (s blobCodec) Skip(r wire.Reader) (n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return n, binco.ErrNegativeLength
+	}
+	var n1 int
+	n1, err = wire.DiscardFixed(r, length)
+	n += n1
+	return
+}
+
+type checkedBlobCodec struct {
+	blobCodec
+	lenVl binco.Validator[int]
+}
+
+func (s checkedBlobCodec) Unmarshal(r wire.Reader) (v []byte, n int, err error) {
+	length, n, err := s.lenSerializer.Unmarshal(r)
+	if err != nil {
+		return
+	}
+	if length < 0 {
+		return nil, n, binco.ErrNegativeLength
+	}
+	if s.lenVl != nil {
+		if err := s.lenVl.Validate(length); err != nil {
+			return nil, n, err
+		}
+	}
+	var n1 int
+	v, n1, err = wire.ReadFixed(r, length)
+	n += n1
+	return
+}

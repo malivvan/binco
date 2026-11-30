@@ -93,25 +93,25 @@ func TestSerializerFnsOf(t *testing.T) {
 		tops TypeConfig
 		want string
 	}{
-		{"int", TypeConfig{}, "pkgbyte.Varint.Int"},
-		{"int64", TypeConfig{}, "pkgbyte.Varint.Int64"},
-		{"int32", TypeConfig{}, "pkgbyte.Varint.Int32"},
-		{"int16", TypeConfig{}, "pkgbyte.Varint.Int16"},
-		{"int", TypeConfig{NumEncoding: NumEncodingFixed}, "pkgbyte.Scalar.Int"},
+		{"int", TypeConfig{}, "bvarint.Int"},
+		{"int64", TypeConfig{}, "bvarint.Int64"},
+		{"int32", TypeConfig{}, "bvarint.Int32"},
+		{"int16", TypeConfig{}, "bvarint.Int16"},
+		{"int", TypeConfig{NumEncoding: NumEncodingFixed}, "bscalar.Int"},
 		{"int", TypeConfig{NumEncoding: NumEncodingVarintPositive},
-			"pkgbyte.Varint.PositiveInt"},
-		{"int8", TypeConfig{}, "pkgbyte.Scalar.Int8"},
-		{"uint8", TypeConfig{}, "pkgbyte.Scalar.Uint8"},
-		{"uint", TypeConfig{}, "pkgbyte.Varint.Uint"},
-		{"byte", TypeConfig{}, "pkgbyte.Scalar.Byte"},
-		{"float64", TypeConfig{}, "pkgbyte.Scalar.Float64"},
-		{"float32", TypeConfig{}, "pkgbyte.Scalar.Float32"},
-		{"bool", TypeConfig{}, "pkgbyte.Values.Bool"},
-		{"string", TypeConfig{}, "pkgbyte.Values.String"},
-		{"[]byte", TypeConfig{}, "pkgbyte.Values.ByteSlice"},
-		{"[]uint8", TypeConfig{}, "pkgbyte.Values.ByteSlice"},
-		{"time.Time", TypeConfig{}, "pkgbyte.Scalar.TimeUnixUTC"},
-		{"time.Time", TypeConfig{TimeUnit: TimeUnitNano}, "pkgbyte.Scalar.TimeUnixNano"},
+			"bvarint.PositiveInt"},
+		{"int8", TypeConfig{}, "bscalar.Int8"},
+		{"uint8", TypeConfig{}, "bscalar.Uint8"},
+		{"uint", TypeConfig{}, "bvarint.Uint"},
+		{"byte", TypeConfig{}, "bscalar.Byte"},
+		{"float64", TypeConfig{}, "bscalar.Float64"},
+		{"float32", TypeConfig{}, "bscalar.Float32"},
+		{"bool", TypeConfig{}, "bvalues.Bool"},
+		{"string", TypeConfig{}, "bvalues.String"},
+		{"[]byte", TypeConfig{}, "bvalues.ByteSlice"},
+		{"[]uint8", TypeConfig{}, "bvalues.ByteSlice"},
+		{"time.Time", TypeConfig{}, "bscalar.TimeUnixUTC"},
+		{"time.Time", TypeConfig{TimeUnit: TimeUnitNano}, "bscalar.TimeUnixNano"},
 		{"target.Foo", TypeConfig{}, "FooByteCodec"},
 	}
 	for _, tc := range tests {
@@ -126,14 +126,14 @@ func TestSerializerFnsOf(t *testing.T) {
 
 	unsafeFns := newTestSerializerFns(t, GeneratorConfig{Mode: ModeUnsafe})
 	for _, tc := range []struct{ name, want string }{
-		{"int", "pkgbyte.Scalar.Int"},
-		{"int8", "pkgbyte.Scalar.Int8"},
-		{"uint64", "pkgbyte.Scalar.Uint64"},
-		{"float64", "pkgbyte.Scalar.Float64"},
-		{"bool", "pkgbyte.Values.Bool"},
-		{"string", "pkgbyte.Values.StringView"},
-		{"[]byte", "pkgbyte.Values.ByteSliceView"},
-		{"time.Time", "pkgbyte.Scalar.TimeUnixUTC"},
+		{"int", "bscalar.Int"},
+		{"int8", "bscalar.Int8"},
+		{"uint64", "bscalar.Uint64"},
+		{"float64", "bscalar.Float64"},
+		{"bool", "bvalues.Bool"},
+		{"string", "bvalues.StringView"},
+		{"[]byte", "bvalues.ByteSliceView"},
+		{"time.Time", "bscalar.TimeUnixUTC"},
 	} {
 		value, err := unsafeFns.SerializerOf(FullName(tc.name), TypeConfig{}, unsafeFns.gopts)
 		if err != nil {
@@ -145,13 +145,13 @@ func TestSerializerFnsOf(t *testing.T) {
 	}
 
 	notUnsafe := newTestSerializerFns(t, GeneratorConfig{Mode: ModeHybrid})
-	if value, err := notUnsafe.SerializerOf("int", TypeConfig{}, notUnsafe.gopts); err != nil || value != "pkgbyte.Scalar.Int" {
+	if value, err := notUnsafe.SerializerOf("int", TypeConfig{}, notUnsafe.gopts); err != nil || value != "bscalar.Int" {
 		t.Fatalf("not-unsafe Of(int) = (%q, %v)", value, err)
 	}
-	if value, err := notUnsafe.SerializerOf("string", TypeConfig{}, notUnsafe.gopts); err != nil || value != "pkgbyte.Values.String" {
+	if value, err := notUnsafe.SerializerOf("string", TypeConfig{}, notUnsafe.gopts); err != nil || value != "bvalues.String" {
 		t.Fatalf("not-unsafe Of(string) = (%q, %v)", value, err)
 	}
-	if value, err := notUnsafe.SerializerOf("[]byte", TypeConfig{}, notUnsafe.gopts); err != nil || value != "pkgbyte.Values.ByteSliceView" {
+	if value, err := notUnsafe.SerializerOf("[]byte", TypeConfig{}, notUnsafe.gopts); err != nil || value != "bvalues.ByteSliceView" {
 		t.Fatalf("not-unsafe Of([]byte) = (%q, %v)", value, err)
 	}
 }
@@ -167,10 +167,10 @@ func TestSerializerFnsKeyElem(t *testing.T) {
 	must := mustName(t)
 	f := newTestSerializerFns(t, GeneratorConfig{})
 	anon := AnonType{KeyType: "string", ElemType: "int"}
-	if got := must(f.Key(anon, f.gopts)); got != "pkgbyte.Values.String" {
+	if got := must(f.Key(anon, f.gopts)); got != "bvalues.String" {
 		t.Fatalf("Key = %q", got)
 	}
-	if got := must(f.Elem(anon, f.gopts)); got != "pkgbyte.Varint.Int" {
+	if got := must(f.Elem(anon, f.gopts)); got != "bvarint.Int" {
 		t.Fatalf("Elem = %q", got)
 	}
 }
@@ -194,23 +194,23 @@ func TestSerializerFnsOpts(t *testing.T) {
 		got  string
 		want string
 	}{
-		{"string empty", must(f.StringOpts(AnonType{}, GeneratorConfig{})), "&pkgbyte.StringConfig{}"},
-		{"string len serializer", must(f.StringOpts(AnonType{LenSerializer: "pkgbyte.Scalar.Int"}, GeneratorConfig{})),
-			"&pkgbyte.StringConfig{LenSerializer: pkgbyte.Scalar.Int}"},
-		{"string all", must(f.StringOpts(AnonType{LenSerializer: "pkgbyte.Scalar.Int", LenVl: "vl"}, GeneratorConfig{})),
-			"&pkgbyte.StringConfig{LenSerializer: pkgbyte.Scalar.Int, LenValidator: vl}"},
-		{"string nil", must(f.StringOpts(AnonType{LenSerializer: "nil", LenVl: "nil"}, GeneratorConfig{})), "&pkgbyte.StringConfig{}"},
-		{"byte slice all", must(f.ByteSliceOpts(AnonType{LenSerializer: "pkgbyte.Scalar.Int", LenVl: "vl"}, GeneratorConfig{})),
-			"&pkgbyte.BytesConfig{LenSerializer: pkgbyte.Scalar.Int, LenValidator: vl}"},
+		{"string empty", must(f.StringOpts(AnonType{}, GeneratorConfig{})), "&bvalues.StringConfig{}"},
+		{"string len serializer", must(f.StringOpts(AnonType{LenSerializer: "bscalar.Int"}, GeneratorConfig{})),
+			"&bvalues.StringConfig{LenSerializer: bscalar.Int}"},
+		{"string all", must(f.StringOpts(AnonType{LenSerializer: "bscalar.Int", LenVl: "vl"}, GeneratorConfig{})),
+			"&bvalues.StringConfig{LenSerializer: bscalar.Int, LenValidator: vl}"},
+		{"string nil", must(f.StringOpts(AnonType{LenSerializer: "nil", LenVl: "nil"}, GeneratorConfig{})), "&bvalues.StringConfig{}"},
+		{"byte slice all", must(f.ByteSliceOpts(AnonType{LenSerializer: "bscalar.Int", LenVl: "vl"}, GeneratorConfig{})),
+			"&bvalues.BytesConfig{LenSerializer: bscalar.Int, LenValidator: vl}"},
 		{"array all",
-			must(f.ArrayOpts(AnonType{ElemType: "int", LenSerializer: "pkgbyte.Scalar.Int", ElemVl: "ev"}, GeneratorConfig{})),
-			"&pkgbyte.ArrayConfig[int]{LenSerializer: pkgbyte.Scalar.Int, ElemValidator: ev}"},
-		{"slice all", must(f.SliceOpts(AnonType{ElemType: "int", LenSerializer: "pkgbyte.Scalar.Int",
+			must(f.ArrayOpts(AnonType{ElemType: "int", LenSerializer: "bscalar.Int", ElemVl: "ev"}, GeneratorConfig{})),
+			"&bvalues.ArrayConfig[int]{LenSerializer: bscalar.Int, ElemValidator: ev}"},
+		{"slice all", must(f.SliceOpts(AnonType{ElemType: "int", LenSerializer: "bscalar.Int",
 			LenVl: "lv", ElemVl: "ev"}, GeneratorConfig{})),
-			"&pkgbyte.SliceConfig[int]{LenSerializer: pkgbyte.Scalar.Int, LenValidator: lv, ElemValidator: ev}"},
+			"&bvalues.SliceConfig[int]{LenSerializer: bscalar.Int, LenValidator: lv, ElemValidator: ev}"},
 		{"map all", must(f.MapOpts(AnonType{KeyType: "int", ElemType: "string",
-			LenSerializer: "pkgbyte.Scalar.Int", LenVl: "lv", KeyVl: "kv", ElemVl: "ev"}, GeneratorConfig{})),
-			"&pkgbyte.MapConfig[int, string]{LenSerializer: pkgbyte.Scalar.Int, LenValidator: lv, " +
+			LenSerializer: "bscalar.Int", LenVl: "lv", KeyVl: "kv", ElemVl: "ev"}, GeneratorConfig{})),
+			"&bvalues.MapConfig[int, string]{LenSerializer: bscalar.Int, LenValidator: lv, " +
 				"KeyValidator: kv, ValueValidator: ev}"},
 	}
 	for _, tc := range tests {
@@ -470,12 +470,12 @@ func TestOfNamesTheDocumentedTypes(t *testing.T) {
 		tops TypeConfig
 		want string
 	}{
-		{"int64", TypeConfig{}, "pkgbyte.Varint.Int64"},
-		{"int64", TypeConfig{NumEncoding: NumEncodingVarintPositive}, "pkgbyte.Varint.PositiveInt64"},
-		{"uint32", TypeConfig{}, "pkgbyte.Varint.Uint32"},
-		{"string", TypeConfig{}, "pkgbyte.Values.String"},
-		{"[]byte", TypeConfig{}, "pkgbyte.Values.ByteSlice"},
-		{"time.Time", TypeConfig{}, "pkgbyte.Scalar.TimeUnixUTC"},
+		{"int64", TypeConfig{}, "bvarint.Int64"},
+		{"int64", TypeConfig{NumEncoding: NumEncodingVarintPositive}, "bvarint.PositiveInt64"},
+		{"uint32", TypeConfig{}, "bvarint.Uint32"},
+		{"string", TypeConfig{}, "bvalues.String"},
+		{"[]byte", TypeConfig{}, "bvalues.ByteSlice"},
+		{"time.Time", TypeConfig{}, "bscalar.TimeUnixUTC"},
 	} {
 		got, err := f.SerializerOf(FullName(tc.name), tc.tops, GeneratorConfig{})
 		if err != nil || got != tc.want {
@@ -520,7 +520,7 @@ func TestIsStdlibType(t *testing.T) {
 		{"os.FileMode", true},
 		{"example.com/x.Type", false},
 		{"int", false},
-		{"pkgbyte.Values.String", false},
+		{"bvalues.String", false},
 	} {
 		if got := isStdlibType(FullName(tc.name)); got != tc.want {
 			t.Fatalf("isStdlibType(%q) = %v, want %v", tc.name, got, tc.want)

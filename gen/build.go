@@ -30,8 +30,8 @@ type Builder struct {
 func (b Builder) notStructError(t reflect.Type) error {
 	switch {
 	case IsDefinedBasic(t):
-		return NewUnexpectedDefinedTypeError(t)
-	case IsDefinedNonEmptyInterface(t):
+		return NewUnexpectedDefinedError(t)
+	case IsNonEmptyInterface(t):
 		return NewUnsupportedTypeError(t)
 	default:
 		return NewUnsupportedTypeError(t)
@@ -41,8 +41,8 @@ func (b Builder) notStructError(t reflect.Type) error {
 func (b Builder) notDefinedTypeError(t reflect.Type) error {
 	switch {
 	case IsDefinedStruct(t):
-		return NewUnexpectedStructTypeError(t)
-	case IsDefinedNonEmptyInterface(t):
+		return NewUnexpectedStructError(t)
+	case IsNonEmptyInterface(t):
 		return NewUnsupportedTypeError(t)
 	default:
 		return NewUnsupportedTypeError(t)
@@ -144,7 +144,7 @@ func (b Builder) BuildTimeType(t reflect.Type, sops StructConfig,
 	}
 	timeType := reflect.TypeFor[time.Time]()
 	if !t.ConvertibleTo(timeType) || !timeType.ConvertibleTo(t) {
-		err = NewNotTimeUnderlyingError(t)
+		err = NewUnderlyingTimeError(t)
 		return
 	}
 	tops := TypeConfig{Validator: sops.Validator}
@@ -633,14 +633,14 @@ func (e keywordEncoding) EncodeToString(bs []byte) string {
 	return strings.ReplaceAll(str, "=", e.EqualSign)
 }
 
-// NewUnexpectedDefinedTypeError tells the caller to use AddDefinedType.
-func NewUnexpectedDefinedTypeError(t reflect.Type) error {
+// NewUnexpectedDefinedError tells the caller to use AddDefinedType.
+func NewUnexpectedDefinedError(t reflect.Type) error {
 	return fmt.Errorf("use the Generator.AddDefinedType method for the %v type",
 		t)
 }
 
-// NewUnexpectedStructTypeError tells the caller to use AddStruct.
-func NewUnexpectedStructTypeError(t reflect.Type) error {
+// NewUnexpectedStructError tells the caller to use AddStruct.
+func NewUnexpectedStructError(t reflect.Type) error {
 	return fmt.Errorf("use the Generator.AddStruct method for the %v type", t)
 }
 
@@ -654,8 +654,8 @@ func NewNotStructError(t reflect.Type) error {
 	return fmt.Errorf("requires a defined struct, but %v is not", t)
 }
 
-// NewNotTimeUnderlyingError reports a type that does not wrap time.Time.
-func NewNotTimeUnderlyingError(t reflect.Type) error {
+// NewUnderlyingTimeError reports a type that does not wrap time.Time.
+func NewUnderlyingTimeError(t reflect.Type) error {
 	return fmt.Errorf("%v does not have time.Time as its underlying type; gen.StructConfig.UnderlyingTime needs a defined wrapper such as type Stamp time.Time", t)
 }
 

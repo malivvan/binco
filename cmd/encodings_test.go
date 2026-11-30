@@ -46,14 +46,14 @@ import (
 	"encoding/json"
 	gob "encoding/gob"
 	_ "gopkg.in/yaml.v3"
-	pkgbyte "github.com/malivvan/binco/pkg/byte"
+	bvarint "github.com/malivvan/binco/pkg/byte/varint"
 
 )
 
 var _ = json.Marshal
 var _ = json.Unmarshal
 var _ = gob.NewEncoder
-var _ = pkgbyte.Varint.Int
+var _ = bvarint.Int
 `
 	if err := os.WriteFile(filepath.Join(dir, "types.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)

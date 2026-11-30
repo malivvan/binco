@@ -107,7 +107,7 @@ func (o *fullNameOp) checkPkg(pkg Package,
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if pkgPath, pst := o.knownPkgs[pkg]; pst && pkgPath != t.PkgPath {
-		err = NewTwoPathsSameAliasError(pkgPath, t.PkgPath, pkg)
+		err = NewAliasConflictError(pkgPath, t.PkgPath, pkg)
 	}
 	return
 }
@@ -252,9 +252,9 @@ func newRelativeNameOp(gopts GeneratorConfig) *relativeNameOp {
 	return &relativeNameOp{&strings.Builder{}, gopts}
 }
 
-// NewTwoPathsSameAliasError reports two import paths that would be referred to
+// NewAliasConflictError reports two import paths that would be referred to
 // by the same package name, which makes the generated file ambiguous.
-func NewTwoPathsSameAliasError(pkgPath1, pkgPath2 PkgPath,
+func NewAliasConflictError(pkgPath1, pkgPath2 PkgPath,
 	alias Package) error {
 	return fmt.Errorf("two pkgPath '%v' and '%v' have the same alias '%v'",
 		pkgPath1, pkgPath2, alias)

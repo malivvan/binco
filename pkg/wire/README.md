@@ -37,8 +37,8 @@ The adapters are correct but slow; prefer `bufio` at the call site.
 ## Encoding and decoding
 
 ```go
-n, err := wire.Encode(wpkgcodec.Values.String, w, "hello")
-v, n, err := wire.Decode(wpkgcodec.Values.String, r)
+n, err := wire.Encode(wvalues.String, w, "hello")
+v, n, err := wire.Decode(wvalues.String, r)
 ```
 
 `Encode` buffers through a pooled `bufio.Writer` when the destination cannot
@@ -52,8 +52,8 @@ For a long-lived wire, keep one buffer:
 enc := wire.NewEncoder(w)
 dec := wire.NewDecoder(r)
 
-n, err = wire.EncodeTo(enc, wpkgcodec.Values.String, "hello")
-v, n, err = wire.DecodeFrom(dec, wpkgcodec.Values.String)
+n, err = wire.EncodeTo(enc, wvalues.String, "hello")
+v, n, err = wire.DecodeFrom(dec, wvalues.String)
 ```
 
 `NewEncoder`/`NewDecoder` own one `bufio.Writer`/`bufio.Reader` each and are the
@@ -154,8 +154,8 @@ A string or byte slice is a positive length followed by that many bytes. `nil`
 and empty values encode identically and decode to an empty value. The copying
 codecs and the zero-copy view codecs emit the same bytes; only decoding differs:
 
-* `pkgbyte.Values.String` and `pkgbyte.Values.ByteSlice` copy;
-* `pkgbyte.Values.StringView` and `pkgbyte.Values.ByteSliceView` alias the input buffer.
+* `bvalues.String` and `bvalues.ByteSlice` copy;
+* `bvalues.StringView` and `bvalues.ByteSliceView` alias the input buffer.
 
 A decoded view is valid only while the buffer is, and the buffer must not be
 modified. There is no view codec in the wire tree: a wire cannot hand out a
@@ -165,7 +165,7 @@ view of bytes it has not read, so `pkg/wire/codec` always copies. See
 ## Slices and arrays
 
 A slice is a length followed by its elements. The length defaults to
-`pkgbyte.Varint.PositiveInt`; a config may replace it with a fixed-width length codec.
+`bvarint.PositiveInt`; a config may replace it with a fixed-width length codec.
 An array uses the same layout, but its type fixes the element count: a payload
 with another count is `binco.ErrWrongLength`, never a reinterpretation.
 
@@ -173,7 +173,7 @@ Containers grow as their elements arrive instead of allocating the declared
 length up front. A container of zero-byte elements is capped by
 `binco.MaxZeroSizeElements`; going over it is `binco.ErrTooLargeLength`.
 
-`pkgbyte.NewArraySerializer` checks with reflection that its type parameters
+`bvalues.NewArraySerializer` checks with reflection that its type parameters
 describe an array of the element type and panics with `binco.ErrWrongArrayType`
 otherwise. A slice of fixed-width scalars takes the bulk path described in
 [Fixed width](#fixed-width).
@@ -182,7 +182,7 @@ otherwise. A slice of fixed-width scalars takes the bulk path described in
 
 A map is a length followed by key/value pairs. Map iteration order is not
 deterministic on encode, so two encodings of the same Go map may differ.
-`pkgbyte.NewSortedMapSerializer` sorts entries by their encoded key bytes when
+`bvalues.NewSortedMapSerializer` sorts entries by their encoded key bytes when
 reproducible output is required (signatures, content addressing, golden files).
 
 A key must be comparable at run time as well as in the type. An interface key
@@ -203,7 +203,7 @@ references stop at `binco.MaxDepth` with `binco.ErrTooDeep`.
 
 Every identity codec of one value must share the same `binco.PointerMap` and
 `ReversePointerMap`, and the outermost codec is wrapped with
-`pkgbyte.WrapPointer`, which clears both maps around every operation (including
+`bvalues.WrapPointer`, which clears both maps around every operation (including
 `Size`, which assigns ids). A wrapped codec is stateful; give each goroutine its
 own maps. See [pkg/byte](../byte/README.md).
 
@@ -229,7 +229,7 @@ The codecs are listed in [pkg/byte](../byte/README.md).
 * **Maps are unordered.** Do not compare two encodings of a map unless the
   sorted map codec is used.
 * **Pointer ids start at zero per value** and are reset by
-  `pkgbyte.WrapPointer`.
+  `bvalues.WrapPointer`.
 * **The bytes are little-endian on every host.** No codec reinterprets host
   memory.
 * **Generated structs carry a `<Type>Hash`**: SHA-256 of the field names
@@ -244,7 +244,7 @@ usual choice:
 
 ```go
 payload := binco.Encode(OrderByteCodec, order)
-if _, err := wire.Encode(wpkgcodec.Varint.PositiveInt, conn, len(payload)); err != nil {
+if _, err := wire.Encode(wvarint.PositiveInt, conn, len(payload)); err != nil {
 	return err
 }
 if _, err := conn.Write(payload); err != nil {

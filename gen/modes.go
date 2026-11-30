@@ -8,13 +8,14 @@ const (
 )
 
 // codecPackage returns the qualifier the generated code uses for one codec
-// group: pkgbyte.Varint for the byte tree, wpkgcodec.Varint for the wire tree.
+// group: bvarint/bscalar/bvalues for the byte tree, wvarint/wscalar/wvalues
+// for the wire tree.
 func codecPackage(group string, wire bool) string {
-	ns := strings.ToUpper(group[:1]) + group[1:]
+	prefix := "b"
 	if wire {
-		return "wpkgcodec." + ns
+		prefix = "w"
 	}
-	return "pkgbyte." + ns
+	return prefix + strings.ToLower(group)
 }
 
 // codecRef names the codec of one Go type in one generator mode: the package
