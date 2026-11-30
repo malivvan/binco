@@ -14,7 +14,6 @@
 // representation. Int and Uint use a 64-bit stream width on every architecture, so
 // payloads mean the same on every host; a value the host cannot hold is
 // ErrOverflow.
-
 package varint
 
 import (

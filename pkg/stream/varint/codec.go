@@ -1,7 +1,8 @@
 // Package varint writes variable-length integers to a stream.
 //
-// The encoding matches the buffer codecs of
-
+// The encoding matches the buffer codecs of pkg/varint, so a value written
+// through one tree decodes through the other. A multi-byte value whose final
+// byte is zero is rejected with binco.ErrNonCanonical, as in the buffer codecs.
 package varint
 
 import (
