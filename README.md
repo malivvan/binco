@@ -26,7 +26,7 @@ entry point.
 
 ## Contents
 
-* [1. binco](#1-binco)
+* [1. General](#1-general)
   * [1.1 The codec contract](#11-the-codec-contract)
   * [1.2 A number](#12-a-number)
   * [1.3 Where to go next](#13-where-to-go-next)
@@ -46,7 +46,7 @@ entry point.
 * [5. RPC](#5-rpc)
 * [6. Errors](#6-errors)
 
-## 1. binco
+## 1. General
 
 `binco` is a binary serialization toolkit for Go. The `binco` package at the
 module root defines the contract every codec implements and the helpers they

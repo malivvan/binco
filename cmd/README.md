@@ -26,7 +26,7 @@ binco ./...           # generate the serializers of every package
 
 The [command reference](#command-reference) section documents the flags and the
 read-only modes. The library needs no tooling on its own:
-[Install and requirements](../README.md#1-binco).
+[Install and requirements](../README.md#1-general).
 
 ## Command reference
 
