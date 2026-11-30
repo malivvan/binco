@@ -25,12 +25,12 @@ import (
 
 // aliases maps the import aliases the documentation uses to package directories.
 var aliases = map[string]string{
-	"binco":    ".",
-	"pkgbyte":  "pkg/byte",
+	"binco":     ".",
+	"pkgbyte":   "pkg/byte",
 	"wpkgcodec": "pkg/wire/codec",
-	"wire":     "pkg/wire",
-	"gen":      "gen",
-	"rpc":      "rpc",
+	"wire":      "pkg/wire",
+	"gen":       "gen",
+	"rpc":       "rpc",
 }
 
 // retiredNames must not come back: they describe removed API or old spellings.
@@ -48,7 +48,7 @@ var retiredNames = map[string]string{
 	"fixed.":                        "the fixed-width package is scalar, as in scalar.Int32",
 	"binco/value":                   "the value package is called values",
 	"value.":                        "the package is called values, as in values.String",
-	"wfixed.":                       "the wire alias is wscalar",
+	"wfixed.":                       "the wire codecs live in pkg/wire/codec",
 	"composite":                     "the package is called values",
 	"compose":                       "the package is called values",
 	"zerocpy":                       "the zero-copy codecs are values.StringView and values.ByteSliceView",
@@ -103,9 +103,6 @@ var retiredNames = map[string]string{
 	"pkg/wire/varint":               "the wire codecs live in pkg/wire/codec",
 	"pkg/wire/scalar":               "the wire codecs live in pkg/wire/codec",
 	"pkg/wire/values":               "the wire codecs live in pkg/wire/codec",
-	"varint.":                       "name the group: pkgbyte.Varint or wpkgcodec.Varint",
-	"scalar.":                       "name the group: pkgbyte.Scalar or wpkgcodec.Scalar",
-	"values.":                       "name the group: pkgbyte.Values or wpkgcodec.Values",
 	"wvarint.":                      "the wire group is wpkgcodec.Varint",
 	"wscalar.":                      "the wire group is wpkgcodec.Scalar",
 	"wvalues.":                      "the wire group is wpkgcodec.Values",

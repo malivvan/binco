@@ -221,8 +221,8 @@ is all a caller needs.
 
 Generated code spells them `&pkgbyte.SliceConfig{LenValidator: ...}` and so on; it
 never names an option package of its own. Hand-written code imports the codec
-packages as `pkgbyte` and `wpkgcodec`, because the package name `byte` would
-shadow the predeclared type.
+packages as `pkgbyte` and `wpkgcodec`: `pkg/byte` is named `byte`, which would
+shadow the predeclared type, and the wire package follows the same convention.
 
 ### 4.5 Limits and safety
 
@@ -247,7 +247,7 @@ and only what two packages share is exported.
 | Helper | Where | Used by |
 |--------|-------|---------|
 | little-endian byte coding (`putLE*`, `readLE*`, `SkipInteger*`, word helpers) | `pkg/byte/scalar_integer.go` | the `pkg/byte` `Scalar` codecs |
-| little-endian wire coding (`writeLE*`, `readLE*`, `SkipInteger*`, word helpers) | `pkg/wire/codec/scalar_memory.go` | the `pkg/wire/codec` `Scalar` codecs |
+| little-endian wire coding (`writeLE*`, `readLE*`, `SkipInteger*`, word helpers) | `pkg/wire/codec/scalar.go` | the `pkg/wire/codec` `Scalar` codecs |
 | bounded wire reads (`CopyN`, `ReadFull`, `ReadFixed`, `DiscardFixed`) | `pkg/wire/io.go` | `wire`, `pkg/wire/codec` |
 | fixed-width bulk decision (`binco.FixedWidthOf`) | `numbers.go` | `pkg/byte`, `pkg/wire/codec` |
 | import pruning (`processImports`) and path validation (`checkModulePath`, `checkImportPath`) | `gen/imports.go`, `gen/path.go` | `gen` |
@@ -548,12 +548,13 @@ sync: a program that is not in a README does not exist, so it cannot drift.
   `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per
   run).
 * **Aliases** in imports: `pkgbyte` for `pkg/byte` and `wpkgcodec` for
-  `pkg/wire/codec`. The package name `byte` would shadow the predeclared type.
-  The generator uses the same aliases in emitted code.
+  `pkg/wire/codec`. `pkg/byte` would otherwise shadow the predeclared type; the
+  wire package uses the same prefix for symmetry. The generator emits the same
+  aliases.
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. The package doc sits directly
   above the `package` clause in one file per package: the file named after the
-  package (`binco.go`, `byte.go`, `wire.go`, `gen.go`, `rpc.go`), or the one
+  package (`binco.go`, `byte.go`, `codec.go`, `wire.go`, `gen.go`, `rpc.go`), or the one
   that defines its central value in the codec packages and the command. A
   blank line between the comment and the clause detaches it.
 * **Keep the README honest.** If a sentence becomes wrong, fix it in the same
