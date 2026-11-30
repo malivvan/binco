@@ -131,7 +131,7 @@ Only the shortest encoding is accepted: an overlong varint returns
 side. `Skip` applies the same checks as `Unmarshal`.
 
 The full codec list and the choice between varint and fixed width are in
-[pkg/byte](../varint/README.md).
+[pkg/byte](../byte/README.md).
 
 ## Fixed width
 
@@ -146,7 +146,7 @@ copy a whole `[]T` when the host is little-endian and the widths agree. This is
 the bulk path; it produces exactly the same bytes as the element loop.
 
 Time values are described in [Time](#time); the codec list is in
-[pkg/byte](../scalar/README.md).
+[pkg/byte](../byte/README.md).
 
 ## Strings and byte slices
 
@@ -160,7 +160,7 @@ codecs and the zero-copy view codecs emit the same bytes; only decoding differs:
 A decoded view is valid only while the buffer is, and the buffer must not be
 modified. There is no view codec in the wire tree: a wire cannot hand out a
 view of bytes it has not read, so `pkg/wire/byte` always copies. See
-[pkg/byte](../values/README.md).
+[pkg/byte](../byte/README.md).
 
 ## Slices and arrays
 
@@ -205,7 +205,7 @@ Every identity codec of one value must share the same `binco.PointerMap` and
 `ReversePointerMap`, and the outermost codec is wrapped with
 `pkgbyte.WrapPointer`, which clears both maps around every operation (including
 `Size`, which assigns ids). A wrapped codec is stateful; give each goroutine its
-own maps. See [pkg/byte](../values/README.md).
+own maps. See [pkg/byte](../byte/README.md).
 
 ## Time
 
@@ -214,7 +214,7 @@ milliseconds, microseconds or nanoseconds. The `UTC` variants decode to
 `time.UTC`; the others use `time.Unix` and therefore `time.Local`. Prefer a
 `UTC` codec for wire data unless local time is the contract.
 
-The codecs are listed in [pkg/byte](../scalar/README.md).
+The codecs are listed in [pkg/byte](../byte/README.md).
 
 ## Compatibility rules
 

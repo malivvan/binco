@@ -1,9 +1,8 @@
 # Code generation
 
-The generator turns a Go type into a `binco.Serializer[T]` and the
-`MarshalBinco`/`SizeBinco` methods. It reflects over the type once, at
-generation time; the emitted code has no reflection and no run-time type
-lookups.
+The generator turns a Go type into the Marshal, Unmarshal, Size and Skip
+methods of a serializer. It reflects over the type once, at generation time;
+the emitted code has no reflection and no run-time type lookups.
 
 ## Getting started
 
@@ -91,8 +90,7 @@ func main() {
 package pkg
 
 import (
-	"github.com/malivvan/binco/pkg/byte"
-	"github.com/malivvan/binco/pkg/byte"
+	pkgbyte "github.com/malivvan/binco/pkg/byte"
 )
 
 var IntByteCodec = intByteCodec{}
@@ -220,9 +218,10 @@ through binco.Serializer[int]: size=2
 required field: it is the import path of the package the generated file belongs
 to.
 
-Naming: the serializer variable is `<Type>Codec` and its type is the
-lower-case `<type>Codec`. Use `GeneratorConfig.SerializerNames` to change it
-(see [Serialization options](#serialization-options)).
+Naming: the byte serializer is `<Type>ByteCodec` and the wire serializer is
+`<Type>WireCodec`; each type is the lower-case form. `GeneratorConfig.Hash`
+adds `<Type>Hash`. Use `GeneratorConfig.SerializerNames` to change the base
+name (see [Serialization options](#serialization-options)).
 
 ## Generator configuration
 
@@ -260,9 +259,9 @@ g, err := gen.NewGenerator(&cfg)
 
 **Modes**
 
-* *Cross* (default): `varint`, `scalar`, `values`, which build on every host.
-  No `unsafe` package at all.
-* *Unsafe*: fixed-width `scalar` codecs for numbers and time, `pkgbyte.Values.StringView`
+* *Cross* (default): the `Varint`, `Scalar` and `Values` groups of `pkg/byte`,
+  which build on every host. No `unsafe` package at all.
+* *Unsafe*: fixed-width `pkgbyte.Scalar` codecs for numbers and time, `pkgbyte.Values.StringView`
   and `pkgbyte.Values.ByteSliceView` for strings and byte slices. A wire has no view
   codec, so generated wire code stays with `pkg/wire/byte`.
 * *Hybrid* (`Mode: gen.ModeHybrid`): like unsafe, but strings use the copying
@@ -340,8 +339,9 @@ func (s orderByteCodec) Skip(bs []byte) (n int, err error)               { ... }
 
 | Symbol | Name |
 |--------|------|
-| serializer variable | `<Type>Codec` |
-| serializer type | `<type>Codec` (unexported) |
+| byte serializer | `<Type>ByteCodec` / `<type>ByteCodec` |
+| wire serializer | `<Type>WireCodec` / `<type>WireCodec` |
+| schema constant (with `Hash`) | `<Type>Hash` |
 | anonymous container codec | hashed name, one per distinct type + options |
 
 The file starts with
@@ -475,12 +475,11 @@ package pkg
 
 import (
 	"github.com/malivvan/binco"
-	"github.com/malivvan/binco/pkg/byte"
-	"github.com/malivvan/binco/pkg/byte"
+	pkgbyte "github.com/malivvan/binco/pkg/byte"
 )
 
 var (
-	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = pkgbyte.NewStringSerializer(&pkgbyte.Values.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
+	stringOpNvQW5om8MLxbCPLTsHBgΞΞ = pkgbyte.NewStringSerializer(&pkgbyte.StringConfig{LenValidator: binco.ValidatorFn[int](ValidateLength)})
 )
 
 // CustomFooHash identifies the layout of Foo: a hash
@@ -623,9 +622,9 @@ func (s orderWireCodec) Size(v Order) (size int)
 func (s orderWireCodec) Skip(r wire.Reader) (n int, err error)
 ```
 
-and the imports become `binco/pkg/wire/...`. Byte slices are encoded with
-`binco/pkg/wire/byte` (a wire cannot hand out a view of unread bytes); everything
-else mirrors the buffer codecs. A wire codec can also be used in the buffer
+and the codec references use `wpkgbyte` (`pkg/wire/byte`). Byte slices are
+encoded with the wire `Values` codecs (a wire cannot hand out a view of unread
+bytes); everything else mirrors the buffer codecs. A wire codec can also be used in the buffer
 API by copying through a `bytes.Buffer`, but normally you pick one mode per
 package.
 

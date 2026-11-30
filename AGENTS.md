@@ -92,8 +92,8 @@ prints it.
 ├── binco.go, codec.go, length.go, numbers.go
 ├── schema.go, pointer.go
 ├── pkg/
-│   ├── varint/, scalar/, values/   codecs for every built-in type
-│   └── wire/                     wire counterparts and helpers
+│   ├── byte/                     buffer codecs: Varint, Scalar, Values
+│   └── wire/                     wire API and wire/byte codecs
 ├── gen/                 generator API, options, pipeline stages, templates, fixtures
 ├── rpc/                 bidirectional RPC on binco wires
 ├── cmd/                 CLI main package
@@ -121,7 +121,7 @@ to them.
 Every codec package has a wire twin that emits and accepts identical bytes:
 `binco` ↔ `wire`, and `pkg/byte` ↔ `pkg/wire/byte`. The wire tree is a separate implementation, not a wrapper: a
 buffer codec knows the whole input, a wire codec must cope with what has
-arrived. The one deliberate exception is the zero-copy half of `values`: a wire
+arrived. The one deliberate exception is the zero-copy half of `Values`: a wire
 cannot hand out a view of bytes it has not read yet, so `pkgbyte.Values.StringView` and
 `pkgbyte.Values.ByteSliceView` have no wire twin - `pkg/wire/byte` copies. `pkg/wire/golden_test.go` guards that duplication - it encodes
 with one side and decodes with the other, both ways, and compares the bytes. Add a
@@ -185,28 +185,26 @@ user code ──► rpc ──► wire ──► binco
 imports, because each stage reads the same option types the public API takes.
 
 The config of a container (`SliceConfig`, `MapConfig`, `BytesConfig`,
-`StringConfig`, `ArrayConfig`) lives in `values` next to the codec that reads
+`StringConfig`, `ArrayConfig`) lives in `pkg/byte` next to the codec that reads
 it.
 
 `binco` knows nothing about the codec packages: it defines the contract, the error
 values and the safety helpers, including `binco.FixedWidthOf`, which the slice
-codecs use to decide whether they can copy a whole slice. `varint`/`scalar`/
-`values` depend only on `binco` and each other where a container needs an element
-codec; each one writes its own little-endian bytes (`encoding/binary`), and the
-wire tree reads its fixed-size values through `wire.ReadFull`.
-Pointer identity is a codec inside `values` that combines other codecs and adds
-no wire type of its own. `pkg/wire/*` mirrors the same layering, and `gen` consumes the library and never
-the reverse.
+codecs use to decide whether they can copy a whole slice. `pkg/byte` depends only
+on `binco`; it writes its own little-endian bytes (`encoding/binary`), and the
+wire tree reads its fixed-size values through `wire.ReadFull`. Pointer identity
+is a codec inside `pkg/byte` that combines other codecs and adds no wire type of
+its own. `pkg/wire/byte` mirrors the same layering, and `gen` consumes the
+library and never the reverse.
 
 ### 4.3 Codec families
 
 | Package | Role | Notes |
 |---------|------|-------|
-| `varint` | LEB128, ZigZag, positive lengths | canonical encodings only; `PositiveInt*` range-check |
-| `scalar` | fixed width, little-endian | implements `binco.FixedWidth` for the bulk slice path |
-| `values` | bools, length-prefixed containers, pointers and arrays | per-element dispatch; `StringView`/`ByteSliceView` alias the buffer, the plain codecs copy; `NewPointerSerializer` keeps pointer identity |
+| `pkg/byte` | `Varint`, `Scalar`, `Values` groups and the container constructors | per-element dispatch; `Values.StringView`/`ByteSliceView` alias the buffer, the plain codecs copy; `NewPointerSerializer` keeps pointer identity |
+| `pkg/wire/byte` | the wire twin of `pkg/byte` | same bytes, read and written incrementally |
 
-Siblings must agree byte for byte: `varint`/`scalar` on numbers, `values` on
+Siblings must agree byte for byte: `Varint`/`Scalar` on numbers, `Values` on
 strings and blobs, buffer and wire everywhere.
 
 An `any` (empty interface) field has no runtime codec. Encode an explicit tag
@@ -214,7 +212,7 @@ beside the payload and dispatch in application code.
 
 ### 4.4 Config
 
-`values` holds the config structs of its container codecs - `SliceConfig`,
+`pkg/byte` holds the config structs of its container codecs - `SliceConfig`,
 `ArrayConfig`, `BytesConfig`, `MapConfig` and `StringConfig`. A constructor takes
 a pointer to the one config of its own kind; a nil conf selects every default and
 a nil field keeps the default, so there is no second constructor family. The
@@ -222,8 +220,9 @@ constructors return `binco.Serializer[T]` (wire: `wire.Serializer[T]`), which
 is all a caller needs.
 
 Generated code spells them `&pkgbyte.SliceConfig{LenValidator: ...}` and so on; it
-never names an option package of its own. Hand-written code aliases the wire
-libraries `wvalues`, `wscalar`, ... Keep those spellings.
+never names an option package of its own. Hand-written code imports the codec
+packages as `pkgbyte` and `wpkgbyte`, because the package name `byte` would
+shadow the predeclared type.
 
 ### 4.5 Limits and safety
 
@@ -234,7 +233,7 @@ libraries `wvalues`, `wscalar`, ... Keep those spellings.
 | `binco.MaxZeroSizeElements` | containers of zero-byte elements | `ErrTooLargeLength` above the cap |
 | `binco.Depth` / `MaxDepth` | `pkgbyte.NewPointerSerializer` | nesting per decoded value |
 | `binco.MaxPointerDepth` | plain pointer codec | one atomic counter per serializer |
-| canonical varints | `varint` | `ErrNonCanonical` for a non-shortest encoding |
+| canonical varints | `pkg/byte` `Varint` | `ErrNonCanonical` for a non-shortest encoding |
 | typed pointer ids | `binco.PointerMap` / `ReversePointerMap` | keyed by `(address, reflect.Type)`, mismatch is `ErrPointerTypeMismatch` |
 
 Call `binco.CheckWrite` before writing, or panic with `binco.ErrBufferTooSmall`
@@ -358,10 +357,10 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 | File / package | Responsibility |
 |----------------|----------------|
 | `gen.go` | package doc, public API, queue, identifier resolution, rendering, `Generate` |
-| `names.go` | naming (`FooCodec`, schema constant), type→codec mapping (`SerializerOf`), name-collision detection |
+| `names.go` | naming (`FooByteCodec`/`FooWireCodec`, schema constant), type→codec mapping (`SerializerOf`), name-collision detection |
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
-| `assets/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, and `package`, `imports`, `types`, `anon_serializers` for the parts of the file itself |
+| `assets/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, `hash.tmpl` for the schema constant, and `package`, `imports`, `anon_serializers` for the parts of the file itself |
 | `config.go` | the six config groups and the types they set (`GeneratorConfig`, `TypeConfig`, ...) |
 | `spec.go` | the specifications the templates render |
 | `build.go` | reflect type → specification, registration errors, validators, anonymous collections, keyword encoding |
@@ -389,7 +388,7 @@ no type to derive it from and must be listed in
    the matching `_test.go` file.
 2. Carry it through the specification and the builder; validate expressions with
    `ValidateExpr`/`ValidateIdent` wherever user text is pasted into source.
-3. Teach the relevant template(s), both the `Wire` and non-`Wire` branches.
+3. Teach the relevant template(s), both the byte and wire branches.
 4. Add a generator test that asserts the emitted fragment and the options it
    carries.
 
@@ -422,8 +421,8 @@ tag field and dispatch in application code.
 
 The generator configuration lives in `gen` as one config per call
 (`GeneratorConfig`, `TypeConfig`, `FieldConfig`, `StructConfig`); the runtime
-configuration of a container codec lives in `values` as the matching `…Config`
-struct. A constructor takes its config by pointer - `nil` selects every default -
+configuration of a container codec lives in `pkg/byte` as the matching
+`…Config` struct. A constructor takes its config by pointer - `nil` selects every default -
 and reads it in one place, and the wire twin does the same. Never silently
 ignore a field: honour it or reject it.
 
@@ -455,14 +454,14 @@ The suite is table-driven and lives next to the code. It covers:
 | Package | Targets |
 |---------|---------|
 | `pkg/byte` | `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzPtr`, `FuzzStringView`, `FuzzBytesView`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice`, `FuzzFixedWidth`, `FuzzTime`, `FuzzUnmarshal` |
-| `wire` | `FuzzWireDecode` (one value per wire family: no panic, no over-read, `Skip` agreement) |
+| `pkg/wire` | `FuzzWireDecode` (one value per wire family: no panic, no over-read, `Skip` agreement) |
 | `pkg/wire/byte` | `FuzzUnmarshal`, `FuzzSkip`, `FuzzString`, `FuzzBytes`, `FuzzSlice`, `FuzzMap`, `FuzzArray`, `FuzzPointer`, `FuzzPointerSlice`, `FuzzFixedWidth`, `FuzzTime` |
 | `gen` | `FuzzParseDefinedType`, `FuzzParseContainerType`, `FuzzParsePrimitive`, `FuzzScan` |
 
 Every target asserts the same properties: arbitrary bytes never panic, the consumed
 count stays inside the input, `Skip` matches `Unmarshal`, and a decoded value
 round-trips with an exact `Size`. The container targets and the zero-copy
-`values` targets run under a memory limit, so an allocation regression fails
+`Values` targets run under a memory limit, so an allocation regression fails
 instead of killing the runner. The fuzzer writes a crasher to
 `<package>/testdata/fuzz/<target>`; commit it as a seed. The sample crasher kept in
 `pkg/byte/testdata/fuzz` predates that layout, so its bytes are also a seed in
@@ -548,14 +547,14 @@ sync: a program that is not in a README does not exist, so it cannot drift.
 * **No hidden state.** A codec is a value; the only stateful types are
   `PointerMap`, `ReversePointerMap` (per-value, documented) and the generator (per
   run).
-* **Aliases** in imports: `w…` for the wire packages in hand-written code
-  (`wvalues`, `wscalar`, `wvarint`). The generator needs no alias: every option it
-  takes is a name in `gen`.
+* **Aliases** in imports: `pkgbyte` for `pkg/byte` and `wpkgbyte` for
+  `pkg/wire/byte`. The package name `byte` would shadow the predeclared type.
+  The generator uses the same aliases in emitted code.
 * **File names** describe a concern, not a Go type: `blobs.go`, `list.go`,
   `dict.go`, `time.go`, `pointer.go`, `memory.go`. The package doc sits directly
   above the `package` clause in one file per package: the file named after the
-  package (`binco.go`, `pkgbyte.Scalar.go`, `wire.go`, `gen.go`, `rpc.go`), or the one
-  that defines its central value in the `values` packages and the command. A
+  package (`binco.go`, `byte.go`, `wire.go`, `gen.go`, `rpc.go`), or the one
+  that defines its central value in the codec packages and the command. A
   blank line between the comment and the clause detaches it.
 * **Keep the README honest.** If a sentence becomes wrong, fix it in the same
   change; docs drift is a bug.

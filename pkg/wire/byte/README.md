@@ -43,7 +43,7 @@ little-endian bytes as the buffer codecs.
 ```go
 import (
 	"github.com/malivvan/binco/pkg/wire"
-	wscalar "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
 )
 
 if _, err := wire.Encode(wpkgbyte.Scalar.Uint32, conn, 7); err != nil {
@@ -69,7 +69,7 @@ slices, slices, maps, arrays and pointers over an `io.Reader`/`io.Writer`.
 ```go
 import (
 	"github.com/malivvan/binco/pkg/wire"
-	wvalues "github.com/malivvan/binco/pkg/wire/byte"
+	wpkgbyte "github.com/malivvan/binco/pkg/wire/byte"
 )
 
 if _, err := wire.Encode(wpkgbyte.Values.String, conn, "hello"); err != nil {
