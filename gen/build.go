@@ -80,13 +80,67 @@ func (b Builder) makeFields(t reflect.Type, fieldNames []FullName) []FieldType {
 	fields := make([]FieldType, len(fieldNames))
 	for i := range fieldNames {
 		fields[i] = FieldType{
-			FullName:  fieldNames[i],
-			FieldName: t.Field(i).Name,
-			Index:     i,
-			Gops:      b.gopts,
+			FullName:   fieldNames[i],
+			FieldName:  t.Field(i).Name,
+			StringVerb: stringVerb(t.Field(i).Type),
+			Index:      i,
+			Gops:       b.gopts,
 		}
 	}
 	return fields
+}
+
+// stringVerb returns the fmt verb the generated String method uses for a field
+// of type t.
+//
+// A built-in primitive gets the verb that prints it unambiguously: a string is
+// quoted and a number is printed in decimal. A defined type is formatted with
+// %v instead, so a String method it already has is honoured; a slice of bytes,
+// which fmt treats as text, is quoted too.
+func stringVerb(t reflect.Type) string {
+	if IsDefined(t) {
+		return "%v"
+	}
+	return primitiveStringVerb(t)
+}
+
+// underlyingStringVerb returns the fmt verb for the underlying value of a
+// defined type. The generated String method owns that value, so it can use the
+// primitive verb even when the defined type has a String method.
+func underlyingStringVerb(t reflect.Type) string {
+	return primitiveStringVerb(t)
+}
+
+// primitiveStringVerb returns the fmt verb for a value whose Go kind is known
+// and which must not call a String method.
+func primitiveStringVerb(t reflect.Type) string {
+	switch t.Kind() {
+	case reflect.String:
+		return "%q"
+	case reflect.Bool:
+		return "%t"
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32,
+		reflect.Uint64, reflect.Uintptr:
+		return "%d"
+	case reflect.Slice:
+		if t.Elem().Kind() == reflect.Uint8 {
+			return "%q"
+		}
+	}
+	return "%v"
+}
+
+// checkStringTarget rejects a type that cannot receive the generated String
+// method, which is emitted only when GeneratorConfig.String is set.
+func (b Builder) checkStringTarget(t reflect.Type, name FullName) error {
+	if t.PkgPath() != string(b.gopts.PkgPath) {
+		return fmt.Errorf("cannot generate String for %v: the method must be declared in the type's own package", t)
+	}
+	if strings.Contains(string(name), "[") {
+		return fmt.Errorf("cannot generate String for %v: Go forbids methods on an instantiated generic type", t)
+	}
+	return nil
 }
 
 func (b Builder) checkFields(t reflect.Type, sops StructConfig) (
@@ -161,6 +215,7 @@ func (b Builder) BuildTimeType(t reflect.Type, sops StructConfig,
 	}
 	definedType.FullName = name
 	definedType.UnderlyingTypeName = "time.Time"
+	definedType.StringVerb = "%v"
 	definedType.Tops = tops
 	definedType.Gops = b.gopts
 	return
@@ -255,6 +310,7 @@ func (b Builder) BuildDefinedType(t reflect.Type, tops TypeConfig) (
 	}
 	definedTime.FullName = typeName
 	definedTime.UnderlyingTypeName = underlyingTypeName
+	definedTime.StringVerb = underlyingStringVerb(t)
 	definedTime.Tops = tops
 	definedTime.Gops = b.gopts
 	return

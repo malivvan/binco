@@ -1,0 +1,10 @@
+{{/* gen.StructType */}}
+{{- $Type := Serializer.RelativeName .FullName }}
+func (v {{ $Type }}) String() string {
+{{- if eq (len .Fields) 0 }}
+	return "{{ $Type }}{}"
+{{- else }}
+	return fmt.Sprintf("{{ $Type }}{ {{- range $i, $f := .Fields }}{{ if $i }}, {{ end }}{{ $f.FieldName }}: {{ $f.StringVerb }}{{ end }}}"
+		{{- range $i, $f := .Fields }}, v.{{ $f.FieldName }}{{ end }})
+{{- end }}
+}

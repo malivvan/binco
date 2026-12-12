@@ -418,3 +418,107 @@ func TestSkipSignatureParameter(t *testing.T) {
 		t.Fatalf("SkipSignatureLastParam(wire) = %q", got)
 	}
 }
+
+// TestGenerateString covers the String() method the String option adds: one
+// method per type, with the fmt verb of every field and underlying value.
+func TestGenerateString(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{String: true})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	if err := g.AddStruct(reflect.TypeFor[testdata.EmptyStruct](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct(EmptyStruct): %v", err)
+	}
+	if err := g.AddStruct(reflect.TypeFor[testdata.Time](), gen.StructConfig{UnderlyingTime: &gen.UnderlyingTimeConfig{}}); err != nil {
+		t.Fatalf("AddStruct(Time): %v", err)
+	}
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.Int](), gen.TypeConfig{}); err != nil {
+		t.Fatalf("AddDefinedType(Int): %v", err)
+	}
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.Str](), gen.TypeConfig{}); err != nil {
+		t.Fatalf("AddDefinedType(Str): %v", err)
+	}
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.IntSlice](), gen.TypeConfig{}); err != nil {
+		t.Fatalf("AddDefinedType(IntSlice): %v", err)
+	}
+	src := generate(t, g)
+	mustContain(t, src,
+		"func (v SimpleStruct) String() string",
+		`fmt.Sprintf("SimpleStruct{Num: %d, Str: %q}", v.Num, v.Str)`,
+		"func (v EmptyStruct) String() string",
+		`return "EmptyStruct{}"`,
+		"func (v Time) String() string",
+		`fmt.Sprintf("Time(%v)", time.Time(v))`,
+		"func (v Int) String() string",
+		`fmt.Sprintf("Int(%d)", int(v))`,
+		"func (v Str) String() string",
+		`fmt.Sprintf("Str(%q)", string(v))`,
+		"func (v IntSlice) String() string",
+		`fmt.Sprintf("IntSlice(%v)", []int(v))`,
+	)
+	if got := strings.Count(src, "func (v SimpleStruct) String() string"); got != 1 {
+		t.Fatalf("SimpleStruct String emitted %d times, want once", got)
+	}
+}
+
+// TestGenerateStringIsOncePerType covers the byte+wire run: the String method
+// describes the value, not a codec format, so it is emitted once.
+func TestGenerateStringIsOncePerType(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{Byte: true, Wire: true, String: true})
+	if err := g.AddStruct(reflect.TypeFor[testdata.SimpleStruct](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	src := generate(t, g)
+	if got := strings.Count(src, "func (v SimpleStruct) String() string"); got != 1 {
+		t.Fatalf("String emitted %d times, want once", got)
+	}
+}
+
+// TestGenerateStringErrors covers the types Go does not allow to receive a
+// method: a foreign type, an instantiated generic type, a defined pointer type
+// and a struct with a field named String.
+func TestGenerateStringErrors(t *testing.T) {
+	t.Run("foreign type", func(t *testing.T) {
+		g := newGenerator(t, gen.GeneratorConfig{String: true})
+		err := g.AddStruct(reflect.TypeFor[other.SameName](), gen.StructConfig{})
+		if err == nil || !strings.Contains(err.Error(), "own package") {
+			t.Fatalf("AddStruct = %v, want an own-package error", err)
+		}
+	})
+	t.Run("generic instantiation", func(t *testing.T) {
+		g := newGenerator(t, gen.GeneratorConfig{String: true})
+		err := g.AddStruct(reflect.TypeFor[testdata.Pair[int, string]](), gen.StructConfig{})
+		if err == nil || !strings.Contains(err.Error(), "generic") {
+			t.Fatalf("AddStruct = %v, want a generic error", err)
+		}
+	})
+	t.Run("defined pointer", func(t *testing.T) {
+		g := newGenerator(t, gen.GeneratorConfig{String: true})
+		err := g.AddDefinedType(reflect.TypeFor[testdata.IntPtr](), gen.TypeConfig{})
+		if err == nil || !strings.Contains(err.Error(), "pointer") {
+			t.Fatalf("AddDefinedType = %v, want a pointer error", err)
+		}
+	})
+	t.Run("field named String", func(t *testing.T) {
+		g := newGenerator(t, gen.GeneratorConfig{String: true})
+		err := g.AddStruct(reflect.TypeFor[testdata.StringField](), gen.StructConfig{})
+		if !errors.Is(err, gen.ErrNameCollision) {
+			t.Fatalf("AddStruct = %v, want ErrNameCollision", err)
+		}
+	})
+}
+
+// TestStdlibDefinedSkipsString checks that the serializers the generator adds
+// automatically for a standard-library defined field do not ask for a String
+// method in the standard library.
+func TestStdlibDefinedSkipsString(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{String: true})
+	if err := g.AddStruct(reflect.TypeFor[testdata.StdlibDefined](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	src := generate(t, g)
+	mustContain(t, src, "func (v StdlibDefined) String() string")
+	if strings.Contains(src, "func (v Duration) String()") {
+		t.Fatal("the generator generated String for a standard-library defined type")
+	}
+}

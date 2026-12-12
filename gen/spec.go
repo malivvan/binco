@@ -21,6 +21,9 @@ type Type struct {
 type DefinedType struct {
 	FullName           FullName
 	UnderlyingTypeName FullName // e.g., 'int' for 'type Int int'
+	// StringVerb is the fmt verb the generated String method uses for the
+	// underlying value, such as %q for a string or %d for an integer.
+	StringVerb string
 
 	Tops TypeConfig
 	Gops GeneratorConfig
@@ -60,6 +63,9 @@ func (d StructType) SerializedFields() (sl []FieldType) {
 type FieldType struct {
 	FullName  FullName
 	FieldName string
+	// StringVerb is the fmt verb the generated String method uses for this
+	// field, such as %q for a string or %d for an integer.
+	StringVerb string
 	// Index is the position of the field in the reflected struct, which is also
 	// the position of its options in StructType.Sops.Fields. It is not the
 	// position in SerializedFields: an ignored field shifts that list, and

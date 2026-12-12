@@ -35,6 +35,7 @@ func brokenTemplates(t *testing.T, failName string) *template.Template {
 	for _, name := range []string{
 		packageTmpl, importsTmpl, anonSerializersTmpl,
 		structSerializerTmpl, definedSerializerTmpl,
+		structStringTmpl, definedStringTmpl,
 	} {
 		body := "ok"
 		if name == failName {

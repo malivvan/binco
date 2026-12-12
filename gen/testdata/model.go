@@ -135,3 +135,14 @@ type Pair[A, B any] struct {
 	A A
 	B B
 }
+
+// IntPtr is a defined pointer type; Go forbids methods on it.
+type IntPtr *int
+
+// StringField has a field whose name collides with the generated String method.
+type StringField struct {
+	String string
+}
+
+// EmptyStruct has no fields, so its generated String method has no arguments.
+type EmptyStruct struct{}

@@ -4,8 +4,8 @@
 // write by hand: one method each for Marshal, Unmarshal, Size and Skip, with the
 // codecs of this module inlined. The output depends on the gen.GeneratorConfig
 // given to NewGenerator: the codecs that work on every host by default, the
-// zero-copy ones with ModeUnsafe or ModeHybrid, and the wire signatures with
-// Wire.
+// zero-copy ones with ModeUnsafe or ModeHybrid, the wire signatures with Wire,
+// and a String() string method with String.
 //
 // Add types with AddDefinedType and AddStruct, then call Generate and write the
 // returned bytes to a file.
@@ -140,9 +140,20 @@ func (g *Generator) addStructUnderlyingTime(t reflect.Type, sops StructConfig) (
 	if err != nil {
 		return
 	}
+	if g.opts.String {
+		if err = g.builder.checkStringTarget(t, definedType.FullName); err != nil {
+			return
+		}
+	}
 	g.markForeign(t, definedType.FullName)
 	g.markRegistered(definedType.FullName)
 	g.appendFormats(definedSerializerTmpl, definedType)
+	if g.opts.String {
+		g.queue = append(g.queue, queuedTemplate{
+			fileName: definedStringTmpl,
+			typeData: formatSpec(definedType, g.opts.withFormat(false)),
+		})
+	}
 	return
 }
 
@@ -187,6 +198,16 @@ func (g *Generator) AddStruct(t reflect.Type, sops StructConfig) (err error) {
 	if err != nil {
 		return
 	}
+	if g.opts.String {
+		if err = g.builder.checkStringTarget(t, structType.FullName); err != nil {
+			return
+		}
+		for _, f := range structType.Fields {
+			if f.FieldName == "String" {
+				return fmt.Errorf("%w: %s has a field named String, which cannot share its name with the generated String method", ErrNameCollision, structType.FullName)
+			}
+		}
+	}
 	for _, fd := range structType.SerializedFields() {
 		var tops TypeConfig
 		if len(sops.Fields) > 0 && fd.Index < len(sops.Fields) {
@@ -213,6 +234,12 @@ func (g *Generator) AddStruct(t reflect.Type, sops StructConfig) (err error) {
 		})
 	}
 	g.appendFormats(structSerializerTmpl, structType)
+	if g.opts.String {
+		g.queue = append(g.queue, queuedTemplate{
+			fileName: structStringTmpl,
+			typeData: formatSpec(structType, g.opts.withFormat(false)),
+		})
+	}
 	return
 }
 
@@ -227,15 +254,31 @@ func (g *Generator) ensureStdlibDefined(name FullName, ft reflect.Type) error {
 		return nil
 	}
 	g.autoDefined[name] = struct{}{}
-	return g.AddDefinedType(ft, TypeConfig{})
+	return g.addDefinedType(ft, TypeConfig{}, false)
 }
 
 // AddDefinedType generates the serializer for a defined type whose underlying
 // type is a number, string, array, slice, map or pointer.
 func (g *Generator) AddDefinedType(t reflect.Type, tops TypeConfig) (err error) {
+	return g.addDefinedType(t, tops, g.opts.String)
+}
+
+// addDefinedType builds one defined type. withString says whether the generated
+// String method belongs to this type: the standard-library defined types the
+// generator adds automatically for a field are never candidates, because the
+// method would have to live in the standard library.
+func (g *Generator) addDefinedType(t reflect.Type, tops TypeConfig, withString bool) (err error) {
 	definedType, err := g.builder.BuildDefinedType(t, tops)
 	if err != nil {
 		return
+	}
+	if withString {
+		if err = g.builder.checkStringTarget(t, definedType.FullName); err != nil {
+			return
+		}
+		if IsPtr(t) {
+			return fmt.Errorf("cannot generate String for %v: Go forbids methods on a defined pointer type", t)
+		}
 	}
 	g.markForeign(t, definedType.FullName)
 	g.markRegistered(definedType.FullName)
@@ -247,6 +290,12 @@ func (g *Generator) AddDefinedType(t reflect.Type, tops TypeConfig) (err error) 
 		return
 	}
 	g.appendFormats(definedSerializerTmpl, definedType)
+	if withString {
+		g.queue = append(g.queue, queuedTemplate{
+			fileName: definedStringTmpl,
+			typeData: formatSpec(definedType, g.opts.withFormat(false)),
+		})
+	}
 	return
 }
 

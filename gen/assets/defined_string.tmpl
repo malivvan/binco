@@ -1,0 +1,9 @@
+{{/* gen.DefinedType */}}
+{{- $Type := Serializer.RelativeName .FullName }}
+{{- $ft := Serializer.RelativeName .UnderlyingTypeName }}
+{{- if Tmpl.PtrType .UnderlyingTypeName }}
+  {{- $ft = print "(" $ft ")" }}
+{{- end }}
+func (v {{ $Type }}) String() string {
+	return fmt.Sprintf("{{ $Type }}({{ .StringVerb }})", {{ $ft }}(v))
+}

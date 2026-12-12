@@ -600,3 +600,59 @@ func TestValidateIdentAllowsEmpty(t *testing.T) {
 		t.Fatalf("ValidateIdent(%q) = %v, want nil", "", err)
 	}
 }
+
+// TestStringVerbs covers the fmt verbs the generated String method uses: a
+// built-in string is quoted, a number is decimal, and a defined type is %v so
+// that its own String method is honoured.
+func TestStringVerbs(t *testing.T) {
+	b := newBuilder(t)
+	structType, err := b.BuildStructType(reflect.TypeFor[testdata.FullStruct](), gen.StructConfig{})
+	if err != nil {
+		t.Fatalf("BuildStructType: %v", err)
+	}
+	want := map[string]string{
+		"B":   "%t",
+		"By":  "%d",
+		"I":   "%d",
+		"I8":  "%d",
+		"I16": "%d",
+		"I32": "%d",
+		"I64": "%d",
+		"U":   "%d",
+		"U8":  "%d",
+		"U16": "%d",
+		"U32": "%d",
+		"U64": "%d",
+		"F32": "%v",
+		"F64": "%v",
+		"S":   "%q",
+		"Bs":  "%q",
+		"Sl":  "%v",
+		"M":   "%v",
+		"A":   "%v",
+		"P":   "%v",
+		"T":   "%v",
+	}
+	for _, f := range structType.Fields {
+		if f.StringVerb != want[f.FieldName] {
+			t.Errorf("%s.StringVerb = %q, want %q", f.FieldName, f.StringVerb, want[f.FieldName])
+		}
+	}
+
+	for _, tc := range []struct {
+		typ  reflect.Type
+		verb string
+	}{
+		{reflect.TypeFor[testdata.Int](), "%d"},
+		{reflect.TypeFor[testdata.Str](), "%q"},
+		{reflect.TypeFor[testdata.IntSlice](), "%v"},
+	} {
+		defined, err := b.BuildDefinedType(tc.typ, gen.TypeConfig{})
+		if err != nil {
+			t.Fatalf("BuildDefinedType(%v): %v", tc.typ, err)
+		}
+		if defined.StringVerb != tc.verb {
+			t.Errorf("%v.StringVerb = %q, want %q", tc.typ, defined.StringVerb, tc.verb)
+		}
+	}
+}

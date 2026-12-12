@@ -48,6 +48,12 @@ type GeneratorConfig struct {
 	Wire bool
 	// Hash emits the <Type>Hash schema constant for every struct.
 	Hash bool
+	// String emits a String() string method for every generated type. The
+	// method formats the value with fmt, and it can only be declared for a type
+	// in the generated package: Go forbids methods on foreign types, on
+	// instantiations of a generic type and on a defined pointer type, so those
+	// are rejected when String is set.
+	String bool
 	// Logger receives the warnings the generator produces, such as a type
 	// parameter without an explicit import alias. A nil logger discards them.
 	Logger *log.Logger

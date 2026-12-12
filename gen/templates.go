@@ -125,5 +125,7 @@ const (
 	anonSerializersTmpl   = "anon_serializers.tmpl"
 	definedSerializerTmpl = "defined_serializer.tmpl"
 	structSerializerTmpl  = "struct_serializer.tmpl"
+	definedStringTmpl     = "defined_string.tmpl"
+	structStringTmpl      = "struct_string.tmpl"
 	hashTmpl              = "hash.tmpl"
 )
