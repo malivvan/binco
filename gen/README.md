@@ -221,8 +221,9 @@ to.
 
 Naming: the byte serializer is `<Type>ByteCodec` and the wire serializer is
 `<Type>WireCodec`; each type is the lower-case form. `GeneratorConfig.Hash`
-adds `<Type>Hash`. Use `GeneratorConfig.SerializerNames` to change the base
-name (see [Serialization options](#serialization-options)).
+adds `<Type>Hash` and `GeneratorConfig.String` adds a `String() string` method.
+Use `GeneratorConfig.SerializerNames` to change the base name (see
+[Serialization options](#serialization-options)).
 
 ## Generator configuration
 
@@ -241,6 +242,7 @@ cfg := gen.GeneratorConfig{
 	Byte: true,             // generate a byte-slice codec
 	Wire: true,             // generate a wire.Reader/wire.Writer codec
 	Hash: true,             // emit <Type>Hash
+	String: true,           // emit String() string
 	Mode:   gen.ModeUnsafe,   // use the zero-copy codecs; gen.ModeHybrid keeps the copying string codec
 }
 g, err := gen.NewGenerator(&cfg)
@@ -256,6 +258,7 @@ g, err := gen.NewGenerator(&cfg)
 | `Byte` | generate byte-slice codecs |
 | `Wire` | generate wire codecs |
 | `Hash` | emit the `<Type>Hash` constant |
+| `String` | emit a `String() string` method for every generated type |
 | `Mode` | `ModeUnsafe` for the fixed-width and zero-copy codecs everywhere, `ModeHybrid` for the same with the copying string codec |
 
 **Modes**
@@ -343,7 +346,22 @@ func (s orderByteCodec) Skip(bs []byte) (n int, err error)               { ... }
 | byte serializer | `<Type>ByteCodec` / `<type>ByteCodec` |
 | wire serializer | `<Type>WireCodec` / `<type>WireCodec` |
 | schema constant (with `Hash`) | `<Type>Hash` |
+| String method (with `String`) | `func (v <Type>) String() string` |
 | anonymous container codec | hashed name, one per distinct type + options |
+
+`GeneratorConfig.String` adds a `String() string` method once per type, not once
+per codec format. A struct prints as `Type{Field: value, ...}` and a defined
+type prints as `Type(value)`. Built-in strings and byte slices are quoted,
+integers use `%d`, booleans use `%t`, and every other value uses `%v`, so a
+defined type's own `String` method is honoured when it appears as a field.
+
+Go allows a method only on a type declared in the same package. The generator
+works from concrete types, so it cannot declare one on an instantiation of a
+generic type, and Go forbids a method on a defined pointer type. A foreign type,
+an instantiated generic type, a defined pointer type and a struct with a field
+named `String` are therefore rejected when `GeneratorConfig.String` is set. The
+standard-library defined types the generator adds automatically for a field
+keep their serializer and do not receive a `String` method.
 
 The file starts with
 

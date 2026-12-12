@@ -84,7 +84,7 @@ A field directive is a trailing comment on the field's own line.
 
   // Package people declares the people types.
   //
-  //binco:byte;wire;hash
+  //binco:byte;wire;hash;string
   package people
 
   //binco:validator=validatePerson
@@ -189,7 +189,7 @@ path when it contains '/' or '.'. Generic arguments are references too.
 
 EXAMPLES
 
-  //binco:byte;wire;hash
+  //binco:byte;wire;hash;string
   package people
 
   //binco:validator=validatePerson

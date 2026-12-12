@@ -362,7 +362,7 @@ Add*/Register*  ──► build.go ──► Specification ──► text/templa
 | `names.go` | naming (`FooByteCodec`/`FooWireCodec`, schema constant), type→codec mapping (`SerializerOf`), name-collision detection |
 | `templates.go` | template helpers: signatures, last-argument spelling, patterns |
 | `modes.go` | Go type → codec package per generator mode |
-| `assets/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, `hash.tmpl` for the schema constant, and `package`, `imports`, `anon_serializers` for the parts of the file itself |
+| `assets/*.tmpl` | the emitted source, one template per declaration: `<subject>_serializer` for a whole serializer, `<subject>_<method>` for one method of one, `hash.tmpl` for the schema constant, `*_string.tmpl` for the generated `String` method, and `package`, `imports`, `anon_serializers` for the parts of the file itself |
 | `config.go` | the six config groups and the types they set (`GeneratorConfig`, `TypeConfig`, ...) |
 | `spec.go` | the specifications the templates render |
 | `build.go` | reflect type → specification, registration errors, validators, anonymous collections, keyword encoding |
@@ -444,8 +444,9 @@ The suite is table-driven and lives next to the code. It covers:
 * pointer identity, cycles and depth limits (both pointer codecs);
 * validators, allocation caps and zero-size containers;
 * the generator: emitted fragments, ignored fields, field-option alignment, name
-  collisions, schema hashes, and a full generate →
-  compile → run cycle in a temporary module;
+  collisions, schema hashes, the generated `String` method and the types Go
+  forbids it on, and a full generate → compile → run cycle in a temporary
+  module;
 * the empty interface: registration order, missing registration, map keys, nil
   identifiers, and both trees;
 * `rpc`: every write mode (sync, async, batch, writev), pools, wires,
@@ -616,6 +617,11 @@ sync: a program that is not in a README does not exist, so it cannot drift.
 * Struct field options are positional: `gen.StructConfig.Fields` has one entry
   for every field, including ignored fields. CLI field directives belong on the field line;
   package and type directives must immediately precede declarations.
+* `GeneratorConfig.String` emits `String() string` only for a type declared in
+  the generated package; a foreign type, an instantiated generic type, a defined
+  pointer type and a struct field named `String` are rejected. The
+  standard-library defined types added automatically for a field keep their
+  serializer and do not get a `String` method.
 * CLI `-dry-run`, `-check` and `-scan` are read-only, including with `-debug`.
   Preserve this when changing the generator pipeline.
 * Import paths use slash-separated `path` operations, not `filepath`, which

@@ -99,6 +99,7 @@ directive is a trailing comment on the field's own line.
 | `byte` | `Byte: true` |
 | `wire` | `Wire: true` |
 | `hash` | `Hash: true` |
+| `string` | `String: true` |
 | `unsafe` | `Mode: gen.ModeUnsafe` |
 | `hybrid` | `Mode: gen.ModeHybrid` |
 | `path=<import path>` | `PkgPath: ...`, overriding the detected path |
@@ -106,8 +107,9 @@ directive is a trailing comment on the field's own line.
 | `import=<path>` / `import=<path>:<alias>` | `Imports: []gen.Import{{Path: ...}}` with an optional `Alias` |
 
 `byte` and `wire` are independent and may be combined; with neither, byte is
-generated. `hash` adds the `<Type>Hash` constant. `unsafe` and `hybrid` are
-mutually exclusive and apply to the byte codecs. All five are generator-wide: a
+generated. `hash` adds the `<Type>Hash` constant. `string` adds a
+`String() string` method to every generated type. `unsafe` and `hybrid` are
+mutually exclusive and apply to the byte codecs. All six are generator-wide: a
 flag on a type is hoisted to the package. `import` may be repeated. The
 type-option keys below are also accepted at package scope, where they become
 the defaults of every directed type.
@@ -116,7 +118,7 @@ the defaults of every directed type.
 
 | Key | Generated code |
 |-----|----------------|
-| `wire`, `unsafe`, `hybrid` | hoisted to the package (see above) |
+| `byte`, `wire`, `hash`, `string`, `unsafe`, `hybrid` | hoisted to the package (see above) |
 | `serializer=<name>` | `SerializerNames: map[reflect.Type]string{...}` |
 | `validator=<name>` | `Validator: ...` on the struct or type config |
 | `num=<enc>` | `NumEncoding: ...` |

@@ -250,7 +250,8 @@ For a type `Person`, `//binco:byte` writes `PersonByteCodec` and `//binco:wire`
 writes `PersonWireCodec`, each a serializer with `Marshal`, `Unmarshal`, `Size`
 and `Skip`. The flags are independent, so a type may carry both. `//binco:hash`
 adds the `PersonHash` constant, which captures the field names and types in
-declaration order.
+declaration order. `//binco:string` adds a `String() string` method that prints
+a struct as `Type{Field: value, ...}` and a defined type as `Type(value)`.
 
 The generated file is ordinary Go source with no reflection and no run-time
 type lookups. `go generate` is the normal way to refresh it; `binco -check` is
@@ -265,8 +266,9 @@ the CI-friendly way to detect a stale file.
 | `ModeHybrid` | `scalar` | `[]byte` views, strings copy |
 
 `GeneratorConfig.Byte` and `GeneratorConfig.Wire` select the byte and wire
-codecs; setting both emits both, and `GeneratorConfig.Hash` adds the schema
-constant. `ModeUnsafe` and `ModeHybrid` apply to the byte codecs. Per-type and
+codecs; setting both emits both, `GeneratorConfig.Hash` adds the schema
+constant, and `GeneratorConfig.String` adds the `String() string` method.
+`ModeUnsafe` and `ModeHybrid` apply to the byte codecs. Per-type and
 per-field options select numeric encodings, length codecs, time units,
 validators and serializer names. The full option reference, generics, multi-package generation and
 troubleshooting live in
