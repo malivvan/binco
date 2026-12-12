@@ -160,6 +160,7 @@ func TestRenderGeneratorConfig(t *testing.T) {
 		ImportPath: "example.com/app",
 		Gen: GenConfig{
 			Wire:    true,
+			String:  true,
 			Package: "appcodec",
 			Imports: []Import{{Path: "example.com/x"}, {Path: "example.com/y", Alias: "y"}},
 		},
@@ -172,6 +173,7 @@ func TestRenderGeneratorConfig(t *testing.T) {
 	})
 	wantFragments(t, src,
 		"Wire: true",
+		"String: true",
 		`Package: "appcodec"`,
 		`gen.Import{Path: "example.com/x"}`,
 		`gen.Import{Path: "example.com/y", Alias: "y"}`,

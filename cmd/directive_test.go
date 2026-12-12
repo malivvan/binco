@@ -128,12 +128,12 @@ func TestValidateParams(t *testing.T) {
 		{
 			name:   "package scope accepts documented keys",
 			sc:     scopePackage,
-			params: []param{{Flag: "wire"}, {Key: "path", Value: "a/b"}, {Key: "import", Value: "a"}},
+			params: []param{{Flag: "wire"}, {Flag: "string"}, {Key: "path", Value: "a/b"}, {Key: "import", Value: "a"}},
 		},
 		{
 			name:   "type scope accepts documented keys",
 			sc:     scopeType,
-			params: []param{{Flag: "underlyingtime"}, {Key: "serializer", Value: "A"}},
+			params: []param{{Flag: "underlyingtime"}, {Flag: "string"}, {Key: "serializer", Value: "A"}},
 		},
 		{
 			name:   "field scope accepts type options",

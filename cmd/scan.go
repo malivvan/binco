@@ -67,22 +67,25 @@ func scanPackage(dir string) (*Package, error) {
 // formatSelection tracks the byte/wire/hash flags. They are generator-wide:
 // a flag on one type applies to the whole package.
 type formatSelection struct {
-	set  bool
-	byte bool
-	wire bool
-	hash bool
+	set    bool
+	byte   bool
+	wire   bool
+	hash   bool
+	string bool
 }
 
 // add records the format flags found in one directive group. Byte and wire are
-// independent and may both be set; hash adds the schema constant.
-func (f *formatSelection) add(byteFmt, wire, hash bool) {
-	if !byteFmt && !wire && !hash {
+// independent and may both be set; hash adds the schema constant and string
+// adds the String method.
+func (f *formatSelection) add(byteFmt, wire, hash, str bool) {
+	if !byteFmt && !wire && !hash && !str {
 		return
 	}
 	f.set = true
 	f.byte = f.byte || byteFmt
 	f.wire = f.wire || wire
 	f.hash = f.hash || hash
+	f.string = f.string || str
 }
 
 // apply copies the selected formats into the package configuration. With no
@@ -95,6 +98,7 @@ func (f *formatSelection) apply(pkg *Package) {
 		pkg.Gen.Wire = f.wire
 	}
 	pkg.Gen.Hash = f.hash
+	pkg.Gen.String = f.string
 }
 
 // modeSelection tracks the unsafe/hybrid flags, which are generator-wide even
@@ -145,7 +149,7 @@ func scanFile(fset *token.FileSet, file *ast.File, pkg *Package, mode *modeSelec
 		if err = applyGenParams(&pkg.Gen, validated); err != nil {
 			return err
 		}
-		formats.add(validated.has("byte"), validated.has("wire"), validated.has("hash"))
+		formats.add(validated.has("byte"), validated.has("wire"), validated.has("hash"), validated.has("string"))
 		if err = mode.add(validated.has("unsafe"), validated.has("hybrid"),
 			"the package directive"); err != nil {
 			return err
@@ -207,7 +211,7 @@ func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
 	if err = validateGenericDecl(ts, ty); err != nil {
 		return err
 	}
-	formats.add(tyFormats.byte, tyFormats.wire, tyFormats.hash)
+	formats.add(tyFormats.byte, tyFormats.wire, tyFormats.hash, tyFormats.string)
 	if err = mode.add(unsafe, notUnsafe, "the directive of "+ts.Name.Name); err != nil {
 		return err
 	}

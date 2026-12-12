@@ -24,7 +24,7 @@ func TestScanPackage(t *testing.T) {
 	dir := writePackage(t, map[string]string{
 		"types.go": `// Package people declares the people types.
 //
-//binco:wire;validator=validatePerson;import=example.com/x
+//binco:wire;string;validator=validatePerson;import=example.com/x
 package people
 
 //binco:validator=validatePerson
@@ -62,6 +62,9 @@ type Generated struct{}
 	}
 	if !pkg.Gen.Wire {
 		t.Error("Wire = false; want true (hoisted from the package directive)")
+	}
+	if !pkg.Gen.String {
+		t.Error("String = false; want true (hoisted from the package directive)")
 	}
 	if len(pkg.Gen.Imports) != 1 || pkg.Gen.Imports[0].Path != "example.com/x" {
 		t.Errorf("imports = %#v", pkg.Gen.Imports)
@@ -144,6 +147,27 @@ type Multi struct{ A int }
 	}
 	if !pkg.Gen.Wire {
 		t.Error("Wire = false; want true")
+	}
+}
+
+func TestScanPackageStringFlagHoistedFromType(t *testing.T) {
+	t.Parallel()
+	dir := writePackage(t, map[string]string{
+		"types.go": `package p
+
+//binco:string
+type S struct{ A int }
+`,
+	})
+	pkg, err := scanPackage(dir)
+	if err != nil {
+		t.Fatalf("scanPackage: %v", err)
+	}
+	if !pkg.Gen.String {
+		t.Error("String = false; want true (hoisted from the type directive)")
+	}
+	if !pkg.Gen.Byte {
+		t.Error("Byte = false; want the default byte format")
 	}
 }
 

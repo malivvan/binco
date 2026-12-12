@@ -190,6 +190,9 @@ func (r *renderer) genOptLines() []string {
 	if r.pkg.Gen.Hash {
 		out = append(out, "Hash: true")
 	}
+	if r.pkg.Gen.String {
+		out = append(out, "String: true")
+	}
 	switch r.pkg.Gen.Mode {
 	case gen.ModeUnsafe:
 		out = append(out, "Mode: gen.ModeUnsafe")

@@ -68,8 +68,8 @@ A directive is a line comment whose text begins with binco:, either
 "//binco:..." or "// binco:...". The payload after the prefix is a
 semicolon-separated list of parameters. A parameter is one of:
 
-  flag        a bare lowercase identifier: byte, wire, hash, unsafe,
-              hybrid, underlyingtime, ignore
+  flag        a bare lowercase identifier: byte, wire, hash, string,
+              unsafe, hybrid, underlyingtime, ignore
   key=value   split on the first '=', the key a lowercase identifier; the
               value is trimmed, may not contain whitespace, and uses commas
               to separate list entries
@@ -105,6 +105,7 @@ PACKAGE SCOPE
   byte                       gen.GeneratorConfig{Byte: true}
   wire                       gen.GeneratorConfig{Wire: true}
   hash                       gen.GeneratorConfig{Hash: true}
+  string                     gen.GeneratorConfig{String: true}
   unsafe                     gen.GeneratorConfig{Mode: gen.ModeUnsafe}
   hybrid                     gen.GeneratorConfig{Mode: gen.ModeHybrid}
   path=<import path>         gen.GeneratorConfig.PkgPath; overrides go list
@@ -120,15 +121,17 @@ PACKAGE SCOPE
   time=<unit>                default gen.TypeConfig.TimeUnit
 
 import may be repeated. byte and wire are independent and may be combined;
-without either, byte is generated. hash adds the <Type>Hash constant. unsafe and
-hybrid are mutually exclusive and select the byte codecs; all five are
-generator-wide and the check covers flags hoisted from types. The type keys are
+without either, byte is generated. hash adds the <Type>Hash constant. string
+adds a String() string method to every generated type. unsafe and hybrid are
+mutually exclusive and select the byte codecs; all six are generator-wide and
+the check covers flags hoisted from types. The type keys are
 defaults: a type or field setting overrides them. A package-scope validator
 becomes the validator of each struct or defined type, not of its fields.
 
 TYPE SCOPE
 
-  byte, wire, hash, unsafe, hybrid   hoisted to the package (see above)
+  byte, wire, hash, string, unsafe, hybrid
+                             hoisted to the package (see above)
   serializer=<name>          gen.GeneratorConfig.SerializerNames
   validator=<name>           gen.StructConfig.Validator /
                              gen.TypeConfig.Validator

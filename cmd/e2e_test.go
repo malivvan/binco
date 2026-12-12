@@ -69,7 +69,7 @@ func writeTestPackage(t *testing.T, moduleDir string) string {
 	}
 	src := `// Package people is the end-to-end fixture.
 //
-//binco:byte;wire;hash
+//binco:byte;wire;hash;string
 package people
 
 import "time"
@@ -87,6 +87,22 @@ func validatePerson(p Person) error { return nil }
 type Count int
 `
 	if err := os.WriteFile(filepath.Join(pkgDir, "types.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testSrc := `package people
+
+import "testing"
+
+func TestGeneratedString(t *testing.T) {
+	if got, want := (Person{Name: "Ada"}).String(), ` + "`" + `Person{internalID: 0, Born: 0001-01-01 00:00:00 +0000 UTC, Name: "Ada"}` + "`" + `; got != want {
+		t.Fatalf("Person.String() = %q, want %q", got, want)
+	}
+	if got, want := Count(5).String(), "Count(5)"; got != want {
+		t.Fatalf("Count.String() = %q, want %q", got, want)
+	}
+}
+`
+	if err := os.WriteFile(filepath.Join(pkgDir, "types_test.go"), []byte(testSrc), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return pkgDir
@@ -165,6 +181,8 @@ func TestEndToEnd(t *testing.T) {
 		"PersonByteCodec",
 		"PersonWireCodec",
 		"PersonHash",
+		"func (v Person) String() string",
+		"func (v Count) String() string",
 		"CountByteCodec",
 		"CountWireCodec",
 		"wire", // wire mode
@@ -178,6 +196,12 @@ func TestEndToEnd(t *testing.T) {
 	build.Dir = moduleDir
 	if combined, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build after generation: %v\n%s", err, combined)
+	}
+
+	stringTest := exec.Command("go", "test", "./people")
+	stringTest.Dir = moduleDir
+	if combined, err := stringTest.CombinedOutput(); err != nil {
+		t.Fatalf("the generated String methods do not produce the expected text: %v\n%s", err, combined)
 	}
 
 	kept, err := filepath.Glob(filepath.Join(os.Getenv("TMPDIR"), "binco-gen-*"))
