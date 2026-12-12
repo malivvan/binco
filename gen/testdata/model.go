@@ -146,3 +146,7 @@ type StringField struct {
 
 // EmptyStruct has no fields, so its generated String method has no arguments.
 type EmptyStruct struct{}
+
+// GenericSlice is a generic defined type used to check that String is not
+// generated for an instantiation.
+type GenericSlice[T any] []T

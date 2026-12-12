@@ -492,6 +492,13 @@ func TestGenerateStringErrors(t *testing.T) {
 			t.Fatalf("AddStruct = %v, want a generic error", err)
 		}
 	})
+	t.Run("generic defined type", func(t *testing.T) {
+		g := newGenerator(t, gen.GeneratorConfig{String: true})
+		err := g.AddDefinedType(reflect.TypeFor[testdata.GenericSlice[int]](), gen.TypeConfig{})
+		if err == nil || !strings.Contains(err.Error(), "generic") {
+			t.Fatalf("AddDefinedType = %v, want a generic error", err)
+		}
+	})
 	t.Run("defined pointer", func(t *testing.T) {
 		g := newGenerator(t, gen.GeneratorConfig{String: true})
 		err := g.AddDefinedType(reflect.TypeFor[testdata.IntPtr](), gen.TypeConfig{})
@@ -506,6 +513,20 @@ func TestGenerateStringErrors(t *testing.T) {
 			t.Fatalf("AddStruct = %v, want ErrNameCollision", err)
 		}
 	})
+}
+
+// TestGenerateStringEmptyStruct covers the method that has no field arguments,
+// and the import block: with nothing to format, fmt must not stay imported.
+func TestGenerateStringEmptyStruct(t *testing.T) {
+	g := newGenerator(t, gen.GeneratorConfig{String: true})
+	if err := g.AddStruct(reflect.TypeFor[testdata.EmptyStruct](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct: %v", err)
+	}
+	src := generate(t, g)
+	mustContain(t, src, "func (v EmptyStruct) String() string", `return "EmptyStruct{}"`)
+	if strings.Contains(src, `"fmt"`) {
+		t.Fatalf("the generated file imports fmt without using it:\n%s", src)
+	}
 }
 
 // TestStdlibDefinedSkipsString checks that the serializers the generator adds
