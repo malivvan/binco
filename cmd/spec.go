@@ -281,10 +281,10 @@ func checkModeFlags(ps params) error {
 
 // directiveFormats are the output formats one directive selects.
 type directiveFormats struct {
-	byte   bool
-	wire   bool
-	hash   bool
-	string bool
+	byte bool
+	wire bool
+	hash bool
+	str  bool
 }
 
 // parseNumEncoding resolves a directive spelling to a gen encoding.
@@ -429,10 +429,10 @@ func applyTypeParams(t *Type, ps params) (formats directiveFormats, unsafe, notU
 		return directiveFormats{}, false, false, err
 	}
 	formats = directiveFormats{
-		byte:   ps.has("byte"),
-		wire:   ps.has("wire"),
-		hash:   ps.has("hash"),
-		string: ps.has("string"),
+		byte: ps.has("byte"),
+		wire: ps.has("wire"),
+		hash: ps.has("hash"),
+		str:  ps.has("string"),
 	}
 	unsafe, notUnsafe = ps.has("unsafe"), ps.has("hybrid")
 	t.UnderlyingTime = ps.has("underlyingtime")

@@ -2,7 +2,8 @@
 
 The generator turns a Go type into the Marshal, Unmarshal, Size and Skip
 methods of a serializer. It reflects over the type once, at generation time;
-the emitted code has no reflection and no run-time type lookups.
+the emitted serializers have no reflection and no run-time type lookups. The
+optional String method formats the already-known field values with fmt.
 
 ## Getting started
 
@@ -351,15 +352,19 @@ func (s orderByteCodec) Skip(bs []byte) (n int, err error)               { ... }
 
 `GeneratorConfig.String` adds a `String() string` method once per type, not once
 per codec format. A struct prints as `Type{Field: value, ...}` and a defined
-type prints as `Type(value)`. Built-in strings and byte slices are quoted,
-integers use `%d`, booleans use `%t`, and every other value uses `%v`, so a
-defined type's own `String` method is honoured when it appears as a field.
+type prints as `Type(value)`. Every field is printed in declaration order,
+including fields marked `ignore`; that option only removes the field from the
+payload. Built-in strings and byte slices are quoted, integers use `%d`,
+booleans use `%t`, and every other value uses `%v`, so a defined type's own
+`String` method is honoured when it appears as a field.
 
 Go allows a method only on a type declared in the same package. The generator
 works from concrete types, so it cannot declare one on an instantiation of a
 generic type, and Go forbids a method on a defined pointer type. A foreign type,
 an instantiated generic type, a defined pointer type and a struct with a field
-named `String` are therefore rejected when `GeneratorConfig.String` is set. The
+named `String` are therefore rejected when `GeneratorConfig.String` is set. A
+type that already declares a hand-written `String` method must leave the option
+off, because the generated method would be a duplicate declaration. The
 standard-library defined types the generator adds automatically for a field
 keep their serializer and do not receive a `String` method.
 

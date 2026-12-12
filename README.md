@@ -253,9 +253,10 @@ adds the `PersonHash` constant, which captures the field names and types in
 declaration order. `//binco:string` adds a `String() string` method that prints
 a struct as `Type{Field: value, ...}` and a defined type as `Type(value)`.
 
-The generated file is ordinary Go source with no reflection and no run-time
-type lookups. `go generate` is the normal way to refresh it; `binco -check` is
-the CI-friendly way to detect a stale file.
+The generated codecs are ordinary Go source with no reflection and no run-time
+type lookups; the optional `String` method formats the value with `fmt`.
+`go generate` is the normal way to refresh it; `binco -check` is the
+CI-friendly way to detect a stale file.
 
 ### 3.3 Modes and options
 

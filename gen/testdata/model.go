@@ -20,6 +20,9 @@ type IntHolder struct {
 // Str is a defined string.
 type Str string
 
+// Blob is a defined byte slice.
+type Blob []byte
+
 // SimpleStruct has one int and one string field.
 type SimpleStruct struct {
 	Num int

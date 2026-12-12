@@ -441,6 +441,9 @@ func TestGenerateString(t *testing.T) {
 	if err := g.AddDefinedType(reflect.TypeFor[testdata.IntSlice](), gen.TypeConfig{}); err != nil {
 		t.Fatalf("AddDefinedType(IntSlice): %v", err)
 	}
+	if err := g.AddDefinedType(reflect.TypeFor[testdata.Blob](), gen.TypeConfig{}); err != nil {
+		t.Fatalf("AddDefinedType(Blob): %v", err)
+	}
 	src := generate(t, g)
 	mustContain(t, src,
 		"func (v SimpleStruct) String() string",
@@ -455,6 +458,8 @@ func TestGenerateString(t *testing.T) {
 		`fmt.Sprintf("Str(%q)", string(v))`,
 		"func (v IntSlice) String() string",
 		`fmt.Sprintf("IntSlice(%v)", []int(v))`,
+		"func (v Blob) String() string",
+		`fmt.Sprintf("Blob(%q)", []uint8(v))`,
 	)
 	if got := strings.Count(src, "func (v SimpleStruct) String() string"); got != 1 {
 		t.Fatalf("SimpleStruct String emitted %d times, want once", got)

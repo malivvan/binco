@@ -67,11 +67,11 @@ func scanPackage(dir string) (*Package, error) {
 // formatSelection tracks the byte/wire/hash flags. They are generator-wide:
 // a flag on one type applies to the whole package.
 type formatSelection struct {
-	set    bool
-	byte   bool
-	wire   bool
-	hash   bool
-	string bool
+	set  bool
+	byte bool
+	wire bool
+	hash bool
+	str  bool
 }
 
 // add records the format flags found in one directive group. Byte and wire are
@@ -85,7 +85,7 @@ func (f *formatSelection) add(byteFmt, wire, hash, str bool) {
 	f.byte = f.byte || byteFmt
 	f.wire = f.wire || wire
 	f.hash = f.hash || hash
-	f.string = f.string || str
+	f.str = f.str || str
 }
 
 // apply copies the selected formats into the package configuration. With no
@@ -98,7 +98,7 @@ func (f *formatSelection) apply(pkg *Package) {
 		pkg.Gen.Wire = f.wire
 	}
 	pkg.Gen.Hash = f.hash
-	pkg.Gen.String = f.string
+	pkg.Gen.String = f.str
 }
 
 // modeSelection tracks the unsafe/hybrid flags, which are generator-wide even
@@ -211,7 +211,7 @@ func scanType(fset *token.FileSet, gd *ast.GenDecl, ts *ast.TypeSpec,
 	if err = validateGenericDecl(ts, ty); err != nil {
 		return err
 	}
-	formats.add(tyFormats.byte, tyFormats.wire, tyFormats.hash, tyFormats.string)
+	formats.add(tyFormats.byte, tyFormats.wire, tyFormats.hash, tyFormats.str)
 	if err = mode.add(unsafe, notUnsafe, "the directive of "+ts.Name.Name); err != nil {
 		return err
 	}
