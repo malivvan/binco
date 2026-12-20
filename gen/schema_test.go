@@ -73,6 +73,55 @@ func hashOf(t *testing.T, typ reflect.Type) string {
 	return rest[:j]
 }
 
+// hashNamed returns the 64-character hash of the named <Type>Hash constant.
+func hashNamed(t *testing.T, src, name string) string {
+	t.Helper()
+	prefix := "const " + name + " = \""
+	i := strings.Index(src, prefix)
+	if i < 0 {
+		t.Fatalf("no %s constant in generated code", name)
+	}
+	rest := src[i+len(prefix):]
+	j := strings.Index(rest, "\"")
+	if j < 0 {
+		t.Fatalf("unterminated %s constant in generated code", name)
+	}
+	return rest[:j]
+}
+
+type siblingA struct {
+	ID   int
+	Name string
+}
+
+type siblingB struct {
+	Weight float64
+}
+
+// TestSchemaHashIsTypeLocal proves the schema hash depends only on the type's
+// own fields: adding an unrelated sibling type to the same generated set must
+// leave the first type's hash unchanged.
+func TestSchemaHashIsTypeLocal(t *testing.T) {
+	alone := hashOf(t, reflect.TypeFor[siblingA]())
+
+	g := newGenerator(t, gen.GeneratorConfig{Hash: true})
+	if err := g.AddStruct(reflect.TypeFor[siblingA](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct(siblingA): %v", err)
+	}
+	if err := g.AddStruct(reflect.TypeFor[siblingB](), gen.StructConfig{}); err != nil {
+		t.Fatalf("AddStruct(siblingB): %v", err)
+	}
+	src := generate(t, g)
+
+	withSibling := hashNamed(t, src, "siblingAHash")
+	if alone != withSibling {
+		t.Fatalf("adding siblingB changed siblingAHash from %q to %q", alone, withSibling)
+	}
+	if other := hashNamed(t, src, "siblingBHash"); other == "" || other == withSibling {
+		t.Fatalf("siblingBHash = %q, want a hash distinct from siblingAHash %q", other, withSibling)
+	}
+}
+
 // TestForeignUnexportedFieldIsRejected covers the second half of D4: generated
 // code cannot reach an unexported field of another package, so the failure has
 // to be reported during generation. time.Time is a struct from another package
